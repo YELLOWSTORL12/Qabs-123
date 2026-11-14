@@ -105,7 +105,8 @@ test('public service inquiries validate input, rate limit and expose only to aut
   const blocked=await h.call('/api/public/inquiries',{method:'POST',body:base});
   assert.equal(blocked.status,429);
   const customer=await signup(h,'inquiry-customer@example.test');
-  await me(h,customer.cookie);
+  const ordinary=await signup(h,'ordinary-customer@example.test');
+  await me(h,customer.cookie); await me(h,ordinary.cookie);
   assert.equal((await h.call('/api/platform/admin/inquiries',{cookie:customer.cookie})).status,403);
   h.sql.prepare("UPDATE staging_users SET role='super_admin' WHERE email=?").run('inquiry-customer@example.test');
   const staff=await h.call('/api/platform/admin/inquiries',{cookie:customer.cookie});
@@ -113,7 +114,7 @@ test('public service inquiries validate input, rate limit and expose only to aut
   assert.equal(staff.data.inquiries.length,5);
   assert.ok(staff.data.inquiries.some(i=>i.email==='customer@example.test'));
   const inquiryId=staff.data.inquiries.find(i=>i.email==='customer@example.test').id;
-  assert.equal((await h.call('/api/platform/admin/inquiries/'+inquiryId+'/status',{method:'POST',cookie:customer.cookie,body:{status:'contacted'}})).status,403);
+  assert.equal((await h.call('/api/platform/admin/inquiries/'+inquiryId+'/status',{method:'POST',cookie:ordinary.cookie,body:{status:'contacted'}})).status,403);
   const changed=await h.call('/api/platform/admin/inquiries/'+inquiryId+'/status',{method:'POST',cookie:staff.cookie,body:{status:'contacted'}});
   assert.equal(changed.status,200);
   assert.equal(changed.data.inquiry.status,'contacted');
