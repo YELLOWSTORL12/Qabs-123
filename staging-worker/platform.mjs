@@ -4,6 +4,8 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS staging_tenants (id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS staging_tenant_members (tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE CASCADE, role TEXT NOT NULL DEFAULT 'owner', created_at TEXT NOT NULL, PRIMARY KEY (tenant_id, user_id), UNIQUE (user_id))",
   "CREATE TABLE IF NOT EXISTS staging_requests (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, created_by TEXT NOT NULL REFERENCES staging_users(id) ON DELETE RESTRICT, kind TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', payload_json TEXT NOT NULL, attempt_id TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE (tenant_id, attempt_id))",
+  "CREATE TABLE IF NOT EXISTS staging_public_inquiries (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, service TEXT NOT NULL, details TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS staging_public_inquiry_limits (ip_hash TEXT PRIMARY KEY, window_start INTEGER NOT NULL, attempts INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS staging_request_messages (id TEXT PRIMARY KEY, request_id TEXT NOT NULL REFERENCES staging_requests(id) ON DELETE CASCADE, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, author_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE RESTRICT, body TEXT NOT NULL, created_at TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS staging_audit_events (id TEXT PRIMARY KEY, tenant_id TEXT, actor_id TEXT, action TEXT NOT NULL, resource_type TEXT NOT NULL, resource_id TEXT, metadata_json TEXT NOT NULL, created_at TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS idx_staging_members_user ON staging_tenant_members(user_id)",
@@ -66,10 +68,29 @@ function publicRequest(row) {
 }
 
 export async function platformRoute(request, env, url) {
-  if (!url.pathname.startsWith('/api/platform')) return null;
+  if (!url.pathname.startsWith('/api/platform') && url.pathname !== '/api/public/inquiries') return null;
   if (!sameOrigin(request)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   if (!env.DB) return json({ error: 'DATABASE_UNAVAILABLE' }, 503);
   try {
+    if (request.method === 'POST' && url.pathname === '/api/public/inquiries') {
+      const input = await body(request);
+      const name = text(input && input.name, 100);
+      const email = text(input && input.email, 254);
+      const service = text(input && input.service, 40);
+      const details = text(input && input.details, 4000);
+      const allowedServices = ['formation','compliance','stores','payments','digital','branding','marketing','consulting','other'];
+      if (!name || name.length < 2 || !email || !email.includes('@') || !email.includes('.') || !service || !allowedServices.includes(service) || !details || details.length < 8 || input.consent !== true || (input.website && String(input.website).trim())) return json({ error: 'INVALID_INQUIRY' }, 400);
+      const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip));
+      const ipHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+      const windowStart = Math.floor(Date.now() / 3600000) * 3600000;
+      await env.DB.prepare("INSERT INTO staging_public_inquiry_limits (ip_hash, window_start, attempts) VALUES (?1, ?2, 1) ON CONFLICT(ip_hash) DO UPDATE SET attempts = CASE WHEN window_start = excluded.window_start THEN attempts + 1 ELSE 1 END, window_start = excluded.window_start").bind(ipHash, windowStart).run();
+      const limit = await env.DB.prepare("SELECT attempts FROM staging_public_inquiry_limits WHERE ip_hash = ?1").bind(ipHash).first();
+      if (!limit || limit.attempts > 5) return json({ error: 'RATE_LIMITED' }, 429);
+      const inquiryId = id('inq'); const createdAt = now();
+      await env.DB.prepare("INSERT INTO staging_public_inquiries (id, name, email, service, details, status, created_at) VALUES (?1, ?2, ?3, ?4, ?5, 'new', ?6)").bind(inquiryId, name, email.toLowerCase(), service, details, createdAt).run();
+      return json({ ok: true, inquiry: { id: inquiryId, service, status: 'new', createdAt } }, 201);
+    }
     const user = await currentUser(env.DB, request);
     if (!user) return json({ error: 'AUTH_REQUIRED' }, 401);
     await ensureSchema(env.DB);
