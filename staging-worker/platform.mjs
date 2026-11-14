@@ -150,8 +150,14 @@ export async function platformRoute(request, env, url) {
       const status = text(input && input.status, 40);
       if (!status || !['draft', 'submitted', 'in_review', 'approved', 'rejected', 'closed'].includes(status)) return json({ error: 'INVALID_STATUS' }, 400);
       const updatedAt = now();
-      await env.DB.prepare("UPDATE staging_requests SET status = ?1, updated_at = ?2 WHERE id = ?3 AND tenant_id = ?4").bind(status, updatedAt, row.id, membership.tenant_id).run();
-      await audit(env.DB, membership.tenant_id, user.id, 'request.status.updated', 'request', row.id, { status });
+      // Persist the state change and its audit record together: an audit failure
+      // must never leave an untracked request-status mutation behind.
+      await env.DB.batch([
+        env.DB.prepare("UPDATE staging_requests SET status = ?1, updated_at = ?2 WHERE id = ?3 AND tenant_id = ?4")
+          .bind(status, updatedAt, row.id, membership.tenant_id),
+        env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, ?2, ?3, 'request.status.updated', 'request', ?4, ?5, ?6)")
+          .bind(id('aud'), membership.tenant_id, user.id, row.id, JSON.stringify({ from: row.status, to: status }), updatedAt)
+      ]);
       const updated = await scopedRequest(env.DB, membership.tenant_id, row.id);
       return json({ request: publicRequest(updated) });
     }
