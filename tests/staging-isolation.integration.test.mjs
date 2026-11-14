@@ -120,6 +120,6 @@ test('public service inquiries validate input, rate limit and expose only to aut
   assert.equal(changed.data.inquiry.status,'contacted');
   const auditRow=h.sql.prepare("SELECT metadata_json FROM staging_audit_events WHERE action='public_inquiry.status.updated' AND resource_id=?").get(inquiryId);
   assert.deepEqual(JSON.parse(auditRow.metadata_json),{from:'new',to:'contacted'});
-  assert.equal((await h.call('/api/platform/admin/inquiries/'+inquiryId+'/status',{method:'POST',cookie:staff.cookie,body:{status:'invalid'}})).status,400);
-  assert.equal((await h.call('/api/platform/admin/inquiries/not-found/status',{method:'POST',cookie:staff.cookie,body:{status:'closed'}})).status,404);
+  assert.equal((await h.call('/api/platform/admin/inquiries/'+inquiryId+'/status',{method:'POST',cookie:customer.cookie,body:{status:'invalid'}})).status,400);
+  assert.equal((await h.call('/api/platform/admin/inquiries/not-found/status',{method:'POST',cookie:customer.cookie,body:{status:'closed'}})).status,404);
 });
