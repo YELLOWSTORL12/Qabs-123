@@ -112,4 +112,13 @@ test('public service inquiries validate input, rate limit and expose only to aut
   assert.equal(staff.status,200);
   assert.equal(staff.data.inquiries.length,5);
   assert.ok(staff.data.inquiries.some(i=>i.email==='customer@example.test'));
+  const inquiryId=staff.data.inquiries.find(i=>i.email==='customer@example.test').id;
+  assert.equal((await h.call('/api/platform/admin/inquiries/'+inquiryId+'/status',{method:'POST',cookie:customer.cookie,body:{status:'contacted'}})).status,403);
+  const changed=await h.call('/api/platform/admin/inquiries/'+inquiryId+'/status',{method:'POST',cookie:staff.cookie,body:{status:'contacted'}});
+  assert.equal(changed.status,200);
+  assert.equal(changed.data.inquiry.status,'contacted');
+  const auditRow=h.sql.prepare("SELECT metadata_json FROM staging_audit_events WHERE action='public_inquiry.status.updated' AND resource_id=?").get(inquiryId);
+  assert.deepEqual(JSON.parse(auditRow.metadata_json),{from:'new',to:'contacted'});
+  assert.equal((await h.call('/api/platform/admin/inquiries/'+inquiryId+'/status',{method:'POST',cookie:staff.cookie,body:{status:'invalid'}})).status,400);
+  assert.equal((await h.call('/api/platform/admin/inquiries/not-found/status',{method:'POST',cookie:staff.cookie,body:{status:'closed'}})).status,404);
 });
