@@ -169,3 +169,26 @@ test('store product edits and synthetic order status changes are tenant-scoped a
   const orderAudit=h.sql.prepare("SELECT metadata_json FROM staging_audit_events WHERE action='order.status.updated' AND resource_id=?").get(orderId);
   assert.deepEqual(JSON.parse(orderAudit.metadata_json),{from:'pending',to:'reviewing',storeId,synthetic:true});
 });
+
+
+test('storefront draft settings are validated, tenant-scoped and audited without publishing',async()=>{
+  const h=harness();
+  const a=await signup(h,'settings-owner@example.test');
+  const b=await signup(h,'settings-other@example.test');
+  await me(h,a.cookie); await me(h,b.cookie);
+  const created=await h.call('/api/platform/stores',{method:'POST',cookie:a.cookie,body:{name:'Settings Store',slug:'settings-store'}});
+  assert.equal(created.status,201);
+  const storeId=created.data.store.id;
+  const initial=await h.call('/api/platform/stores/'+storeId+'/settings',{cookie:a.cookie});
+  assert.equal(initial.status,200);
+  assert.equal(initial.data.settings.currency,'USD');
+  const saved=await h.call('/api/platform/stores/'+storeId+'/settings',{method:'PATCH',cookie:a.cookie,body:{description:'Draft description',contact_email:'hello@example.test',currency:'SAR',locale:'ar',shipping_note:'Draft shipping info',return_policy:'Draft return policy'}});
+  assert.equal(saved.status,200);
+  assert.equal(saved.data.published,false);
+  assert.equal(saved.data.settings.currency,'SAR');
+  assert.equal(saved.data.settings.contactEmail,'hello@example.test');
+  assert.equal((await h.call('/api/platform/stores/'+storeId+'/settings',{method:'PATCH',cookie:a.cookie,body:{currency:'INVALID'}})).status,400);
+  assert.equal((await h.call('/api/platform/stores/'+storeId+'/settings',{method:'PATCH',cookie:b.cookie,body:{description:'Cross tenant'}})).status,404);
+  const auditRow=h.sql.prepare("SELECT metadata_json FROM staging_audit_events WHERE action='store.settings.updated' AND resource_id=?").get(storeId);
+  assert.deepEqual(JSON.parse(auditRow.metadata_json),{currency:'SAR',locale:'ar'});
+});
