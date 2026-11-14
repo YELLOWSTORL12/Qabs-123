@@ -107,14 +107,17 @@ export async function platformRoute(request, env, url) {
       const result = await env.DB.prepare("SELECT id, tenant_id, created_by, kind, status, payload_json, attempt_id, created_at, updated_at FROM staging_requests WHERE tenant_id = ?1 ORDER BY updated_at DESC LIMIT ?2").bind(membership.tenant_id, limit).all();
       return json({ requests: (result.results || []).map(publicRequest) });
     }
-    const inquiryStatusMatch = url.pathname.match(new RegExp('^/api/platform/admin/inquiries/([^/]+)/status
-    if (request.method === 'POST' && inquiryStatusMatch) {
+    const inquiryStatusPrefix = base + '/admin/inquiries/';
+    const inquiryStatusSuffix = '/status';
+    const inquiryStatusPath = url.pathname.startsWith(inquiryStatusPrefix) && url.pathname.endsWith(inquiryStatusSuffix) && url.pathname.length > inquiryStatusPrefix.length + inquiryStatusSuffix.length;
+    const inquiryIdFromPath = inquiryStatusPath ? url.pathname.slice(inquiryStatusPrefix.length, -inquiryStatusSuffix.length) : '';
+    if (request.method === 'POST' && inquiryStatusPath) {
       if (user.role !== 'super_admin') return json({ error: 'FORBIDDEN' }, 403);
       const input = await body(request);
       const status = text(input && input.status, 30);
       const allowed = ['new','contacted','qualified','declined','closed'];
       if (!status || !allowed.includes(status)) return json({ error: 'INVALID_STATUS' }, 400);
-      const inquiryId = decodeURIComponent(inquiryStatusMatch[1]);
+      const inquiryId = decodeURIComponent(inquiryIdFromPath);
       const row = await env.DB.prepare('SELECT id, status FROM staging_public_inquiries WHERE id = ?1').bind(inquiryId).first();
       if (!row) return json({ error: 'INQUIRY_NOT_FOUND' }, 404);
       await env.DB.batch([
