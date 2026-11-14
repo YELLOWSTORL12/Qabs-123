@@ -72,6 +72,7 @@ export async function platformRoute(request, env, url) {
   if (!sameOrigin(request)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   if (!env.DB) return json({ error: 'DATABASE_UNAVAILABLE' }, 503);
   try {
+    await ensureSchema(env.DB);
     if (request.method === 'POST' && url.pathname === '/api/public/inquiries') {
       if (request.headers.get('origin') !== new URL(request.url).origin) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
       const input = await body(request);
@@ -94,7 +95,6 @@ export async function platformRoute(request, env, url) {
     }
     const user = await currentUser(env.DB, request);
     if (!user) return json({ error: 'AUTH_REQUIRED' }, 401);
-    await ensureSchema(env.DB);
     const membership = await tenantFor(env.DB, user);
     if (!membership) return json({ error: 'TENANT_UNAVAILABLE' }, 503);
     const base = '/api/platform';
