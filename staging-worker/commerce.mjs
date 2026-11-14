@@ -21,7 +21,7 @@ const SCHEMA = [
 ];
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
-const ADMIN_ROLES = new Set(['owner', 'admin', 'operations', 'super_admin']);
+const ADMIN_ROLES = new Set(['admin', 'operations', 'super_admin']);
 const STAFF_ROLES = new Set(['admin', 'operations', 'finance', 'support', 'customer']);
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
