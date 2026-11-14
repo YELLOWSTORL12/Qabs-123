@@ -184,8 +184,12 @@ export async function platformRoute(request, env, url) {
       if (!message) return json({ error: 'INVALID_MESSAGE' }, 400);
       const messageId = id('msg');
       const createdAt = now();
-      await env.DB.prepare("INSERT INTO staging_request_messages (id, request_id, tenant_id, author_id, body, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").bind(messageId, row.id, membership.tenant_id, user.id, message, createdAt).run();
-      await audit(env.DB, membership.tenant_id, user.id, 'request.message.created', 'request', row.id, {});
+      // Keep the message, request activity timestamp and audit trail atomic.
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO staging_request_messages (id, request_id, tenant_id, author_id, body, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").bind(messageId, row.id, membership.tenant_id, user.id, message, createdAt),
+        env.DB.prepare("UPDATE staging_requests SET updated_at = ?1 WHERE id = ?2 AND tenant_id = ?3").bind(createdAt, row.id, membership.tenant_id),
+        env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, ?2, ?3, 'request.message.created', 'request', ?4, ?5, ?6)").bind(id('aud'), membership.tenant_id, user.id, row.id, JSON.stringify({ messageId }), createdAt)
+      ]);
       return json({ message: { id: messageId, requestId: row.id, body: message, authorId: user.id, createdAt } }, 201);
     }
     const statusMatch = url.pathname.match(/^\/api\/platform\/requests\/([^/]+)\/status$/);
