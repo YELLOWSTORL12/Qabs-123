@@ -73,6 +73,7 @@ export async function platformRoute(request, env, url) {
   if (!env.DB) return json({ error: 'DATABASE_UNAVAILABLE' }, 503);
   try {
     if (request.method === 'POST' && url.pathname === '/api/public/inquiries') {
+      if (request.headers.get('origin') !== new URL(request.url).origin) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
       const input = await body(request);
       const name = text(input && input.name, 100);
       const email = text(input && input.email, 254);
@@ -105,6 +106,12 @@ export async function platformRoute(request, env, url) {
       const limit = Math.min(Math.max(Number(url.searchParams.get('limit') || 50), 1), 100);
       const result = await env.DB.prepare("SELECT id, tenant_id, created_by, kind, status, payload_json, attempt_id, created_at, updated_at FROM staging_requests WHERE tenant_id = ?1 ORDER BY updated_at DESC LIMIT ?2").bind(membership.tenant_id, limit).all();
       return json({ requests: (result.results || []).map(publicRequest) });
+    }
+    if (request.method === 'GET' && url.pathname === base + '/admin/inquiries') {
+      if (!STATUS_ROLES.has(membership.role) && !STATUS_ROLES.has(user.role)) return json({ error: 'FORBIDDEN' }, 403);
+      const limit = Math.min(Math.max(Number(url.searchParams.get('limit') || 50), 1), 100);
+      const result = await env.DB.prepare("SELECT id, name, email, service, details, status, created_at FROM staging_public_inquiries ORDER BY created_at DESC LIMIT ?1").bind(limit).all();
+      return json({ inquiries: (result.results || []).map(row => ({ id: row.id, name: row.name, email: row.email, service: row.service, details: row.details, status: row.status, createdAt: row.created_at })) });
     }
     if (request.method === 'GET' && url.pathname === base + '/admin/requests') {
       if (!STATUS_ROLES.has(membership.role) && !STATUS_ROLES.has(user.role)) return json({ error: 'FORBIDDEN' }, 403);
