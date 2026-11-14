@@ -82,6 +82,8 @@ test('admin request inbox is role-gated, status-filtered and tenant-scoped',asyn
   const updated=await h.call('/api/platform/requests/'+own.data.request.id+'/status',{method:'POST',cookie:admin.cookie,body:{status:'in_review'}});
   assert.equal(updated.status,200);
   assert.equal(updated.data.request.status,'in_review');
+  const statusAudit=h.sql.prepare("SELECT metadata_json FROM staging_audit_events WHERE action='request.status.updated' AND resource_id=?").get(own.data.request.id);
+  assert.deepEqual(JSON.parse(statusAudit.metadata_json),{from:'submitted',to:'in_review'});
   const otherTenant=await h.call('/api/platform/requests/'+foreign.data.request.id+'/status',{method:'POST',cookie:admin.cookie,body:{status:'approved'}});
   assert.equal(otherTenant.status,404);
   assert.equal(h.sql.prepare('SELECT COUNT(*) AS n FROM staging_requests WHERE tenant_id=?').get(adminTenant).n,1);
