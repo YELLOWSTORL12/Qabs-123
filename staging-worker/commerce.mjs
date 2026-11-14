@@ -8,6 +8,8 @@ const SCHEMA = [
   "CREATE INDEX IF NOT EXISTS idx_staging_documents_tenant_created ON staging_documents(tenant_id, created_at DESC)",
   "CREATE TABLE IF NOT EXISTS staging_stores (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, name TEXT NOT NULL, slug TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', created_at TEXT NOT NULL, UNIQUE (tenant_id, slug))",
   "CREATE INDEX IF NOT EXISTS idx_staging_stores_tenant ON staging_stores(tenant_id)",
+  "CREATE TABLE IF NOT EXISTS staging_store_settings (store_id TEXT PRIMARY KEY REFERENCES staging_stores(id) ON DELETE CASCADE, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, description TEXT NOT NULL DEFAULT '', contact_email TEXT NOT NULL DEFAULT '', currency TEXT NOT NULL DEFAULT 'USD', locale TEXT NOT NULL DEFAULT 'ar', shipping_note TEXT NOT NULL DEFAULT '', return_policy TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS idx_staging_store_settings_tenant ON staging_store_settings(tenant_id)",
   "CREATE TABLE IF NOT EXISTS staging_products (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, name TEXT NOT NULL, sku TEXT NOT NULL, price_cents INTEGER NOT NULL, stock INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE (store_id, sku))",
   "CREATE INDEX IF NOT EXISTS idx_staging_products_store ON staging_products(store_id, updated_at DESC)",
   "CREATE TABLE IF NOT EXISTS staging_orders (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, customer_email TEXT, status TEXT NOT NULL DEFAULT 'pending', total_cents INTEGER NOT NULL, currency TEXT NOT NULL DEFAULT 'USD', payload_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
@@ -119,7 +121,81 @@ export async function commerceRoute(request, env, url) {
       const store = await storeFor(env.DB, tenantId, storeId);
       return json({ store: publicStore(store) }, 201);
     }
+    const storeSettingsMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/settings$'));
+    if (storeSettingsMatch) {
+      const storeId = decodePart(storeSettingsMatch[1]);
+      const store = await storeFor(env.DB, tenantId, storeId);
+      if (!store) return json({ error: 'NOT_FOUND' }, 404);
+      if (request.method === 'GET') {
+        await env.DB.prepare("INSERT OR IGNORE INTO staging_store_settings (store_id, tenant_id, updated_at) VALUES (?1, ?2, ?3)").bind(storeId, tenantId, now()).run();
+        const settings = await env.DB.prepare('SELECT store_id, description, contact_email, currency, locale, shipping_note, return_policy, updated_at FROM staging_store_settings WHERE store_id = ?1 AND tenant_id = ?2').bind(storeId, tenantId).first();
+        return json({ settings: { storeId: settings.store_id, description: settings.description, contactEmail: settings.contact_email, currency: settings.currency, locale: settings.locale, shippingNote: settings.shipping_note, returnPolicy: settings.return_policy, updatedAt: settings.updated_at } });
+      }
+      if (request.method === 'PATCH') {
+        const input = await body(request);
+        const existing = await env.DB.prepare('SELECT description, contact_email, currency, locale, shipping_note, return_policy FROM staging_store_settings WHERE store_id = ?1 AND tenant_id = ?2').bind(storeId, tenantId).first();
+        if (!existing) await env.DB.prepare("INSERT OR IGNORE INTO staging_store_settings (store_id, tenant_id, updated_at) VALUES (?1, ?2, ?3)").bind(storeId, tenantId, now()).run();
+        const current = existing || { description: '', contact_email: '', currency: 'USD', locale: 'ar', shipping_note: '', return_policy: '' };
+        const description = input?.description === undefined ? current.description : (typeof input.description === 'string' && input.description.length <= 2000 ? input.description.trim() : null);
+        const contactEmail = input?.contact_email === undefined ? current.contact_email : (typeof input.contact_email === 'string' && input.contact_email.length <= 254 && (!input.contact_email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.contact_email)) ? input.contact_email.trim().toLowerCase() : null);
+        const currency = input?.currency === undefined ? current.currency : text(input.currency, 3)?.toUpperCase();
+        const locale = input?.locale === undefined ? current.locale : text(input.locale, 5);
+        const shippingNote = input?.shipping_note === undefined ? current.shipping_note : (typeof input.shipping_note === 'string' && input.shipping_note.length <= 2000 ? input.shipping_note.trim() : null);
+        const returnPolicy = input?.return_policy === undefined ? current.return_policy : (typeof input.return_policy === 'string' && input.return_policy.length <= 3000 ? input.return_policy.trim() : null);
+        if (description === null || contactEmail === null || currency === null || !/^[A-Z]{3}$/.test(currency) || !['ar','en'].includes(locale) || shippingNote === null || returnPolicy === null) return json({ error: 'INVALID_STORE_SETTINGS' }, 400);
+        const timestamp = now();
+        await env.DB.batch([
+          env.DB.prepare('UPDATE staging_store_settings SET description=?1, contact_email=?2, currency=?3, locale=?4, shipping_note=?5, return_policy=?6, updated_at=?7 WHERE store_id=?8 AND tenant_id=?9').bind(description, contactEmail, currency, locale, shippingNote, returnPolicy, timestamp, storeId, tenantId),
+          env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, ?2, ?3, 'store.settings.updated', 'store', ?4, ?5, ?6)").bind(id('aud'), tenantId, user.id, storeId, JSON.stringify({ currency, locale }), timestamp)
+        ]);
+        return json({ settings: { storeId, description, contactEmail, currency, locale, shippingNote, returnPolicy, updatedAt: timestamp }, published: false });
+      }
+    }
     const storeMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)$'));
+    const productItemMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/products/([^/]+)$'));
+    if (productItemMatch && request.method === 'PATCH') {
+      const storeId = decodePart(productItemMatch[1]);
+      const productId = decodePart(productItemMatch[2]);
+      const store = await storeFor(env.DB, tenantId, storeId);
+      if (!store) return json({ error: 'NOT_FOUND' }, 404);
+      const existing = await env.DB.prepare('SELECT id, name, sku, price_cents, stock FROM staging_products WHERE id = ?1 AND store_id = ?2 AND tenant_id = ?3').bind(productId, storeId, tenantId).first();
+      if (!existing) return json({ error: 'NOT_FOUND' }, 404);
+      const input = await body(request);
+      const name = input?.name === undefined ? existing.name : text(input.name, 160);
+      const sku = input?.sku === undefined ? existing.sku : text(input.sku, 80);
+      const priceCents = input?.price_cents === undefined ? existing.price_cents : Number(input.price_cents);
+      const stock = input?.stock === undefined ? existing.stock : Number(input.stock);
+      if (!name || !sku || !Number.isSafeInteger(priceCents) || priceCents < 0 || !Number.isSafeInteger(stock) || stock < 0 || stock > 100000000) return json({ error: 'INVALID_PRODUCT' }, 400);
+      const timestamp = now();
+      try {
+        await env.DB.batch([
+          env.DB.prepare('UPDATE staging_products SET name = ?1, sku = ?2, price_cents = ?3, stock = ?4, updated_at = ?5 WHERE id = ?6 AND store_id = ?7 AND tenant_id = ?8').bind(name, sku, priceCents, stock, timestamp, productId, storeId, tenantId),
+          env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, ?2, ?3, 'product.updated', 'product', ?4, ?5, ?6)").bind(id('aud'), tenantId, user.id, productId, JSON.stringify({ storeId }), timestamp)
+        ]);
+      } catch (error) { if (String(error?.message || error).toLowerCase().includes('unique')) return json({ error: 'PRODUCT_SKU_EXISTS' }, 409); throw error; }
+      const updated = await env.DB.prepare('SELECT id, tenant_id, store_id, name, sku, price_cents, stock, created_at, updated_at FROM staging_products WHERE id = ?1 AND tenant_id = ?2').bind(productId, tenantId).first();
+      return json({ product: publicProduct(updated) });
+    }
+    const orderStatusMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/orders/([^/]+)/status$'));
+    if (orderStatusMatch && request.method === 'PATCH') {
+      const storeId = decodePart(orderStatusMatch[1]);
+      const orderId = decodePart(orderStatusMatch[2]);
+      const store = await storeFor(env.DB, tenantId, storeId);
+      if (!store) return json({ error: 'NOT_FOUND' }, 404);
+      const order = await env.DB.prepare('SELECT id, status FROM staging_orders WHERE id = ?1 AND store_id = ?2 AND tenant_id = ?3').bind(orderId, storeId, tenantId).first();
+      if (!order) return json({ error: 'NOT_FOUND' }, 404);
+      const input = await body(request);
+      const allowed = new Set(['pending', 'reviewing', 'approved', 'cancelled']);
+      const status = text(input?.status, 20);
+      if (!status || !allowed.has(status)) return json({ error: 'INVALID_ORDER_STATUS' }, 400);
+      const timestamp = now();
+      await env.DB.batch([
+        env.DB.prepare('UPDATE staging_orders SET status = ?1, updated_at = ?2 WHERE id = ?3 AND store_id = ?4 AND tenant_id = ?5').bind(status, timestamp, orderId, storeId, tenantId),
+        env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, ?2, ?3, 'order.status.updated', 'order', ?4, ?5, ?6)").bind(id('aud'), tenantId, user.id, orderId, JSON.stringify({ from: order.status, to: status, storeId, synthetic: true }), timestamp)
+      ]);
+      const updated = await env.DB.prepare('SELECT id, tenant_id, store_id, customer_email, status, total_cents, currency, payload_json, created_at, updated_at FROM staging_orders WHERE id = ?1 AND tenant_id = ?2').bind(orderId, tenantId).first();
+      return json({ order: publicOrder(updated), paymentEnabled: false, fulfillmentEnabled: false });
+    }
     const nestedMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/(products|orders)$'));
     if (storeMatch && request.method === 'GET') {
       const store = await storeFor(env.DB, tenantId, decodePart(storeMatch[1]));
