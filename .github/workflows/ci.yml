@@ -37,6 +37,9 @@ jobs:
     - name: Test public preview isolation and asset hashes
       run: node --test tests/preview-worker.test.mjs
 
+    - name: Guard preview service binding isolation
+      run: npm run test:preview-config
+
     - name: Upload preview build artifact
       uses: actions/upload-artifact@v4
       with:
