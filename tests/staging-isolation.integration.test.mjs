@@ -50,8 +50,8 @@ test('request message history is readable only within its tenant',async()=>{
   await new Promise(resolve=>setTimeout(resolve,5));
   const posted=await h.call('/api/platform/requests/'+id+'/messages',{method:'POST',cookie:a.cookie,body:{body:'Synthetic message history'}});
   assert.equal(posted.status,201);
-  const activity=h.sql.prepare('SELECT updated_at FROM staging_requests WHERE id=?').get(id);
-  assert.ok(activity.updated_at >= posted.data.message.createdAt);
+  const requestActivity=h.sql.prepare('SELECT updated_at FROM staging_requests WHERE id=?').get(id);
+  assert.ok(requestActivity.updated_at >= posted.data.message.createdAt);
   const messageAudit=h.sql.prepare("SELECT metadata_json FROM staging_audit_events WHERE action='request.message.created' AND resource_id=?").get(id);
   assert.ok(messageAudit);
   assert.equal(JSON.parse(messageAudit.metadata_json).messageId,posted.data.message.id);
