@@ -46,9 +46,9 @@ function harness() {
     QABS_STAGING_D1_NAME: EXPECTED_D1_NAME,
     QABS_STAGING_R2_BUCKET: EXPECTED_R2_BUCKET
   };
-  async function call(path, { method = 'GET', cookie, body, headers = {} } = {}) {
+  async function call(path, { method = 'GET', cookie, body, headers = {}, omitOrigin = false } = {}) {
     if (cookie) headers.cookie = cookie;
-    headers.origin ||= 'https://staging.test';
+    if (!omitOrigin) headers.origin ||= 'https://staging.test';
     if (body && !(body instanceof FormData)) {
       headers['content-type'] = 'application/json';
       body = JSON.stringify(body);
@@ -148,6 +148,28 @@ test('partnership application submission, privacy, admin review and audit trail'
 
   const audit = h.sql.prepare("SELECT COUNT(*) AS n FROM staging_audit_events WHERE resource_type='partnership_application'").get();
   assert.equal(audit.n, 3);
+});
+
+test('partnership mutations reject missing and cross-origin Origin headers', async () => {
+  const h = harness();
+  const user = await signup(h, 'origin-check@example.test');
+  const missingOrigin = await h.call('/api/platform/partnership-applications', {
+    method: 'POST', cookie: user.cookie, omitOrigin: true,
+    body: { attempt_id: 'origin-attempt-0001', partnership_type: 'referral', applicant }
+  });
+  assert.equal(missingOrigin.status, 403);
+  assert.equal(missingOrigin.data.error, 'ORIGIN_NOT_ALLOWED');
+
+  const crossOrigin = await h.call('/api/platform/partnership-applications', {
+    method: 'POST', cookie: user.cookie,
+    headers: { origin: 'https://attacker.example' },
+    body: { attempt_id: 'origin-attempt-0002', partnership_type: 'referral', applicant }
+  });
+  assert.equal(crossOrigin.status, 403);
+  assert.equal(crossOrigin.data.error, 'ORIGIN_NOT_ALLOWED');
+
+  const pageWithoutOrigin = await h.call('/partnerships', { cookie: user.cookie, omitOrigin: true });
+  assert.equal(pageWithoutOrigin.status, 200);
 });
 
 test('partnership validation rejects invalid input and unauthenticated access', async () => {
