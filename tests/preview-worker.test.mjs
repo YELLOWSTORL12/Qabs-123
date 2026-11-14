@@ -17,6 +17,7 @@ test('preview serves built assets and proxies only to isolated staging API',asyn
     const env={API:{async fetch(request){
       const pathname=new URL(request.url).pathname;
       if(pathname==='/health'||pathname==='/diagnostic') return Response.json({status:'ok',environment:'staging'});
+      if(pathname==='/partnerships'||pathname==='/partnerships/admin') return new Response('partnership route reached');
       if(pathname==='/api/auth/me') return Response.json({user:null});
       return Response.json({error:'AUTH_REQUIRED'},{status:401});
     }}};
@@ -26,6 +27,13 @@ test('preview serves built assets and proxies only to isolated staging API',asyn
       assert.equal(createHash('sha256').update(Buffer.from(await res.arrayBuffer())).digest('hex'),expected.sha256);
     }
     assert.equal((await worker.fetch(new Request('https://preview.example/api/auth/me'),env)).status,200);
+    const partnershipPage = await worker.fetch(new Request('https://preview.example/partnerships'),env);
+    assert.equal(partnershipPage.status,200);
+    assert.match(await partnershipPage.text(),/partnership route reached/);
+    const partnershipAdmin = await worker.fetch(new Request('https://preview.example/partnerships/admin'),env);
+    assert.equal(partnershipAdmin.status,200);
+    assert.match(await partnershipAdmin.text(),/partnership route reached/);
+    assert.equal((await worker.fetch(new Request('https://preview.example/api/platform/partnership-applications'),env)).status,401);
     assert.equal((await worker.fetch(new Request('https://preview.example/api/platform/me'),env)).status,401);
     assert.equal((await worker.fetch(new Request('https://preview.example/health'),env)).status,200);
     assert.equal((await worker.fetch(new Request('https://preview.example/private-document.pdf'),env)).status,404);
