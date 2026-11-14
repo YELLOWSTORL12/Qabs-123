@@ -59,6 +59,10 @@ test('request message history is readable only within its tenant',async()=>{
   assert.equal(history.status,200);
   assert.equal(history.data.messages.length,1);
   assert.equal(history.data.messages[0].body,'Synthetic message history');
+  const activity=await h.call('/api/platform/requests/'+id+'/activity',{cookie:a.cookie});
+  assert.equal(activity.status,200);
+  assert.deepEqual(activity.data.events.map(event=>event.type),['created','message']);
+  assert.equal((await h.call('/api/platform/requests/'+id+'/activity',{cookie:b.cookie})).status,404);
   assert.equal((await h.call('/api/platform/requests/'+id+'/messages',{cookie:b.cookie})).status,404);
   assert.equal((await h.call('/api/platform/requests/not-a-request/messages',{cookie:a.cookie})).status,404);
 });
