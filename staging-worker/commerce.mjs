@@ -59,6 +59,23 @@ async function billingSummary(db, tenantId) {
 }
 
 export async function commerceRoute(request, env, url) {
+  const publicStoreMatch = url.pathname.match(/^\/api\/public\/stores\/([a-z0-9][a-z0-9-]{1,78}[a-z0-9])$/);
+  if (request.method === 'GET' && publicStoreMatch) {
+    if (!env.DB) return json({ error: 'DATABASE_UNAVAILABLE' }, 503);
+    await ensureSchema(env.DB);
+    await ensureCommerceSchema(env.DB);
+    const slug = decodePart(publicStoreMatch[1]).toLowerCase();
+    const store = await env.DB.prepare("SELECT id, tenant_id, name, slug, status, created_at FROM staging_stores WHERE slug = ?1 AND status = 'approved' LIMIT 1").bind(slug).first();
+    if (!store) return json({ error: 'STORE_NOT_AVAILABLE' }, 404);
+    const [settings, products] = await Promise.all([
+      env.DB.prepare('SELECT description, contact_email, currency, locale, shipping_note, return_policy FROM staging_store_settings WHERE store_id = ?1 AND tenant_id = ?2').bind(store.id, store.tenant_id).first(),
+      env.DB.prepare('SELECT id, name, sku, price_cents, stock, created_at, updated_at FROM staging_products WHERE store_id = ?1 AND tenant_id = ?2 ORDER BY created_at DESC LIMIT 200').bind(store.id, store.tenant_id).all()
+    ]);
+    return json({
+      store: { name: store.name, slug: store.slug, description: settings?.description || '', contactEmail: settings?.contact_email || '', currency: settings?.currency || 'USD', locale: settings?.locale || 'ar', shippingNote: settings?.shipping_note || '', returnPolicy: settings?.return_policy || '' },
+      products: (products.results || []).map(row => ({ id: row.id, name: row.name, sku: row.sku, priceCents: row.price_cents, stock: row.stock }))
+    });
+  }
   const base = '/api/platform';
   if (!url.pathname.startsWith(base + '/')) return null;
   if (!sameOrigin(request)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);

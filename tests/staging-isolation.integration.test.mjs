@@ -218,3 +218,27 @@ test('store review workflow is role-gated, tenant-scoped and does not publish or
   const auditRow=h.sql.prepare("SELECT metadata_json FROM staging_audit_events WHERE action='store.status.updated' AND resource_id=?").get(foreignStore.data.store.id);
   assert.deepEqual(JSON.parse(auditRow.metadata_json),{from:'draft',to:'approved'});
 });
+
+
+test('approved storefront preview exposes only approved store catalog and safe settings',async()=>{
+  const h=harness();
+  const owner=await signup(h,'public-store-owner@example.test');
+  await me(h,owner.cookie);
+  const created=await h.call('/api/platform/stores',{method:'POST',cookie:owner.cookie,body:{name:'Public Preview Store',slug:'public-preview-store'}});
+  assert.equal(created.status,201);
+  const storeId=created.data.store.id;
+  const product=await h.call('/api/platform/stores/'+storeId+'/products',{method:'POST',cookie:owner.cookie,body:{name:'Preview item',sku:'PUB-001',price_cents:2599,stock:4}});
+  assert.equal(product.status,201);
+  assert.equal((await h.call('/api/public/stores/public-preview-store')).status,404);
+  await h.call('/api/platform/stores/'+storeId+'/settings',{method:'PATCH',cookie:owner.cookie,body:{description:'Public-facing preview text',contact_email:'shop@example.test',currency:'USD',locale:'en',shipping_note:'Shipping draft',return_policy:'Returns draft'}});
+  h.sql.prepare("UPDATE staging_stores SET status='approved' WHERE id=?").run(storeId);
+  const response=await h.call('/api/public/stores/public-preview-store');
+  assert.equal(response.status,200);
+  assert.equal(response.data.store.name,'Public Preview Store');
+  assert.equal(response.data.store.description,'Public-facing preview text');
+  assert.equal(response.data.products.length,1);
+  assert.equal(response.data.products[0].sku,'PUB-001');
+  assert.equal(response.data.products[0].priceCents,2599);
+  assert.equal(response.data.store.contactEmail,'shop@example.test');
+  assert.equal((await h.call('/api/public/stores/not-a-real-store')).status,404);
+});
