@@ -247,6 +247,12 @@ export const stagingCommerceApi = {
       body: JSON.stringify({ units, model })
     });
   },
+  listAdminStores() {
+    return request<{ stores: Array<{ id: string; name: string; slug: string; status: string; createdAt: string; productCount: number }> }>('/api/platform/admin/stores');
+  },
+  updateStoreReviewStatus(storeId: string, status: 'draft' | 'in_review' | 'approved' | 'rejected' | 'suspended') {
+    return request<{ store: StagingStore; published: false }>(`/api/platform/admin/stores/${encodeURIComponent(storeId)}/status`, { method: 'POST', body: JSON.stringify({ status }) });
+  },
   adminSummary() {
     return request<{ role: string; counts: Record<string, number>; billing: StagingBillingSummary }>('/api/platform/admin/summary');
   },

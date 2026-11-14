@@ -192,3 +192,29 @@ test('storefront draft settings are validated, tenant-scoped and audited without
   const auditRow=h.sql.prepare("SELECT metadata_json FROM staging_audit_events WHERE action='store.settings.updated' AND resource_id=?").get(storeId);
   assert.deepEqual(JSON.parse(auditRow.metadata_json),{currency:'SAR',locale:'ar'});
 });
+
+
+test('store review workflow is role-gated, tenant-scoped and does not publish or activate commerce',async()=>{
+  const h=harness();
+  const admin=await signup(h,'store-review-admin@example.test');
+  const customer=await signup(h,'store-review-customer@example.test');
+  await me(h,admin.cookie); await me(h,customer.cookie);
+  h.sql.prepare("UPDATE staging_tenant_members SET role='operations' WHERE user_id=(SELECT id FROM staging_users WHERE email=?)").run('store-review-admin@example.test');
+  const ownStore=await h.call('/api/platform/stores',{method:'POST',cookie:customer.cookie,body:{name:'Customer draft',slug:'customer-draft'}});
+  assert.equal(ownStore.status,201);
+  const foreignStore=await h.call('/api/platform/stores',{method:'POST',cookie:admin.cookie,body:{name:'Operations draft',slug:'operations-draft'}});
+  assert.equal(foreignStore.status,201);
+  const list=await h.call('/api/platform/admin/stores',{cookie:admin.cookie});
+  assert.equal(list.status,200);
+  assert.equal(list.data.stores.length,1);
+  assert.equal(list.data.stores[0].id,foreignStore.data.store.id);
+  assert.equal((await h.call('/api/platform/admin/stores',{cookie:customer.cookie})).status,403);
+  const approved=await h.call('/api/platform/admin/stores/'+foreignStore.data.store.id+'/status',{method:'POST',cookie:admin.cookie,body:{status:'approved'}});
+  assert.equal(approved.status,200);
+  assert.equal(approved.data.store.status,'approved');
+  assert.equal(approved.data.published,false);
+  assert.equal((await h.call('/api/platform/admin/stores/'+ownStore.data.store.id+'/status',{method:'POST',cookie:admin.cookie,body:{status:'approved'}})).status,404);
+  assert.equal((await h.call('/api/platform/admin/stores/'+foreignStore.data.store.id+'/status',{method:'POST',cookie:admin.cookie,body:{status:'published'}})).status,400);
+  const auditRow=h.sql.prepare("SELECT metadata_json FROM staging_audit_events WHERE action='store.status.updated' AND resource_id=?").get(foreignStore.data.store.id);
+  assert.deepEqual(JSON.parse(auditRow.metadata_json),{from:'draft',to:'approved'});
+});
