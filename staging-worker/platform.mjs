@@ -112,6 +112,12 @@ export async function platformRoute(request, env, url) {
       return row ? json({ request: publicRequest(row) }) : json({ error: 'NOT_FOUND' }, 404);
     }
     const messageMatch = url.pathname.match(/^\/api\/platform\/requests\/([^/]+)\/messages$/);
+    if (request.method === 'GET' && messageMatch) {
+      const row = await scopedRequest(env.DB, membership.tenant_id, messageMatch[1]);
+      if (!row) return json({ error: 'NOT_FOUND' }, 404);
+      const result = await env.DB.prepare("SELECT id, request_id, body, author_id, created_at FROM staging_request_messages WHERE request_id = ?1 AND tenant_id = ?2 ORDER BY created_at ASC LIMIT 200").bind(row.id, membership.tenant_id).all();
+      return json({ messages: (result.results || []).map(message => ({ id: message.id, requestId: message.request_id, body: message.body, authorId: message.author_id, createdAt: message.created_at })) });
+    }
     if (request.method === 'POST' && messageMatch) {
       const row = await scopedRequest(env.DB, membership.tenant_id, messageMatch[1]);
       if (!row) return json({ error: 'NOT_FOUND' }, 404);
