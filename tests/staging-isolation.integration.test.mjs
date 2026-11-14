@@ -107,7 +107,7 @@ test('public service inquiries validate input, rate limit and expose only to aut
   const customer=await signup(h,'inquiry-customer@example.test');
   await me(h,customer.cookie);
   assert.equal((await h.call('/api/platform/admin/inquiries',{cookie:customer.cookie})).status,403);
-  h.sql.prepare("UPDATE staging_tenant_members SET role='operations' WHERE user_id=(SELECT id FROM staging_users WHERE email=?)").run('inquiry-customer@example.test');
+  h.sql.prepare("UPDATE staging_users SET role='super_admin' WHERE email=?").run('inquiry-customer@example.test');
   const staff=await h.call('/api/platform/admin/inquiries',{cookie:customer.cookie});
   assert.equal(staff.status,200);
   assert.equal(staff.data.inquiries.length,1);
