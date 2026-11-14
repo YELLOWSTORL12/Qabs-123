@@ -56,3 +56,33 @@ test('request message history is readable only within its tenant',async()=>{
   assert.equal((await h.call('/api/platform/requests/'+id+'/messages',{cookie:b.cookie})).status,404);
   assert.equal((await h.call('/api/platform/requests/not-a-request/messages',{cookie:a.cookie})).status,404);
 });
+
+
+test('admin request inbox is role-gated, status-filtered and tenant-scoped',async()=>{
+  const h=harness();
+  const admin=await signup(h,'ops@example.test');
+  const customer=await signup(h,'customer@example.test');
+  await me(h,admin.cookie); await me(h,customer.cookie);
+  const adminTenant=h.sql.prepare('SELECT tenant_id FROM staging_tenant_members WHERE user_id=(SELECT id FROM staging_users WHERE email=?)').get('ops@example.test').tenant_id;
+  h.sql.prepare("UPDATE staging_tenant_members SET role='operations' WHERE user_id=(SELECT id FROM staging_users WHERE email=?)").run('ops@example.test');
+  const own=await h.call('/api/platform/requests',{method:'POST',cookie:admin.cookie,body:{kind:'formation',attempt_id:'admin-inbox-own-1',payload:{synthetic:true}}});
+  assert.equal(own.status,201);
+  const foreign=await h.call('/api/platform/requests',{method:'POST',cookie:customer.cookie,body:{kind:'support',attempt_id:'admin-inbox-foreign-1',payload:{synthetic:true}}});
+  assert.equal(foreign.status,201);
+  const inbox=await h.call('/api/platform/admin/requests',{cookie:admin.cookie});
+  assert.equal(inbox.status,200);
+  assert.equal(inbox.data.requests.length,1);
+  assert.equal(inbox.data.requests[0].id,own.data.request.id);
+  assert.equal(inbox.data.requests[0].requesterEmail,'ops@example.test');
+  const filtered=await h.call('/api/platform/admin/requests?status=submitted',{cookie:admin.cookie});
+  assert.equal(filtered.status,200);
+  assert.equal(filtered.data.requests.length,1);
+  assert.equal((await h.call('/api/platform/admin/requests?status=unknown',{cookie:admin.cookie})).status,400);
+  assert.equal((await h.call('/api/platform/admin/requests',{cookie:customer.cookie})).status,403);
+  const updated=await h.call('/api/platform/requests/'+own.data.request.id+'/status',{method:'POST',cookie:admin.cookie,body:{status:'in_review'}});
+  assert.equal(updated.status,200);
+  assert.equal(updated.data.request.status,'in_review');
+  const otherTenant=await h.call('/api/platform/requests/'+foreign.data.request.id+'/status',{method:'POST',cookie:admin.cookie,body:{status:'approved'}});
+  assert.equal(otherTenant.status,404);
+  assert.equal(h.sql.prepare('SELECT COUNT(*) AS n FROM staging_requests WHERE tenant_id=?').get(adminTenant).n,1);
+});
