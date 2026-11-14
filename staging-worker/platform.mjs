@@ -108,7 +108,7 @@ export async function platformRoute(request, env, url) {
       return json({ requests: (result.results || []).map(publicRequest) });
     }
     if (request.method === 'GET' && url.pathname === base + '/admin/inquiries') {
-      if (!STATUS_ROLES.has(membership.role) && !STATUS_ROLES.has(user.role)) return json({ error: 'FORBIDDEN' }, 403);
+      if (user.role !== 'super_admin') return json({ error: 'FORBIDDEN' }, 403);
       const limit = Math.min(Math.max(Number(url.searchParams.get('limit') || 50), 1), 100);
       const result = await env.DB.prepare("SELECT id, name, email, service, details, status, created_at FROM staging_public_inquiries ORDER BY created_at DESC LIMIT ?1").bind(limit).all();
       return json({ inquiries: (result.results || []).map(row => ({ id: row.id, name: row.name, email: row.email, service: row.service, details: row.details, status: row.status, createdAt: row.created_at })) });
