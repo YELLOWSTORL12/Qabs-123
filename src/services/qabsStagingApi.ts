@@ -133,7 +133,10 @@ export const stagingPlatformApi = {
     const query = status ? '?status=' + encodeURIComponent(status) : '';
     return request<{ requests: Array<StagingRequest & { requesterEmail: string }> }>('/api/platform/admin/requests' + query);
   },
-  listAdminInquiries() {\n    return request<{ inquiries: Array<{ id: string; name: string; email: string; service: string; details: string; status: string; createdAt: string }> }>('/api/platform/admin/inquiries');\n  },\n  updateRequestStatus(id: string, status: string) {
+  listAdminInquiries() {
+    return request<{ inquiries: Array<{ id: string; name: string; email: string; service: string; details: string; status: string; createdAt: string }> }>('/api/platform/admin/inquiries');
+  },
+  updateRequestStatus(id: string, status: string) {
     return request<{ request: StagingRequest }>(`/api/platform/requests/${encodeURIComponent(id)}/status`, {
       method: 'POST', body: JSON.stringify({ status })
     });
