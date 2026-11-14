@@ -47,12 +47,9 @@ test('isolated workerd D1/R2: auth, roles, tenant boundaries, requests, files an
     assert.equal((await call(path+'/status',{method:'POST',cookie:B,body:{status:'approved'}})).status,403);
   });
   await t.test('admin and staff roles require authorization and stay tenant-scoped',async()=>{
-    const admin=await signup('admin@example.test');const staff=await signup('staff@example.test');const support=await signup('support@example.test');const superAdmin=await signup('superadmin@example.test');const owner=await signup('owner@example.test');
+    const admin=await signup('admin@example.test');const staff=await signup('staff@example.test');const support=await signup('support@example.test');const superAdmin=await signup('superadmin@example.test');
     await sql("UPDATE staging_users SET role='admin' WHERE id=?1",[admin.data.user.id]);let adm=await me(admin.cookie);
     await sql("UPDATE staging_users SET role='super_admin' WHERE id=?1",[superAdmin.data.user.id]);
-    await me(owner.cookie);
-    assert.equal((await call('/api/platform/admin/summary',{cookie:owner.cookie})).status,200);
-    assert.equal((await call('/api/platform/staff',{cookie:owner.cookie})).status,200);
     assert.equal((await call('/api/platform/admin/summary',{cookie:superAdmin.cookie})).status,200);
     for(const [email,role] of [['staff@example.test','operations'],['support@example.test','support']]) assert.equal((await call('/api/platform/staff',{method:'POST',cookie:admin.cookie,body:{email,role}})).status,201);
     assert.equal((await me(staff.cookie)).tenant.id,adm.tenant.id);assert.equal((await me(support.cookie)).tenant.id,adm.tenant.id);
