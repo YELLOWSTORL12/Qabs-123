@@ -107,6 +107,22 @@ export async function platformRoute(request, env, url) {
       const result = await env.DB.prepare("SELECT id, tenant_id, created_by, kind, status, payload_json, attempt_id, created_at, updated_at FROM staging_requests WHERE tenant_id = ?1 ORDER BY updated_at DESC LIMIT ?2").bind(membership.tenant_id, limit).all();
       return json({ requests: (result.results || []).map(publicRequest) });
     }
+    const inquiryStatusMatch = url.pathname.match(/^\\/api\\/platform\\/admin\\/inquiries\\/([^/]+)\\/status$/);
+    if (request.method === 'POST' && inquiryStatusMatch) {
+      if (user.role !== 'super_admin') return json({ error: 'FORBIDDEN' }, 403);
+      const input = await body(request);
+      const status = text(input && input.status, 30);
+      const allowed = ['new','contacted','qualified','declined','closed'];
+      if (!status || !allowed.includes(status)) return json({ error: 'INVALID_STATUS' }, 400);
+      const inquiryId = decodeURIComponent(inquiryStatusMatch[1]);
+      const row = await env.DB.prepare('SELECT id, status FROM staging_public_inquiries WHERE id = ?1').bind(inquiryId).first();
+      if (!row) return json({ error: 'INQUIRY_NOT_FOUND' }, 404);
+      await env.DB.batch([
+        env.DB.prepare('UPDATE staging_public_inquiries SET status = ?1 WHERE id = ?2').bind(status, inquiryId),
+        env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, ?2, ?3, 'public_inquiry.status.updated', 'public_inquiry', ?4, ?5, ?6)").bind(id('aud'), membership.tenant_id, user.id, inquiryId, JSON.stringify({ from: row.status, to: status }), now())
+      ]);
+      return json({ ok: true, inquiry: { id: inquiryId, status } });
+    }
     if (request.method === 'GET' && url.pathname === base + '/admin/inquiries') {
       if (user.role !== 'super_admin') return json({ error: 'FORBIDDEN' }, 403);
       const limit = Math.min(Math.max(Number(url.searchParams.get('limit') || 50), 1), 100);
