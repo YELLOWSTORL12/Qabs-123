@@ -138,6 +138,11 @@ export const stagingPlatformApi = {
   getRequest(id: string) {
     return request<{ request: StagingRequest }>(`/api/platform/requests/${encodeURIComponent(id)}`);
   },
+  listMessages(id: string) {
+    return request<{ messages: Array<{ id: string; requestId: string; body: string; authorId: string; createdAt: string }> }>(
+      `/api/platform/requests/${encodeURIComponent(id)}/messages`
+    );
+  },
   addMessage(id: string, message: string) {
     return request<{ message: { id: string; requestId: string; body: string; authorId: string; createdAt: string } }>(
       `/api/platform/requests/${encodeURIComponent(id)}/messages`,
