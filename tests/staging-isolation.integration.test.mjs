@@ -38,3 +38,21 @@ test('private synthetic document access is tenant scoped and download is nosniff
 test('cross-origin and missing-origin auth writes are rejected',async()=>{const h=harness();let r=await h.call('/api/auth/signup',{method:'POST',origin:'https://other.example',body:{email:'a@example.test',password}});assert.equal(r.status,403);r=await h.call('/api/auth/signup',{method:'POST',origin:null,body:{email:'b@example.test',password}});assert.equal(r.status,403)});
 
 test('login rate limit blocks the sixth attempt in a 15-minute window',async()=>{const h=harness();for(let i=0;i<5;i++){const r=await h.call('/api/auth/login',{method:'POST',body:{email:'limited@example.test',password}});assert.equal(r.status,401)}const blocked=await h.call('/api/auth/login',{method:'POST',body:{email:'limited@example.test',password}});assert.equal(blocked.status,429);assert.ok(Number(blocked.headers.get('retry-after'))>0);});
+
+test('request message history is readable only within its tenant',async()=>{
+  const h=harness();
+  const a=await signup(h,'messages-a@example.test');
+  const b=await signup(h,'messages-b@example.test');
+  await me(h,a.cookie); await me(h,b.cookie);
+  const created=await h.call('/api/platform/requests',{method:'POST',cookie:a.cookie,body:{kind:'formation',attempt_id:'messages-attempt-1',payload:{synthetic:true}}});
+  assert.equal(created.status,201);
+  const id=created.data.request.id;
+  const posted=await h.call('/api/platform/requests/'+id+'/messages',{method:'POST',cookie:a.cookie,body:{body:'Synthetic message history'}});
+  assert.equal(posted.status,201);
+  const history=await h.call('/api/platform/requests/'+id+'/messages',{cookie:a.cookie});
+  assert.equal(history.status,200);
+  assert.equal(history.data.messages.length,1);
+  assert.equal(history.data.messages[0].body,'Synthetic message history');
+  assert.equal((await h.call('/api/platform/requests/'+id+'/messages',{cookie:b.cookie})).status,404);
+  assert.equal((await h.call('/api/platform/requests/not-a-request/messages',{cookie:a.cookie})).status,404);
+});
