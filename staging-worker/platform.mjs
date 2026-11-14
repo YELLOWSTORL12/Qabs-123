@@ -85,6 +85,17 @@ export async function platformRoute(request, env, url) {
       const result = await env.DB.prepare("SELECT id, tenant_id, created_by, kind, status, payload_json, attempt_id, created_at, updated_at FROM staging_requests WHERE tenant_id = ?1 ORDER BY updated_at DESC LIMIT ?2").bind(membership.tenant_id, limit).all();
       return json({ requests: (result.results || []).map(publicRequest) });
     }
+    if (request.method === 'GET' && url.pathname === base + '/admin/requests') {
+      if (!STATUS_ROLES.has(membership.role) && !STATUS_ROLES.has(user.role)) return json({ error: 'FORBIDDEN' }, 403);
+      const limit = Math.min(Math.max(Number(url.searchParams.get('limit') || 50), 1), 100);
+      const status = text(url.searchParams.get('status'), 40);
+      const allowedStatuses = ['draft', 'submitted', 'in_review', 'approved', 'rejected', 'closed'];
+      if (status && !allowedStatuses.includes(status)) return json({ error: 'INVALID_STATUS' }, 400);
+      const result = status
+        ? await env.DB.prepare("SELECT r.id, r.tenant_id, r.created_by, r.kind, r.status, r.payload_json, r.attempt_id, r.created_at, r.updated_at, u.email AS requester_email FROM staging_requests r JOIN staging_users u ON u.id = r.created_by WHERE r.tenant_id = ?1 AND r.status = ?2 ORDER BY r.updated_at DESC LIMIT ?3").bind(membership.tenant_id, status, limit).all()
+        : await env.DB.prepare("SELECT r.id, r.tenant_id, r.created_by, r.kind, r.status, r.payload_json, r.attempt_id, r.created_at, r.updated_at, u.email AS requester_email FROM staging_requests r JOIN staging_users u ON u.id = r.created_by WHERE r.tenant_id = ?1 ORDER BY r.updated_at DESC LIMIT ?2").bind(membership.tenant_id, limit).all();
+      return json({ requests: (result.results || []).map(row => ({ ...publicRequest(row), requesterEmail: row.requester_email })) });
+    }
     if (request.method === 'POST' && url.pathname === base + '/requests') {
       const input = await body(request);
       const kind = text(input && input.kind, 80);
