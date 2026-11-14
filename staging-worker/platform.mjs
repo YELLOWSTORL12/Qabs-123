@@ -164,6 +164,26 @@ export async function platformRoute(request, env, url) {
       const replayed = created.id !== requestId;
       return json({ request: publicRequest(created), replayed }, replayed ? 200 : 201);
     }
+    const activityMatch = url.pathname.match(/^\/api\/platform\/requests\/([^/]+)\/activity$/);
+    if (request.method === 'GET' && activityMatch) {
+      const row = await scopedRequest(env.DB, membership.tenant_id, activityMatch[1]);
+      if (!row) return json({ error: 'NOT_FOUND' }, 404);
+      const result = await env.DB.prepare(
+        "SELECT id, action, metadata_json, created_at FROM staging_audit_events WHERE tenant_id = ?1 AND resource_type = 'request' AND resource_id = ?2 AND action IN ('request.created', 'request.status.updated', 'request.message.created') ORDER BY created_at ASC LIMIT 200"
+      ).bind(membership.tenant_id, row.id).all();
+      const events = (result.results || []).map(event => {
+        let metadata = {};
+        try { metadata = JSON.parse(event.metadata_json) || {}; } catch { metadata = {}; }
+        return {
+          id: event.id,
+          type: event.action === 'request.created' ? 'created' : event.action === 'request.status.updated' ? 'status' : 'message',
+          from: typeof metadata.from === 'string' ? metadata.from : null,
+          to: typeof metadata.to === 'string' ? metadata.to : null,
+          createdAt: event.created_at
+        };
+      });
+      return json({ events });
+    }
     const requestMatch = url.pathname.match(/^\/api\/platform\/requests\/([^/]+)$/);
     if (request.method === 'GET' && requestMatch) {
       const row = await scopedRequest(env.DB, membership.tenant_id, requestMatch[1]);
