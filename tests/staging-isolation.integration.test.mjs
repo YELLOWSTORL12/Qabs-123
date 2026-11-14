@@ -133,3 +133,39 @@ test('public service inquiries validate input, rate limit and expose only to aut
   assert.equal((await h.call('/api/platform/admin/inquiries/'+inquiryId+'/status',{method:'POST',cookie:customer.cookie,body:{status:'invalid'}})).status,400);
   assert.equal((await h.call('/api/platform/admin/inquiries/not-found/status',{method:'POST',cookie:customer.cookie,body:{status:'closed'}})).status,404);
 });
+
+
+test('store product edits and synthetic order status changes are tenant-scoped and audited',async()=>{
+  const h=harness();
+  const a=await signup(h,'store-owner@example.test');
+  const b=await signup(h,'other-store@example.test');
+  await me(h,a.cookie); await me(h,b.cookie);
+  const createdStore=await h.call('/api/platform/stores',{method:'POST',cookie:a.cookie,body:{name:'Synthetic Store',slug:'synthetic-store'}});
+  assert.equal(createdStore.status,201);
+  const storeId=createdStore.data.store.id;
+  const createdProduct=await h.call('/api/platform/stores/'+storeId+'/products',{method:'POST',cookie:a.cookie,body:{name:'Test item',sku:'TEST-001',price_cents:1299,stock:5}});
+  assert.equal(createdProduct.status,201);
+  const productId=createdProduct.data.product.id;
+  const edited=await h.call('/api/platform/stores/'+storeId+'/products/'+productId,{method:'PATCH',cookie:a.cookie,body:{name:'Updated test item',sku:'TEST-001',price_cents:1599,stock:8}});
+  assert.equal(edited.status,200);
+  assert.equal(edited.data.product.name,'Updated test item');
+  assert.equal(edited.data.product.priceCents,1599);
+  assert.equal(edited.data.product.stock,8);
+  assert.equal((await h.call('/api/platform/stores/'+storeId+'/products/'+productId,{method:'PATCH',cookie:a.cookie,body:{stock:-1}})).status,400);
+  assert.equal((await h.call('/api/platform/stores/'+storeId+'/products/'+productId,{method:'PATCH',cookie:b.cookie,body:{stock:9}})).status,404);
+  const productAudit=h.sql.prepare("SELECT metadata_json FROM staging_audit_events WHERE action='product.updated' AND resource_id=?").get(productId);
+  assert.equal(JSON.parse(productAudit.metadata_json).storeId,storeId);
+  const createdOrder=await h.call('/api/platform/stores/'+storeId+'/orders',{method:'POST',cookie:a.cookie,body:{total_cents:1599,currency:'USD',payload:{synthetic:true}}});
+  assert.equal(createdOrder.status,201);
+  assert.equal(createdOrder.data.paymentEnabled,false);
+  const orderId=createdOrder.data.order.id;
+  const status=await h.call('/api/platform/stores/'+storeId+'/orders/'+orderId+'/status',{method:'PATCH',cookie:a.cookie,body:{status:'reviewing'}});
+  assert.equal(status.status,200);
+  assert.equal(status.data.order.status,'reviewing');
+  assert.equal(status.data.paymentEnabled,false);
+  assert.equal(status.data.fulfillmentEnabled,false);
+  assert.equal((await h.call('/api/platform/stores/'+storeId+'/orders/'+orderId+'/status',{method:'PATCH',cookie:a.cookie,body:{status:'fulfilled'}})).status,400);
+  assert.equal((await h.call('/api/platform/stores/'+storeId+'/orders/'+orderId+'/status',{method:'PATCH',cookie:b.cookie,body:{status:'cancelled'}})).status,404);
+  const orderAudit=h.sql.prepare("SELECT metadata_json FROM staging_audit_events WHERE action='order.status.updated' AND resource_id=?").get(orderId);
+  assert.deepEqual(JSON.parse(orderAudit.metadata_json),{from:'pending',to:'reviewing',storeId,synthetic:true});
+});
