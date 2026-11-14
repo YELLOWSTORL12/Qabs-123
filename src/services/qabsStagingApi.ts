@@ -199,8 +199,19 @@ export const stagingCommerceApi = {
       body: JSON.stringify({ name: input.name, sku: input.sku, price_cents: input.priceCents, stock: input.stock })
     });
   },
+  updateProduct(storeId: string, productId: string, input: { name: string; sku: string; priceCents: number; stock: number }) {
+    return request<{ product: StagingProduct }>(`/api/platform/stores/${encodeURIComponent(storeId)}/products/${encodeURIComponent(productId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ name: input.name, sku: input.sku, price_cents: input.priceCents, stock: input.stock })
+    });
+  },
   listOrders(storeId: string) {
     return request<{ orders: StagingOrder[] }>(`/api/platform/stores/${encodeURIComponent(storeId)}/orders`);
+  },
+  updateTestOrderStatus(storeId: string, orderId: string, status: 'pending' | 'reviewing' | 'approved' | 'cancelled') {
+    return request<{ order: StagingOrder; paymentEnabled: false; fulfillmentEnabled: false }>(`/api/platform/stores/${encodeURIComponent(storeId)}/orders/${encodeURIComponent(orderId)}/status`, {
+      method: 'PATCH', body: JSON.stringify({ status })
+    });
   },
   createOrder(storeId: string, input: { totalCents: number; currency: string; customerEmail?: string; payload?: Record<string, unknown> }) {
     return request<{ order: StagingOrder; paymentEnabled: false }>(`/api/platform/stores/${encodeURIComponent(storeId)}/orders`, {
