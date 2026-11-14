@@ -88,3 +88,28 @@ test('admin request inbox is role-gated, status-filtered and tenant-scoped',asyn
   assert.equal(otherTenant.status,404);
   assert.equal(h.sql.prepare('SELECT COUNT(*) AS n FROM staging_requests WHERE tenant_id=?').get(adminTenant).n,1);
 });
+
+
+test('public service inquiries validate input, rate limit and expose only to authorized staff',async()=>{
+  const h=harness();
+  const base={name:'Synthetic Customer',email:'customer@example.test',service:'formation',details:'Synthetic inquiry details',consent:true};
+  const created=await h.call('/api/public/inquiries',{method:'POST',body:base});
+  assert.equal(created.status,201);
+  assert.equal(created.data.inquiry.status,'new');
+  assert.equal(h.sql.prepare('SELECT COUNT(*) AS n FROM staging_public_inquiries').get().n,1);
+  const invalid=await h.call('/api/public/inquiries',{method:'POST',body:{...base,consent:false}});
+  assert.equal(invalid.status,400);
+  const noOrigin=await h.call('/api/public/inquiries',{method:'POST',origin:null,body:base});
+  assert.equal(noOrigin.status,403);
+  for(let i=0;i<4;i++) await h.call('/api/public/inquiries',{method:'POST',body:{...base,email:'repeat@example.test'}});
+  const blocked=await h.call('/api/public/inquiries',{method:'POST',body:base});
+  assert.equal(blocked.status,429);
+  const customer=await signup(h,'inquiry-customer@example.test');
+  await me(h,customer.cookie);
+  assert.equal((await h.call('/api/platform/admin/inquiries',{cookie:customer.cookie})).status,403);
+  h.sql.prepare("UPDATE staging_tenant_members SET role='operations' WHERE user_id=(SELECT id FROM staging_users WHERE email=?)").run('inquiry-customer@example.test');
+  const staff=await h.call('/api/platform/admin/inquiries',{cookie:customer.cookie});
+  assert.equal(staff.status,200);
+  assert.equal(staff.data.inquiries.length,1);
+  assert.equal(staff.data.inquiries[0].email,'customer@example.test');
+});
