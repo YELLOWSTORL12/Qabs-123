@@ -29,8 +29,9 @@ function clean(value, max, required = false) {
   return result;
 }
 function sameOrigin(request) {
+  if (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS') return true;
   const origin = request.headers.get('origin');
-  return !origin || origin === new URL(request.url).origin;
+  return Boolean(origin) && origin === new URL(request.url).origin;
 }
 async function readBody(request) {
   try {
