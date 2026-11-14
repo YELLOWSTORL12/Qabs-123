@@ -27,6 +27,8 @@ export interface StagingStore {
   createdAt: string;
 }
 
+export interface StagingStoreSettings { storeId: string; description: string; contactEmail: string; currency: string; locale: 'ar' | 'en'; shippingNote: string; returnPolicy: string; updatedAt: string }
+
 export interface StagingProduct {
   id: string;
   tenantId: string;
@@ -197,6 +199,15 @@ export const stagingCommerceApi = {
     return request<{ product: StagingProduct }>(`/api/platform/stores/${encodeURIComponent(storeId)}/products`, {
       method: 'POST',
       body: JSON.stringify({ name: input.name, sku: input.sku, price_cents: input.priceCents, stock: input.stock })
+    });
+  },
+  getStoreSettings(storeId: string) {
+    return request<{ settings: StagingStoreSettings }>(`/api/platform/stores/${encodeURIComponent(storeId)}/settings`);
+  },
+  updateStoreSettings(storeId: string, input: Omit<StagingStoreSettings, 'storeId' | 'updatedAt'>) {
+    return request<{ settings: StagingStoreSettings; published: false }>(`/api/platform/stores/${encodeURIComponent(storeId)}/settings`, {
+      method: 'PATCH',
+      body: JSON.stringify({ description: input.description, contact_email: input.contactEmail, currency: input.currency, locale: input.locale, shipping_note: input.shippingNote, return_policy: input.returnPolicy })
     });
   },
   updateProduct(storeId: string, productId: string, input: { name: string; sku: string; priceCents: number; stock: number }) {
