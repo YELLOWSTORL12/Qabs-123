@@ -9,7 +9,7 @@ const btn:React.CSSProperties={border:0,borderRadius:7,padding:'10px 15px',backg
 const inputId=()=>crypto.randomUUID();
 export function LiveWorkspaceSections({lang,section}:Props){
  const ar=lang==='ar';
- const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [busy,setBusy]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[authRequired,setAuthRequired]=useState(false);
  const [docs,setDocs]=useState<StagingDocument[]>([]),[stores,setStores]=useState<StagingStore[]>([]);
  const [billing,setBilling]=useState<StagingBillingSummary|null>(null),[admin,setAdmin]=useState<any>(null),[requests,setRequests]=useState<StagingRequest[]>([]),[adminRequests,setAdminRequests]=useState<Array<StagingRequest & {requesterEmail:string}>>([]),[adminInquiries,setAdminInquiries]=useState<Array<{id:string;name:string;email:string;service:string;details:string;status:string;createdAt:string}>>([]),[adminFilter,setAdminFilter]=useState('');
  const [storeName,setStoreName]=useState(''),[storeSlug,setStoreSlug]=useState('');
@@ -21,6 +21,10 @@ export function LiveWorkspaceSections({lang,section}:Props){
  const fail=(e:unknown)=>setError(e instanceof StagingApiError?tr(lang,'تعذر تنفيذ العملية: '+e.code,'Operation failed: '+e.code):tr(lang,'تعذر الاتصال ببيئة الاختبار.','Could not reach the staging API.'));
  const load=useCallback(async()=>{
   setError('');
+  const auth=await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'});
+  if(auth.status===401){setAuthRequired(true);return;}
+  if(!auth.ok)throw new Error('AUTH_CHECK_FAILED');
+  setAuthRequired(false);
   if(section==='overview') { const [r,s,b]=await Promise.all([stagingPlatformApi.listRequests(),stagingCommerceApi.listStores(),stagingCommerceApi.billingSummary()]);setRequests(r.requests);setStores(s.stores);setBilling(b);}
   if(section==='documents')setDocs((await stagingCommerceApi.listDocuments()).documents);
   if(section==='stores'){const x=(await stagingCommerceApi.listStores()).stores;setStores(x);if(!selected&&x[0])setSelected(x[0].id);}
@@ -31,6 +35,8 @@ export function LiveWorkspaceSections({lang,section}:Props){
  useEffect(()=>{if(section==='stores'&&selected){let live=true;Promise.all([stagingCommerceApi.listProducts(selected),stagingCommerceApi.listOrders(selected)]).then(([p,o])=>{if(live){setProducts(p.products);setOrders(o.orders)}}).catch(fail);return()=>{live=false}}},[section,selected]);
  const run=async(fn:()=>Promise<void>)=>{setBusy(true);setError('');setNotice('');try{await fn();}catch(e){fail(e)}finally{setBusy(false)}};
  const heading=(a:string,e:string)=><div style={{marginBottom:16}}><small style={{color:'#9a7839',fontWeight:800}}>QABS · STAGING API</small><h2 style={{margin:'7px 0',fontSize:24}}>{tr(lang,a,e)}</h2><p style={{color:'#687780',fontSize:13}}>{tr(lang,'بيانات بيئة اختبار معزولة. لا دفع حقيقي ولا تفعيل تجاري.','Isolated staging data. No real payments or commercial activation.')}</p></div>;
+ if(busy&&authRequired===false&& !error && !notice && !docs.length && !stores.length && !billing && !admin && !requests.length)return <div style={panel}>{tr(lang,'جارٍ التحقق من جلسة الدخول...','Checking your sign-in session...')}</div>;
+ if(authRequired)return <div style={panel}><small style={{color:'#9a7839',fontWeight:800}}>QABS · CUSTOMER WORKSPACE</small><h2>{tr(lang,'سجّل الدخول للوصول إلى مساحة عملك','Sign in to access your workspace')}</h2><p style={{color:'#687780'}}>{tr(lang,'تحتاج إلى حساب للوصول إلى الطلبات والمستندات والمتاجر والفوترة. يمكنك إنشاء حساب تجريبي أولاً.','An account is required to access requests, documents, stores and billing. You can create a staging account first.')}</p><div style={{display:'flex',gap:10,flexWrap:'wrap'}}><a className="btn btn-primary" href="#/login">{tr(lang,'تسجيل الدخول','Sign in')}</a><a className="btn btn-outline" href="#/register">{tr(lang,'إنشاء حساب','Create account')}</a></div><small style={{display:'block',marginTop:12,color:'#8b6a2e'}}>{tr(lang,'استخدم بيانات اختبار فقط حتى تفعيل التشغيل التجاري.','Use test data only until commercial operations are enabled.')}</small></div>;
  const messages=<>{error&&<p role="alert" style={{...panel,color:'#9f2727',borderColor:'#e7bcbc'}}>{error}</p>}{notice&&<p role="status" style={{...panel,color:'#17653a'}}>{notice}</p>}</>;
  const empty=(a:string,e:string)=><p style={{padding:18,color:'#687780'}}>{tr(lang,a,e)}</p>;
  if(section==='overview')return <div>{heading('ملخص مساحة العمل','Workspace overview')}{messages}<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:12}}>{[[tr(lang,'الطلبات','Requests'),requests.length],[tr(lang,'المتاجر','Stores'),stores.length],[tr(lang,'رصيد AI التجريبي','Test AI credits'),billing?.credits.balanceUnits??'—']].map(([k,v])=><div key={String(k)} style={panel}><small style={{color:'#71818a'}}>{k}</small><strong style={{display:'block',fontSize:27,marginTop:8}}>{v}</strong></div>)}</div><div style={{...panel,marginTop:14}}><h3>{tr(lang,'آخر الطلبات','Recent requests')}</h3>{requests.length?requests.slice(0,5).map(r=><p key={r.id} style={{borderTop:'1px solid #edf0ed',paddingTop:9}}><b>{r.kind}</b> · {r.status} · {new Date(r.createdAt).toLocaleString()}</p>):empty('لا توجد طلبات بعد.','No requests yet.')}</div><p style={{color:'#8b6a2e',fontSize:12}}>{tr(lang,'ملخص من بيانات Staging الخاصة بالحساب الحالي فقط.','Summary is limited to the current account’s staging tenant.')}</p></div>;
