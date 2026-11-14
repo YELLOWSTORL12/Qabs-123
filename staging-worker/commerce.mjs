@@ -259,6 +259,29 @@ export async function commerceRoute(request, env, url) {
       return json(outcome.body, outcome.status);
     }
 
+    if (request.method === 'GET' && url.pathname === base + '/admin/stores') {
+      if (!isAdmin(user, membership)) return json({ error: 'FORBIDDEN' }, 403);
+      const result = await env.DB.prepare('SELECT s.id, s.name, s.slug, s.status, s.created_at, COUNT(p.id) AS product_count FROM staging_stores s LEFT JOIN staging_products p ON p.store_id = s.id AND p.tenant_id = s.tenant_id WHERE s.tenant_id = ?1 GROUP BY s.id ORDER BY s.created_at DESC LIMIT 100').bind(tenantId).all();
+      return json({ stores: (result.results || []).map(row => ({ id: row.id, name: row.name, slug: row.slug, status: row.status, createdAt: row.created_at, productCount: row.product_count })) });
+    }
+    const adminStoreStatusMatch = url.pathname.match(new RegExp('^' + base + '/admin/stores/([^/]+)/status$'));
+    if (adminStoreStatusMatch && request.method === 'POST') {
+      if (!isAdmin(user, membership)) return json({ error: 'FORBIDDEN' }, 403);
+      const storeId = decodePart(adminStoreStatusMatch[1]);
+      const store = await storeFor(env.DB, tenantId, storeId);
+      if (!store) return json({ error: 'NOT_FOUND' }, 404);
+      const input = await body(request);
+      const allowed = new Set(['draft', 'in_review', 'approved', 'rejected', 'suspended']);
+      const status = text(input?.status, 20);
+      if (!status || !allowed.has(status)) return json({ error: 'INVALID_STORE_STATUS' }, 400);
+      const timestamp = now();
+      await env.DB.batch([
+        env.DB.prepare('UPDATE staging_stores SET status = ?1 WHERE id = ?2 AND tenant_id = ?3').bind(status, storeId, tenantId),
+        env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, ?2, ?3, 'store.status.updated', 'store', ?4, ?5, ?6)").bind(id('aud'), tenantId, user.id, storeId, JSON.stringify({ from: store.status, to: status }), timestamp)
+      ]);
+      const updated = await storeFor(env.DB, tenantId, storeId);
+      return json({ store: publicStore(updated), published: false });
+    }
     if (request.method === 'GET' && url.pathname === base + '/admin/summary') {
       if (!isAdmin(user, membership)) return json({ error: 'FORBIDDEN' }, 403);
       const [stores, products, orders, documents, tickets, usage] = await Promise.all([
