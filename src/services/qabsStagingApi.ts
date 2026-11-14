@@ -83,7 +83,9 @@ export class StagingApiError extends Error {
 }
 
 const apiBase = (import.meta.env.VITE_QABS_API_BASE_URL || '').trim().replace(/\/$/, '');
-export const stagingApiEnabled = Boolean(apiBase);
+// Explicit opt-in. With an empty API base, requests stay same-origin and are
+// forwarded by the preview Worker service binding to the isolated Staging API.
+export const stagingApiEnabled = import.meta.env.VITE_QABS_STAGING_MODE === 'true' || Boolean(apiBase);
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
