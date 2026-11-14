@@ -21,7 +21,8 @@ export function LiveWorkspaceSections({lang,section}:Props){
  const fail=(e:unknown)=>setError(e instanceof StagingApiError?tr(lang,'تعذر تنفيذ العملية: '+e.code,'Operation failed: '+e.code):tr(lang,'تعذر الاتصال ببيئة الاختبار.','Could not reach the staging API.'));
  const load=useCallback(async()=>{
   setError('');
-  if(section==='overview') { const [r,s,b]=await Promise.all([stagingPlatformApi.listRequests(),stagingCommerceApi.listStores(),stagingCommerceApi.billingSummary()]);setRequests(r.requests);setStores(s.stores);setBilling(b);}\n  if(section==='documents')setDocs((await stagingCommerceApi.listDocuments()).documents);
+  if(section==='overview') { const [r,s,b]=await Promise.all([stagingPlatformApi.listRequests(),stagingCommerceApi.listStores(),stagingCommerceApi.billingSummary()]);setRequests(r.requests);setStores(s.stores);setBilling(b);}
+  if(section==='documents')setDocs((await stagingCommerceApi.listDocuments()).documents);
   if(section==='stores'){const x=(await stagingCommerceApi.listStores()).stores;setStores(x);if(!selected&&x[0])setSelected(x[0].id);}
   if(section==='billing'||section==='ai')setBilling(await stagingCommerceApi.billingSummary());
   if(section==='admin')setAdmin(await stagingCommerceApi.adminSummary());
