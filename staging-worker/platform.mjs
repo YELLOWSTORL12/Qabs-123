@@ -16,7 +16,7 @@ const SCHEMA = [
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 const MEMBER_ROLES = new Set(['owner', 'admin', 'operations', 'finance', 'support', 'customer']);
-const STATUS_ROLES = new Set(['admin', 'operations', 'super_admin']);
+const STATUS_ROLES = new Set(['owner', 'admin', 'operations', 'super_admin']);
 
 function json(payload, status = 200) {
   return new Response(JSON.stringify(payload), { status, headers: JSON_HEADERS });
