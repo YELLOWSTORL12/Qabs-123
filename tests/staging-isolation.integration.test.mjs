@@ -88,3 +88,38 @@ test('admin request inbox is role-gated, status-filtered and tenant-scoped',asyn
   assert.equal(otherTenant.status,404);
   assert.equal(h.sql.prepare('SELECT COUNT(*) AS n FROM staging_requests WHERE tenant_id=?').get(adminTenant).n,1);
 });
+
+
+test('public service inquiries validate input, rate limit and expose only to authorized staff',async()=>{
+  const h=harness();
+  const base={name:'Synthetic Customer',email:'customer@example.test',service:'formation',details:'Synthetic inquiry details',consent:true};
+  const created=await h.call('/api/public/inquiries',{method:'POST',body:base});
+  assert.equal(created.status,201);
+  assert.equal(created.data.inquiry.status,'new');
+  assert.equal(h.sql.prepare('SELECT COUNT(*) AS n FROM staging_public_inquiries').get().n,1);
+  const invalid=await h.call('/api/public/inquiries',{method:'POST',body:{...base,consent:false}});
+  assert.equal(invalid.status,400);
+  const noOrigin=await h.call('/api/public/inquiries',{method:'POST',origin:null,body:base});
+  assert.equal(noOrigin.status,403);
+  for(let i=0;i<4;i++) await h.call('/api/public/inquiries',{method:'POST',body:{...base,email:'repeat@example.test'}});
+  const blocked=await h.call('/api/public/inquiries',{method:'POST',body:base});
+  assert.equal(blocked.status,429);
+  const customer=await signup(h,'inquiry-customer@example.test');
+  const ordinary=await signup(h,'ordinary-customer@example.test');
+  await me(h,customer.cookie); await me(h,ordinary.cookie);
+  assert.equal((await h.call('/api/platform/admin/inquiries',{cookie:customer.cookie})).status,403);
+  h.sql.prepare("UPDATE staging_users SET role='super_admin' WHERE email=?").run('inquiry-customer@example.test');
+  const staff=await h.call('/api/platform/admin/inquiries',{cookie:customer.cookie});
+  assert.equal(staff.status,200);
+  assert.equal(staff.data.inquiries.length,5);
+  assert.ok(staff.data.inquiries.some(i=>i.email==='customer@example.test'));
+  const inquiryId=staff.data.inquiries.find(i=>i.email==='customer@example.test').id;
+  assert.equal((await h.call('/api/platform/admin/inquiries/'+inquiryId+'/status',{method:'POST',cookie:ordinary.cookie,body:{status:'contacted'}})).status,403);
+  const changed=await h.call('/api/platform/admin/inquiries/'+inquiryId+'/status',{method:'POST',cookie:customer.cookie,body:{status:'contacted'}});
+  assert.equal(changed.status,200);
+  assert.equal(changed.data.inquiry.status,'contacted');
+  const auditRow=h.sql.prepare("SELECT metadata_json FROM staging_audit_events WHERE action='public_inquiry.status.updated' AND resource_id=?").get(inquiryId);
+  assert.deepEqual(JSON.parse(auditRow.metadata_json),{from:'new',to:'contacted'});
+  assert.equal((await h.call('/api/platform/admin/inquiries/'+inquiryId+'/status',{method:'POST',cookie:customer.cookie,body:{status:'invalid'}})).status,400);
+  assert.equal((await h.call('/api/platform/admin/inquiries/not-found/status',{method:'POST',cookie:customer.cookie,body:{status:'closed'}})).status,404);
+});
