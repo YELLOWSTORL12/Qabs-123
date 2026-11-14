@@ -129,6 +129,15 @@ export const stagingPlatformApi = {
   listRequests() {
     return request<{ requests: StagingRequest[] }>('/api/platform/requests');
   },
+  listAdminRequests(status?: string) {
+    const query = status ? '?status=' + encodeURIComponent(status) : '';
+    return request<{ requests: Array<StagingRequest & { requesterEmail: string }> }>('/api/platform/admin/requests' + query);
+  },
+  updateRequestStatus(id: string, status: string) {
+    return request<{ request: StagingRequest }>(`/api/platform/requests/${encodeURIComponent(id)}/status`, {
+      method: 'POST', body: JSON.stringify({ status })
+    });
+  },
   createRequest(kind: string, attemptId: string, payload: Record<string, unknown>) {
     return request<{ request: StagingRequest; replayed: boolean }>('/api/platform/requests', {
       method: 'POST',
