@@ -1,4 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import heroImage from '../assets/images/qabs_global_hero_1794351468325.jpg';
+import bankingCardImage from '../assets/images/qabs_banking_card_1794351469053.jpg';
 
 export interface CustomPage {
   id: string;
@@ -44,8 +46,8 @@ const DEFAULT_SITE_CONTENT: SiteContent = {
   heroCtaTextAr: 'ابدأ الآن — اطلب مراجعة باقتك',
   heroCtaTextEn: 'Start Now — Review Package',
   heroCtaLink: 'https://qabs1.store',
-  heroImageUrl: '/src/assets/images/qabs_global_hero_1794351468325.jpg',
-  cardImageUrl: '/src/assets/images/qabs_banking_card_1794351469053.jpg',
+  heroImageUrl: heroImage,
+  cardImageUrl: bankingCardImage,
   whatsappNumber: '+159 710 784 967',
   storeDomain: 'qabs1.store',
   showcasePackageTitleAr: 'باقة انطلاقة الدفع العالمي المتكاملة',
