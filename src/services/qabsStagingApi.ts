@@ -2,6 +2,8 @@ export interface StagingUser {
   id: string;
   email: string;
   role: string;
+  fullName?: string | null;
+  companyName?: string | null;
 }
 
 export interface StagingTenant {
@@ -110,10 +112,10 @@ export const stagingAuthApi = {
       body: JSON.stringify({ email, password })
     });
   },
-  register(email: string, password: string) {
+  register(email: string, password: string, fullName: string, companyName?: string) {
     return request<{ ok: true; user: StagingUser }>('/api/auth/signup', {
       method: 'POST',
-      body: JSON.stringify({ email, password })
+      body: JSON.stringify({ email, password, fullName, companyName: companyName || '' })
     });
   },
   logout() {
