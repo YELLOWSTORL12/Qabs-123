@@ -7,7 +7,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 
-test('preview serves built assets and routes API and partnerships to separate isolated staging Workers',async()=>{
+test('preview serves built assets, proxies API to isolated staging, and redirects partnerships to its own origin',async()=>{
   const out=mkdtempSync(path.join(tmpdir(),'qabs-preview-test-'));
   try {
     const sha='0123456789abcdef0123456789abcdef01234567';
@@ -21,11 +21,6 @@ test('preview serves built assets and routes API and partnerships to separate is
         if(pathname==='/api/auth/me') return Response.json({user:null});
         return Response.json({error:'AUTH_REQUIRED'},{status:401});
       }},
-      PARTNERSHIPS:{async fetch(request){
-        const pathname=new URL(request.url).pathname;
-        if(pathname==='/partnerships'||pathname.startsWith('/partnerships/')) return new Response('partnership route reached');
-        return new Response('not found',{status:404});
-      }}
     };
     for(const [url,expected] of Object.entries(manifest.assets)){
       const res=await worker.fetch(new Request('https://preview.example'+url),env);
@@ -34,14 +29,11 @@ test('preview serves built assets and routes API and partnerships to separate is
     }
     assert.equal((await worker.fetch(new Request('https://preview.example/api/auth/me'),env)).status,200);
     const partnershipPage = await worker.fetch(new Request('https://preview.example/partnerships'),env);
-    assert.equal(partnershipPage.status,200);
-    assert.match(await partnershipPage.text(),/partnership route reached/);
-    const partnershipAdmin = await worker.fetch(new Request('https://preview.example/partnerships/admin'),env);
-    assert.equal(partnershipAdmin.status,200);
-    assert.match(await partnershipAdmin.text(),/partnership route reached/);
-    const partnershipLogin = await worker.fetch(new Request('https://preview.example/partnerships/login'),env);
-    assert.equal(partnershipLogin.status,200);
-    assert.match(await partnershipLogin.text(),/partnership route reached/);
+    assert.equal(partnershipPage.status,302);
+    assert.equal(partnershipPage.headers.get('location'),'https://qabs-partnerships-preview-20261113.qabs1store.workers.dev/');
+    const partnershipAdmin = await worker.fetch(new Request('https://preview.example/partnerships/admin?from=preview'),env);
+    assert.equal(partnershipAdmin.status,302);
+    assert.equal(partnershipAdmin.headers.get('location'),'https://qabs-partnerships-preview-20261113.qabs1store.workers.dev/partnerships/admin?from=preview');
     assert.equal((await worker.fetch(new Request('https://preview.example/api/platform/partnership-applications'),env)).status,401);
     assert.equal((await worker.fetch(new Request('https://preview.example/api/platform/me'),env)).status,401);
     assert.equal((await worker.fetch(new Request('https://preview.example/health'),env)).status,200);
