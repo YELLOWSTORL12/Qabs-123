@@ -36,3 +36,11 @@ jobs:
           exit 1
         fi
         echo "Security check passed: 100% clean."
+
+    - name: Upload Preview Build Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: qabs-preview-dist
+        path: dist/
+        if-no-files-found: error
+        retention-days: 7
