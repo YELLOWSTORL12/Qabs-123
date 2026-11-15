@@ -47,7 +47,7 @@ import {
   INITIAL_STORE_TEMPLATES,
   DEFAULT_STORE_SECTIONS
 } from '../data/mockData.ts';
-import { stagingApiEnabled, stagingPlatformApi, StagingApiError, StagingRequest } from '../services/qabsStagingApi.ts';
+import { stagingApiEnabled, stagingPlatformApi, stagingCommerceApi, StagingApiError, StagingRequest } from '../services/qabsStagingApi.ts';
 
 interface AppContextType {
   language: Language;
@@ -229,6 +229,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void refreshPlatformRequests();
   }, [user.id]);
 
+  // In staging, the server is the source of truth for stores. Never fall back to mock stores.
+  useEffect(() => {
+    if (!stagingApiEnabled || user.id === 'guest') return;
+    let cancelled = false;
+    void stagingCommerceApi.listStores().then(({ stores: remoteStores }) => {
+      if (cancelled) return;
+      const mapped: StoreInstance[] = remoteStores.map(remote => ({
+        id: remote.id,
+        name: remote.name,
+        subdomain: remote.slug,
+        currency: 'SAR',
+        theme: 'gold_executive',
+        productsCount: 0,
+        ordersCount: 0,
+        totalRevenue: 0,
+        status: remote.status === 'active' ? 'active' : 'draft',
+        approvalStatus: 'draft',
+        paymentConnected: false,
+        paymentApprovalStatus: 'unconfigured',
+        gatewayType: 'Tap',
+        createdAt: remote.createdAt
+      }));
+      setStores(mapped);
+      setActiveStoreId(mapped[0]?.id || '');
+    }).catch(error => {
+      if (cancelled) return;
+      setStores([]);
+      setActiveStoreId('');
+      const code = error instanceof StagingApiError ? error.code : 'STAGING_API_ERROR';
+      setPlatformError(code);
+    });
+    return () => { cancelled = true; };
+  }, [user.id]);
+
   const appendAudit = (actionAr: string, actionEn: string, target: string, status: AuditLogItem['status'] = 'success') => {
     setAuditLogs(prev => [
       {
@@ -294,17 +328,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addStore = async (
     storeData: Omit<StoreInstance, 'id' | 'productsCount' | 'ordersCount' | 'totalRevenue' | 'createdAt'>
   ) => {
+    let persistedStoreId: string | null = null;
+    let persistedCreatedAt: string | null = null;
     if (stagingApiEnabled) {
       try {
-        await stagingPlatformApi.createRequest('store', `store-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, { store: storeData });
+        const slug = (storeData.subdomain || storeData.name)
+          .toLowerCase()
+          .replace(/\\.qabs1\\.store$/, '')
+          .replace(/[^a-z0-9-]/g, '-')
+          .replace(/-+/g, '-')
+          .replace(/^-|-$/g, '');
+        const created = await stagingCommerceApi.createStore(storeData.name.trim(), slug || `store-${Date.now()}`);
+        persistedStoreId = created.store.id;
+        persistedCreatedAt = created.store.createdAt;
+        const { stores: remoteStores } = await stagingCommerceApi.listStores();
+        setStores(remoteStores.map(remote => ({
+          id: remote.id,
+          name: remote.name,
+          subdomain: remote.slug,
+          currency: 'SAR',
+          theme: 'gold_executive',
+          productsCount: 0,
+          ordersCount: 0,
+          totalRevenue: 0,
+          status: remote.status === 'active' ? 'active' : 'draft',
+          approvalStatus: 'draft',
+          paymentConnected: false,
+          paymentApprovalStatus: 'unconfigured',
+          gatewayType: 'Tap',
+          createdAt: remote.createdAt
+        })));
         await refreshPlatformRequests();
       } catch (error) {
         const code = error instanceof StagingApiError ? error.code : 'STAGING_API_ERROR';
-        showToast(language === 'ar' ? `تعذر حفظ طلب المتجر على الخادم (${code})` : `Could not save store request (${code})`);
+        showToast(language === 'ar' ? `تعذر حفظ المتجر على الخادم (${code})` : `Could not save store (${code})`);
         return;
       }
     }
-    const newStoreId = `store_${Date.now()}`;
+    const newStoreId = persistedStoreId || `store_${Date.now()}`;
     const today = new Date().toISOString().split('T')[0];
     const newStore: StoreInstance = {
       ...storeData,
@@ -319,7 +380,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       productsCount: 0,
       ordersCount: 0,
       totalRevenue: 0,
-      createdAt: today,
+      createdAt: persistedCreatedAt || today,
       status: 'draft',
       approvalStatus: 'draft',
       paymentConnected: false,
