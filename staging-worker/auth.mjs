@@ -160,6 +160,26 @@ export async function currentUser(db, request) {
   return userView(row);
 }
 
+export async function updateProfile(db, request, profile = {}) {
+  await ensureSchema(db);
+  const user = await currentUser(db, request);
+  if (!user) return { status: 401, body: { error: 'AUTH_REQUIRED' } };
+  const fullName = typeof profile.fullName === 'string' ? profile.fullName.trim() : '';
+  const companyName = typeof profile.companyName === 'string' ? profile.companyName.trim() : '';
+  if (fullName.length < 2 || fullName.length > 100) return { status: 400, body: { error: 'INVALID_NAME' } };
+  if (companyName.length > 120) return { status: 400, body: { error: 'INVALID_COMPANY_NAME' } };
+  const updatedAt = new Date().toISOString();
+  await db.prepare(`
+    INSERT INTO staging_user_profiles (user_id, full_name, company_name, updated_at)
+    VALUES (?1, ?2, ?3, ?4)
+    ON CONFLICT(user_id) DO UPDATE SET
+      full_name = excluded.full_name,
+      company_name = excluded.company_name,
+      updated_at = excluded.updated_at
+  `).bind(user.id, fullName, companyName || null, updatedAt).run();
+  return { status: 200, body: { ok: true, user: { ...user, fullName, companyName: companyName || null } } };
+}
+
 export async function logOut(db, request) {
   const token = parseCookies(request.headers.get('cookie') || '').qabs_staging_session;
   if (token) {

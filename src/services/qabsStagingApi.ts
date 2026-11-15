@@ -118,6 +118,12 @@ export const stagingAuthApi = {
       body: JSON.stringify({ email, password, fullName, companyName: companyName || '' })
     });
   },
+  updateProfile(fullName: string, companyName: string) {
+    return request<{ ok: true; user: StagingUser }>('/api/auth/profile', {
+      method: 'PATCH',
+      body: JSON.stringify({ fullName, companyName })
+    });
+  },
   logout() {
     return request<{ ok: true }>('/api/auth/logout', { method: 'POST' });
   },
