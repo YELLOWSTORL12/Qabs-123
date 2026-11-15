@@ -38,7 +38,10 @@ test('preview serves built assets and routes API and partnerships to separate is
     assert.match(await partnershipPage.text(),/partnership route reached/);
     const partnershipAdmin = await worker.fetch(new Request('https://preview.example/partnerships/admin'),env);
     assert.equal(partnershipAdmin.status,200);
-    assert.match(await partnershipAdmin.text(),/partnership route reached/);\n    const partnershipLogin = await worker.fetch(new Request('https://preview.example/partnerships/login'),env);\n    assert.equal(partnershipLogin.status,200);\n    assert.match(await partnershipLogin.text(),/partnership route reached/);
+    assert.match(await partnershipAdmin.text(),/partnership route reached/);
+    const partnershipLogin = await worker.fetch(new Request('https://preview.example/partnerships/login'),env);
+    assert.equal(partnershipLogin.status,200);
+    assert.match(await partnershipLogin.text(),/partnership route reached/);
     assert.equal((await worker.fetch(new Request('https://preview.example/api/platform/partnership-applications'),env)).status,401);
     assert.equal((await worker.fetch(new Request('https://preview.example/api/platform/me'),env)).status,401);
     assert.equal((await worker.fetch(new Request('https://preview.example/health'),env)).status,200);
