@@ -8,3 +8,8 @@ workers_dev = false
 binding = "API"
 service = "qabs-isolated-staging-worker-staging"
 environment = "production"
+
+[[services]]
+binding = "PARTNERSHIPS"
+service = "qabs-partnerships-preview-20261113"
+environment = "production"
