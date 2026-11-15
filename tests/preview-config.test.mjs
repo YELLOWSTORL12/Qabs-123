@@ -13,10 +13,10 @@ test('public preview is pinned to the isolated QABS staging API only', () => {
   assert.equal(serviceBindings.length, 1, 'preview must expose exactly one service binding');
 
   const binding = serviceBindings[0];
-  assert.match(binding, /^binding\\s*=\\s*"API"\\s*$/m);
-  assert.match(binding, /^service\\s*=\\s*"qabs-isolated-staging-worker-staging"\\s*$/m);
-  assert.doesNotMatch(config, /binding\\s*=\\s*"PARTNERSHIPS"/);
-  assert.doesNotMatch(binding, /service\\s*=\\s*"(?:qabs-stores|qabs-commerce|qabs-production)[^"]*"/i);
-  assert.match(binding, /^environment\\s*=\\s*"production"\\s*$/m,
+  assert.match(binding, /^binding\s*=\s*"API"\s*$/m);
+  assert.match(binding, /^service\s*=\s*"qabs-isolated-staging-worker-staging"\s*$/m);
+  assert.doesNotMatch(config, /binding\s*=\s*"PARTNERSHIPS"/);
+  assert.doesNotMatch(binding, /service\s*=\s*"(?:qabs-stores|qabs-commerce|qabs-production)[^"]*"/i);
+  assert.match(binding, /^environment\s*=\s*"production"\s*$/m,
     'the selected environment belongs to the explicitly named isolated staging Worker service');
 });
