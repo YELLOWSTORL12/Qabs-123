@@ -20,6 +20,7 @@ export const AuthModal: React.FC = () => {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [name, setName] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [selectedRole, setSelectedRole] = useState<UserRole>('merchant');
@@ -63,7 +64,8 @@ export const AuthModal: React.FC = () => {
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !name || !password) return;
+    if (!email || name.trim().length < 2 || !password || password.length < 12) return;
+    if (password !== confirmPassword) { setError(isAr ? 'كلمتا المرور غير متطابقتين.' : 'Passwords do not match.'); return; }
     setError(null);
     if (!stagingApiEnabled) {
       register(name, email, companyName || 'QABS Merchant LLC', selectedRole);
@@ -71,7 +73,7 @@ export const AuthModal: React.FC = () => {
     }
     setBusy(true);
     try {
-      await stagingAuthApi.register(email, password);
+      await stagingAuthApi.register(email, password, name.trim(), companyName.trim());
       register(name, email, companyName || 'QABS Merchant LLC', 'merchant');
     } catch (err) {
       setError(apiErrorMessage(err));
@@ -210,7 +212,9 @@ export const AuthModal: React.FC = () => {
                   <input
                     type="password"
                     required
-                    placeholder="••••••••"
+                    minLength={12}
+                    maxLength={128}
+                    placeholder={isAr ? '12 حرفاً على الأقل' : 'At least 12 characters'}
                     value={password}
                     onChange={e => setPassword(e.target.value)}
                     className="w-full bg-[#051724] border border-cyan-950 rounded-lg pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-[#D4AF37]"
@@ -317,6 +321,8 @@ export const AuthModal: React.FC = () => {
                   <input
                     type="text"
                     required
+                    minLength={2}
+                    maxLength={100}
                     placeholder={isAr ? 'عبدالله محمد' : 'Abdullah Mohammed'}
                     value={name}
                     onChange={e => setName(e.target.value)}
@@ -350,6 +356,7 @@ export const AuthModal: React.FC = () => {
                   <Building className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
                   <input
                     type="text"
+                    maxLength={120}
                     placeholder="e.g. Atlas Ventures LLC"
                     value={companyName}
                     onChange={e => setCompanyName(e.target.value)}
@@ -370,6 +377,25 @@ export const AuthModal: React.FC = () => {
                     placeholder="••••••••"
                     value={password}
                     onChange={e => setPassword(e.target.value)}
+                    className="w-full bg-[#051724] border border-cyan-950 rounded-lg pl-9 pr-3 py-2 text-xs text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  {isAr ? 'تأكيد كلمة المرور' : 'Confirm Password'}
+                </label>
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                  <input
+                    type="password"
+                    required
+                    minLength={12}
+                    maxLength={128}
+                    value={confirmPassword}
+                    onChange={e => setConfirmPassword(e.target.value)}
+                    autoComplete="new-password"
                     className="w-full bg-[#051724] border border-cyan-950 rounded-lg pl-9 pr-3 py-2 text-xs text-white"
                   />
                 </div>
