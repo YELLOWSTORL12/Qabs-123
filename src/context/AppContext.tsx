@@ -408,7 +408,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ]
     };
 
-    setStores(prev => [newStore, ...prev]);
+    if (!stagingApiEnabled) setStores(prev => [newStore, ...prev]);
     setActiveStoreId(newStore.id);
 
     // Seed default isolated pages for the new store
