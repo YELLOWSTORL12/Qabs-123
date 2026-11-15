@@ -53,6 +53,11 @@ test('isolated workerd D1/R2: auth, roles, tenant boundaries, requests, files an
     assert.equal((await call(path,{cookie:B})).status,404);
     assert.equal((await call(path+'/messages',{method:'POST',cookie:B,body:{body:'synthetic'}})).status,404);
     assert.equal((await call(path+'/status',{method:'POST',cookie:B,body:{status:'approved'}})).status,403);
+    const firstMessages=await call(path+'/messages',{cookie:A});assert.equal(firstMessages.status,200);assert.equal(firstMessages.data.messages.length,0);
+    const posted=await call(path+'/messages',{method:'POST',cookie:A,body:{body:'Synthetic customer follow-up'}});assert.equal(posted.status,201);assert.equal(posted.data.message.body,'Synthetic customer follow-up');
+    const listed=await call(path+'/messages',{cookie:A});assert.equal(listed.data.messages.length,1);assert.equal(listed.data.messages[0].authorId,am.user.id);
+    const activity=await call(path+'/activity',{cookie:A});assert.equal(activity.status,200);assert.ok(activity.data.events.some(event=>event.type==='created'));assert.ok(activity.data.events.some(event=>event.type==='message'));
+    assert.equal((await call(path+'/messages',{method:'POST',cookie:B,body:{body:'Cross-tenant message'}})).status,404);
   });
   await t.test('admin and staff roles require authorization and stay tenant-scoped',async()=>{
     const admin=await signup('admin@example.test');const staff=await signup('staff@example.test');const support=await signup('support@example.test');const superAdmin=await signup('superadmin@example.test');
