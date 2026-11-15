@@ -3,6 +3,7 @@ import {
   logIn,
   logOut,
   signUp,
+  updateProfile,
   sessionCookie,
   consumeAuthRateLimit
 } from './auth.mjs';
