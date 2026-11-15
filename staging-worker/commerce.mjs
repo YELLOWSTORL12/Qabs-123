@@ -95,6 +95,9 @@ export async function commerceRoute(request, env, url) {
     }
     if (request.method === 'POST' && url.pathname === base + '/documents') {
       if (!env.ARTIFACTS) return json({ error: 'ARTIFACTS_UNAVAILABLE' }, 503);
+      const declaredLength = Number(request.headers.get('content-length') || 0);
+      // Reject obviously oversized multipart bodies before parsing them into memory.
+      if (declaredLength > MAX_UPLOAD_BYTES + 65536) return json({ error: 'FILE_TOO_LARGE' }, 413);
       const form = await request.formData();
       const file = form.get('file');
       if (!file || typeof file.arrayBuffer !== 'function') return json({ error: 'FILE_REQUIRED' }, 400);
@@ -102,12 +105,25 @@ export async function commerceRoute(request, env, url) {
       if (!Number.isSafeInteger(size) || size < 1 || size > MAX_UPLOAD_BYTES) return json({ error: 'FILE_TOO_LARGE' }, 413);
       const documentId = id('doc');
       const filename = safeFileName(file.name);
-      const contentType = text(file.type, 160) || 'application/octet-stream';
+      const requestedType = text(file.type, 160) || 'application/octet-stream';
+      // Uploaded MIME headers are user-controlled. Keep only common passive document types;
+      // everything else is stored and downloaded as an opaque binary attachment.
+      const allowedTypes = new Set(['application/pdf','text/plain','text/csv','image/png','image/jpeg','image/webp','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+      const contentType = allowedTypes.has(requestedType.toLowerCase()) ? requestedType.toLowerCase() : 'application/octet-stream';
       const key = `${tenantId}/${documentId}/${filename}`;
       await env.ARTIFACTS.put(key, await file.arrayBuffer(), { httpMetadata: { contentType } });
       const createdAt = now();
-      await env.DB.prepare('INSERT INTO staging_documents (id, tenant_id, owner_id, object_key, filename, content_type, size_bytes, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)').bind(documentId, tenantId, user.id, key, filename, contentType, size, createdAt).run();
-      await audit(env.DB, tenantId, user.id, 'document.created', 'document', documentId, { contentType, size });
+      try {
+        // Keep the document metadata and audit trail atomic. Remove the private R2
+        // object if D1 rejects the transaction, avoiding inaccessible orphan files.
+        await env.DB.batch([
+          env.DB.prepare('INSERT INTO staging_documents (id, tenant_id, owner_id, object_key, filename, content_type, size_bytes, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)').bind(documentId, tenantId, user.id, key, filename, contentType, size, createdAt),
+          env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, ?2, ?3, 'document.created', 'document', ?4, ?5, ?6)").bind(id('aud'), tenantId, user.id, documentId, JSON.stringify({ contentType, size }), createdAt)
+        ]);
+      } catch (error) {
+        await env.ARTIFACTS.delete(key).catch(() => {});
+        throw error;
+      }
       return json({ document: { id: documentId, filename, contentType, sizeBytes: size, createdAt } }, 201);
     }
     const documentMatch = url.pathname.match(new RegExp('^' + base + '/documents/([^/]+)$'));
