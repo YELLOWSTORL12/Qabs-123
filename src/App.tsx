@@ -50,7 +50,7 @@ function App(){
  const storeRoute=route.match(/^\/store\/([a-z0-9][a-z0-9-]{1,78}[a-z0-9])$/);
  const known=route==='/'||route==='/login'||route==='/register'||route==='/recover'||route==='/workspace/admin'||!!service||!!tab||!!storeRoute;
  const Link=({to,children,className=''}:{to:string,children:React.ReactNode,className?:string})=><a className={className} href={'#'+to} onClick={()=>{setMenu(false);window.scrollTo({top:0,behavior:'instant'})}}>{children}</a>;
- const unavailable=stagingApiEnabled?L('بيئة Staging متصلة · تُحفظ بيانات اختبار اصطناعية فقط · لا دفع أو تنفيذ خدمات','Staging API connected · synthetic test data only · no payments or service fulfillment'):L('معاينة فقط · لا تُرسل بيانات أو تُنفّذ عمليات','Preview only · no data is submitted or operations performed');
+ const unavailable=L('بيئة اختبار قبس · قد تُحفظ بيانات اصطناعية عند استخدام النماذج · لا دفع أو تنفيذ خدمات','QABS staging environment · synthetic data may be saved when forms are used · no payments or service fulfillment');
  return <div className="site">
   <a className="skip" href="#main">{L('تجاوز إلى المحتوى','Skip to content')}</a>
   <header className="topbar"><div className="wrap topinner">
