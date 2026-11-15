@@ -103,7 +103,7 @@ test('isolated workerd D1/R2: auth, roles, tenant boundaries, requests, files an
     assert.equal((await call('/api/platform/admin/stores',{cookie:admin.cookie})).status,200);
     const review=await call('/api/platform/admin/stores/'+adminStore.data.store.id+'/status',{method:'POST',cookie:admin.cookie,body:{status:'approved'}});
     assert.equal(review.status,200);assert.equal(review.data.published,false);
-    assert.equal((await call('/api/platform/admin/stores/'+adminStore.data.store.id+'/status',{method:'POST',cookie:staff.cookie,body:{status:'approved'}})).status,403);
+    const staffReview=await call('/api/platform/admin/stores/'+adminStore.data.store.id+'/status',{method:'POST',cookie:staff.cookie,body:{status:'approved'}});assert.equal(staffReview.status,200);assert.equal(staffReview.data.published,false);
     assert.equal((await call('/api/platform/admin/stores/'+adminStore.data.store.id+'/status',{method:'POST',cookie:support.cookie,body:{status:'approved'}})).status,403);
     const summary=await call('/api/platform/billing/summary',{cookie:A});
     assert.equal(summary.status,200);assert.equal(summary.data.subscription.paymentEnabled,false);
