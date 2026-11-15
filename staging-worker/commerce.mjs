@@ -299,7 +299,11 @@ export async function commerceRoute(request, env, url) {
     }
     const adminStoreStatusMatch = url.pathname.match(new RegExp('^' + base + '/admin/stores/([^/]+)/status$'));
     if (adminStoreStatusMatch && request.method === 'POST') {
-      if (!isAdmin(user, membership)) return json({ error: 'FORBIDDEN' }, 403);
+      // Store approval is a higher-risk publication decision. Limit it to tenant
+      // admins and super-admins; operations/support staff may review other work
+      // but must not approve or reject a storefront.
+      const canReviewStore = isAdmin(user, membership);
+      if (!canReviewStore) return json({ error: 'FORBIDDEN' }, 403);
       const storeId = decodePart(adminStoreStatusMatch[1]);
       const store = await storeFor(env.DB, tenantId, storeId);
       if (!store) return json({ error: 'NOT_FOUND' }, 404);
