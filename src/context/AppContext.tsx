@@ -334,7 +334,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         const slug = (storeData.subdomain || storeData.name)
           .toLowerCase()
-          .replace(/\\.qabs1\\.store$/, '')
+          .replace(/\.qabs1\.store$/, '')
           .replace(/[^a-z0-9-]/g, '-')
           .replace(/-+/g, '-')
           .replace(/^-|-$/g, '');
