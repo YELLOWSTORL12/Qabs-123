@@ -92,6 +92,12 @@ test('isolated workerd D1/R2: auth, roles, tenant boundaries, requests, files an
     const changed=await call('/api/platform/stores/'+storeId+'/orders/'+orderId+'/status',{method:'PATCH',cookie:A,body:{status:'reviewing'}});
     assert.equal(changed.status,200);assert.equal(changed.data.order.status,'reviewing');assert.equal(changed.data.paymentEnabled,false);assert.equal(changed.data.fulfillmentEnabled,false);
     assert.equal((await call('/api/platform/stores/'+storeId+'/orders/'+orderId+'/status',{method:'PATCH',cookie:B,body:{status:'approved'}})).status,404);
+    const admin=await signup('store-admin@example.test');
+    const staff=await signup('store-staff@example.test');
+    const support=await signup('store-support@example.test');
+    await sql("UPDATE staging_users SET role='admin' WHERE id=?1",[admin.data.user.id]);
+    assert.equal((await call('/api/platform/staff',{method:'POST',cookie:admin.cookie,body:{email:'store-staff@example.test',role:'operations'}})).status,201);
+    assert.equal((await call('/api/platform/staff',{method:'POST',cookie:admin.cookie,body:{email:'store-support@example.test',role:'support'}})).status,201);
     const adminStore=await call('/api/platform/stores',{method:'POST',cookie:admin.cookie,body:{name:'Admin Review Store',slug:'admin-review-store'}});
     assert.equal(adminStore.status,201);
     assert.equal((await call('/api/platform/admin/stores',{cookie:admin.cookie})).status,200);
