@@ -59,7 +59,8 @@ type ClientTab =
   | 'apps'
   | 'analytics'
   | 'settings'
-  | 'company_formation';
+  | 'company_formation'
+  | 'partnerships';
 
 export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpenFormationModal }) => {
   const {
@@ -191,7 +192,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     { id: 'apps', labelAr: 'التطبيقات', labelEn: 'Apps', descAr: 'تكاملات وإضافات', icon: Puzzle },
     { id: 'analytics', labelAr: 'التحليلات', labelEn: 'Analytics', descAr: 'المبيعات والأداء', icon: BarChart3 },
     { id: 'settings', labelAr: 'الإعدادات', labelEn: 'Settings', descAr: 'بيانات المتجر والصلاحيات', icon: Settings },
-    { id: 'company_formation', labelAr: 'تأسيس الشركات', labelEn: 'Company Formation', descAr: 'تأسيس الكيانات وإدارة الملفات والوثائق', icon: Building2, badge: companies.length }
+    { id: 'company_formation', labelAr: 'تأسيس الشركات', labelEn: 'Company Formation', descAr: 'تأسيس الكيانات وإدارة الملفات والوثائق', icon: Building2, badge: companies.length },
+    { id: 'partnerships', labelAr: 'الشراكات', labelEn: 'Partnerships', descAr: 'فرص التعاون والانضمام لشبكة قبس', icon: Users }
   ];
 
   const handleInlineCreateStore = (e: React.FormEvent) => {
@@ -2333,6 +2335,61 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                 )}
               </div>
             </div>
+          )}
+
+          {/* PARTNERSHIPS — independent workspace section */}
+          {activeTab === 'partnerships' && (
+            <section className="space-y-6">
+              <div className="rounded-3xl bg-gradient-to-l from-[#03131D] via-[#004457] to-[#07566A] p-6 sm:p-8 text-white shadow-xl">
+                <div className="inline-flex items-center gap-2 rounded-full border border-[#E5C158]/40 bg-[#E5C158]/15 px-3 py-1 text-xs font-bold text-[#F2D88C]">
+                  <Users className="h-4 w-4" />
+                  {isAr ? 'شبكة شركاء قبس' : 'QABS Partner Network'}
+                </div>
+                <h2 className="mt-4 text-2xl sm:text-3xl font-black">
+                  {isAr ? 'كن شريكاً في نمو قبس' : 'Grow with the QABS Partner Network'}
+                </h2>
+                <p className="mt-3 max-w-3xl text-sm leading-7 text-teal-50">
+                  {isAr
+                    ? 'مساحة مخصصة للتعاون مع قبس وتقديم الخدمات لرواد الأعمال والمتاجر الرقمية. اختر مجال التعاون المناسب، وسيتم توضيح خطوات الانضمام ومتطلبات المراجعة.'
+                    : 'A dedicated space to collaborate with QABS and support entrepreneurs and digital stores. Explore collaboration areas and the partner review process.'}
+                </p>
+                <div className="mt-5 inline-flex rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-amber-100">
+                  {isAr ? 'القسم التعريفي — استقبال الطلبات الإلكتروني قيد الربط والاختبار' : 'Information section — online applications are being integrated and tested'}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {[
+                  { titleAr: 'شريك خدمات', titleEn: 'Service Partner', descAr: 'تقديم خدمات تأسيس الشركات، المحاسبة، الامتثال، أو الاستشارات.', descEn: 'Provide company formation, accounting, compliance, or consulting services.', icon: Building2 },
+                  { titleAr: 'شريك تقني', titleEn: 'Technology Partner', descAr: 'تطوير التطبيقات والتكاملات والحلول التقنية للمتاجر والعملاء.', descEn: 'Build apps, integrations, and technical solutions for stores and customers.', icon: Puzzle },
+                  { titleAr: 'شريك تسويق', titleEn: 'Marketing Partner', descAr: 'التسويق الرقمي، صناعة المحتوى، وإحالة العملاء المحتملين.', descEn: 'Support digital marketing, content creation, and qualified referrals.', icon: BarChart3 },
+                  { titleAr: 'شريك توريد', titleEn: 'Commerce Partner', descAr: 'توفير المنتجات والموردين وخدمات التشغيل والتوصيل.', descEn: 'Connect products, suppliers, operations, and fulfillment services.', icon: Store }
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <article key={item.titleEn} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#071D2B] p-5 shadow-sm">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#004457] text-[#E5C158]">
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <h3 className="mt-4 text-base font-black text-[#004457] dark:text-white">{isAr ? item.titleAr : item.titleEn}</h3>
+                      <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{isAr ? item.descAr : item.descEn}</p>
+                    </article>
+                  );
+                })}
+              </div>
+
+              <div className="rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/20 p-5">
+                <h3 className="font-black text-amber-900 dark:text-amber-200">{isAr ? 'كيف تتم الشراكة؟' : 'How partnership works'}</h3>
+                <ol className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm text-amber-950 dark:text-amber-100">
+                  <li className="rounded-xl bg-white/70 dark:bg-black/10 p-3"><b>1.</b> {isAr ? 'تحديد مجال التعاون' : 'Choose a collaboration area'}</li>
+                  <li className="rounded-xl bg-white/70 dark:bg-black/10 p-3"><b>2.</b> {isAr ? 'مراجعة البيانات والمتطلبات' : 'Review details and requirements'}</li>
+                  <li className="rounded-xl bg-white/70 dark:bg-black/10 p-3"><b>3.</b> {isAr ? 'اعتماد الشراكة والبدء' : 'Approve the partnership and begin'}</li>
+                </ol>
+                <p className="mt-4 text-xs leading-6 text-amber-800 dark:text-amber-300">
+                  {isAr ? 'ملاحظة: هذا القسم ظاهر للمعاينة فقط حالياً. لم يتم تفعيل إرسال طلبات الشراكة أو إنشاء سجلات جديدة حتى يكتمل ربطه بخدمة الطلبات واختبار دورة المراجعة.' : 'Note: This section is currently for preview only. Partnership submissions and record creation are not enabled until the requests service and review workflow are integrated and tested.'}
+                </p>
+              </div>
+            </section>
           )}
 
           {/* DOCUMENT PREVIEW MODAL */}
