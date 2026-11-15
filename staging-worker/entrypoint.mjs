@@ -80,7 +80,7 @@ const worker = {
     if (request.method === 'GET' && url.pathname === '/login') return html(loginPage());
     if (request.method === 'GET' && url.pathname === '/workspace') { const user = await currentUser(env.DB, request); return user ? html(workspacePage(user)) : redirect('/login?portal=workspace'); }
     if (url.pathname.startsWith('/api/auth/')) {
-      if (request.method === 'POST' && !isSameOrigin(request)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
+      if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method) && !isSameOrigin(request)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
       try {
         if (request.method === 'POST' && url.pathname === '/api/auth/login') { const body = await readJson(request); const limit = await consumeAuthRateLimit(env.DB, request, 'login', body.email); if (!limit.allowed) return json({ error: 'RATE_LIMITED' }, 429, { 'retry-after': String(limit.retryAfter) }); const result = await logIn(env.DB, body.email, body.password); return json(result.body, result.status, result.cookie ? { 'set-cookie': result.cookie } : {}); }
         if (request.method === 'POST' && url.pathname === '/api/auth/signup') { const body = await readJson(request); const limit = await consumeAuthRateLimit(env.DB, request, 'signup', body.email); if (!limit.allowed) return json({ error: 'RATE_LIMITED' }, 429, { 'retry-after': String(limit.retryAfter) }); const result = await signUp(env.DB, body.email, body.password, { fullName: body.fullName, companyName: body.companyName }); return json(result.body, result.status, result.cookie ? { 'set-cookie': result.cookie } : {}); }
