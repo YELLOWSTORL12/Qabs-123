@@ -25,16 +25,16 @@ test('isolated workerd D1/R2: auth, roles, tenant boundaries, requests, files an
   let syntheticIpCounter=1;
   async function call(path,{method='GET',cookie,body,headers={},rawBody=false}={}) {if(cookie)headers.cookie=cookie;if(method==='POST')headers.origin ||= 'https://synthetic.invalid';headers['cf-connecting-ip'] ||= `198.51.100.${syntheticIpCounter++}`;if(body && !rawBody && !(body instanceof FormData)){headers['content-type']='application/json';body=JSON.stringify(body)}let res=await mf.dispatchFetch('https://synthetic.invalid'+path,{method,headers,body});let raw=await res.text();let data;try{data=JSON.parse(raw)}catch{data=raw}return {status:res.status,data,cookie:res.headers.get('set-cookie')?.split(';')[0],headers:res.headers};}
   async function sql(statement,params=[]){const r=await call('/__local_test_sql',{method:'POST',body:{sql:statement,params}});assert.equal(r.status,200,JSON.stringify(r.data));return r.data.results;}
-  async function signup(email,extra={}){let r=await call('/api/auth/signup',{method:'POST',body:{email,password,...extra}});assert.equal(r.status,200);return r;}
+  async function signup(email,extra={}){let r=await call('/api/auth/signup',{method:'POST',body:{email,password,fullName:'Synthetic Test User',...extra}});assert.equal(r.status,200);return r;}
   async function me(cookie){let r=await call('/api/platform/me',{cookie});assert.equal(r.status,200);return r.data;}
   await t.test('unauthenticated request, registration, login, logout and role injection',async()=>{
     assert.equal((await call('/api/platform/me')).status,401);
-    const a=await signup('a@example.test',{role:'super_admin'}); assert.equal(a.data.user.role,'customer');
+    const a=await signup('a@example.test',{role:'super_admin',fullName:'Synthetic Test User',companyName:'Example Test Co'}); assert.equal(a.data.user.role,'customer'); assert.equal(a.data.user.fullName,'Synthetic Test User'); assert.equal(a.data.user.companyName,'Example Test Co');
     assert.equal((await call('/api/platform/admin/summary',{cookie:a.cookie})).status,403);
     assert.equal((await call('/api/auth/login',{method:'POST',body:{email:'a@example.test',password:'wrong-password-123'}})).status,401);
     let login=await call('/api/auth/login',{method:'POST',body:{email:'a@example.test',password}});assert.equal(login.status,200);assert.equal((await call('/api/auth/logout',{method:'POST',cookie:login.cookie})).status,200);assert.equal((await call('/api/platform/me',{cookie:login.cookie})).status,401);
   });
-  const aLogin=await call('/api/auth/login',{method:'POST',body:{email:'a@example.test',password}});const A=aLogin.cookie;
+  const aLogin=await call('/api/auth/login',{method:'POST',body:{email:'a@example.test',password}});const A=aLogin.cookie; const profile=await call('/api/auth/me',{cookie:A}); assert.equal(profile.status,200); assert.equal(profile.data.user.fullName,'Synthetic Test User'); assert.equal(profile.data.user.companyName,'Example Test Co');
   const b=await signup('b@example.test'),B=b.cookie;const am=await me(A),bm=await me(B);assert.notEqual(am.tenant.id,bm.tenant.id);
   await t.test('request replay, payload conflict and tenant isolation',async()=>{
     const p={kind:'formation',attempt_id:'synthetic-request-1',payload:{test:'A'}};

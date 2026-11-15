@@ -18,6 +18,12 @@ CREATE TABLE IF NOT EXISTS staging_sessions (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_staging_sessions_expiry ON staging_sessions(expires_at);
+CREATE TABLE IF NOT EXISTS staging_user_profiles (
+  user_id TEXT PRIMARY KEY REFERENCES staging_users(id) ON DELETE CASCADE,
+  full_name TEXT NOT NULL,
+  company_name TEXT,
+  updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS staging_auth_rate_limits (
   rate_key TEXT PRIMARY KEY,
   window_started_at INTEGER NOT NULL,
@@ -94,19 +100,26 @@ async function ensureSchema(db) {
 }
 
 function userView(row) {
-  return row ? { id: row.id, email: row.email, role: row.role } : null;
+  return row ? { id: row.id, email: row.email, role: row.role, fullName: row.full_name || null, companyName: row.company_name || null } : null;
 }
 
-export async function signUp(db, email, password) {
+export async function signUp(db, email, password, profile = {}) {
   const checked = validateCredentials(email, password);
   if (!checked.ok) return { status: 400, body: { error: checked.error } };
   await ensureSchema(db);
   const existing = await db.prepare('SELECT id FROM staging_users WHERE email = ?1').bind(checked.email).first();
   if (existing) return { status: 409, body: { error: 'ACCOUNT_EXISTS' } };
-  const user = { id: randomId('usr'), email: checked.email, role: 'customer', createdAt: new Date().toISOString() };
+  const fullName = typeof profile.fullName === 'string' ? profile.fullName.trim() : checked.email.split('@')[0];
+  const companyName = typeof profile.companyName === 'string' ? profile.companyName.trim() : '';
+  if (fullName.length < 2 || fullName.length > 100) return { status: 400, body: { error: 'INVALID_NAME' } };
+  if (companyName.length > 120) return { status: 400, body: { error: 'INVALID_COMPANY_NAME' } };
+  const user = { id: randomId('usr'), email: checked.email, role: 'customer', full_name: fullName, company_name: companyName || null, createdAt: new Date().toISOString() };
   const passwordHash = await hashPassword(password);
   try {
-    await db.prepare('INSERT INTO staging_users (id, email, password_hash, role, created_at) VALUES (?1, ?2, ?3, ?4, ?5)').bind(user.id, user.email, passwordHash, user.role, user.createdAt).run();
+    await db.batch([
+      db.prepare('INSERT INTO staging_users (id, email, password_hash, role, created_at) VALUES (?1, ?2, ?3, ?4, ?5)').bind(user.id, user.email, passwordHash, user.role, user.createdAt),
+      db.prepare('INSERT INTO staging_user_profiles (user_id, full_name, company_name, updated_at) VALUES (?1, ?2, ?3, ?4)').bind(user.id, user.full_name, user.company_name, user.createdAt)
+    ]);
   } catch (error) {
     if (String(error?.message || error).toLowerCase().includes('unique')) return { status: 409, body: { error: 'ACCOUNT_EXISTS' } };
     throw error;
@@ -118,7 +131,7 @@ export async function logIn(db, email, password) {
   const checked = validateCredentials(email, password);
   if (!checked.ok) return { status: 401, body: { error: 'INVALID_CREDENTIALS' } };
   await ensureSchema(db);
-  const row = await db.prepare('SELECT id, email, password_hash, role FROM staging_users WHERE email = ?1').bind(checked.email).first();
+  const row = await db.prepare('SELECT u.id, u.email, u.password_hash, u.role, p.full_name, p.company_name FROM staging_users u LEFT JOIN staging_user_profiles p ON p.user_id = u.id WHERE u.email = ?1').bind(checked.email).first();
   // Do comparable password-derivation work when the account does not exist.
   if (!row) {
     await hashPassword(password, new Uint8Array(16));
@@ -143,7 +156,7 @@ export async function currentUser(db, request) {
   await ensureSchema(db);
   const tokenHash = await sha256(token);
   const now = Math.floor(Date.now() / 1000);
-  const row = await db.prepare('SELECT u.id, u.email, u.role FROM staging_sessions s JOIN staging_users u ON u.id = s.user_id WHERE s.token_hash = ?1 AND s.expires_at > ?2').bind(tokenHash, now).first();
+  const row = await db.prepare('SELECT u.id, u.email, u.role, p.full_name, p.company_name FROM staging_sessions s JOIN staging_users u ON u.id = s.user_id LEFT JOIN staging_user_profiles p ON p.user_id = u.id WHERE s.token_hash = ?1 AND s.expires_at > ?2').bind(tokenHash, now).first();
   return userView(row);
 }
 
