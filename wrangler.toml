@@ -1,4 +1,5 @@
 name = "qabs-123-preview-c31cc600"
+account_id = "d1c24135f8b8eb634e49ae26346090ea"
 main = "preview-output/worker.mjs"
 compatibility_date = "2026-11-13"
 workers_dev = false
