@@ -5,6 +5,7 @@ on:
     branches: [ main, master, fix/qabs-authorized-remediation-20261113, "staging/**", "feature/**" ]
   pull_request:
     branches: [ main, master, "staging/**" ]
+  workflow_dispatch:
 
 jobs:
   validate:
@@ -51,7 +52,7 @@ jobs:
 
     - name: Check Cloudflare preview deployment credentials
       id: cloudflare-creds
-      if: github.event_name == 'push' && github.ref == 'refs/heads/staging/qabs-phase2-security-20261113'
+      if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/staging/qabs-phase2-security-20261113'
       env:
         CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -64,7 +65,7 @@ jobs:
         fi
 
     - name: Deploy isolated QABS public preview
-      if: github.event_name == 'push' && github.ref == 'refs/heads/staging/qabs-phase2-security-20261113' && steps.cloudflare-creds.outputs.available == 'true'
+      if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/staging/qabs-phase2-security-20261113' && steps.cloudflare-creds.outputs.available == 'true'
       env:
         CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
