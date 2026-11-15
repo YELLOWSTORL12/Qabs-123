@@ -68,7 +68,7 @@ jobs:
       if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/staging/qabs-phase2-security-20261113' && steps.cloudflare-creds.outputs.available == 'true'
       env:
         CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        CLOUDFLARE_ACCOUNT_ID: d1c24135f8b8eb634e49ae26346090ea
         QABS_COMMIT_SHA: ${{ github.sha }}
       run: |
         node scripts/build-preview-worker.mjs dist preview-output
