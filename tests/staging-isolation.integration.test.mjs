@@ -22,7 +22,7 @@ function harness() {
 }
 
 const password=crypto.randomUUID()+crypto.randomUUID();
-async function signup(h,email,extra={}) {let r=await h.call('/api/auth/signup',{method:'POST',body:{email,password,...extra}});assert.equal(r.status,200);return r;}
+async function signup(h,email,extra={}) {let r=await h.call('/api/auth/signup',{method:'POST',body:{email,password,fullName:'Synthetic Test User',...extra}});assert.equal(r.status,200);return r;}
 async function me(h,cookie){let r=await h.call('/api/platform/me',{cookie});assert.equal(r.status,200);return r.data;}
 
 test('signup ignores role injection, sessions work and logout revokes',async()=>{const h=harness();const a=await signup(h,'customer-a@example.test',{role:'super_admin'});assert.equal(a.data.user.role,'customer');assert.equal((await h.call('/api/platform/admin/summary',{cookie:a.cookie})).status,403);assert.equal((await h.call('/api/auth/login',{method:'POST',body:{email:'customer-a@example.test',password:'bad-password-000'}})).status,401);const login=await h.call('/api/auth/login',{method:'POST',body:{email:'customer-a@example.test',password}});assert.equal(login.status,200);assert.equal((await h.call('/api/auth/me',{cookie:login.cookie})).data.user.role,'customer');assert.equal((await h.call('/api/auth/logout',{method:'POST',cookie:login.cookie})).status,200);assert.equal((await h.call('/api/platform/me',{cookie:login.cookie})).status,401);assert.equal((await h.call('/api/platform/me')).status,401)});
