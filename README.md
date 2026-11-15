@@ -95,3 +95,5 @@ npm run dev
 ## Preview deployment
 
 The isolated QABS preview is built and deployed from this staging branch after CI validation. Preview-only changes must not modify the production storefront or enable live payments.
+
+<!-- Preview deployment trigger: 2026-11-16 -->
