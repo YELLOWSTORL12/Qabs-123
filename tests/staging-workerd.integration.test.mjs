@@ -29,12 +29,12 @@ test('isolated workerd D1/R2: auth, roles, tenant boundaries, requests, files an
   async function me(cookie){let r=await call('/api/platform/me',{cookie});assert.equal(r.status,200);return r.data;}
   await t.test('unauthenticated request, registration, login, logout and role injection',async()=>{
     assert.equal((await call('/api/platform/me')).status,401);
-    const a=await signup('a@example.test',{role:'super_admin'}); assert.equal(a.data.user.role,'customer');
+    const a=await signup('a@example.test',{role:'super_admin',fullName:'Synthetic Test User',companyName:'Example Test Co'}); assert.equal(a.data.user.role,'customer'); assert.equal(a.data.user.fullName,'Synthetic Test User'); assert.equal(a.data.user.companyName,'Example Test Co');
     assert.equal((await call('/api/platform/admin/summary',{cookie:a.cookie})).status,403);
     assert.equal((await call('/api/auth/login',{method:'POST',body:{email:'a@example.test',password:'wrong-password-123'}})).status,401);
     let login=await call('/api/auth/login',{method:'POST',body:{email:'a@example.test',password}});assert.equal(login.status,200);assert.equal((await call('/api/auth/logout',{method:'POST',cookie:login.cookie})).status,200);assert.equal((await call('/api/platform/me',{cookie:login.cookie})).status,401);
   });
-  const aLogin=await call('/api/auth/login',{method:'POST',body:{email:'a@example.test',password}});const A=aLogin.cookie;
+  const aLogin=await call('/api/auth/login',{method:'POST',body:{email:'a@example.test',password}});const A=aLogin.cookie; const profile=await call('/api/auth/me',{cookie:A}); assert.equal(profile.status,200); assert.equal(profile.data.user.fullName,'Synthetic Test User'); assert.equal(profile.data.user.companyName,'Example Test Co');
   const b=await signup('b@example.test'),B=b.cookie;const am=await me(A),bm=await me(B);assert.notEqual(am.tenant.id,bm.tenant.id);
   await t.test('request replay, payload conflict and tenant isolation',async()=>{
     const p={kind:'formation',attempt_id:'synthetic-request-1',payload:{test:'A'}};
