@@ -302,7 +302,7 @@ export async function commerceRoute(request, env, url) {
       // Store approval is a higher-risk publication decision. Limit it to tenant
       // admins and super-admins; operations/support staff may review other work
       // but must not approve or reject a storefront.
-      const canReviewStore = user.role === 'super_admin' || user.role === 'admin' || membership.role === 'admin' || (membership.role === 'operations' && user.role !== 'operations' && user.role !== 'support');
+      const canReviewStore = isAdmin(user, membership);
       if (!canReviewStore) return json({ error: 'FORBIDDEN' }, 403);
       const storeId = decodePart(adminStoreStatusMatch[1]);
       const store = await storeFor(env.DB, tenantId, storeId);
