@@ -27,9 +27,10 @@ export function LiveWorkspaceSections({lang,section}:Props){
   const auth=await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'});
   if(auth.status===401){setAuthRequired(true);return;}
   if(!auth.ok)throw new Error('AUTH_CHECK_FAILED');
-  setAuthRequired(false);
   const authData=await auth.json();
-  if(section==='settings'){const current=authData.user as StagingUser|null;setProfile(current);setFullName(current?.fullName||'');setCompanyName(current?.companyName||'');}
+  if(!authData.user){setAuthRequired(true);return;}
+  setAuthRequired(false);
+  if(section==='settings'){const current=authData.user as StagingUser;setProfile(current);setFullName(current.fullName||'');setCompanyName(current.companyName||'');}
   if(section==='overview') { const [r,s,b]=await Promise.all([stagingPlatformApi.listRequests(),stagingCommerceApi.listStores(),stagingCommerceApi.billingSummary()]);setRequests(r.requests);setStores(s.stores);setBilling(b);}
   if(section==='documents')setDocs((await stagingCommerceApi.listDocuments()).documents);
   if(section==='stores'){const x=(await stagingCommerceApi.listStores()).stores;setStores(x);if(!selected&&x[0])setSelected(x[0].id);}
