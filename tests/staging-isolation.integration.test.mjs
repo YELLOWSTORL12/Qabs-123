@@ -199,7 +199,7 @@ test('store review workflow is role-gated, tenant-scoped and does not publish or
   const admin=await signup(h,'store-review-admin@example.test');
   const customer=await signup(h,'store-review-customer@example.test');
   await me(h,admin.cookie); await me(h,customer.cookie);
-  h.sql.prepare("UPDATE staging_tenant_members SET role='operations' WHERE user_id=(SELECT id FROM staging_users WHERE email=?)").run('store-review-admin@example.test');
+  h.sql.prepare("UPDATE staging_tenant_members SET role='admin' WHERE user_id=(SELECT id FROM staging_users WHERE email=?)").run('store-review-admin@example.test');
   const ownStore=await h.call('/api/platform/stores',{method:'POST',cookie:customer.cookie,body:{name:'Customer draft',slug:'customer-draft'}});
   assert.equal(ownStore.status,201);
   const foreignStore=await h.call('/api/platform/stores',{method:'POST',cookie:admin.cookie,body:{name:'Operations draft',slug:'operations-draft'}});
