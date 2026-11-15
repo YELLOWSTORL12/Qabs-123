@@ -7,20 +7,26 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 
-test('preview serves built assets and proxies only to isolated staging API',async()=>{
+test('preview serves built assets and routes API and partnerships to separate isolated staging Workers',async()=>{
   const out=mkdtempSync(path.join(tmpdir(),'qabs-preview-test-'));
   try {
     const sha='0123456789abcdef0123456789abcdef01234567';
     execFileSync(process.execPath,['scripts/build-preview-worker.mjs','dist',out],{env:{...process.env,QABS_COMMIT_SHA:sha}});
     const manifest=JSON.parse(readFileSync(path.join(out,'manifest.json'),'utf8'));
     const worker=(await import(pathToFileURL(path.join(out,'worker.mjs')).href)).default;
-    const env={API:{async fetch(request){
-      const pathname=new URL(request.url).pathname;
-      if(pathname==='/health'||pathname==='/diagnostic') return Response.json({status:'ok',environment:'staging'});
-      if(pathname==='/partnerships'||pathname==='/partnerships/admin') return new Response('partnership route reached');
-      if(pathname==='/api/auth/me') return Response.json({user:null});
-      return Response.json({error:'AUTH_REQUIRED'},{status:401});
-    }}};
+    const env={
+      API:{async fetch(request){
+        const pathname=new URL(request.url).pathname;
+        if(pathname==='/health'||pathname==='/diagnostic') return Response.json({status:'ok',environment:'staging'});
+        if(pathname==='/api/auth/me') return Response.json({user:null});
+        return Response.json({error:'AUTH_REQUIRED'},{status:401});
+      }},
+      PARTNERSHIPS:{async fetch(request){
+        const pathname=new URL(request.url).pathname;
+        if(pathname==='/partnerships'||pathname.startsWith('/partnerships/')) return new Response('partnership route reached');
+        return new Response('not found',{status:404});
+      }}
+    };
     for(const [url,expected] of Object.entries(manifest.assets)){
       const res=await worker.fetch(new Request('https://preview.example'+url),env);
       assert.equal(res.status,200);assert.equal(res.headers.get('x-qabs-source-commit'),sha);
@@ -32,7 +38,7 @@ test('preview serves built assets and proxies only to isolated staging API',asyn
     assert.match(await partnershipPage.text(),/partnership route reached/);
     const partnershipAdmin = await worker.fetch(new Request('https://preview.example/partnerships/admin'),env);
     assert.equal(partnershipAdmin.status,200);
-    assert.match(await partnershipAdmin.text(),/partnership route reached/);
+    assert.match(await partnershipAdmin.text(),/partnership route reached/);\n    const partnershipLogin = await worker.fetch(new Request('https://preview.example/partnerships/login'),env);\n    assert.equal(partnershipLogin.status,200);\n    assert.match(await partnershipLogin.text(),/partnership route reached/);
     assert.equal((await worker.fetch(new Request('https://preview.example/api/platform/partnership-applications'),env)).status,401);
     assert.equal((await worker.fetch(new Request('https://preview.example/api/platform/me'),env)).status,401);
     assert.equal((await worker.fetch(new Request('https://preview.example/health'),env)).status,200);
