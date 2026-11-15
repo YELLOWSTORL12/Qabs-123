@@ -90,3 +90,8 @@ npm run dev
 - الموقع الرسمي: [qabs1.store](https://qabs1.store)
 - بوابة العملاء: [portal.qabs1.store](https://portal.qabs1.store)
 - واتساب الدعم الفني: `+159 710 784 967`
+
+
+## Preview deployment
+
+The isolated QABS preview is built and deployed from this staging branch after CI validation. Preview-only changes must not modify the production storefront or enable live payments.
