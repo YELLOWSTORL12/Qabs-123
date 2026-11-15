@@ -50,6 +50,15 @@ jobs:
         retention-days: 2
 
 
+    - name: Security & Secret Scan
+      run: |
+        echo "Running limited pattern scan..."
+        if grep -rn "sk_live_" src/ || grep -rn "AKIA[0-9A-Z]" src/; then
+          echo "ERROR: Discovered live secret in codebase!"
+          exit 1
+        fi
+        echo "Limited pattern scan passed; this is not a comprehensive secret audit."
+
     - name: Check Cloudflare preview deployment credentials
       id: cloudflare-creds
       if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/staging/qabs-phase2-security-20261113'
@@ -74,13 +83,5 @@ jobs:
         node scripts/build-preview-worker.mjs dist preview-output
         npx --yes wrangler@4 deploy --config wrangler.toml
 
-    - name: Security & Secret Scan
-      run: |
-        echo "Running limited pattern scan..."
-        if grep -rn "sk_live_" src/ || grep -rn "AKIA[0-9A-Z]" src/; then
-          echo "ERROR: Discovered live secret in codebase!"
-          exit 1
-        fi
-        echo "Limited pattern scan passed; this is not a comprehensive secret audit."
 
 # QABS preview deployment remains restricted to the isolated Staging Worker.
