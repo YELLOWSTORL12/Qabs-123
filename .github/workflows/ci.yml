@@ -33,6 +33,8 @@ jobs:
       run: npm run test:backend
 
     - name: Build Application Bundle
+      env:
+        VITE_QABS_STAGING_MODE: ${{ github.ref == 'refs/heads/staging/qabs-phase2-security-20261113' && 'true' || 'false' }}
       run: npm run build
 
     - name: Test public preview isolation and asset hashes
