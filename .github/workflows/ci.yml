@@ -82,3 +82,5 @@ jobs:
           exit 1
         fi
         echo "Limited pattern scan passed; this is not a comprehensive secret audit."
+
+# QABS preview deployment remains restricted to the isolated Staging Worker.
