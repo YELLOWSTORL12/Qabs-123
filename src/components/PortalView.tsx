@@ -109,7 +109,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   };
   const slugTabs = Object.fromEntries(Object.entries(tabSlugs).map(([tab, slug]) => [slug, tab])) as Record<string, ClientTab>;
   const tabFromLocation = (): ClientTab => {
-    const match = window.location.hash.match(/^#\\/workspace\\/([^?]+)/);
+    const match = window.location.hash.match(/^#\/workspace\/([^?]+)/);
     return (match && slugTabs[match[1]]) || 'overview';
   };
   const [activeTab, setActiveTab] = useState<ClientTab>(tabFromLocation);
