@@ -434,6 +434,19 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
           {/* SECTION 1: OVERVIEW (الرئيسية) */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
+              <div role="status" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-black">{isAr ? 'معاينة تجريبية — ليست بيانات تشغيل فعلية' : 'Preview only — not live operational data'}</div>
+                    <p className="mt-1 text-xs leading-6">
+                      {isAr
+                        ? 'الأرقام والطلبات والعملاء والمنتجات المعروضة بيانات اختبار. لا تمثل مبيعات أو مدفوعات أو أرصدة حقيقية، والتغييرات هنا لا تُحفظ في قاعدة بيانات العملاء. تفعيل الدفع والنشر يتطلبان موافقة منفصلة.'
+                        : 'Displayed metrics, orders, customers and products are sample data. They do not represent real sales, payments or balances, and changes here are not saved to the customer database. Payment activation and publication require separate approval.'}
+                    </p>
+                  </div>
+                </div>
+              </div>
               {/* Store KPIs */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="p-5 rounded-2xl bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 shadow-sm">
