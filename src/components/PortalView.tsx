@@ -2042,7 +2042,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
           {/* SECTION: COMPANY FORMATION (تأسيس الشركات والوثائق الرسمية) */}
           {(['requests', 'documents', 'subscriptions', 'qabs_ai', 'digital_currencies', 'support', 'cards', 'bank_accounts'] as ClientTab[]).includes(activeTab) && (() => {
-            const section = {
+            const section = ({
               requests: { title: isAr ? 'طلبات خدمات قبس' : 'QABS Service Requests', desc: isAr ? 'تابع حالة طلبات التأسيس والخدمات من مكان واحد.' : 'Track formation and service requests in one place.', icon: ClipboardList },
               documents: { title: isAr ? 'مستنداتك ووثائقك' : 'Your Documents', desc: isAr ? 'ستظهر هنا مستندات الشركات والملفات والفواتير المرتبطة بحسابك.' : 'Company documents and account files will appear here.', icon: FileCheck },
               subscriptions: { title: isAr ? 'الاشتراكات والفواتير' : 'Subscriptions & Invoices', desc: isAr ? 'إدارة الباقات ومراجعة الفواتير وسجل الاشتراكات.' : 'Manage plans and review invoices and subscription history.', icon: Receipt },
@@ -2051,7 +2051,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
               support: { title: isAr ? 'مركز الدعم' : 'Support Center', desc: isAr ? 'تابع استفساراتك واطلب المساعدة من فريق قبس.' : 'Get help and follow up with the QABS team.', icon: Headphones },
               cards: { title: isAr ? 'البطاقات' : 'Cards', desc: isAr ? 'عرض وإدارة بطاقات الأعمال عند ربط مزود الخدمة واعتماد الحساب.' : 'Business cards will be shown when a provider is connected and the account is approved.', icon: CreditCard },
               bank_accounts: { title: isAr ? 'الحسابات البنكية' : 'Bank Accounts', desc: isAr ? 'إدارة الحسابات البنكية والتجارية بعد التحقق والربط الآمن.' : 'Manage business bank accounts after secure verification and connection.', icon: Landmark }
-            }[activeTab];
+            } as Partial<Record<ClientTab, { title: string; desc: string; icon: typeof ClipboardList }>>)[activeTab];
+            if (!section) return null;
             const Icon = section.icon;
             return <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7 shadow-sm dark:bg-[#071D2B] dark:border-slate-800">
               <div className="flex items-center gap-3 mb-5"><div className="w-11 h-11 rounded-xl bg-[#F5F1E6] text-[#92743A] flex items-center justify-center"><Icon className="w-5 h-5" /></div><div><h2 className="text-lg font-black text-[#14243E] dark:text-white">{section.title}</h2><p className="text-xs text-slate-500 mt-1">{section.desc}</p></div></div>
