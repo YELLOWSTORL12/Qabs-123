@@ -145,8 +145,11 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     const syncTab = () => setActiveTab(tabFromLocation());
     window.addEventListener('popstate', syncTab);
     window.addEventListener('hashchange', syncTab);
-    if (!window.location.hash.startsWith('#/workspace/')) {
+    const routeMatch = window.location.hash.match(/^#\/workspace\/([^?]+)/);
+    const isKnownWorkspaceRoute = !!(routeMatch && slugTabs[routeMatch[1]]);
+    if (!isKnownWorkspaceRoute) {
       window.history.replaceState({ qabsWorkspace: 'overview' }, '', '#/workspace/overview');
+      setActiveTab('overview');
     }
     return () => {
       window.removeEventListener('popstate', syncTab);
