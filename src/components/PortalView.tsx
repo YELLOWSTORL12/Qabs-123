@@ -431,9 +431,6 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
         {/* Main Content Area */}
         <main className="qabs-workspace-content w-full space-y-6">
-          {/* SECTION 1: OVERVIEW (الرئيسية) */}
-          {activeTab === 'overview' && (
-            <div className="space-y-6">
               <div role="status" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
                 <div className="flex items-start gap-3">
                   <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" />
@@ -447,6 +444,9 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   </div>
                 </div>
               </div>
+          {/* SECTION 1: OVERVIEW (الرئيسية) */}
+          {activeTab === 'overview' && (
+            <div className="space-y-6">
               {/* Store KPIs */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="p-5 rounded-2xl bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 shadow-sm">
