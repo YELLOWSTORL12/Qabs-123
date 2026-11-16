@@ -14,7 +14,9 @@ import {
   UserCheck,
   CreditCard,
   Edit3,
-  User
+  User,
+  Menu,
+  X as CloseIcon
 } from 'lucide-react';
 import { UserRole } from '../types/index.ts';
 
@@ -28,6 +30,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenFormationModal, onOpenStor
   const { setEditorOpen } = useCustomizer();
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
   const [actionMenuOpen, setActionMenuOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const isAr = language === 'ar';
 
@@ -40,9 +43,11 @@ export const Header: React.FC<HeaderProps> = ({ onOpenFormationModal, onOpenStor
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white/95 dark:bg-[#002B38]/95 backdrop-blur-md border-b-2 border-[#00A896]/30 text-[#003E52] dark:text-slate-100 shadow-sm transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-3 sm:gap-6">
+        <button type="button" aria-label={mobileMenuOpen ? "Close menu" : "Open menu"} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(v => !v)} className="md:hidden order-1 shrink-0 w-12 h-12 rounded-xl bg-[#004457] text-white grid place-items-center">{mobileMenuOpen ? <CloseIcon className="w-6 h-6" /> : <Menu className="w-6 h-6" />}</button>
+
         {/* Zone 1: Official QABS Brand Lockup */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="order-3 md:order-none flex items-center gap-3 shrink-0">
           <button
             onClick={() => setMode('landing')}
             className="flex items-center gap-2 group text-left cursor-pointer focus:outline-none"
@@ -127,7 +132,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenFormationModal, onOpenStor
         </nav>
 
         {/* Zone 3: Actions (Customizer, Auth, Lang, Theme, Quick CTA) */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="order-2 md:order-none flex items-center gap-2 shrink-0">
           {/* Live Content Customizer Trigger */}
           <button
             onClick={() => setEditorOpen(true)}
@@ -141,7 +146,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenFormationModal, onOpenStor
           {/* Auth Button */}
           <button
             onClick={() => setAuthModalOpen(true)}
-            className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#004457] dark:text-slate-200 bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-lg border border-slate-300 dark:border-slate-700 transition-colors cursor-pointer"
+            className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#004457] dark:text-slate-200 bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-lg border border-slate-300 dark:border-slate-700 transition-colors cursor-pointer"
             title={isAr ? 'تسجيل الدخول / الحساب' : 'Account Login'}
           >
             <User className="w-3.5 h-3.5 text-[#00A896]" />
@@ -161,7 +166,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenFormationModal, onOpenStor
           {/* Theme Toggle */}
           <button
             onClick={toggleTheme}
-            className="p-1.5 text-[#004457] dark:text-slate-200 bg-slate-100 dark:bg-slate-800/60 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-lg border border-slate-300 dark:border-slate-700/60 transition-colors cursor-pointer"
+            className="hidden sm:block p-1.5 text-[#004457] dark:text-slate-200 bg-slate-100 dark:bg-slate-800/60 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-lg border border-slate-300 dark:border-slate-700/60 transition-colors cursor-pointer"
             title={theme === 'dark' ? 'الوضع النهاري الفاتح (هوية الشعار)' : 'الوضع الليلي الداكن'}
           >
             {theme === 'dark' ? <Sun className="w-4 h-4 text-[#D4AF37]" /> : <Moon className="w-4 h-4 text-[#004457]" />}
@@ -257,6 +262,33 @@ export const Header: React.FC<HeaderProps> = ({ onOpenFormationModal, onOpenStor
           </div>
         </div>
       </div>
+      {mobileMenuOpen && (
+        <div className="md:hidden fixed inset-x-0 top-20 bottom-0 z-[60] overflow-y-auto bg-white text-[#003E52] shadow-2xl border-t border-slate-200">
+          <div className="px-4 pt-5 pb-8 space-y-5" dir={isAr ? "rtl" : "ltr"}>
+            <section className="space-y-1">
+              <h2 className="px-2 py-2 text-base font-black">{isAr ? "الواجهة الرئيسية والخدمات" : "Home & Services"}</h2>
+              <button onClick={() => { setMode("landing"); setMobileMenuOpen(false); }} className="w-full text-right px-3 py-3 font-bold">{isAr ? "الواجهة الرئيسية" : "Home page"}</button>
+              <h2 className="px-2 pt-2 pb-1 text-base font-black">{isAr ? "بوابة العميل ومتاجري" : "Customer & Stores Portal"}</h2>
+              <button onClick={() => { setMode("portal"); setMobileMenuOpen(false); }} className="w-full text-right px-3 py-3 rounded-xl bg-teal-50 font-bold">{isAr ? "البوابة الموحدة (الشركات والمتاجر)" : "Unified workspace"}</button>
+              <button onClick={() => { setMode("store_builder"); setMobileMenuOpen(false); }} className="w-full text-right px-3 py-3 font-bold">{isAr ? "منشئ المتاجر QABS Studio" : "QABS Studio Store Builder"}</button>
+              <button onClick={() => { setMode("billing"); setMobileMenuOpen(false); }} className="w-full text-right px-3 py-3 font-bold">{isAr ? "الاشتراكات والفوترة" : "Subscriptions & Billing"}</button>
+              <button onClick={() => { setMode("admin"); setMobileMenuOpen(false); }} className="w-full text-right px-3 py-3 font-bold">لوحة Super Admin</button>
+              <button onClick={() => { setMode("template_hub"); setMobileMenuOpen(false); }} className="w-full text-right px-3 py-3 font-bold">{isAr ? "قالب GitHub" : "GitHub Template"}</button>
+            </section>
+            <section className="border-t border-slate-200 pt-4 space-y-2">
+              <label className="block px-2 text-sm font-black">{isAr ? "محاكاة دور المستخدم" : "User role preview"}</label>
+              <select value={user.role} onChange={e => switchRole(e.target.value as UserRole)} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 font-bold">{roles.map(r => <option key={r.role} value={r.role}>{isAr ? r.labelAr : r.labelEn}</option>)}</select>
+            </section>
+            <section className="grid grid-cols-2 gap-3 border-t border-slate-200 pt-4">
+              <button onClick={() => { setAuthModalOpen(true); setMobileMenuOpen(false); }} className="rounded-xl border border-slate-300 px-3 py-4 font-black">{isAr ? "تسجيل الدخول" : "Sign in"}</button>
+              <button onClick={() => { setEditorOpen(true); setMobileMenuOpen(false); }} className="rounded-xl border border-slate-300 px-3 py-4 font-black">{isAr ? "تخصيص القالب" : "Customize template"}</button>
+              <button onClick={() => { onOpenStoreModal(); setMobileMenuOpen(false); }} className="rounded-xl border border-slate-300 px-3 py-4 font-black">{isAr ? "إنشاء متجر" : "Create store"}</button>
+              <button onClick={() => { onOpenFormationModal(); setMobileMenuOpen(false); }} className="rounded-xl border border-slate-300 px-3 py-4 font-black">{isAr ? "تأسيس شركة" : "Form a company"}</button>
+              <button onClick={toggleTheme} className="col-span-2 rounded-xl border border-slate-300 px-3 py-4 font-black">{isAr ? "الوضع الداكن" : "Dark mode"}</button>
+            </section>
+          </div>
+        </div>
+      )}
     </header>
   );
 };
