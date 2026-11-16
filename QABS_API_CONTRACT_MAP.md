@@ -67,3 +67,28 @@ Registration, workspace stores, store links and projects are enabled. Email logi
 ## Not tested / not authorized
 
 No authenticated account was used or created. No POST/PUT/PATCH/DELETE requests were sent. CORS/preflight, tenant-isolation attacks, cross-store authorization, production Workers, live customer data, payment processing, Shopify, DNS and production databases were not changed.
+
+## Adapter added after source-level contract inspection
+
+`src/services/qabsStudioApi.ts` now implements the observed cookie/CSRF contract separately from the legacy Bearer client:
+
+- `GET /studio/api/config` and `GET /studio/api/me`.
+- `POST /studio/api/auth/login`, `/auth/register`, `/auth/logout`.
+- `GET /studio/api/requests`.
+- `GET /studio/api/project-workspaces` (returns `workspaces`).
+- `GET /studio/api/workspace-stores?workspace_id=...` with validated list filters.
+
+The stores endpoint requires a workspace ID and returns paginated stores plus counts. The adapter deliberately exposes no financial or irreversible mutations.
+
+## Preview-origin limitation
+
+The Cloudflare Pages preview URL and `portal.qabs1.store/studio` are different origins. The Studio session cookie is `__Host-`, Secure and SameSite=Strict, so the Pages preview cannot use the portal session cookie. The adapter therefore targets same-origin `/studio/api` and must not be wired into the Pages preview AppContext or pointed cross-origin at workers.dev. A future unified preview must be hosted behind the existing portal route or use a separately reviewed staging origin and cookie design.
+
+The live read-only check of `/studio/api/config` currently reports `stage=production-limited` and `payments=false`. This is a feature/config response only; it does not authorize enabling payment features.
+
+## Current integration status
+
+- API adapter: added and aligned to inspected request/response contracts.
+- Preview deployment: isolated Pages deployment; adapter file is included in the source build but is not connected to the demo AppContext.
+- Authenticated login, CSRF enforcement, CORS, tenant isolation and cross-store ownership: not exercised because no synthetic staging account was created or used.
+- Do not claim that customer records, stores, requests or subscriptions are integrated until those tests pass.
