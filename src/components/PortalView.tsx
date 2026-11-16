@@ -130,6 +130,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   };
   const [activeTab, setActiveTab] = useState<ClientTab>(tabFromLocation);
   const [storesMenuOpen, setStoresMenuOpen] = useState(() => !['overview', 'company_formation'].includes(tabFromLocation()));
+  const [workspaceSectionsOpen, setWorkspaceSectionsOpen] = useState(true);
   const navigateToTab = (tab: ClientTab) => {
     setActiveTab(tab);
     const nextHash = `#/workspace/${tabSlugs[tab]}`;
@@ -384,62 +385,50 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
       )}
 
       {/* Main Layout: 16-Section Sidebar + Active Section Workspace */}
-      <div className="qabs-workspace-layout grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Complete workspace navigation: each section opens its own page. */}
-        <aside className="qabs-workspace-sidebar lg:col-span-3">
-          <div className="bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 rounded-2xl p-3 shadow-sm space-y-1 max-h-[72vh] overflow-y-auto">
-            <div className="px-3 py-2 text-[11px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 mb-1">
-              {isAr ? 'جميع أقسام مساحة العمل' : 'All Workspace Sections'}
+      <div className="qabs-workspace-layout block">
+        {/* Collapsible workspace navigation positioned above the dashboard content. */}
+        <section className="qabs-workspace-sections mb-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#071D2B] shadow-sm overflow-hidden">
+          <div className="flex items-center justify-between gap-3 px-4 py-3">
+            <div className="min-w-0">
+              <h2 className="text-sm font-black text-[#14243E] dark:text-white">{isAr ? 'أقسام لوحة التحكم' : 'Dashboard sections'}</h2>
+              <p className="text-[11px] text-slate-500 mt-0.5">{isAr ? 'أظهر الأقسام أو أخفها للوصول السريع' : 'Show or hide sections for quick access'}</p>
             </div>
-            {sidebarItems.filter(item => !(['create_store','store_design','pages','products','inventory','orders','customers','discounts','payments','shipping','domains','apps','analytics','settings'] as ClientTab[]).includes(item.id)).map((item, index) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              const groupTitle = item.id === 'requests'
-                ? (isAr ? 'خدمات قبس' : 'QABS Services')
-                : item.id === 'my_stores'
-                  ? (isAr ? 'إدارة المتاجر' : 'Store Management')
-                  : item.id === 'cards'
-                    ? (isAr ? 'الخدمات المالية' : 'Financial Services')
-                    : item.id === 'company_formation'
-                    ? (isAr ? 'خدمات الشركات' : 'Company Services')
-                    : null;
-              return (
-                <React.Fragment key={item.id}>
-                  {groupTitle && (
-                    <div className="px-3 pt-3 pb-1 text-[10px] font-black text-[#92743A] uppercase tracking-wider border-t border-slate-100 dark:border-slate-800">
-                      {groupTitle}
-                    </div>
-                  )}
+            <button
+              type="button"
+              aria-expanded={workspaceSectionsOpen}
+              aria-controls="qabs-workspace-section-links"
+              onClick={() => setWorkspaceSectionsOpen(open => !open)}
+              className="shrink-0 inline-flex items-center gap-2 rounded-xl border border-[#D5B46B] bg-[#F8F5ED] px-3 py-2 text-xs font-bold text-[#14243E] hover:bg-[#F1E8D5]"
+            >
+              {workspaceSectionsOpen ? (isAr ? 'إخفاء الأقسام' : 'Hide sections') : (isAr ? 'إظهار الأقسام' : 'Show sections')}
+              <ChevronDown className={`w-4 h-4 transition-transform ${workspaceSectionsOpen ? 'rotate-180' : ''}`} />
+            </button>
+          </div>
+          {workspaceSectionsOpen && (
+            <nav id="qabs-workspace-section-links" aria-label={isAr ? 'أقسام لوحة التحكم' : 'Dashboard sections'} className="border-t border-slate-100 dark:border-slate-800 p-3 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2">
+              {sidebarItems.filter(item => !(['create_store','store_design','pages','products','inventory','orders','customers','discounts','payments','shipping','domains','apps','analytics','settings'] as ClientTab[]).includes(item.id)).map(item => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
                   <button
+                    key={item.id}
                     type="button"
                     aria-current={isActive ? 'page' : undefined}
-                    onClick={() => {
-                      navigateToTab(item.id);
-                      if (item.id !== 'my_stores') setStoresMenuOpen(false);
-                    }}
-                    className={`w-full text-right px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 transition-all cursor-pointer ${isActive ? 'bg-[#14243E] text-white font-bold shadow-sm' : 'text-slate-700 dark:text-slate-300 hover:bg-amber-50 dark:hover:bg-slate-800'}`}
+                    onClick={() => navigateToTab(item.id)}
+                    className={`min-w-0 min-h-[58px] rounded-xl border px-3 py-2.5 flex items-center gap-2 text-right transition-colors ${isActive ? 'border-[#14243E] bg-[#14243E] text-white' : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#D5B46B] hover:bg-amber-50 dark:hover:bg-slate-800'}`}
                   >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#D5B46B]' : 'text-[#92743A]'}`} />
-                      <span className="min-w-0 text-right">
-                        <span className="block text-xs font-bold">{isAr ? item.labelAr : item.labelEn}</span>
-                        <span className={`block text-[10px] leading-4 truncate ${isActive ? 'text-slate-200' : 'text-slate-400'}`}>{item.descAr}</span>
-                      </span>
-                    </span>
-                    {item.badge !== undefined && (
-                      <span className={`text-[10px] px-1.5 py-0.5 rounded-full shrink-0 ${isActive ? 'bg-white/15 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
-                        {item.badge}
-                      </span>
-                    )}
+                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#D5B46B]' : 'text-[#92743A]'}`} />
+                    <span className="min-w-0 flex-1 text-xs font-bold truncate">{isAr ? item.labelAr : item.labelEn}</span>
+                    {item.badge !== undefined && <span className={`text-[10px] rounded-full px-1.5 py-0.5 shrink-0 ${isActive ? 'bg-white/15 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>{item.badge}</span>}
                   </button>
-                </React.Fragment>
-              );
-            })}
-          </div>
-        </aside>
+                );
+              })}
+            </nav>
+          )}
+        </section>
 
         {/* Main Content Area */}
-        <main className="qabs-workspace-content lg:col-span-9 space-y-6">
+        <main className="qabs-workspace-content w-full space-y-6">
           {/* SECTION 1: OVERVIEW (الرئيسية) */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
