@@ -12,6 +12,13 @@ import {
   Users,
   Tag,
   CreditCard,
+  Wallet,
+  Landmark,
+  Sparkles,
+  Headphones,
+  Receipt,
+  Coins,
+  ClipboardList,
   Globe,
   Puzzle,
   BarChart3,
@@ -45,6 +52,14 @@ interface PortalViewProps {
 
 type ClientTab =
   | 'overview'
+  | 'requests'
+  | 'documents'
+  | 'subscriptions'
+  | 'qabs_ai'
+  | 'digital_currencies'
+  | 'support'
+  | 'cards'
+  | 'bank_accounts'
   | 'my_stores'
   | 'create_store'
   | 'store_design'
@@ -103,7 +118,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
   const isAr = language === 'ar';
   const tabSlugs: Record<ClientTab, string> = {
-    overview: 'overview', my_stores: 'stores', create_store: 'create-store', store_design: 'design',
+    overview: 'overview', requests: 'requests', documents: 'documents', subscriptions: 'subscriptions', qabs_ai: 'qabs-ai', digital_currencies: 'digital-currencies', support: 'support', cards: 'cards', bank_accounts: 'bank-accounts', my_stores: 'stores', create_store: 'create-store', store_design: 'design',
     pages: 'pages', products: 'products', inventory: 'inventory', orders: 'orders',
     customers: 'customers', discounts: 'discounts', payments: 'payments', shipping: 'shipping',
     domains: 'domains', apps: 'apps', analytics: 'analytics', settings: 'settings', company_formation: 'formation'
@@ -206,7 +221,15 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   };
 
   const sidebarItems: { id: ClientTab; labelAr: string; labelEn: string; descAr: string; icon: React.ElementType; badge?: number | string }[] = [
-    { id: 'overview', labelAr: 'الرئيسية', labelEn: 'Overview', descAr: 'ملخص المبيعات والطلبات', icon: LayoutDashboard },
+    { id: 'overview', labelAr: 'الرئيسية', labelEn: 'Overview', descAr: 'ملخص مساحة العمل', icon: LayoutDashboard },
+    { id: 'requests', labelAr: 'الطلبات', labelEn: 'Requests', descAr: 'متابعة طلبات خدمات قبس', icon: ClipboardList },
+    { id: 'documents', labelAr: 'المستندات', labelEn: 'Documents', descAr: 'ملفاتك ووثائقك', icon: FileCheck },
+    { id: 'subscriptions', labelAr: 'الاشتراكات والفواتير', labelEn: 'Subscriptions & Invoices', descAr: 'الباقات والفواتير', icon: Receipt },
+    { id: 'qabs_ai', labelAr: 'قبس AI والمزيد', labelEn: 'QABS AI & More', descAr: 'أدوات الذكاء الاصطناعي', icon: Sparkles },
+    { id: 'digital_currencies', labelAr: 'العملات الرقمية', labelEn: 'Digital Currencies', descAr: 'خدمات ومعلومات الأصول الرقمية', icon: Coins },
+    { id: 'cards', labelAr: 'البطاقات', labelEn: 'Cards', descAr: 'إدارة بطاقات الأعمال', icon: CreditCard },
+    { id: 'bank_accounts', labelAr: 'الحسابات البنكية', labelEn: 'Bank Accounts', descAr: 'حساباتك التجارية والبنكية', icon: Landmark },
+    { id: 'support', labelAr: 'الدعم', labelEn: 'Support', descAr: 'المساعدة والتواصل مع قبس', icon: Headphones },
     { id: 'my_stores', labelAr: 'متاجري', labelEn: 'My Stores', descAr: 'إنشاء عدة متاجر وإدارتها', icon: Store, badge: stores.length },
     { id: 'create_store', labelAr: 'إنشاء متجر', labelEn: 'Create Store', descAr: 'الاسم والنشاط واللغة والعملة', icon: PlusCircle },
     { id: 'store_design', labelAr: 'تصميم المتجر', labelEn: 'Store Design', descAr: 'القوالب والألوان والخطوط', icon: Palette },
@@ -371,11 +394,15 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
             {sidebarItems.map((item, index) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
-              const groupTitle = item.id === 'my_stores'
-                ? (isAr ? 'إدارة المتاجر' : 'Store Management')
-                : item.id === 'company_formation'
-                  ? (isAr ? 'خدمات الشركات' : 'Company Services')
-                  : null;
+              const groupTitle = item.id === 'requests'
+                ? (isAr ? 'خدمات قبس' : 'QABS Services')
+                : item.id === 'my_stores'
+                  ? (isAr ? 'إدارة المتاجر' : 'Store Management')
+                  : item.id === 'cards'
+                    ? (isAr ? 'الخدمات المالية' : 'Financial Services')
+                    : item.id === 'company_formation'
+                    ? (isAr ? 'خدمات الشركات' : 'Company Services')
+                    : null;
               return (
                 <React.Fragment key={item.id}>
                   {groupTitle && (
@@ -2000,6 +2027,28 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
           )}
 
           {/* SECTION: COMPANY FORMATION (تأسيس الشركات والوثائق الرسمية) */}
+          {(['requests', 'documents', 'subscriptions', 'qabs_ai', 'digital_currencies', 'support', 'cards', 'bank_accounts'] as ClientTab[]).includes(activeTab) && (() => {
+            const section = {
+              requests: { title: isAr ? 'طلبات خدمات قبس' : 'QABS Service Requests', desc: isAr ? 'تابع حالة طلبات التأسيس والخدمات من مكان واحد.' : 'Track formation and service requests in one place.', icon: ClipboardList },
+              documents: { title: isAr ? 'مستنداتك ووثائقك' : 'Your Documents', desc: isAr ? 'ستظهر هنا مستندات الشركات والملفات والفواتير المرتبطة بحسابك.' : 'Company documents and account files will appear here.', icon: FileCheck },
+              subscriptions: { title: isAr ? 'الاشتراكات والفواتير' : 'Subscriptions & Invoices', desc: isAr ? 'إدارة الباقات ومراجعة الفواتير وسجل الاشتراكات.' : 'Manage plans and review invoices and subscription history.', icon: Receipt },
+              qabs_ai: { title: isAr ? 'قبس AI والمزيد' : 'QABS AI & More', desc: isAr ? 'أدوات ذكية لمساعدتك في إدارة أعمالك ومحتواك.' : 'AI tools to help manage your business and content.', icon: Sparkles },
+              digital_currencies: { title: isAr ? 'العملات الرقمية' : 'Digital Currencies', desc: isAr ? 'معلومات وخدمات الأصول الرقمية. لا يتم تنفيذ تداول أو تحويل من هذه الصفحة.' : 'Digital asset information and services. No trading or transfers are performed here.', icon: Coins },
+              support: { title: isAr ? 'مركز الدعم' : 'Support Center', desc: isAr ? 'تابع استفساراتك واطلب المساعدة من فريق قبس.' : 'Get help and follow up with the QABS team.', icon: Headphones },
+              cards: { title: isAr ? 'البطاقات' : 'Cards', desc: isAr ? 'عرض وإدارة بطاقات الأعمال عند ربط مزود الخدمة واعتماد الحساب.' : 'Business cards will be shown when a provider is connected and the account is approved.', icon: CreditCard },
+              bank_accounts: { title: isAr ? 'الحسابات البنكية' : 'Bank Accounts', desc: isAr ? 'إدارة الحسابات البنكية والتجارية بعد التحقق والربط الآمن.' : 'Manage business bank accounts after secure verification and connection.', icon: Landmark }
+            }[activeTab];
+            const Icon = section.icon;
+            return <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7 shadow-sm dark:bg-[#071D2B] dark:border-slate-800">
+              <div className="flex items-center gap-3 mb-5"><div className="w-11 h-11 rounded-xl bg-[#F5F1E6] text-[#92743A] flex items-center justify-center"><Icon className="w-5 h-5" /></div><div><h2 className="text-lg font-black text-[#14243E] dark:text-white">{section.title}</h2><p className="text-xs text-slate-500 mt-1">{section.desc}</p></div></div>
+              <div className="rounded-xl border border-dashed border-[#D5B46B]/70 bg-[#FBFAF6] dark:bg-slate-900/50 p-5 text-center">
+                <span className="inline-flex rounded-full bg-amber-50 px-3 py-1 text-[11px] font-bold text-[#92743A]">{isAr ? 'بانتظار الربط والاعتماد' : 'Awaiting connection & approval'}</span>
+                <p className="mt-3 text-sm font-bold text-slate-700 dark:text-slate-200">{isAr ? 'لا توجد بيانات فعلية معتمدة للعرض حالياً' : 'No verified live data is available yet.'}</p>
+                <p className="mt-1 text-xs text-slate-500">{isAr ? 'ستظهر بياناتك هنا بعد تفعيل الخدمة والتحقق منها. لم يتم إنشاء حسابات أو بطاقات أو عمليات مالية تلقائياً.' : 'Your information will appear here after the service is enabled and verified. No accounts, cards, or financial transactions have been created.'}</p>
+              </div>
+            </section>;
+          })()}
+
           {activeTab === 'company_formation' && (
             <div className="space-y-6">
               {/* Top Banner & Corporate KPIs */}
