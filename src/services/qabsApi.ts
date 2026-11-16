@@ -7,7 +7,7 @@
  */
 export type ApiError = Error & { status?: number; code?: string };
 
-const API_BASE = (import.meta.env.VITE_QABS_API_BASE_URL || '').replace(/\\/$/, '');
+const API_BASE = (import.meta.env.VITE_QABS_API_BASE_URL || '').replace(/\/$/, '');
 const TOKEN_KEY = 'qabs_session_token';
 
 export const qabsApiConfigured = Boolean(API_BASE);
