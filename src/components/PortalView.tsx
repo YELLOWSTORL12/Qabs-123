@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import {
   LayoutDashboard,
@@ -12,6 +12,13 @@ import {
   Users,
   Tag,
   CreditCard,
+  Wallet,
+  Landmark,
+  Sparkles,
+  Headphones,
+  Receipt,
+  Coins,
+  ClipboardList,
   Globe,
   Puzzle,
   BarChart3,
@@ -34,7 +41,8 @@ import {
   Copy,
   ExternalLink,
   X,
-  FileCheck
+  FileCheck,
+  ChevronDown
 } from 'lucide-react';
 
 interface PortalViewProps {
@@ -44,6 +52,14 @@ interface PortalViewProps {
 
 type ClientTab =
   | 'overview'
+  | 'requests'
+  | 'documents'
+  | 'subscriptions'
+  | 'qabs_ai'
+  | 'digital_currencies'
+  | 'support'
+  | 'cards'
+  | 'bank_accounts'
   | 'my_stores'
   | 'create_store'
   | 'store_design'
@@ -101,7 +117,38 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   } = useApp();
 
   const isAr = language === 'ar';
-  const [activeTab, setActiveTab] = useState<ClientTab>('overview');
+  const tabSlugs: Record<ClientTab, string> = {
+    overview: 'overview', requests: 'requests', documents: 'documents', subscriptions: 'subscriptions', qabs_ai: 'qabs-ai', digital_currencies: 'digital-currencies', support: 'support', cards: 'cards', bank_accounts: 'bank-accounts', my_stores: 'stores', create_store: 'create-store', store_design: 'design',
+    pages: 'pages', products: 'products', inventory: 'inventory', orders: 'orders',
+    customers: 'customers', discounts: 'discounts', payments: 'payments', shipping: 'shipping',
+    domains: 'domains', apps: 'apps', analytics: 'analytics', settings: 'settings', company_formation: 'formation'
+  };
+  const slugTabs = Object.fromEntries(Object.entries(tabSlugs).map(([tab, slug]) => [slug, tab])) as Record<string, ClientTab>;
+  const tabFromLocation = (): ClientTab => {
+    const match = window.location.hash.match(/^#\/workspace\/([^?]+)/);
+    return (match && slugTabs[match[1]]) || 'overview';
+  };
+  const [activeTab, setActiveTab] = useState<ClientTab>(tabFromLocation);
+  const [storesMenuOpen, setStoresMenuOpen] = useState(() => !['overview', 'company_formation'].includes(tabFromLocation()));
+  const [workspaceSectionsOpen, setWorkspaceSectionsOpen] = useState(true);
+  const navigateToTab = (tab: ClientTab) => {
+    setActiveTab(tab);
+    const nextHash = `#/workspace/${tabSlugs[tab]}`;
+    if (window.location.hash !== nextHash) window.history.pushState({ qabsWorkspace: tab }, '', nextHash);
+  };
+
+  useEffect(() => {
+    const syncTab = () => setActiveTab(tabFromLocation());
+    window.addEventListener('popstate', syncTab);
+    window.addEventListener('hashchange', syncTab);
+    if (!window.location.hash.startsWith('#/workspace/')) {
+      window.history.replaceState({ qabsWorkspace: 'overview' }, '', '#/workspace/overview');
+    }
+    return () => {
+      window.removeEventListener('popstate', syncTab);
+      window.removeEventListener('hashchange', syncTab);
+    };
+  }, []);
 
   // Strictly isolated data for the active store (`storeId === activeStoreId`)
   const currentStore = stores.find(s => s.id === activeStoreId) || stores[0];
@@ -175,7 +222,15 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   };
 
   const sidebarItems: { id: ClientTab; labelAr: string; labelEn: string; descAr: string; icon: React.ElementType; badge?: number | string }[] = [
-    { id: 'overview', labelAr: 'الرئيسية', labelEn: 'Overview', descAr: 'ملخص المبيعات والطلبات', icon: LayoutDashboard },
+    { id: 'overview', labelAr: 'الرئيسية', labelEn: 'Overview', descAr: 'ملخص مساحة العمل', icon: LayoutDashboard },
+    { id: 'requests', labelAr: 'الطلبات', labelEn: 'Requests', descAr: 'متابعة طلبات خدمات قبس', icon: ClipboardList },
+    { id: 'documents', labelAr: 'المستندات', labelEn: 'Documents', descAr: 'ملفاتك ووثائقك', icon: FileCheck },
+    { id: 'subscriptions', labelAr: 'الاشتراكات والفواتير', labelEn: 'Subscriptions & Invoices', descAr: 'الباقات والفواتير', icon: Receipt },
+    { id: 'qabs_ai', labelAr: 'قبس AI والمزيد', labelEn: 'QABS AI & More', descAr: 'أدوات الذكاء الاصطناعي', icon: Sparkles },
+    { id: 'digital_currencies', labelAr: 'العملات الرقمية', labelEn: 'Digital Currencies', descAr: 'خدمات ومعلومات الأصول الرقمية', icon: Coins },
+    { id: 'cards', labelAr: 'البطاقات', labelEn: 'Cards', descAr: 'إدارة بطاقات الأعمال', icon: CreditCard },
+    { id: 'bank_accounts', labelAr: 'الحسابات البنكية', labelEn: 'Bank Accounts', descAr: 'حساباتك التجارية والبنكية', icon: Landmark },
+    { id: 'support', labelAr: 'الدعم', labelEn: 'Support', descAr: 'المساعدة والتواصل مع قبس', icon: Headphones },
     { id: 'my_stores', labelAr: 'متاجري', labelEn: 'My Stores', descAr: 'إنشاء عدة متاجر وإدارتها', icon: Store, badge: stores.length },
     { id: 'create_store', labelAr: 'إنشاء متجر', labelEn: 'Create Store', descAr: 'الاسم والنشاط واللغة والعملة', icon: PlusCircle },
     { id: 'store_design', labelAr: 'تصميم المتجر', labelEn: 'Store Design', descAr: 'القوالب والألوان والخطوط', icon: Palette },
@@ -222,7 +277,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     });
     setNewStoreName('');
     setNewStoreSubdomain('');
-    setActiveTab('overview');
+    navigateToTab('overview');
   };
 
   const handleAddProductSubmit = (e: React.FormEvent) => {
@@ -271,93 +326,42 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-      {/* Top Active Store Banner & Multi-Store Switcher */}
-      <div className="mb-6 rounded-2xl bg-gradient-to-r from-[#004457] via-[#005B70] to-[#004457] text-white p-5 shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-start sm:items-center gap-4">
-          <div
-            className="w-12 h-12 rounded-2xl flex items-center justify-center font-black text-lg border border-white/20 shrink-0 shadow-inner"
-            style={{ backgroundColor: currentStore.accentColor || '#00A896' }}
-          >
-            {currentStore.name.slice(0, 2)}
+      {/* Compact workspace heading inspired by the approved mobile reference. */}
+      <section className="qabs-workspace-heading mb-5 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-[11px] font-bold text-[#92743A] mb-1">
+            <span>{isAr ? 'مساحة عمل تجريبية' : 'Workspace Preview'}</span>
+            <span className="h-px w-8 bg-[#D5B46B]" />
           </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-[#E5C158]">
-                {isAr ? '1. لوحة العميل — متجر مستقل معزول البيانات' : '1. Client Dashboard — Isolated Store Instance'}
-              </span>
-              <span
-                className={`px-2.5 py-0.5 rounded-full text-[11px] font-black ${
-                  currentStore.approvalStatus === 'approved_published'
-                    ? 'bg-emerald-400/20 text-emerald-200 border border-emerald-400/40'
-                    : currentStore.approvalStatus === 'pending_review'
-                    ? 'bg-amber-400/20 text-amber-200 border border-amber-400/40'
-                    : 'bg-white/15 text-slate-200 border border-white/20'
-                }`}
-              >
-                {currentStore.approvalStatus === 'approved_published'
-                  ? isAr
-                    ? 'معتمد ومنشور رسمياً'
-                    : 'Approved & Published'
-                  : currentStore.approvalStatus === 'pending_review'
-                  ? isAr
-                    ? 'قيد مراجعة إدارة قبس'
-                    : 'Pending QABS Approval'
-                  : currentStore.approvalStatus === 'changes_requested'
-                  ? isAr
-                    ? 'مطلوب تعديلات قبل النشر'
-                    : 'Changes Requested'
-                  : isAr
-                  ? 'مسودة (غير منشور بعد)'
-                  : 'Draft (Unpublished)'}
-              </span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-black mt-1">{currentStore.name}</h1>
-            <div className="flex flex-wrap items-center gap-3 text-xs text-teal-100 mt-1">
-              <span className="font-mono">{currentStore.subdomain}</span>
-              <span>•</span>
-              <span>{isAr ? currentStore.activityAr : currentStore.activityEn}</span>
-              <span>•</span>
-              <span>
-                {isAr ? 'العملة:' : 'Currency:'} {currentStore.currency} ({currentStore.country})
-              </span>
-            </div>
-          </div>
+          <h1 className="text-2xl sm:text-3xl font-black text-[#14243E]">
+            {isAr ? (sidebarItems.find(item => item.id === activeTab)?.labelAr || 'مساحة العمل') : (sidebarItems.find(item => item.id === activeTab)?.labelEn || 'Workspace')}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+            {isAr ? (sidebarItems.find(item => item.id === activeTab)?.descAr || 'إدارة خدمات قبس من مساحة واحدة') : 'Manage your QABS services in one workspace'}
+          </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Switch Store Selector */}
+        <div className="qabs-workspace-tools flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-[#EAE6DC] bg-[#F5F1E6] px-3 py-2 text-[10px] font-bold text-[#92743A]">
+            <Lock className="w-3 h-3" /> {isAr ? 'بيانات اختبار محفوظة' : 'Test data preserved'}
+          </span>
           <select
+            aria-label={isAr ? 'اختيار المتجر النشط' : 'Select active store'}
             value={activeStoreId}
             onChange={e => setActiveStoreId(e.target.value)}
-            className="bg-white/10 border border-white/25 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none cursor-pointer"
+            className="min-w-0 max-w-full rounded-md border border-[#EAE6DC] bg-white px-3 py-2 text-xs font-bold text-[#14243E]"
           >
-            {stores.map(s => (
-              <option key={s.id} value={s.id} className="text-slate-900">
-                {s.name} ({s.subdomain})
-              </option>
-            ))}
+            {stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
-
-          <button
-            onClick={() => setMode('store_builder')}
-            className="px-4 py-2 rounded-xl bg-[#E5C158] text-slate-950 font-black text-xs hover:bg-[#d8b44c] transition-all flex items-center gap-1.5 cursor-pointer"
-          >
-            <Palette className="w-4 h-4" />
-            <span>{isAr ? 'فتح منشئ المتاجر QABS Studio' : 'Open QABS Studio'}</span>
+          <button onClick={() => setMode('store_builder')} className="rounded-md bg-[#14243E] px-3 py-2 text-xs font-bold text-white">
+            {isAr ? 'استوديو قبس' : 'QABS Studio'}
           </button>
-
-          {currentStore.approvalStatus !== 'approved_published' &&
-            currentStore.approvalStatus !== 'pending_review' && (
-              <button
-                onClick={() => submitStoreForApproval(currentStore.id)}
-                className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>{isAr ? 'إرسال المتجر للاعتماد والنشر' : 'Submit Store for Approval'}</span>
-              </button>
-            )}
+          {currentStore.approvalStatus !== 'approved_published' && currentStore.approvalStatus !== 'pending_review' && (
+            <button onClick={() => submitStoreForApproval(currentStore.id)} className="rounded-md border border-[#D5B46B] bg-white px-3 py-2 text-xs font-bold text-[#14243E]">
+              {isAr ? 'طلب الاعتماد' : 'Request approval'}
+            </button>
+          )}
         </div>
-      </div>
+      </section>
 
       {/* Admin Feedback Alert if changes requested */}
       {currentStore.adminFeedback && (
@@ -380,57 +384,53 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
         </div>
       )}
 
-      {/* Main Layout: 16-Section Sidebar + Active Section Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Sidebar: All 16 Required Client Dashboard Sections */}
-        <aside className="lg:col-span-3">
-          <div className="bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 rounded-2xl p-3 shadow-sm space-y-1">
-            <div className="px-3 py-2 text-[11px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 mb-1">
-              {isAr ? 'أقسام لوحة العميل (16 قسماً)' : 'Client Store Sections (16)'}
-            </div>
+      {/* Shopify-style collapsible workspace sidebar */}
+      <div className={`qabs-workspace-layout flex flex-col lg:flex-row gap-4 lg:gap-6 items-start ${isAr ? 'lg:flex-row' : 'lg:flex-row'}`}>
+        <aside
+          className={`qabs-workspace-sidebar shrink-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#071D2B] shadow-sm overflow-hidden transition-all duration-200 ${workspaceSectionsOpen ? 'w-full lg:w-64' : 'w-full lg:w-[68px]'}`}
+          aria-label={isAr ? 'القائمة الجانبية لمساحة العمل' : 'Workspace sidebar'}
+        >
+          <div className="flex items-center justify-between gap-2 px-3 py-3 border-b border-slate-100 dark:border-slate-800">
+            {workspaceSectionsOpen && <div className="min-w-0">
+              <div className="text-sm font-black text-[#14243E] dark:text-white">{isAr ? 'مساحة العمل' : 'Workspace'}</div>
+              <div className="text-[10px] text-slate-500">{isAr ? 'التنقل بين الأقسام' : 'Navigate sections'}</div>
+            </div>}
+            <button
+              type="button"
+              aria-expanded={workspaceSectionsOpen}
+              aria-controls="qabs-workspace-section-links"
+              onClick={() => setWorkspaceSectionsOpen(open => !open)}
+              className="min-h-10 min-w-10 inline-flex items-center justify-center gap-2 rounded-lg border border-[#D5B46B] bg-[#F8F5ED] px-2.5 text-xs font-bold text-[#14243E] hover:bg-[#F1E8D5]"
+              title={workspaceSectionsOpen ? (isAr ? 'تصغير القائمة' : 'Collapse sidebar') : (isAr ? 'توسيع القائمة' : 'Expand sidebar')}
+            >
+              <ChevronDown className={`w-4 h-4 transition-transform ${workspaceSectionsOpen ? 'rotate-90' : '-rotate-90'}`} />
+              {workspaceSectionsOpen && <span>{isAr ? 'إخفاء' : 'Hide'}</span>}
+            </button>
+          </div>
+          <nav id="qabs-workspace-section-links" aria-label={isAr ? 'أقسام لوحة التحكم' : 'Dashboard sections'} className="p-2 flex flex-col gap-1">
             {sidebarItems.map(item => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
               return (
                 <button
                   key={item.id}
-                  onClick={() => setActiveTab(item.id)}
-                  className={`w-full text-right px-3 py-2.5 rounded-xl flex items-center justify-between transition-all cursor-pointer ${
-                    isActive
-                      ? 'bg-[#004457] text-white font-bold shadow-sm'
-                      : 'text-slate-700 dark:text-slate-300 hover:bg-teal-50/60 dark:hover:bg-slate-800/70'
-                  }`}
+                  type="button"
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => navigateToTab(item.id)}
+                  title={!workspaceSectionsOpen ? (isAr ? item.labelAr : item.labelEn) : undefined}
+                  className={`min-w-0 min-h-11 rounded-lg px-2.5 py-2 flex items-center gap-3 text-right transition-colors ${isActive ? 'bg-[#14243E] text-white' : 'text-slate-700 dark:text-slate-200 hover:bg-amber-50 dark:hover:bg-slate-800'} ${workspaceSectionsOpen ? 'w-full' : 'w-full lg:justify-center'}`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#E5C158]' : 'text-[#00A896]'}`} />
-                    <div className="truncate">
-                      <div className="text-xs font-bold leading-tight">{isAr ? item.labelAr : item.labelEn}</div>
-                      <div
-                        className={`text-[10px] truncate ${
-                          isActive ? 'text-teal-200' : 'text-slate-400 dark:text-slate-500'
-                        }`}
-                      >
-                        {item.descAr}
-                      </div>
-                    </div>
-                  </div>
-                  {item.badge !== undefined && (
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                        isActive ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
+                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#D5B46B]' : 'text-[#92743A]'}`} />
+                  {workspaceSectionsOpen && <span className="min-w-0 flex-1 text-xs font-bold truncate">{isAr ? item.labelAr : item.labelEn}</span>}
+                  {workspaceSectionsOpen && item.badge !== undefined && <span className={`text-[10px] rounded-full px-1.5 py-0.5 shrink-0 ${isActive ? 'bg-white/15 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>{item.badge}</span>}
                 </button>
               );
             })}
-          </div>
+          </nav>
         </aside>
 
         {/* Main Content Area */}
-        <main className="lg:col-span-9 space-y-6">
+        <main className="qabs-workspace-content w-full space-y-6">
           {/* SECTION 1: OVERVIEW (الرئيسية) */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
@@ -529,7 +529,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   ].map(st => (
                     <div
                       key={st.step}
-                      onClick={() => setActiveTab(st.tab)}
+                      onClick={() => navigateToTab(st.tab)}
                       className={`p-3.5 rounded-xl border flex items-center gap-3 cursor-pointer transition-all ${
                         st.done
                           ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900'
@@ -555,7 +555,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                       {isAr ? 'أحدث طلبات هذا المتجر' : 'Recent Store Orders'}
                     </h4>
                     <button
-                      onClick={() => setActiveTab('orders')}
+                      onClick={() => navigateToTab('orders')}
                       className="text-xs font-bold text-[#00A896] cursor-pointer"
                     >
                       {isAr ? 'عرض الكل' : 'View All'}
@@ -598,7 +598,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                       {isAr ? 'منتجات المتجر المعزولة' : 'Isolated Store Products'}
                     </h4>
                     <button
-                      onClick={() => setActiveTab('products')}
+                      onClick={() => navigateToTab('products')}
                       className="text-xs font-bold text-[#00A896] cursor-pointer"
                     >
                       {isAr ? '+ إضافة منتج' : '+ Add Product'}
@@ -656,12 +656,26 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   </p>
                 </div>
                 <button
-                  onClick={() => setActiveTab('create_store')}
+                  onClick={() => navigateToTab('create_store')}
                   className="px-4 py-2.5 rounded-xl bg-[#004457] text-white text-xs font-black hover:bg-[#003342] cursor-pointer flex items-center gap-1.5 self-start"
                 >
                   <Plus className="w-4 h-4" />
                   <span>{isAr ? 'إنشاء متجر جديد' : 'Create New Store'}</span>
                 </button>
+              </div>
+
+              <div className="rounded-2xl border border-[#D5B46B]/40 bg-[#FBFAF6] dark:bg-slate-900/40 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-black text-[#14243E] dark:text-white">{isAr ? 'إدارة المتجر — جميع الأقسام' : 'Store Management — All Sections'}</h3><span className="text-[10px] text-slate-500">{isAr ? 'اختر قسماً لفتحه في صفحة مستقلة' : 'Open each section as a separate page'}</span></div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                  {sidebarItems.filter(item => (['create_store','store_design','pages','products','inventory','orders','customers','discounts','payments','shipping','domains','apps','analytics','settings'] as ClientTab[]).includes(item.id)).map(item => {
+                    const ItemIcon = item.icon;
+                    return <button key={item.id} onClick={() => navigateToTab(item.id)} className="min-h-[86px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#071D2B] p-3 text-right hover:border-[#D5B46B] hover:shadow-sm transition-all">
+                      <span className="flex items-center justify-between gap-2"><ItemIcon className="w-4 h-4 text-[#A88948]"/>{item.badge !== undefined && <span className="text-[10px] text-slate-400">{item.badge}</span>}</span>
+                      <span className="block mt-2 text-xs font-black text-[#14243E] dark:text-white">{isAr ? item.labelAr : item.labelEn}</span>
+                      <span className="block mt-1 text-[10px] leading-4 text-slate-500">{item.descAr}</span>
+                    </button>;
+                  })}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2018,6 +2032,29 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
           )}
 
           {/* SECTION: COMPANY FORMATION (تأسيس الشركات والوثائق الرسمية) */}
+          {(['requests', 'documents', 'subscriptions', 'qabs_ai', 'digital_currencies', 'support', 'cards', 'bank_accounts'] as ClientTab[]).includes(activeTab) && (() => {
+            const section = ({
+              requests: { title: isAr ? 'طلبات خدمات قبس' : 'QABS Service Requests', desc: isAr ? 'تابع حالة طلبات التأسيس والخدمات من مكان واحد.' : 'Track formation and service requests in one place.', icon: ClipboardList },
+              documents: { title: isAr ? 'مستنداتك ووثائقك' : 'Your Documents', desc: isAr ? 'ستظهر هنا مستندات الشركات والملفات والفواتير المرتبطة بحسابك.' : 'Company documents and account files will appear here.', icon: FileCheck },
+              subscriptions: { title: isAr ? 'الاشتراكات والفواتير' : 'Subscriptions & Invoices', desc: isAr ? 'إدارة الباقات ومراجعة الفواتير وسجل الاشتراكات.' : 'Manage plans and review invoices and subscription history.', icon: Receipt },
+              qabs_ai: { title: isAr ? 'قبس AI والمزيد' : 'QABS AI & More', desc: isAr ? 'أدوات ذكية لمساعدتك في إدارة أعمالك ومحتواك.' : 'AI tools to help manage your business and content.', icon: Sparkles },
+              digital_currencies: { title: isAr ? 'العملات الرقمية' : 'Digital Currencies', desc: isAr ? 'معلومات وخدمات الأصول الرقمية. لا يتم تنفيذ تداول أو تحويل من هذه الصفحة.' : 'Digital asset information and services. No trading or transfers are performed here.', icon: Coins },
+              support: { title: isAr ? 'مركز الدعم' : 'Support Center', desc: isAr ? 'تابع استفساراتك واطلب المساعدة من فريق قبس.' : 'Get help and follow up with the QABS team.', icon: Headphones },
+              cards: { title: isAr ? 'البطاقات' : 'Cards', desc: isAr ? 'عرض وإدارة بطاقات الأعمال عند ربط مزود الخدمة واعتماد الحساب.' : 'Business cards will be shown when a provider is connected and the account is approved.', icon: CreditCard },
+              bank_accounts: { title: isAr ? 'الحسابات البنكية' : 'Bank Accounts', desc: isAr ? 'إدارة الحسابات البنكية والتجارية بعد التحقق والربط الآمن.' : 'Manage business bank accounts after secure verification and connection.', icon: Landmark }
+            } as Partial<Record<ClientTab, { title: string; desc: string; icon: typeof ClipboardList }>>)[activeTab];
+            if (!section) return null;
+            const Icon = section.icon;
+            return <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7 shadow-sm dark:bg-[#071D2B] dark:border-slate-800">
+              <div className="flex items-center gap-3 mb-5"><div className="w-11 h-11 rounded-xl bg-[#F5F1E6] text-[#92743A] flex items-center justify-center"><Icon className="w-5 h-5" /></div><div><h2 className="text-lg font-black text-[#14243E] dark:text-white">{section.title}</h2><p className="text-xs text-slate-500 mt-1">{section.desc}</p></div></div>
+              <div className="rounded-xl border border-dashed border-[#D5B46B]/70 bg-[#FBFAF6] dark:bg-slate-900/50 p-5 text-center">
+                <span className="inline-flex rounded-full bg-amber-50 px-3 py-1 text-[11px] font-bold text-[#92743A]">{isAr ? 'بانتظار الربط والاعتماد' : 'Awaiting connection & approval'}</span>
+                <p className="mt-3 text-sm font-bold text-slate-700 dark:text-slate-200">{isAr ? 'لا توجد بيانات فعلية معتمدة للعرض حالياً' : 'No verified live data is available yet.'}</p>
+                <p className="mt-1 text-xs text-slate-500">{isAr ? 'ستظهر بياناتك هنا بعد تفعيل الخدمة والتحقق منها. لم يتم إنشاء حسابات أو بطاقات أو عمليات مالية تلقائياً.' : 'Your information will appear here after the service is enabled and verified. No accounts, cards, or financial transactions have been created.'}</p>
+              </div>
+            </section>;
+          })()}
+
           {activeTab === 'company_formation' && (
             <div className="space-y-6">
               {/* Top Banner & Corporate KPIs */}
@@ -2301,7 +2338,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
                         <div className="flex items-center gap-2">
                           <button
-                            onClick={() => setActiveTab('my_stores')}
+                            onClick={() => navigateToTab('my_stores')}
                             className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs cursor-pointer hover:bg-slate-200"
                           >
                             {isAr ? 'ربط بمتجر إلكتروني' : 'Link to Store'}

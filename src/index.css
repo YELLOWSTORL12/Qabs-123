@@ -38,3 +38,133 @@
     max-width: 100%;
   }
 }
+
+
+/* QABS workspace: consistent page canvas and independent hash routes. */
+:root {
+  --qabs-navy: #14243E;
+  --qabs-navy-deep: #0D1B30;
+  --qabs-gold: #D5B46B;
+  --qabs-gold-ink: #92743A;
+  --qabs-ivory: #F8F7F2;
+  --qabs-border: #EAE6DC;
+}
+body { background: var(--qabs-ivory); }
+#root > div.min-h-screen { background: var(--qabs-ivory) !important; color: var(--qabs-navy) !important; }
+#root [class*="bg-[#004457]"], #root [class*="bg-[#005B70]"] { background-color: var(--qabs-navy) !important; }
+#root [class*="text-[#004457]"], #root [class*="text-[#003E52]"] { color: var(--qabs-navy) !important; }
+#root [class*="bg-[#00A896]"] { background-color: var(--qabs-gold) !important; }
+#root [class*="text-[#00A896]"], #root [class*="text-teal-"] { color: var(--qabs-gold-ink) !important; }
+#root [class*="border-[#00A896]"] { border-color: rgb(213 180 107 / 55%) !important; }
+#root [class*="bg-[#E5C158]"] { background-color: var(--qabs-gold) !important; color: var(--qabs-navy) !important; }
+#root main .rounded-2xl, #root aside > div { border-color: var(--qabs-border); }
+.qabs-sidebar-group { margin: 16px 8px 5px; padding: 9px 8px 5px; border-top: 1px solid #EEE9DD; color: var(--qabs-gold-ink); font-size: 10px; font-weight: 900; letter-spacing: .02em; }
+.qabs-sidebar-group:first-of-type { margin-top: 4px; border-top: 0; }
+@media (min-width: 1024px) { #root aside { align-self: start; } #root aside > div { position: sticky; top: 18px; } }
+@media (max-width: 1023px) { #root aside > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; } #root aside > div > div:first-child { grid-column: 1 / -1; } .qabs-sidebar-group { grid-column: 1 / -1; } }
+
+
+/* Reference layout refinement: compact right sidebar and spacious left content. */
+:root {
+  --qabs-navy: #14243E;
+  --qabs-navy-deep: #0D1B30;
+  --qabs-gold: #D5B46B;
+  --qabs-gold-ink: #92743A;
+  --qabs-ivory: #F8F7F2;
+  --qabs-border: #EAE6DC;
+}
+body, #root > div.min-h-screen {
+  background: var(--qabs-ivory) !important;
+}
+.qabs-workspace-layout { align-items: start; }
+.qabs-workspace-sidebar > div {
+  background: #fff !important;
+  border: 1px solid var(--qabs-border) !important;
+  border-radius: 9px !important;
+  box-shadow: 0 2px 10px rgb(20 36 62 / 4%) !important;
+}
+.qabs-workspace-sidebar button {
+  min-height: 38px;
+  border-radius: 5px !important;
+  padding: 8px 10px !important;
+  color: #52606b;
+}
+.qabs-workspace-sidebar button > div > div > div:last-child { display: none; }
+.qabs-workspace-sidebar button[class*="bg-[#004457]"] {
+  background: var(--qabs-navy) !important;
+  color: #fff !important;
+}
+.qabs-workspace-sidebar button svg { color: var(--qabs-gold-ink) !important; }
+.qabs-workspace-sidebar button[class*="bg-[#004457]"] svg { color: var(--qabs-gold) !important; }
+.qabs-sidebar-group {
+  margin: 12px 7px 4px !important;
+  padding: 8px 7px 3px !important;
+  border-top: 1px solid #eee9dd;
+  color: var(--qabs-gold-ink) !important;
+  font-size: 10px;
+  font-weight: 800;
+}
+.qabs-workspace-content > div > div,
+.qabs-workspace-content > div > section {
+  border-color: var(--qabs-border) !important;
+}
+.qabs-workspace-content [class*="bg-white"] {
+  border-color: var(--qabs-border) !important;
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .qabs-workspace-layout {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 9fr) !important;
+    gap: 14px !important;
+  }
+  .qabs-workspace-sidebar { grid-column: 1; }
+  .qabs-workspace-content { grid-column: 2; }
+  .qabs-workspace-sidebar button { padding: 7px 8px !important; }
+}
+/* Match the supplied mobile reference: compact right rail + wide content column. */
+.qabs-workspace-heading { color: var(--qabs-navy); }
+.qabs-workspace-tools select { max-width: 180px; }
+@media (max-width: 639px) {
+  .qabs-workspace-layout {
+    display: grid !important;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 9fr) !important;
+    gap: 8px !important;
+    align-items: start;
+  }
+  .qabs-workspace-sidebar { grid-column: 1; min-width: 0; }
+  .qabs-workspace-content { grid-column: 2; min-width: 0; }
+  .qabs-workspace-sidebar > div {
+    position: static !important;
+    max-height: 72vh !important;
+    overflow-y: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding: 6px !important;
+    gap: 2px !important;
+  }
+  .qabs-workspace-sidebar button {
+    min-height: 34px;
+    padding: 6px 5px !important;
+    gap: 3px !important;
+    justify-content: flex-start !important;
+    font-size: 10px !important;
+  }
+  .qabs-workspace-sidebar button > span { gap: 4px !important; }
+  .qabs-workspace-sidebar button > span > span > span:first-child { font-size: 9px !important; line-height: 1.35 !important; }
+  .qabs-workspace-sidebar button > span > span > span:last-child { display: none !important; }
+  .qabs-workspace-sidebar button svg { width: 12px !important; height: 12px !important; }
+  .qabs-workspace-sidebar button > span > span { min-width: 0; }
+  .qabs-workspace-sidebar button > span > span > span { white-space: normal; }
+  .qabs-workspace-sidebar > div > div:first-child { font-size: 8px !important; padding: 5px 3px !important; }
+  .qabs-workspace-sidebar .qabs-sidebar-group { font-size: 8px !important; padding: 6px 3px 2px !important; }
+  .qabs-workspace-content > div { min-width: 0; }
+  .qabs-workspace-content [class*="rounded-2xl"] { border-radius: 8px !important; padding: 10px !important; }
+  .qabs-workspace-content h2, .qabs-workspace-content h3 { font-size: 12px !important; }
+  .qabs-workspace-content p, .qabs-workspace-content label { font-size: 9px !important; }
+  .qabs-workspace-content input, .qabs-workspace-content select, .qabs-workspace-content textarea { min-width: 0; font-size: 10px !important; padding: 7px !important; }
+  .qabs-workspace-heading { align-items: flex-start; gap: 7px !important; }
+  .qabs-workspace-heading h1 { font-size: 21px !important; }
+  .qabs-workspace-heading p { font-size: 9px !important; }
+  .qabs-workspace-tools { gap: 4px !important; }
+  .qabs-workspace-tools > * { padding: 5px 6px !important; font-size: 8px !important; }
+  .qabs-workspace-tools select { max-width: 86px; }
+}
