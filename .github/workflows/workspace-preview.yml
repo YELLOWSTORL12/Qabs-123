@@ -2,7 +2,8 @@ name: Build and deploy QABS isolated workspace preview
 on:
   push:
     branches:
-      - preview/workspace-reference-layout\n      - unified-template-preview-20261116
+      - preview/workspace-reference-layout
+      - unified-template-preview-20261116
   workflow_dispatch:
 permissions:
   contents: read
