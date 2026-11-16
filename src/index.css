@@ -120,9 +120,51 @@ body, #root > div.min-h-screen {
   .qabs-workspace-content { grid-column: 2; }
   .qabs-workspace-sidebar button { padding: 7px 8px !important; }
 }
+/* Match the supplied mobile reference: compact right rail + wide content column. */
+.qabs-workspace-heading { color: var(--qabs-navy); }
+.qabs-workspace-tools select { max-width: 180px; }
 @media (max-width: 639px) {
-  .qabs-workspace-layout { display: flex !important; flex-direction: column !important; }
-  .qabs-workspace-sidebar, .qabs-workspace-content { width: 100%; }
-  .qabs-workspace-sidebar > div { padding: 10px !important; }
-  .qabs-workspace-sidebar button { min-height: 40px; }
+  .qabs-workspace-layout {
+    display: grid !important;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 9fr) !important;
+    gap: 8px !important;
+    align-items: start;
+  }
+  .qabs-workspace-sidebar { grid-column: 1; min-width: 0; }
+  .qabs-workspace-content { grid-column: 2; min-width: 0; }
+  .qabs-workspace-sidebar > div {
+    position: static !important;
+    max-height: 72vh !important;
+    overflow-y: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding: 6px !important;
+    gap: 2px !important;
+  }
+  .qabs-workspace-sidebar button {
+    min-height: 34px;
+    padding: 6px 5px !important;
+    gap: 3px !important;
+    justify-content: flex-start !important;
+    font-size: 10px !important;
+  }
+  .qabs-workspace-sidebar button > span { gap: 4px !important; }
+  .qabs-workspace-sidebar button > span > span > span:first-child { font-size: 9px !important; line-height: 1.35 !important; }
+  .qabs-workspace-sidebar button > span > span > span:last-child { display: none !important; }
+  .qabs-workspace-sidebar button svg { width: 12px !important; height: 12px !important; }
+  .qabs-workspace-sidebar button > span > span { min-width: 0; }
+  .qabs-workspace-sidebar button > span > span > span { white-space: normal; }
+  .qabs-workspace-sidebar > div > div:first-child { font-size: 8px !important; padding: 5px 3px !important; }
+  .qabs-workspace-sidebar .qabs-sidebar-group { font-size: 8px !important; padding: 6px 3px 2px !important; }
+  .qabs-workspace-content > div { min-width: 0; }
+  .qabs-workspace-content [class*="rounded-2xl"] { border-radius: 8px !important; padding: 10px !important; }
+  .qabs-workspace-content h2, .qabs-workspace-content h3 { font-size: 12px !important; }
+  .qabs-workspace-content p, .qabs-workspace-content label { font-size: 9px !important; }
+  .qabs-workspace-content input, .qabs-workspace-content select, .qabs-workspace-content textarea { min-width: 0; font-size: 10px !important; padding: 7px !important; }
+  .qabs-workspace-heading { align-items: flex-start; gap: 7px !important; }
+  .qabs-workspace-heading h1 { font-size: 21px !important; }
+  .qabs-workspace-heading p { font-size: 9px !important; }
+  .qabs-workspace-tools { gap: 4px !important; }
+  .qabs-workspace-tools > * { padding: 5px 6px !important; font-size: 8px !important; }
+  .qabs-workspace-tools select { max-width: 86px; }
 }
