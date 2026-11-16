@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync('src/components/PortalView.tsx', 'utf8');
-const typeBlock = source.match(/type ClientTab =([\\s\\S]*?);/)?.[1] ?? '';
+const typeBlock = source.match(/type ClientTab =([\s\S]*?);/)?.[1] ?? '';
 const declared = [...typeBlock.matchAll(/'([^']+)'/g)].map(match => match[1]);
-const sidebarBlock = source.match(/const sidebarItems:[\\s\\S]*?= \\[([\\s\\S]*?)\\n  \\];/)?.[1] ?? '';
+const sidebarBlock = source.match(/const sidebarItems:[\s\S]*?= \[([\s\S]*?)\n  \];/)?.[1] ?? '';
 const sidebar = [...sidebarBlock.matchAll(/id: '([^']+)'/g)].map(match => match[1]);
-const slugBlock = source.match(/const tabSlugs:[\\s\\S]*?= \\{([\\s\\S]*?)\\n  \\};/)?.[1] ?? '';
-const slugs = [...slugBlock.matchAll(/^\\s*([a-z_]+): '([^']+)'/gm)].map(match => [match[1], match[2]]);
+const slugBlock = source.match(/const tabSlugs:[\s\S]*?= \{([\s\S]*?)\n  \};/)?.[1] ?? '';
+const slugs = [...slugBlock.matchAll(/([a-z_]+): '([^']+)'/g)].map(match => [match[1], match[2]]);
 const rendered = new Set([...source.matchAll(/activeTab === '([^']+)'/g)].map(match => match[1]));
 const errors = [];
 
