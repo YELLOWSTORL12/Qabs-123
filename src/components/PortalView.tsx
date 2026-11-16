@@ -391,7 +391,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
             <div className="px-3 py-2 text-[11px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 mb-1">
               {isAr ? 'جميع أقسام مساحة العمل' : 'All Workspace Sections'}
             </div>
-            {sidebarItems.map((item, index) => {
+            {sidebarItems.filter(item => !(['create_store','store_design','pages','products','inventory','orders','customers','discounts','payments','shipping','domains','apps','analytics','settings'] as ClientTab[]).includes(item.id)).map((item, index) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
               const groupTitle = item.id === 'requests'
@@ -671,6 +671,20 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   <Plus className="w-4 h-4" />
                   <span>{isAr ? 'إنشاء متجر جديد' : 'Create New Store'}</span>
                 </button>
+              </div>
+
+              <div className="rounded-2xl border border-[#D5B46B]/40 bg-[#FBFAF6] dark:bg-slate-900/40 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-black text-[#14243E] dark:text-white">{isAr ? 'إدارة المتجر — جميع الأقسام' : 'Store Management — All Sections'}</h3><span className="text-[10px] text-slate-500">{isAr ? 'اختر قسماً لفتحه في صفحة مستقلة' : 'Open each section as a separate page'}</span></div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                  {sidebarItems.filter(item => (['create_store','store_design','pages','products','inventory','orders','customers','discounts','payments','shipping','domains','apps','analytics','settings'] as ClientTab[]).includes(item.id)).map(item => {
+                    const ItemIcon = item.icon;
+                    return <button key={item.id} onClick={() => navigateToTab(item.id)} className="min-h-[86px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#071D2B] p-3 text-right hover:border-[#D5B46B] hover:shadow-sm transition-all">
+                      <span className="flex items-center justify-between gap-2"><ItemIcon className="w-4 h-4 text-[#A88948]"/>{item.badge !== undefined && <span className="text-[10px] text-slate-400">{item.badge}</span>}</span>
+                      <span className="block mt-2 text-xs font-black text-[#14243E] dark:text-white">{isAr ? item.labelAr : item.labelEn}</span>
+                      <span className="block mt-1 text-[10px] leading-4 text-slate-500">{item.descAr}</span>
+                    </button>;
+                  })}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
