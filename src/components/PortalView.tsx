@@ -302,93 +302,42 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-      {/* Top Active Store Banner & Multi-Store Switcher */}
-      <div className="mb-6 rounded-2xl bg-gradient-to-r from-[#004457] via-[#005B70] to-[#004457] text-white p-5 shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-start sm:items-center gap-4">
-          <div
-            className="w-12 h-12 rounded-2xl flex items-center justify-center font-black text-lg border border-white/20 shrink-0 shadow-inner"
-            style={{ backgroundColor: currentStore.accentColor || '#00A896' }}
-          >
-            {currentStore.name.slice(0, 2)}
+      {/* Compact workspace heading inspired by the approved mobile reference. */}
+      <section className="qabs-workspace-heading mb-5 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-[11px] font-bold text-[#92743A] mb-1">
+            <span>{isAr ? 'مساحة عمل تجريبية' : 'Workspace Preview'}</span>
+            <span className="h-px w-8 bg-[#D5B46B]" />
           </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-[#E5C158]">
-                {isAr ? '1. لوحة العميل — متجر مستقل معزول البيانات' : '1. Client Dashboard — Isolated Store Instance'}
-              </span>
-              <span
-                className={`px-2.5 py-0.5 rounded-full text-[11px] font-black ${
-                  currentStore.approvalStatus === 'approved_published'
-                    ? 'bg-emerald-400/20 text-emerald-200 border border-emerald-400/40'
-                    : currentStore.approvalStatus === 'pending_review'
-                    ? 'bg-amber-400/20 text-amber-200 border border-amber-400/40'
-                    : 'bg-white/15 text-slate-200 border border-white/20'
-                }`}
-              >
-                {currentStore.approvalStatus === 'approved_published'
-                  ? isAr
-                    ? 'معتمد ومنشور رسمياً'
-                    : 'Approved & Published'
-                  : currentStore.approvalStatus === 'pending_review'
-                  ? isAr
-                    ? 'قيد مراجعة إدارة قبس'
-                    : 'Pending QABS Approval'
-                  : currentStore.approvalStatus === 'changes_requested'
-                  ? isAr
-                    ? 'مطلوب تعديلات قبل النشر'
-                    : 'Changes Requested'
-                  : isAr
-                  ? 'مسودة (غير منشور بعد)'
-                  : 'Draft (Unpublished)'}
-              </span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-black mt-1">{currentStore.name}</h1>
-            <div className="flex flex-wrap items-center gap-3 text-xs text-teal-100 mt-1">
-              <span className="font-mono">{currentStore.subdomain}</span>
-              <span>•</span>
-              <span>{isAr ? currentStore.activityAr : currentStore.activityEn}</span>
-              <span>•</span>
-              <span>
-                {isAr ? 'العملة:' : 'Currency:'} {currentStore.currency} ({currentStore.country})
-              </span>
-            </div>
-          </div>
+          <h1 className="text-2xl sm:text-3xl font-black text-[#14243E]">
+            {isAr ? (sidebarItems.find(item => item.id === activeTab)?.labelAr || 'مساحة العمل') : (sidebarItems.find(item => item.id === activeTab)?.labelEn || 'Workspace')}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+            {isAr ? (sidebarItems.find(item => item.id === activeTab)?.descAr || 'إدارة خدمات قبس من مساحة واحدة') : 'Manage your QABS services in one workspace'}
+          </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Switch Store Selector */}
+        <div className="qabs-workspace-tools flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-[#EAE6DC] bg-[#F5F1E6] px-3 py-2 text-[10px] font-bold text-[#92743A]">
+            <Lock className="w-3 h-3" /> {isAr ? 'بيانات اختبار محفوظة' : 'Test data preserved'}
+          </span>
           <select
+            aria-label={isAr ? 'اختيار المتجر النشط' : 'Select active store'}
             value={activeStoreId}
             onChange={e => setActiveStoreId(e.target.value)}
-            className="bg-white/10 border border-white/25 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none cursor-pointer"
+            className="min-w-0 max-w-full rounded-md border border-[#EAE6DC] bg-white px-3 py-2 text-xs font-bold text-[#14243E]"
           >
-            {stores.map(s => (
-              <option key={s.id} value={s.id} className="text-slate-900">
-                {s.name} ({s.subdomain})
-              </option>
-            ))}
+            {stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
-
-          <button
-            onClick={() => setMode('store_builder')}
-            className="px-4 py-2 rounded-xl bg-[#E5C158] text-slate-950 font-black text-xs hover:bg-[#d8b44c] transition-all flex items-center gap-1.5 cursor-pointer"
-          >
-            <Palette className="w-4 h-4" />
-            <span>{isAr ? 'فتح منشئ المتاجر QABS Studio' : 'Open QABS Studio'}</span>
+          <button onClick={() => setMode('store_builder')} className="rounded-md bg-[#14243E] px-3 py-2 text-xs font-bold text-white">
+            {isAr ? 'استوديو قبس' : 'QABS Studio'}
           </button>
-
-          {currentStore.approvalStatus !== 'approved_published' &&
-            currentStore.approvalStatus !== 'pending_review' && (
-              <button
-                onClick={() => submitStoreForApproval(currentStore.id)}
-                className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>{isAr ? 'إرسال المتجر للاعتماد والنشر' : 'Submit Store for Approval'}</span>
-              </button>
-            )}
+          {currentStore.approvalStatus !== 'approved_published' && currentStore.approvalStatus !== 'pending_review' && (
+            <button onClick={() => submitStoreForApproval(currentStore.id)} className="rounded-md border border-[#D5B46B] bg-white px-3 py-2 text-xs font-bold text-[#14243E]">
+              {isAr ? 'طلب الاعتماد' : 'Request approval'}
+            </button>
+          )}
         </div>
-      </div>
+      </section>
 
       {/* Admin Feedback Alert if changes requested */}
       {currentStore.adminFeedback && (
