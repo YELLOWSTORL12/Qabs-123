@@ -1115,7 +1115,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                     type="submit"
                     className="px-4 py-2 rounded-xl bg-[#004457] text-white text-xs font-bold cursor-pointer"
                   >
-                    {isAr ? 'حفظ ونشر الصفحة في المتجر' : 'Save & Publish Page'}
+                    {isAr ? 'حفظ مسودة تجريبية' : 'Save Preview Draft'}
                   </button>
                 </form>
               </div>
@@ -2341,11 +2341,11 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                           <span className="text-slate-500 font-bold">{isAr ? 'الربط المالي والتجاري:' : 'Linked Services:'}</span>
                           <span className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold flex items-center gap-1">
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Mercury / Wise Active</span>
+                            <span>Mercury / Wise — Sample Only</span>
                           </span>
                           <span className="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 font-bold flex items-center gap-1">
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Stripe Ready</span>
+                            <span>Stripe — Not Connected</span>
                           </span>
                         </div>
 
@@ -2420,11 +2420,11 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   </div>
                   <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
                     <span className="font-bold text-slate-500">REGISTRATION FILE NUMBER:</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.fileNumber || 'WY-2025-00194829'}</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.fileNumber || (isAr ? 'غير متوفر في المعاينة' : 'Not available in preview')}</span>
                   </div>
                   <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
                     <span className="font-bold text-slate-500">IRS FEDERAL EIN:</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.ein || '98-4720194'}</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.ein || (isAr ? 'غير متوفر في المعاينة' : 'Not available in preview')}</span>
                   </div>
                   <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
                     <span className="font-bold text-slate-500">DATE OF CERTIFICATION:</span>
