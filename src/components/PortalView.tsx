@@ -113,7 +113,11 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     addStaff,
     triggerSystemBackup,
     user,
-    companies
+    companies,
+    tickets,
+    banking,
+    subscription,
+    invoices
   } = useApp();
 
   const isAr = language === 'ar';
@@ -141,8 +145,11 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     const syncTab = () => setActiveTab(tabFromLocation());
     window.addEventListener('popstate', syncTab);
     window.addEventListener('hashchange', syncTab);
-    if (!window.location.hash.startsWith('#/workspace/')) {
+    const routeMatch = window.location.hash.match(/^#\/workspace\/([^?]+)/);
+    const isKnownWorkspaceRoute = !!(routeMatch && slugTabs[routeMatch[1]]);
+    if (!isKnownWorkspaceRoute) {
       window.history.replaceState({ qabsWorkspace: 'overview' }, '', '#/workspace/overview');
+      setActiveTab('overview');
     }
     return () => {
       window.removeEventListener('popstate', syncTab);
@@ -431,6 +438,19 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
         {/* Main Content Area */}
         <main className="qabs-workspace-content w-full space-y-6">
+              <div role="status" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-black">{isAr ? 'معاينة تجريبية — ليست بيانات تشغيل فعلية' : 'Preview only — not live operational data'}</div>
+                    <p className="mt-1 text-xs leading-6">
+                      {isAr
+                        ? 'الأرقام والطلبات والعملاء والمنتجات المعروضة بيانات اختبار. لا تمثل مبيعات أو مدفوعات أو أرصدة حقيقية، والتغييرات هنا لا تُحفظ في قاعدة بيانات العملاء. تفعيل الدفع والنشر يتطلبان موافقة منفصلة.'
+                        : 'Displayed metrics, orders, customers and products are sample data. They do not represent real sales, payments or balances, and changes here are not saved to the customer database. Payment activation and publication require separate approval.'}
+                    </p>
+                  </div>
+                </div>
+              </div>
           {/* SECTION 1: OVERVIEW (الرئيسية) */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
@@ -706,8 +726,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                           >
                             {st.approvalStatus === 'approved_published'
                               ? isAr
-                                ? 'معتمد ومنشور'
-                                : 'Published'
+                                ? 'حالة تجريبية: منشور'
+                                : 'Sample: Published'
                               : st.approvalStatus === 'pending_review'
                               ? isAr
                                 ? 'بانتظار الاعتماد'
@@ -1102,7 +1122,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                     type="submit"
                     className="px-4 py-2 rounded-xl bg-[#004457] text-white text-xs font-bold cursor-pointer"
                   >
-                    {isAr ? 'حفظ ونشر الصفحة في المتجر' : 'Save & Publish Page'}
+                    {isAr ? 'حفظ مسودة تجريبية' : 'Save Preview Draft'}
                   </button>
                 </form>
               </div>
@@ -2031,6 +2051,23 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
             </div>
           )}
 
+
+          {activeTab === 'requests' && <section className="space-y-4"><div className="rounded-2xl border bg-white p-6"><h2 className="text-lg font-black text-[#14243E]">{isAr ? 'طلبات خدمات قبس' : 'QABS Service Requests'}</h2><p className="mt-1 text-xs text-slate-500">{isAr ? 'سجل الطلبات الحقيقي غير متصل بعد.' : 'The live service-request feed is not connected yet.'}</p></div><div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900">{isAr ? 'بيانات المعاينة فقط — لا توجد طلبات عملاء فعلية هنا.' : 'Preview only — no real customer requests are shown here.'}</div><div className="rounded-2xl border bg-white p-8 text-center"><ClipboardList className="mx-auto h-10 w-10 text-[#A88948]"/><h3 className="mt-3 text-sm font-black text-[#14243E]">{isAr ? 'لا توجد طلبات حقيقية متصلة' : 'No live requests connected'}</h3><p className="mt-1 text-xs text-slate-500">{isAr ? 'ستظهر الطلبات بعد اجتياز اختبارات الدخول والصلاحيات وربط API.' : 'Requests appear after authentication, permissions and API integration tests pass.'}</p></div></section>}
+
+          {activeTab === 'documents' && <section className="space-y-4"><div className="rounded-2xl border bg-white p-6"><h2 className="text-lg font-black text-[#14243E]">{isAr ? 'مستنداتي' : 'My Documents'}</h2><p className="mt-1 text-xs text-slate-500">{isAr ? 'فهرس تجريبي للمستندات المرتبطة بملفات الشركات.' : 'Sample index of documents attached to company records.'}</p></div><div className="grid gap-3">{companies.flatMap(company => company.documents.map((doc,index) => ({...doc,companyName:company.companyName,key:company.id+'-'+index}))).map(doc => <div key={doc.key} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4"><div><div className="text-sm font-bold text-[#14243E]">{doc.name}</div><div className="mt-1 text-xs text-slate-500">{doc.companyName} · {doc.date}</div></div><span className="rounded-full bg-amber-50 px-3 py-1 text-[10px] font-bold text-amber-800">{isAr ? 'ملف تجريبي — غير موثق' : 'Sample file — not certified'}</span></div>)}</div>{!companies.some(company=>company.documents.length>0)&&<div className="rounded-xl border border-dashed p-8 text-center text-xs text-slate-500">{isAr ? 'لا توجد مستندات في المعاينة.' : 'No documents in preview.'}</div>}</section>}
+
+          {activeTab === 'subscriptions' && <section className="space-y-4"><div className="rounded-2xl border bg-white p-6"><h2 className="text-lg font-black text-[#14243E]">{isAr ? 'الاشتراكات والفواتير' : 'Subscriptions & Invoices'}</h2><p className="mt-1 text-xs text-slate-500">{isAr ? 'بيانات محاكاة فقط؛ لا يوجد تحصيل أو تجديد تلقائي.' : 'Sample data only; no collection or automatic renewal is active.'}</p></div><div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl border bg-white p-4"><div className="text-xs text-slate-500">{isAr ? 'الباقة المعروضة' : 'Displayed plan'}</div><div className="mt-2 text-lg font-black text-[#14243E]">{subscription.planId}</div></div><div className="rounded-xl border bg-white p-4"><div className="text-xs text-slate-500">{isAr ? 'السعر التجريبي' : 'Sample price'}</div><div className="mt-2 text-lg font-black text-[#14243E]">{subscription.currentPrice}</div></div><div className="rounded-xl border bg-white p-4"><div className="text-xs text-slate-500">{isAr ? 'تاريخ التجديد المعروض' : 'Displayed renewal date'}</div><div className="mt-2 text-sm font-black text-[#14243E]">{subscription.renewalDate}</div></div></div><div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900">{isAr ? 'الفوترة غير متصلة. الأرقام ليست فواتير أو أرصدة فعلية.' : 'Billing is not connected. Figures are not real invoices or balances.'}</div><div className="overflow-x-auto rounded-2xl border bg-white"><table className="w-full text-right text-xs"><thead className="bg-slate-50"><tr><th className="p-3">{isAr ? 'الفاتورة' : 'Invoice'}</th><th className="p-3">{isAr ? 'التاريخ' : 'Date'}</th><th className="p-3">{isAr ? 'الوصف' : 'Description'}</th><th className="p-3">{isAr ? 'المبلغ' : 'Amount'}</th><th className="p-3">{isAr ? 'الحالة' : 'Status'}</th></tr></thead><tbody>{invoices.map(invoice=><tr key={invoice.id} className="border-t"><td className="p-3 font-mono">{invoice.invoiceNumber}</td><td className="p-3">{invoice.date}</td><td className="p-3">{isAr ? invoice.descriptionAr : invoice.descriptionEn}</td><td className="p-3">{invoice.amount} {invoice.currency}</td><td className="p-3">{isAr ? 'بيانات اختبار' : 'Sample data'}</td></tr>)}</tbody></table></div></section>}
+
+          {activeTab === 'qabs_ai' && <section className="space-y-4"><div className="rounded-2xl border bg-white p-6"><div className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-[#A88948]"/><h2 className="text-lg font-black text-[#14243E]">{isAr ? 'قبس AI' : 'QABS AI'}</h2></div><p className="mt-2 text-xs text-slate-500">{isAr ? 'واجهة تعريفية لخدمات الذكاء الاصطناعي.' : 'Preview hub for AI services.'}</p></div><div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900">{isAr ? 'مزود الذكاء الاصطناعي والاشتراكات وسجل الرصيد غير متصلة. لن يتم شراء أو خصم أي رصيد.' : 'AI provider, subscriptions and credit ledger are not connected. No credits will be purchased or deducted.'}</div><div className="grid gap-3 sm:grid-cols-2"><div className="rounded-xl border bg-white p-5"><h3 className="font-black text-[#14243E]">{isAr ? 'مساعد الأعمال' : 'Business Assistant'}</h3><p className="mt-2 text-xs text-slate-500">{isAr ? 'تخطيط المتجر وصياغة أوصاف المنتجات.' : 'Store planning and product copy assistance.'}</p><span className="mt-3 inline-block rounded-full bg-slate-100 px-3 py-1 text-[10px] text-slate-600">{isAr ? 'قيد الربط' : 'Integration pending'}</span></div><div className="rounded-xl border bg-white p-5"><h3 className="font-black text-[#14243E]">{isAr ? 'رصيد الاستخدام' : 'Usage Credits'}</h3><p className="mt-2 text-xs text-slate-500">{isAr ? 'سيظهر بعد ربط الاشتراك وسجل الاستخدام.' : 'Available after subscription and usage-ledger integration.'}</p><span className="mt-3 inline-block rounded-full bg-slate-100 px-3 py-1 text-[10px] text-slate-600">{isAr ? 'غير متصل' : 'Not connected'}</span></div></div></section>}
+
+          {activeTab === 'digital_currencies' && <section className="space-y-4"><div className="rounded-2xl border bg-white p-6"><h2 className="text-lg font-black text-[#14243E]">{isAr ? 'الأصول والعملات الرقمية' : 'Digital Assets & Currencies'}</h2><p className="mt-1 text-xs text-slate-500">{isAr ? 'معلومات عامة فقط؛ لا توجد محفظة أو تداول أو تحويلات متصلة.' : 'Information only; no wallet, trading or transfers are connected.'}</p></div><div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900">{isAr ? 'لا توجد أموال أو أرصدة فعلية. يلزم تقييم الامتثال والمزودين قبل أي تكامل.' : 'No real funds or balances. Compliance and provider review is required before integration.'}</div><div className="grid gap-3 sm:grid-cols-3">{['BTC','ETH','USDC'].map(symbol=><div key={symbol} className="rounded-xl border bg-white p-5"><div className="text-xl font-black text-[#14243E]">{symbol}</div><p className="mt-2 text-xs text-slate-500">{isAr ? 'معلومات الأصل فقط — الأسعار والمحافظ غير متصلة.' : 'Asset information only — prices and wallets are not connected.'}</p><span className="mt-3 inline-block rounded-full bg-slate-100 px-3 py-1 text-[10px] text-slate-600">{isAr ? 'غير متاح' : 'Unavailable'}</span></div>)}</div></section>}
+
+          {activeTab === 'support' && <section className="space-y-4"><div className="rounded-2xl border bg-white p-6"><h2 className="text-lg font-black text-[#14243E]">{isAr ? 'الدعم الفني وخدمة العملاء' : 'Customer Support'}</h2><p className="mt-1 text-xs text-slate-500">{isAr ? 'تذاكر تجريبية محفوظة في حالة الواجهة فقط.' : 'Sample tickets held in frontend preview state only.'}</p></div><div className="grid gap-3 sm:grid-cols-2">{tickets.map(ticket=><article key={ticket.id} className="rounded-xl border bg-white p-4"><div className="flex items-center justify-between gap-2"><span className="font-mono text-xs font-bold text-[#14243E]">{ticket.ticketNumber}</span><span className="rounded-full bg-amber-50 px-2 py-1 text-[10px] text-amber-800">{isAr ? 'تجريبي' : 'Sample'}</span></div><h3 className="mt-2 text-sm font-black text-[#14243E]">{isAr ? ticket.subjectAr || ticket.subject : ticket.subjectEn || ticket.subject}</h3><p className="mt-1 text-xs text-slate-500">{ticket.lastMessage || (isAr ? 'لا توجد رسالة حديثة.' : 'No recent message.')}</p><div className="mt-3 text-[10px] text-slate-400">{ticket.createdAt} · {ticket.status}</div></article>)}</div>{!tickets.length&&<div className="rounded-xl border border-dashed bg-white p-8 text-center text-xs text-slate-500">{isAr ? 'لا توجد تذاكر في المعاينة.' : 'No tickets in preview.'}</div>}</section>}
+
+          {activeTab === 'cards' && <section className="space-y-4"><div className="rounded-2xl border bg-white p-6"><h2 className="text-lg font-black text-[#14243E]">{isAr ? 'بطاقات الأعمال' : 'Business Cards'}</h2><p className="mt-1 text-xs text-slate-500">{isAr ? 'لا توجد بطاقات فعلية صادرة أو مربوطة في المعاينة.' : 'No real cards are issued or connected in this preview.'}</p></div><div className="rounded-xl border border-amber-300 bg-amber-50 p-5 text-xs text-amber-900">{isAr ? 'إصدار البطاقات غير متاح. لا توجد بيانات بطاقة أو أرقام كاملة مخزنة.' : 'Card issuance is unavailable. No card data or full card numbers are stored.'}</div></section>}
+
+          {activeTab === 'bank_accounts' && <section className="space-y-4"><div className="rounded-2xl border bg-white p-6"><h2 className="text-lg font-black text-[#14243E]">{isAr ? 'الحسابات البنكية والتجارية' : 'Business Bank Accounts'}</h2><p className="mt-1 text-xs text-slate-500">{isAr ? 'السجلات أدناه نماذج اختبار ولا تثبت وجود حساب مصرفي فعلي.' : 'Records below are samples and do not prove a real bank account exists.'}</p></div><div className="grid gap-3 sm:grid-cols-2">{banking.map(account=><article key={account.id} className="rounded-xl border bg-white p-4"><div className="flex items-center justify-between"><h3 className="font-black text-[#14243E]">{account.provider}</h3><span className="rounded-full bg-amber-50 px-2 py-1 text-[10px] text-amber-800">{isAr ? 'سجل تجريبي' : 'Sample record'}</span></div><div className="mt-3 text-xs text-slate-500">{account.accountName}</div><div className="mt-1 font-mono text-sm text-[#14243E]">{account.accountNumberMasked}</div><div className="mt-2 text-xs text-slate-500">{account.currency} · {account.linkedCompany}</div><div className="mt-2 text-[10px] text-slate-400">{isAr ? 'الحالة التجريبية:' : 'Sample status:'} {account.status}</div></article>)}</div>{!banking.length&&<div className="rounded-xl border border-dashed bg-white p-8 text-center text-xs text-slate-500">{isAr ? 'لا توجد حسابات في المعاينة.' : 'No accounts in preview.'}</div>}</section>}
+
           {/* SECTION: COMPANY FORMATION (تأسيس الشركات والوثائق الرسمية) */}
           {(['requests', 'documents', 'subscriptions', 'qabs_ai', 'digital_currencies', 'support', 'cards', 'bank_accounts'] as ClientTab[]).includes(activeTab) && (() => {
             const section = ({
@@ -2328,11 +2365,11 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                           <span className="text-slate-500 font-bold">{isAr ? 'الربط المالي والتجاري:' : 'Linked Services:'}</span>
                           <span className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold flex items-center gap-1">
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Mercury / Wise Active</span>
+                            <span>Mercury / Wise — Sample Only</span>
                           </span>
                           <span className="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 font-bold flex items-center gap-1">
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Stripe Ready</span>
+                            <span>Stripe — Not Connected</span>
                           </span>
                         </div>
 
@@ -2407,11 +2444,11 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   </div>
                   <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
                     <span className="font-bold text-slate-500">REGISTRATION FILE NUMBER:</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.fileNumber || 'WY-2025-00194829'}</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.fileNumber || (isAr ? 'غير متوفر في المعاينة' : 'Not available in preview')}</span>
                   </div>
                   <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
                     <span className="font-bold text-slate-500">IRS FEDERAL EIN:</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.ein || '98-4720194'}</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.ein || (isAr ? 'غير متوفر في المعاينة' : 'Not available in preview')}</span>
                   </div>
                   <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
                     <span className="font-bold text-slate-500">DATE OF CERTIFICATION:</span>
