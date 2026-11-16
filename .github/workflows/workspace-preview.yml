@@ -2,7 +2,7 @@ name: Build and deploy QABS isolated workspace preview
 on:
   push:
     branches:
-      - preview/workspace-reference-layout
+      - preview/workspace-reference-layout\n      - unified-template-preview-20261116
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,4 +32,4 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: d1c24135f8b8eb634e49ae26346090ea
         run: |
-          npx wrangler pages deploy dist --project-name=qabs-workspace-reference-preview --branch=preview
+          npx wrangler pages deploy dist --project-name=qabs-workspace-reference-preview --branch=${GITHUB_REF_NAME}
