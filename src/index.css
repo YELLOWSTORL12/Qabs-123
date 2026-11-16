@@ -16,25 +16,96 @@
   }
 }
 
-/* Direction font adjustments */
-[dir="rtl"] {
-  font-family: 'Cairo', system-ui, sans-serif;
-}
+[dir="rtl"] { font-family: 'Cairo', system-ui, sans-serif; }
+[dir="ltr"] { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
 
-[dir="ltr"] {
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-}
-
-/* Tabular numerals utility */
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Keep wide native controls inside the viewport on compact dashboard layouts. */
 @media (max-width: 1023px) {
   select[class*="bg-white/10"] {
     width: 100%;
     min-width: 0;
     max-width: 100%;
   }
+}
+
+/* QABS workspace visual system: warm ivory, navy and restrained gold. */
+:root {
+  --qabs-navy: #14243E;
+  --qabs-navy-deep: #0D1B30;
+  --qabs-gold: #D5B46B;
+  --qabs-gold-light: #E8C978;
+  --qabs-ivory: #F8F7F2;
+}
+
+/* Keep the existing workspace structure and controls; only refine presentation. */
+#root > div[class*="min-h-screen"] {
+  background-color: var(--qabs-ivory) !important;
+  color: var(--qabs-navy) !important;
+}
+
+#root [class*="bg-[#004457]"],
+#root [class*="bg-[#003E52]"] {
+  background-color: var(--qabs-navy) !important;
+}
+#root [class*="text-[#004457]"],
+#root [class*="text-[#003E52]"] {
+  color: var(--qabs-navy) !important;
+}
+#root [class*="bg-[#00A896]"],
+#root [class*="bg-teal-50"] {
+  background-color: rgb(213 180 107 / 12%) !important;
+}
+#root [class*="text-[#00A896]"],
+#root [class*="text-teal-"] {
+  color: #9A7A3C !important;
+}
+#root [class*="border-[#00A896]"] {
+  border-color: rgb(213 180 107 / 55%) !important;
+}
+#root [class*="bg-[#E5C158]"] {
+  background-color: var(--qabs-gold) !important;
+  color: var(--qabs-navy) !important;
+}
+
+/* Group the existing 16 sidebar links without removing or changing any action. */
+#root aside > div > button {
+  position: relative;
+  border-radius: 10px;
+  transition: background-color .18s ease, color .18s ease;
+}
+#root aside > div > button:nth-of-type(1) {
+  margin-top: 6px;
+  padding-top: 25px;
+}
+#root aside > div > button:nth-of-type(6),
+#root aside > div > button:nth-of-type(11),
+#root aside > div > button:nth-of-type(16) {
+  margin-top: 28px;
+}
+#root aside > div > button:nth-of-type(1)::before,
+#root aside > div > button:nth-of-type(6)::before,
+#root aside > div > button:nth-of-type(11)::before,
+#root aside > div > button:nth-of-type(16)::before {
+  position: absolute;
+  right: 12px;
+  top: -21px;
+  color: #9A7A3C;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+#root aside > div > button:nth-of-type(1)::before { content: "إدارة المتجر"; }
+#root aside > div > button:nth-of-type(6)::before { content: "المبيعات والطلبات"; }
+#root aside > div > button:nth-of-type(11)::before { content: "التشغيل والتكاملات"; }
+#root aside > div > button:nth-of-type(16)::before { content: "الحساب والامتثال"; }
+
+#root aside > div {
+  border-color: #E8E4D9 !important;
+  border-radius: 14px !important;
+  box-shadow: 0 4px 18px rgb(20 36 62 / 4%) !important;
+}
+#root main [class*="rounded-2xl"][class*="bg-white"] {
+  border-color: #EAE6DC !important;
+  box-shadow: 0 3px 14px rgb(20 36 62 / 3%);
 }
