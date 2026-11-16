@@ -425,7 +425,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                 <React.Fragment key={item.id}>
                 {groups[index] && <div className="qabs-sidebar-group">{groups[index]}</div>}
                 <button
-                  onClick={() => navigateToTab(item.id)
+                  onClick={() => navigateToTab(item.id)}
                   className={`w-full text-right px-3 py-2.5 rounded-xl flex items-center justify-between transition-all cursor-pointer ${
                     isActive
                       ? 'bg-[#004457] text-white font-bold shadow-sm'
