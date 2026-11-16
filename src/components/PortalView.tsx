@@ -719,8 +719,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                           >
                             {st.approvalStatus === 'approved_published'
                               ? isAr
-                                ? 'معتمد ومنشور'
-                                : 'Published'
+                                ? 'حالة تجريبية: منشور'
+                                : 'Sample: Published'
                               : st.approvalStatus === 'pending_review'
                               ? isAr
                                 ? 'بانتظار الاعتماد'
