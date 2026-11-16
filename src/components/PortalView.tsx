@@ -2420,23 +2420,26 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   <X className="w-4 h-4" />
                 </button>
 
-                {/* Certificate Header */}
+                {/* Clearly labeled sample document preview. */}
                 <div className="text-center space-y-2 border-b-2 border-[#00A896]/30 pb-5">
                   <div className="inline-block p-3 rounded-2xl bg-[#004457] text-[#E5C158] font-mono shadow-md mb-1">
                     <ShieldCheck className="w-8 h-8" />
                   </div>
                   <div className="text-xs uppercase font-extrabold tracking-widest text-[#00A896]">
-                    Official Certified Corporate Document
+                    QABS DOCUMENT PREVIEW — SAMPLE ONLY
                   </div>
                   <h3 className="text-xl sm:text-2xl font-black text-[#003445] dark:text-white">
                     {viewingDoc.docName}
                   </h3>
                   <div className="text-xs text-slate-500 font-mono">
-                    Jurisdiction: {viewingDoc.jurisdiction || 'US / UK Registry'}
+                    {isAr ? `الاختصاص: ${viewingDoc.jurisdiction || 'غير محدد'}` : `Jurisdiction: ${viewingDoc.jurisdiction || 'Not specified'}`}
                   </div>
                 </div>
 
-                {/* Simulated Certificate Body */}
+                {/* Sample-only document preview; never represent this as an issued government certificate. */}
+                <div className="rounded-xl border-2 border-dashed border-amber-400 bg-amber-50 dark:bg-amber-950/30 px-4 py-3 text-center text-xs font-black text-amber-800 dark:text-amber-200">
+                  {isAr ? 'معاينة شكلية فقط — ليست وثيقة حكومية ولا تثبت تأسيس الشركة أو إصدار رقم EIN.' : 'Illustrative preview only — not a government document and not proof of company formation or EIN issuance.'}
+                </div>
                 <div className="p-6 rounded-2xl bg-amber-50/50 dark:bg-slate-900/80 border border-amber-200/60 dark:border-slate-800 space-y-4 text-xs font-mono leading-relaxed">
                   <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
                     <span className="font-bold text-slate-500">ENTITY LEGAL NAME:</span>
@@ -2455,15 +2458,15 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                     <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.date}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-500">STATUS:</span>
-                    <span className="font-bold text-emerald-600 uppercase">GOOD STANDING / FILED & VERIFIED</span>
+                    <span className="font-bold text-slate-500">PREVIEW STATUS:</span>
+                    <span className="font-bold text-emerald-600 uppercase">SAMPLE DATA — NOT FILED OR VERIFIED</span>
                   </div>
                 </div>
 
                 {/* Actions */}
                 <div className="flex items-center justify-between pt-2">
                   <span className="text-[11px] text-slate-400 font-mono">
-                    Seal & Signature Verified by QABS Registrar
+                    {isAr ? 'لا يوجد ختم حكومي أو توقيع رسمي — هذه معاينة تجريبية فقط' : 'No government seal or official signature — preview only'}
                   </span>
                   <div className="flex items-center gap-2">
                     <button
