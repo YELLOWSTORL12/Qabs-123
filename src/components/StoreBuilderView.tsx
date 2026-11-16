@@ -345,20 +345,20 @@ export const StoreBuilderView: React.FC<StoreBuilderViewProps> = ({ onOpenStoreM
                         fontFamily: tpl.fontFamily
                       })
                     }
-                    className={`p-3 rounded-xl border-2 flex items-center gap-3 cursor-pointer transition-all ${
+                    className={`p-3.5 sm:p-4 rounded-2xl border-2 flex items-center gap-3 sm:gap-4 cursor-pointer transition-all min-h-[112px] ${
                       currentStore.templateId === tpl.id
                         ? 'border-[#00A896] bg-teal-50/40 dark:bg-teal-950/30'
                         : 'border-slate-200 dark:border-slate-800'
                     }`}
                   >
-                    <img src={tpl.previewImage} alt="" className="w-14 h-14 rounded-lg object-cover shrink-0" />
+                    <img src={tpl.previewImage} alt="" className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl object-cover shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-black text-[#004457] dark:text-white">
+                      <div className="text-sm sm:text-base font-black text-[#004457] dark:text-white">
                         {isAr ? tpl.nameAr : tpl.nameEn}
                       </div>
-                      <div className="text-[10px] text-slate-500">{isAr ? tpl.categoryAr : tpl.categoryEn}</div>
+                      <div className="text-xs sm:text-sm text-slate-500">{isAr ? tpl.categoryAr : tpl.categoryEn}</div>
                       <div className="flex items-center gap-1.5 mt-1">
-                        <span className="w-3 h-3 rounded-full" style={{ backgroundColor: tpl.primaryColor }} />
+                        <span className="w-3.5 h-3.5 rounded-full" style={{ backgroundColor: tpl.primaryColor }} />
                         <span className="w-3 h-3 rounded-full" style={{ backgroundColor: tpl.accentColor }} />
                         <span className="text-[10px] font-mono text-slate-400">{tpl.fontFamily}</span>
                       </div>
