@@ -34,7 +34,8 @@ import {
   Copy,
   ExternalLink,
   X,
-  FileCheck
+  FileCheck,
+  ChevronDown
 } from 'lucide-react';
 
 interface PortalViewProps {
@@ -113,6 +114,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     return (match && slugTabs[match[1]]) || 'overview';
   };
   const [activeTab, setActiveTab] = useState<ClientTab>(tabFromLocation);
+  const [storesMenuOpen, setStoresMenuOpen] = useState(() => !['overview', 'company_formation'].includes(tabFromLocation()));
   const navigateToTab = (tab: ClientTab) => {
     setActiveTab(tab);
     const nextHash = `#/workspace/${tabSlugs[tab]}`;
@@ -415,47 +417,61 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
         <aside className="qabs-workspace-sidebar lg:col-span-3">
           <div className="bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 rounded-2xl p-3 shadow-sm space-y-1">
             <div className="px-3 py-2 text-[11px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 mb-1">
-              {isAr ? 'أقسام لوحة العميل (16 قسماً)' : 'Client Store Sections (16)'}
+              {isAr ? 'أقسام مساحة المتجر' : 'Store workspace'}
             </div>
-            {sidebarItems.map((item, index) => {
-              const groups: Record<number, string> = { 0: isAr ? 'إدارة المتجر' : 'Store management', 7: isAr ? 'المبيعات والطلبات' : 'Sales & orders', 10: isAr ? 'التشغيل والتكاملات' : 'Operations & integrations', 15: isAr ? 'الحساب والخدمات' : 'Account & services' };
+            {sidebarItems.filter(item => item.id === 'overview').map(item => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
               return (
-                <React.Fragment key={item.id}>
-                {groups[index] && <div className="qabs-sidebar-group">{groups[index]}</div>}
-                <button
-                  onClick={() => navigateToTab(item.id)}
-                  className={`w-full text-right px-3 py-2.5 rounded-xl flex items-center justify-between transition-all cursor-pointer ${
-                    isActive
-                      ? 'bg-[#004457] text-white font-bold shadow-sm'
-                      : 'text-slate-700 dark:text-slate-300 hover:bg-teal-50/60 dark:hover:bg-slate-800/70'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#E5C158]' : 'text-[#00A896]'}`} />
-                    <div className="truncate">
-                      <div className="text-xs font-bold leading-tight">{isAr ? item.labelAr : item.labelEn}</div>
-                      <div
-                        className={`text-[10px] truncate ${
-                          isActive ? 'text-teal-200' : 'text-slate-400 dark:text-slate-500'
-                        }`}
-                      >
-                        {item.descAr}
-                      </div>
-                    </div>
-                  </div>
-                  {item.badge !== undefined && (
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                        isActive ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
+                <button key={item.id} onClick={() => navigateToTab(item.id)}
+                  className={`w-full text-right px-3 py-2.5 rounded-xl flex items-center justify-between transition-all cursor-pointer ${isActive ? 'bg-[#004457] text-white font-bold shadow-sm' : 'text-slate-700 dark:text-slate-300 hover:bg-teal-50/60 dark:hover:bg-slate-800/70'}`}>
+                  <span className="flex items-center gap-2.5"><Icon className={`w-4 h-4 ${isActive ? 'text-[#E5C158]' : 'text-[#00A896]'}`} /><span className="text-xs font-bold">{isAr ? item.labelAr : item.labelEn}</span></span>
                 </button>
-                </React.Fragment>
+              );
+            })}
+            {sidebarItems.filter(item => item.id === 'my_stores').map(item => {
+              const Icon = item.icon;
+              const storeSections = sidebarItems.filter(section => !['overview', 'my_stores', 'company_formation'].includes(section.id));
+              const isStoreSectionActive = storeSections.some(section => section.id === activeTab);
+              const isActive = activeTab === 'my_stores' || isStoreSectionActive;
+              return (
+                <div key="my-stores-menu" className="space-y-1">
+                  <button type="button" aria-expanded={storesMenuOpen} aria-controls="qabs-store-submenu"
+                    onClick={() => { const nextOpen = !storesMenuOpen; setStoresMenuOpen(nextOpen); if (nextOpen) navigateToTab('my_stores'); }}
+                    className={`w-full text-right px-3 py-3 rounded-xl flex items-center justify-between transition-all cursor-pointer ${isActive ? 'bg-[#004457] text-white font-bold shadow-sm' : 'text-slate-700 dark:text-slate-300 hover:bg-teal-50/60 dark:hover:bg-slate-800/70'}`}>
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#E5C158]' : 'text-[#00A896]'}`} />
+                      <span className="min-w-0"><span className="block text-xs font-bold">{isAr ? 'متاجري' : 'My Stores'}</span><span className={`block text-[10px] ${isActive ? 'text-teal-200' : 'text-slate-400'}`}>{isAr ? 'اضغط لعرض خدمات وإدارة المتجر' : 'Open store services and management'}</span></span>
+                    </span>
+                    <span className="flex items-center gap-2"><span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${isActive ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}>{stores.length}</span><ChevronDown className={`w-4 h-4 transition-transform ${storesMenuOpen ? 'rotate-180' : ''}`} /></span>
+                  </button>
+                  {storesMenuOpen && (
+                    <div id="qabs-store-submenu" className="mr-3 ml-1 pr-3 border-r-2 border-[#D5B46B]/70 space-y-1">
+                      {storeSections.map(section => {
+                        const SectionIcon = section.icon;
+                        const selected = activeTab === section.id;
+                        return (
+                          <button key={section.id} type="button" onClick={() => navigateToTab(section.id)}
+                            className={`w-full text-right px-3 py-2.5 rounded-lg flex items-center justify-between gap-2 transition-all cursor-pointer ${selected ? 'bg-[#14243E] text-white font-bold' : 'text-slate-600 dark:text-slate-300 hover:bg-amber-50 dark:hover:bg-slate-800'}`}>
+                            <span className="flex items-center gap-2 min-w-0"><SectionIcon className={`w-4 h-4 shrink-0 ${selected ? 'text-[#D5B46B]' : 'text-[#00A896]'}`} /><span className="text-xs font-semibold truncate">{isAr ? section.labelAr : section.labelEn}</span></span>
+                            {section.badge !== undefined && <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${selected ? 'bg-white/15 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>{section.badge}</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {sidebarItems.filter(item => item.id === 'company_formation').map(item => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button key={item.id} onClick={() => navigateToTab(item.id)}
+                  className={`w-full text-right px-3 py-2.5 rounded-xl flex items-center justify-between transition-all cursor-pointer ${isActive ? 'bg-[#004457] text-white font-bold shadow-sm' : 'text-slate-700 dark:text-slate-300 hover:bg-teal-50/60 dark:hover:bg-slate-800/70'}`}>
+                  <span className="flex items-center gap-2.5 min-w-0"><Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#E5C158]' : 'text-[#00A896]'}`} /><span className="text-xs font-bold">{isAr ? item.labelAr : item.labelEn}</span></span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">{item.badge}</span>
+                </button>
               );
             })}
           </div>
