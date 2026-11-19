@@ -34,6 +34,7 @@ export const StoreBuilderView: React.FC<StoreBuilderViewProps> = ({ onOpenStoreM
     language,
     user,
     stores,
+    staff,
     activeStoreId,
     setActiveStoreId,
     updateStoreDetails,
@@ -52,9 +53,9 @@ export const StoreBuilderView: React.FC<StoreBuilderViewProps> = ({ onOpenStoreM
 
   const isAr = language === 'ar';
   // Match the merchant's demo tenant scope used in the client portal.
-  const visibleStores = user.role === 'merchant'
-    ? stores.filter(store => store.ownerId === user.id || store.ownerEmail?.toLowerCase() === user.email.toLowerCase())
-    : stores;
+  const visibleStores = user.role === 'super_admin'
+    ? stores
+    : stores.filter(store => store.ownerId === user.id || store.ownerEmail?.toLowerCase() === user.email.toLowerCase() || staff.some(member => member.status === 'active' && member.storeId === store.id && member.email.toLowerCase() === user.email.toLowerCase()));
   const currentStore = visibleStores.find(s => s.id === activeStoreId) || visibleStores[0];
   const storeProducts = products.filter(p => p.storeId === currentStore?.id);
   const currentPages = storePages.filter(p => p.storeId === currentStore?.id);
