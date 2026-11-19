@@ -107,8 +107,14 @@ export const LocalBackupButton: React.FC = () => {
       ];
       if (backup.format !== 'qabs-local-workspace-backup' || backup.schemaVersion !== 1 ||
           !backup.data || typeof backup.data !== 'object' ||
-          requiredArrays.some(key => !Array.isArray(backup.data?.[key])) ||
-          !backup.data.subscription || typeof backup.data.subscription !== 'object') {
+          typeof backup.data.activeStoreId !== 'string' ||
+          requiredArrays.some(key => {
+            const rows = backup.data?.[key];
+            return !Array.isArray(rows) || rows.length > 50000 ||
+              rows.some((row: unknown) => !row || typeof row !== 'object' || Array.isArray(row));
+          }) ||
+          !backup.data.subscription || typeof backup.data.subscription !== 'object' ||
+          Array.isArray(backup.data.subscription)) {
         throw new Error('invalid');
       }
 
@@ -119,7 +125,28 @@ export const LocalBackupButton: React.FC = () => {
 
       // Preserve the current in-memory workspace as a downloadable file before replacing local data.
       exportBackup();
-      const nextState = { ...backup.data, schemaVersion: 1 };
+      // Copy only the supported schema keys; never import arbitrary or sensitive fields.
+      const nextState = {
+        schemaVersion: 1,
+        activeStoreId: backup.data.activeStoreId,
+        companies: backup.data.companies,
+        stores: backup.data.stores,
+        products: backup.data.products,
+        orders: backup.data.orders,
+        customers: backup.data.customers,
+        discounts: backup.data.discounts,
+        shippingZones: backup.data.shippingZones,
+        storePages: backup.data.storePages,
+        storeApps: backup.data.storeApps,
+        storeTemplates: backup.data.storeTemplates,
+        tickets: backup.data.tickets,
+        staff: backup.data.staff,
+        auditLogs: backup.data.auditLogs,
+        subscription: backup.data.subscription,
+        invoices: backup.data.invoices,
+        commissions: backup.data.commissions,
+        refunds: backup.data.refunds
+      };
       localStorage.setItem('qabs_workspace_data_v1', JSON.stringify(nextState));
       window.setTimeout(() => window.location.reload(), 700);
     } catch {
