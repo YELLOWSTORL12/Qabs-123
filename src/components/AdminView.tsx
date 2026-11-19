@@ -111,8 +111,8 @@ export const AdminView: React.FC = () => {
           </h1>
           <p className="text-xs text-teal-100">
             {isAr
-              ? 'حوكمة كاملة: لا يتم نشر أي متجر أو تفعيل بوابة دفع إلا باعتماد يدوي مباشر من هذه اللوحة'
-              : 'Strict governance: No store is published and no payment gateway is activated without explicit approval here'}
+              ? 'وضع تجريبي محلي: الموافقات تسجل داخل المتصفح فقط ولا تنشر المتاجر أو تفعّل الدفع.'
+              : 'Local demo mode: approvals are recorded in this browser only; stores are not published and payments are not activated.'}
           </p>
         </div>
 
@@ -234,8 +234,8 @@ export const AdminView: React.FC = () => {
                             >
                               {st.approvalStatus === 'approved_published'
                                 ? isAr
-                                  ? 'معتمد ومنشور'
-                                  : 'Approved'
+                                  ? 'موافقة تجريبية — غير منشور'
+                                  : 'Demo approved — not published'
                                 : st.approvalStatus === 'pending_review'
                                 ? isAr
                                   ? 'بانتظار الموافقة'
@@ -378,7 +378,7 @@ export const AdminView: React.FC = () => {
                           className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>{isAr ? 'قبول ونشر المتجر' : 'Approve & Publish'}</span>
+                          <span>{isAr ? 'تسجيل موافقة تجريبية' : 'Record Demo Approval'}</span>
                         </button>
 
                         <button
@@ -593,7 +593,7 @@ export const AdminView: React.FC = () => {
                         onClick={() => approveStorePayment(st.id, true)}
                         className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black cursor-pointer"
                       >
-                        {isAr ? 'اعتماد وتفعيل البوابة' : 'Approve & Activate'}
+                        {isAr ? 'تسجيل موافقة تجريبية فقط' : 'Record Demo Approval Only'}
                       </button>
                       <button
                         onClick={() => approveStorePayment(st.id, false)}
@@ -628,7 +628,9 @@ export const AdminView: React.FC = () => {
                     </div>
                     <button
                       onClick={() => verifyStoreDomain(st.id)}
-                      className={`px-4 py-2 rounded-xl font-black cursor-pointer ${
+                      disabled
+                      title={isAr ? 'يتطلب فحصاً لدى مزود النطاق' : 'Requires provider-side verification'}
+                      className={``px-4 py-2 rounded-xl font-black cursor-pointer ${
                         st.domainVerified
                           ? 'bg-emerald-100 text-emerald-800'
                           : 'bg-[#004457] text-white'
