@@ -67,3 +67,10 @@ This document reflects the latest read-only Cloudflare inventory and the source/
 - `qabs-forms`: `*/5 * * * *` (notification outbox retry/cleanup).
 - `qabs-stores`: `* * * * *` (alert dispatch) and `17 3 * * *` UTC (daily operations, cleanup, and subscription-expiry notices).
 - Because Pages does not support Cron Triggers directly, the strict one-deployment target is now a single Worker with Workers Static Assets, not a Pages-only project. The existing Pages project remains a temporary reference until the Worker replacement passes tests. See `SINGLE_PROJECT_ARCHITECTURE.md`.
+
+
+## R2, Email Routing, and DNS capture
+- Sanitized settings for all six R2 buckets are stored in `inventory/r2-bucket-settings.json`: bucket metadata, lifecycle rules, custom-domain settings, and managed `r2.dev` domain status. CORS and event-notification configuration endpoints returned HTTP 404 for these buckets; this was recorded as unavailable/not configured, not silently treated as verified empty. No object keys or object bodies were listed or copied.
+- Email Routing settings, 12 rules (including catch-all), two verified destination addresses, and routing DNS requirements are stored in `inventory/email-routing-and-dns.json`.
+- The same file includes 28 DNS record metadata entries. TXT record values (SPF/DKIM/DMARC/verification) are redacted; MX/CNAME/A/AAAA routing targets are recorded for reference.
+- No email routing, MX, DNS, or domain settings were modified.
