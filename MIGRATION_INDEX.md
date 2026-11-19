@@ -19,10 +19,10 @@ The exact non-default branch pointers for these four repositories are recorded i
 ## Private source repositories — safe snapshots and inventory
 
 - `velouraa12-design/qabs-unified-dashboard-template`: copied the `main` snapshot (32 files: README, 30 encoded archive chunks and restore script) under `legacy-imports/private/qabs-unified-dashboard-template/main/`. The archive remains encoded and has not been executed or extracted.
-- `YELLOWSTORL12/QABS-UNIFIED`: copied the `main` README only; its default branch contained no application source files.
+- `YELLOWSTORL12/QABS-UNIFIED`: copied the `main` README (default branch had no application source files) plus five reviewed text foundation files from `feat/qabs-complete-template` under `legacy-imports/private/YELLOWSTORL12__QABS-UNIFIED/feat__qabs-complete-template/`.
 - Exact private branch names and commit SHAs are recorded in `legacy-imports/private/PRIVATE_BRANCH_INVENTORY.json` (103 branches for QABS-UNIFIED and 7 for qabs-unified-dashboard-template).
 
-Private non-default branch contents and Git histories have **not** been copied. They require branch-by-branch secret review and a controlled import. Do not treat the inventory as a content backup.
+Only the five reviewed text files above have been copied from a non-default branch; all other private non-default branch contents and Git histories have **not** been copied. They require branch-by-branch secret review and a controlled import. Do not treat the inventory as a content backup.
 
 ## Cloudflare source capture
 
