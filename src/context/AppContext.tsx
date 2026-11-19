@@ -324,6 +324,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const switchRole = (newRole: UserRole) => {
+    // Only the explicitly selected local demo-admin profile can switch preview perspectives.
+    // This is still not authentication or a production authorization mechanism.
+    if (user.role !== 'super_admin') {
+      showToast(language === 'ar' ? 'تبديل أدوار العرض متاح لملف المدير التجريبي فقط.' : 'Only the demo-admin profile can switch preview roles.');
+      return;
+    }
     setUser(prev => ({
       ...prev,
       role: newRole,
@@ -338,8 +344,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
     showToast(
       language === 'ar'
-        ? `تم التبديل إلى صلاحيات: ${newRole === 'super_admin' ? 'إدارة قبس المركزية' : 'مالك المتجر'}`
-        : `Switched perspective to: ${newRole}`
+        ? `تم تبديل منظور العرض التجريبي إلى: ${newRole}`
+        : `Demo preview perspective switched to: ${newRole}`
     );
   };
 
@@ -1251,7 +1257,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: `usr_${Date.now()}`,
       name,
       email,
-      role,
+      role: 'merchant',
       avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
       companyName,
       credits: 200
