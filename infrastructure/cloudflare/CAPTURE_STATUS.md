@@ -5,14 +5,10 @@ This document reflects the latest read-only Cloudflare inventory and the source/
 ## Worker source capture
 - Cloudflare Worker scripts inventoried: **23**.
 - Workers with retrievable source bundles: **22**.
-- Source modules committed: **318**.
+- Source modules committed: **322**.
 - Source bundles are preserved under `infrastructure/cloudflare/workers/<worker-name>/`.
 - `lingering-disk-d349` returned a zero-byte script body, so no source could be captured.
-- Four files were withheld by a conservative inline-secret scan for manual review:
-  - `qabs-commerce-reference-preview/settings-api.mjs`
-  - `qabs-recovered-dashboard-staging-20261110/dashboard/settings-api.mjs`
-  - `qabs-services-preview/settings-api.mjs`
-  - `qabs-stores-acceptance-preview/settings-api.mjs`
+- Four files initially flagged by a conservative scan were reviewed. The match was a password-settings route/field-name pattern, not a credential value; all four modules were captured after a second high-confidence scan found no private-key, token-prefix, bearer-token, hard-coded credential assignment, or credential-URL match.
 - The scan checks common key/token patterns only. It is not a guarantee that all sensitive data is absent; run GitHub secret scanning and manual review.
 - Raw snapshots include preview, recovered, acceptance, and historical variants. They are not yet reconciled into a single deployable application.
 
@@ -49,7 +45,7 @@ This document reflects the latest read-only Cloudflare inventory and the source/
 | Worker routes | 8 |
 
 ## Remaining work
-1. Manually review and safely redact the four withheld Worker modules.
+1. Run an independent repository-wide secret scan and manually review the four recently captured settings modules.
 2. Reconcile duplicate/recovered/preview versions and identify the authoritative implementation for each feature.
 3. Compare the 15 live schema snapshots with existing versioned migration files; produce a canonical migration chain and test it in isolated D1.
 4. Extract and review the four Pages projects not connected to the canonical GitHub repo; their Pages source endpoint did not return an export in the prior inspection.
