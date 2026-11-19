@@ -270,7 +270,7 @@ export const AdminView: React.FC = () => {
                                   : 'bg-amber-100 text-amber-800'
                               }`}
                             >
-                              {st.gatewayType} ({isAr ? 'غير متصل — تجريبي' : 'Disconnected — demo'})
+                              {st.gatewayType} ({st.paymentApprovalStatus === 'demo_approved_not_connected' ? (isAr ? 'موافقة تجريبية — غير متصل' : 'Demo approved — disconnected') : isAr ? 'غير متصل — تجريبي' : 'Disconnected — demo'})
                             </span>
                           </td>
                           <td className="p-3.5">
@@ -604,13 +604,15 @@ export const AdminView: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => approveStorePayment(st.id, true)}
-                        className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black cursor-pointer"
+                        disabled={st.paymentApprovalStatus !== 'pending_admin_approval'}
+                        className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         {isAr ? 'تسجيل موافقة تجريبية فقط' : 'Record Demo Approval Only'}
                       </button>
                       <button
                         onClick={() => approveStorePayment(st.id, false)}
-                        className="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer"
+                        disabled={st.paymentApprovalStatus !== 'pending_admin_approval'}
+                        className="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         {isAr ? 'إيقاف' : 'Suspend'}
                       </button>
