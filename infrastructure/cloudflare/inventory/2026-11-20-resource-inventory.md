@@ -138,3 +138,16 @@ Custom Worker domains:
 
 The current `preview.qabs1.store` hostname is a Worker custom domain, not the `qabs-phase1-preview.pages.dev` Pages project. Do not repoint it until the consolidated Pages app is tested and a rollback plan exists.
 
+
+
+## Latest Pages deployments — read-only snapshot
+
+| Project | Latest deployment | Environment / state | Trigger details |
+|---|---|---|---|
+| qabs-phase1-preview | ca35f5aa-b093-4214-a6b5-3e3d4f6a833b | preview / queued (idle) | GitHub push, branch `migration/capture-worker-sources-20261120`, commit `452975bff21fe762c492dd477d5db61bab731afb` |
+| qabs-workspace-reference-preview | 7c937808-a7e2-4e7f-a3c7-36bb31881b77 | production / success | ad hoc, branch `autonomous/qabs-baseline-audit-20261118`, commit `4f9c6c632393d3b7711c33dd09c9da8fcdb25acb`; alias `studio-preview.qabs1.store` |
+| qabs-123-demo | 8fd5cc35-19b3-46d6-88cd-cbf9e2f83a3a | production / success | ad hoc Pages upload; no commit SHA returned; alias not returned |
+| qabs-services-complete | 85758a93-7785-47ed-a0bc-1fdf0f1ca08e | production / success | ad hoc Pages upload; commit message `Create complete QABS Arabic services page`; no commit SHA returned |
+| qabs-cloudflare-api | ad2f2a92-3897-428c-85ec-9a3dcbc42b7c | production / success | ad hoc Pages upload; no commit SHA returned |
+
+The latest qabs-phase1-preview deployment is queued/idle, not confirmed as successfully deployed. The Pages source endpoint returned HTTP 405; the other four projects' ad-hoc deployment bundles have not been extracted. Do not treat their deployment URLs or successful historical deployment state as proof that source has been migrated.
