@@ -348,14 +348,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...comp,
       id: `comp_${Date.now()}`,
       filingDate: new Date().toISOString().split('T')[0],
-      status: 'submitted_to_state',
+      status: 'under_review',
       renewalDueDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       documents: []
     };
     setCompanies(prev => [newComp, ...prev]);
+    showToast(language === 'ar'
+      ? 'تم حفظ طلب التأسيس محلياً كمسودة تجريبية؛ لم يتم إرساله إلى أي جهة حكومية.'
+      : 'Formation request saved locally as a demo draft; nothing was filed with a government agency.');
   };
 
   const updateCompanyStatus = (id: string, status: CompanyFormation['status']) => {
+    if (status === 'approved' || status === 'submitted_to_state') {
+      showToast(language === 'ar'
+        ? 'لا يمكن تسجيل اعتماد حكومي أو إيداع فعلي في الوضع التجريبي.'
+        : 'Government approval and state filing cannot be recorded in local demo mode.');
+      return;
+    }
     setCompanies(prev => prev.map(c => (c.id === id ? { ...c, status } : c)));
   };
 
