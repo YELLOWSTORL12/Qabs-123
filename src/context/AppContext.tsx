@@ -470,7 +470,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         type: 'about',
         contentAr: `نحن في ${storeData.name} نلتزم بتقديم منتجات عالية الجودة وخدمة عملاء استثنائية.`,
         contentEn: `At ${storeData.name}, we are committed to top-tier quality and customer care.`,
-        published: true,
+        published: false,
         updatedAt: today
       },
       {
