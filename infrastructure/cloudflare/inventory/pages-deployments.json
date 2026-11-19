@@ -1,0 +1,317 @@
+[
+  {
+    "name": "qabs-phase1-preview",
+    "project": {
+      "subdomain": "qabs-phase1-preview.pages.dev",
+      "production_branch": "main",
+      "source_type": "github",
+      "source_owner": "velouraa12-design",
+      "source_repo": "Qabs-123",
+      "build_config": {
+        "build_command": "npm run build",
+        "destination_dir": "dist",
+        "root_dir": "/",
+        "web_analytics_tag": null,
+        "web_analytics_token": null
+      },
+      "latest_deployment": {
+        "id": "11aa281f-1cfb-42b5-870d-d5ade5024cde",
+        "environment": "preview",
+        "url": "https://11aa281f.qabs-phase1-preview.pages.dev",
+        "created_on": "2026-11-19T23:29:17.293091Z"
+      }
+    },
+    "deployments": [
+      {
+        "id": "11aa281f-1cfb-42b5-870d-d5ade5024cde",
+        "environment": "preview",
+        "url": "https://11aa281f.qabs-phase1-preview.pages.dev",
+        "created_on": "2026-11-19T23:29:17.293091Z",
+        "latest_stage": "queued",
+        "stage_status": "idle",
+        "commit_hash": "e0f604809c7a317a95c6e97a6cb2e7eb798a6e12",
+        "commit_message": "fix(copy): qualify gateway and registered-address package items"
+      },
+      {
+        "id": "06ed2394-326b-4265-bc7a-6461aaf2722a",
+        "environment": "preview",
+        "url": "https://06ed2394.qabs-phase1-preview.pages.dev",
+        "created_on": "2026-11-19T23:29:14.228035Z",
+        "latest_stage": "queued",
+        "stage_status": "idle",
+        "commit_hash": "9b634d8bbce0d9959b310724e2c9734bf7719553",
+        "commit_message": "chore(cloudflare): archive stores acceptance source module"
+      },
+      {
+        "id": "31a9ed74-85b8-4e47-bd90-6c82b5aa8547",
+        "environment": "preview",
+        "url": "https://31a9ed74.qabs-phase1-preview.pages.dev",
+        "created_on": "2026-11-19T23:29:12.449761Z",
+        "latest_stage": "queued",
+        "stage_status": "idle",
+        "commit_hash": "ac919f197961a76f9f24ad7912fb91191068ffad",
+        "commit_message": "chore(cloudflare): archive stores acceptance source module"
+      },
+      {
+        "id": "31750498-ec53-4f41-81ed-e011d71b8365",
+        "environment": "preview",
+        "url": "https://31750498.qabs-phase1-preview.pages.dev",
+        "created_on": "2026-11-19T23:29:10.452861Z",
+        "latest_stage": "queued",
+        "stage_status": "idle",
+        "commit_hash": "82605e6502ed40d720efa744cfdcdc5a781bc298",
+        "commit_message": "chore(cloudflare): archive stores acceptance source module"
+      },
+      {
+        "id": "6e0bf2b9-0962-4ac8-a92f-87544422fe05",
+        "environment": "preview",
+        "url": "https://6e0bf2b9.qabs-phase1-preview.pages.dev",
+        "created_on": "2026-11-19T23:29:07.971037Z",
+        "latest_stage": "queued",
+        "stage_status": "idle",
+        "commit_hash": "051b15426b2eed34cf5bc7566fa0c44568844e2c",
+        "commit_message": "chore(cloudflare): archive stores acceptance source module"
+      }
+    ],
+    "domains": []
+  },
+  {
+    "name": "qabs-workspace-reference-preview",
+    "project": {
+      "subdomain": "qabs-workspace-reference-preview.pages.dev",
+      "production_branch": "autonomous/qabs-baseline-audit-20261118",
+      "source_type": null,
+      "source_owner": null,
+      "source_repo": null,
+      "build_config": {
+        "build_command": "",
+        "destination_dir": "dist",
+        "root_dir": "/",
+        "web_analytics_tag": null,
+        "web_analytics_token": null
+      },
+      "latest_deployment": {
+        "id": "7c937808-a7e2-4e7f-a3c7-36bb31881b77",
+        "environment": "production",
+        "url": "https://7c937808.qabs-workspace-reference-preview.pages.dev",
+        "created_on": "2026-11-19T03:10:57.436173Z"
+      }
+    },
+    "deployments": [
+      {
+        "id": "7c937808-a7e2-4e7f-a3c7-36bb31881b77",
+        "environment": "production",
+        "url": "https://7c937808.qabs-workspace-reference-preview.pages.dev",
+        "created_on": "2026-11-19T03:10:57.436173Z",
+        "latest_stage": "deploy",
+        "stage_status": "success",
+        "commit_hash": "4f9c6c632393d3b7711c33dd09c9da8fcdb25acb",
+        "commit_message": "fix(store-builder): clear inventory history when no product is selected"
+      },
+      {
+        "id": "e5b11305-8eda-4482-8fb7-824e0175fe9d",
+        "environment": "production",
+        "url": "https://e5b11305.qabs-workspace-reference-preview.pages.dev",
+        "created_on": "2026-11-19T03:09:53.745511Z",
+        "latest_stage": "deploy",
+        "stage_status": "success",
+        "commit_hash": "46d99617c9762eb250cac24dfb4a6b4045bc2ac2",
+        "commit_message": "feat(workspace): expose inventory movement history to store builder"
+      },
+      {
+        "id": "0b032c16-ee0b-4cc2-841a-8f7e9d3dd5c7",
+        "environment": "production",
+        "url": "https://0b032c16.qabs-workspace-reference-preview.pages.dev",
+        "created_on": "2026-11-19T03:09:07.564941Z",
+        "latest_stage": "deploy",
+        "stage_status": "success",
+        "commit_hash": "2713d2cd1d607c7f7682069a573dfb015359a17f",
+        "commit_message": "test(inventory): verify paginated movement history and tenant isolation"
+      },
+      {
+        "id": "b8495462-d455-4185-aadc-851a64232ebc",
+        "environment": "production",
+        "url": "https://b8495462.qabs-workspace-reference-preview.pages.dev",
+        "created_on": "2026-11-19T03:05:51.692904Z",
+        "latest_stage": "deploy",
+        "stage_status": "success",
+        "commit_hash": "b677d089b9a88ab095e1fc22712a0693226fc813",
+        "commit_message": "test(commerce): reconcile customer aggregates after cancellation"
+      },
+      {
+        "id": "11b4f96d-75c3-457a-8cfd-86bb7dc933bc",
+        "environment": "production",
+        "url": "https://11b4f96d.qabs-workspace-reference-preview.pages.dev",
+        "created_on": "2026-11-19T03:04:13.398874Z",
+        "latest_stage": "deploy",
+        "stage_status": "success",
+        "commit_hash": "269edaf87141713d4b32860807610beed606b299",
+        "commit_message": "fix(data): archive products with order or inventory history"
+      }
+    ],
+    "domains": [
+      {
+        "name": "studio-preview.qabs1.store",
+        "status": "active"
+      }
+    ]
+  },
+  {
+    "name": "qabs-123-demo",
+    "project": {
+      "subdomain": "qabs-123-demo.pages.dev",
+      "production_branch": "main",
+      "source_type": null,
+      "source_owner": null,
+      "source_repo": null,
+      "build_config": {
+        "web_analytics_tag": null,
+        "web_analytics_token": null
+      },
+      "latest_deployment": {
+        "id": "8fd5cc35-19b3-46d6-88cd-cbf9e2f83a3a",
+        "environment": "production",
+        "url": "https://8fd5cc35.qabs-123-demo.pages.dev",
+        "created_on": "2026-11-12T06:47:02.160362Z"
+      }
+    },
+    "deployments": [
+      {
+        "id": "8fd5cc35-19b3-46d6-88cd-cbf9e2f83a3a",
+        "environment": "production",
+        "url": "https://8fd5cc35.qabs-123-demo.pages.dev",
+        "created_on": "2026-11-12T06:47:02.160362Z",
+        "latest_stage": "deploy",
+        "stage_status": "success",
+        "commit_hash": null,
+        "commit_message": null
+      },
+      {
+        "id": "61a04326-34ad-4d8a-88c4-908589a41331",
+        "environment": "preview",
+        "url": "https://61a04326.qabs-123-demo.pages.dev",
+        "created_on": "2026-11-12T06:45:29.120652Z",
+        "latest_stage": "deploy",
+        "stage_status": "success",
+        "commit_hash": "c31cc600ee56a188851d8e7db2ddd028eeff532e",
+        "commit_message": "QABS staging frontend preview from c31cc600"
+      },
+      {
+        "id": "d41a4ef2-c3f4-4972-88c4-b53501294520",
+        "environment": "preview",
+        "url": "https://d41a4ef2.qabs-123-demo.pages.dev",
+        "created_on": "2026-11-12T06:44:59.510227Z",
+        "latest_stage": "deploy",
+        "stage_status": "success",
+        "commit_hash": "c31cc600ee56a188851d8e7db2ddd028eeff532e",
+        "commit_message": "probe"
+      },
+      {
+        "id": "dd640e75-bca5-4fbc-ad72-780c18303e67",
+        "environment": "production",
+        "url": "https://dd640e75.qabs-123-demo.pages.dev",
+        "created_on": "2026-11-11T05:02:54.900911Z",
+        "latest_stage": "deploy",
+        "stage_status": "success",
+        "commit_hash": null,
+        "commit_message": null
+      },
+      {
+        "id": "c3dccbaf-7b87-491f-bddc-391caccd6906",
+        "environment": "production",
+        "url": "https://c3dccbaf.qabs-123-demo.pages.dev",
+        "created_on": "2026-11-11T04:33:57.314664Z",
+        "latest_stage": "deploy",
+        "stage_status": "success",
+        "commit_hash": null,
+        "commit_message": null
+      }
+    ],
+    "domains": [
+      {
+        "name": "demo.qabs1.store",
+        "status": "active"
+      }
+    ]
+  },
+  {
+    "name": "qabs-services-complete",
+    "project": {
+      "subdomain": "qabs-services-complete.pages.dev",
+      "production_branch": "main",
+      "source_type": null,
+      "source_owner": null,
+      "source_repo": null,
+      "build_config": {
+        "build_command": "",
+        "destination_dir": "",
+        "build_caching": false,
+        "root_dir": "/",
+        "web_analytics_tag": null,
+        "web_analytics_token": null
+      },
+      "latest_deployment": {
+        "id": "85758a93-7785-47ed-a0bc-1fdf0f1ca08e",
+        "environment": "production",
+        "url": "https://85758a93.qabs-services-complete.pages.dev",
+        "created_on": "2026-10-27T05:36:49.415422Z"
+      }
+    },
+    "deployments": [
+      {
+        "id": "85758a93-7785-47ed-a0bc-1fdf0f1ca08e",
+        "environment": "production",
+        "url": "https://85758a93.qabs-services-complete.pages.dev",
+        "created_on": "2026-10-27T05:36:49.415422Z",
+        "latest_stage": "deploy",
+        "stage_status": "success",
+        "commit_hash": null,
+        "commit_message": "Create complete QABS Arabic services page"
+      }
+    ],
+    "domains": []
+  },
+  {
+    "name": "qabs-cloudflare-api",
+    "project": {
+      "subdomain": "qabs-cloudflare-api.pages.dev",
+      "production_branch": "main",
+      "source_type": null,
+      "source_owner": null,
+      "source_repo": null,
+      "build_config": {
+        "web_analytics_tag": null,
+        "web_analytics_token": null
+      },
+      "latest_deployment": {
+        "id": "ad2f2a92-3897-428c-85ec-9a3dcbc42b7c",
+        "environment": "production",
+        "url": "https://ad2f2a92.qabs-cloudflare-api.pages.dev",
+        "created_on": "2026-10-11T02:04:02.882215Z"
+      }
+    },
+    "deployments": [
+      {
+        "id": "ad2f2a92-3897-428c-85ec-9a3dcbc42b7c",
+        "environment": "production",
+        "url": "https://ad2f2a92.qabs-cloudflare-api.pages.dev",
+        "created_on": "2026-10-11T02:04:02.882215Z",
+        "latest_stage": "deploy",
+        "stage_status": "success",
+        "commit_hash": null,
+        "commit_message": null
+      },
+      {
+        "id": "2885aae2-2fb5-4ee6-97ad-6b3f48df97b9",
+        "environment": "production",
+        "url": "https://2885aae2.qabs-cloudflare-api.pages.dev",
+        "created_on": "2026-10-11T01:55:23.392804Z",
+        "latest_stage": "deploy",
+        "stage_status": "success",
+        "commit_hash": null,
+        "commit_message": null
+      }
+    ],
+    "domains": []
+  }
+]
