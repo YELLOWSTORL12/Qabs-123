@@ -25,6 +25,9 @@ jobs:
     - name: Run TypeScript & Lint Checks
       run: npm run lint
 
+    - name: Run automated tests
+      run: npm test
+
     - name: Build Application Bundle
       run: npm run build
 
