@@ -2004,6 +2004,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                       return;
                     }
                     addStaff({
+                      storeId: currentStore.id,
                       name: staffName,
                       email: staffEmail,
                       role: 'support_agent',
@@ -2034,7 +2035,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                     type="submit"
                     className="rounded-xl bg-[#00A896] text-white text-xs font-black py-2 px-4 cursor-pointer"
                   >
-                    {isAr ? '+ إضافة موظف بصلاحيات محددة' : '+ Invite Store Staff'}
+                    {isAr ? '+ إضافة موظف بصلاحيات محددة' : '+ Add Demo Staff'}
                   </button>
                 </form>
 
