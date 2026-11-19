@@ -2214,7 +2214,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                               </span>
                             </div>
                             <div className="text-xs text-slate-500 mt-0.5">
-                              {isAr ? 'تاريخ التأسيس والإيداع:' : 'Filing Date:'} <span className="font-mono">{comp.filingDate}</span>
+                              {isAr ? 'تاريخ حفظ الطلب محلياً:' : 'Local request date:'} <span className="font-mono">{comp.filingDate}</span>
                             </div>
                           </div>
                         </div>
@@ -2278,7 +2278,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
                         <div>
                           <span className="text-slate-400 block text-[11px]">
-                            {isAr ? 'موعد التجديد السنوي' : 'Annual Renewal Due'}
+                            {isAr ? 'موعد متابعة تقديري (غير رسمي)' : 'Estimated follow-up date (not official)'}
                           </span>
                           <span className="font-mono font-bold text-amber-600 mt-0.5 block">
                             {comp.renewalDueDate}
