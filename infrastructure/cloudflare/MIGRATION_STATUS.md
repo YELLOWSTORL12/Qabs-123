@@ -7,7 +7,7 @@ Preview hostname: `preview.qabs1.store`
 
 ## Completed in GitHub
 - Added a controlled migration register.
-- Captured 318 source files from 22 of 23 Worker scripts; four flagged modules are withheld for manual review.
+- Captured 322 source modules from 22 of 23 Worker scripts. Four modules initially flagged by a broad pattern scan were manually reviewed; the hits were password-settings route/field names rather than credential values, and the modules were committed after a second high-confidence secret scan.
 - Captured sanitized Pages configuration for all five Pages projects.
 - Captured sanitized Worker compatibility dates and binding metadata for 23 Workers.
 - Captured metadata for 15 D1 databases, six R2 buckets, and three KV namespaces.
@@ -27,7 +27,7 @@ The D1 schema snapshots contain SQL object definitions only. Live D1 rows, KV va
 - Eight Worker routes remain configured across `portal.qabs1.store` and `staging.qabs1.store`.
 
 ## Not completed
-- Manual review and redaction of the four withheld Worker modules.
+- Independent repository-wide secret scanning and manual review of the four recently added settings modules.
 - Source-level reconciliation between duplicate/recovered Worker versions and the canonical app.
 - Unified Pages Functions/API implementation and removal of service-binding dependencies.
 - Build, unit, integration, security, and tenant-isolation test suites against the consolidated app.
