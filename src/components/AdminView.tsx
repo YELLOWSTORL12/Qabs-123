@@ -257,7 +257,7 @@ export const AdminView: React.FC = () => {
                                   : 'bg-amber-100 text-amber-800'
                               }`}
                             >
-                              {st.gatewayType} ({st.paymentApprovalStatus === 'approved_active' ? (isAr ? 'مفعل' : 'Active') : isAr ? 'غير مفعل' : 'Pending'})
+                              {st.gatewayType} ({isAr ? 'غير متصل — تجريبي' : 'Disconnected — demo'})
                             </span>
                           </td>
                           <td className="p-3.5">
@@ -325,8 +325,8 @@ export const AdminView: React.FC = () => {
                 </h2>
                 <p className="text-xs text-slate-500">
                   {isAr
-                    ? 'قاعدة حاكمة: لا يتم نشر أي متجر للجمهور قبل مراجعته واعتماده هنا من إدارة قبس'
-                    : 'Governance rule: No client store is published publicly prior to explicit approval here'}
+                    ? 'حالة مراجعة تجريبية فقط؛ لا يتم نشر المتجر فعلياً من هذا المتصفح'
+                    : 'Demo review state only; no storefront is published from this browser'}
                 </p>
               </div>
 
@@ -585,7 +585,7 @@ export const AdminView: React.FC = () => {
                         {st.name} — <span className="text-[#00A896]">{st.gatewayType}</span>
                       </div>
                       <div className="text-xs text-slate-500">
-                        {isAr ? 'حالة التفعيل:' : 'Gateway Status:'} {st.paymentApprovalStatus}
+                        {isAr ? 'حالة الطلب:' : 'Request status:'} {st.paymentApprovalStatus}
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
