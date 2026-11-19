@@ -1,0 +1,212 @@
+[
+  {
+    "bucket": "qabs-d1-backups-private",
+    "details": {
+      "name": "qabs-d1-backups-private",
+      "creation_date": "2026-11-07T04:50:31.776Z",
+      "location": "WNAM",
+      "storage_class": "Standard",
+      "jurisdiction": "default"
+    },
+    "corsError": "Error: Cloudflare API error: GET /accounts/d1c24135f8b8eb634e49ae26346090ea/r2/buckets/qabs-d1-backups-private/cors returned HTTP 404 (Ray ID a5d303d28c75c0d9-B",
+    "lifecycle": {
+      "rules": [
+        {
+          "id": "Default Multipart Abort Rule",
+          "enabled": true,
+          "conditions": {},
+          "abortMultipartUploadsTransition": {
+            "condition": {
+              "type": "Age",
+              "maxAge": 604800
+            }
+          }
+        }
+      ]
+    },
+    "customDomains": {
+      "domains": []
+    },
+    "managedDomain": {
+      "enabled": false,
+      "bucketId": "859d63cac9054799aa58d4594f956578",
+      "domain": "pub-859d63cac9054799aa58d4594f956578.r2.dev"
+    },
+    "notificationsError": "Error: Cloudflare API error: GET /accounts/d1c24135f8b8eb634e49ae26346090ea/event_notifications/r2/qabs-d1-backups-private/configuration returned HTTP 404 (Ray "
+  },
+  {
+    "bucket": "qabs-formation-private-staging",
+    "details": {
+      "name": "qabs-formation-private-staging",
+      "creation_date": "2026-10-27T11:35:18.642Z",
+      "location": "WNAM",
+      "storage_class": "Standard",
+      "jurisdiction": "default"
+    },
+    "corsError": "Error: Cloudflare API error: GET /accounts/d1c24135f8b8eb634e49ae26346090ea/r2/buckets/qabs-formation-private-staging/cors returned HTTP 404 (Ray ID a5d303f31e4",
+    "lifecycle": {
+      "rules": [
+        {
+          "id": "Default Multipart Abort Rule",
+          "enabled": true,
+          "conditions": {},
+          "abortMultipartUploadsTransition": {
+            "condition": {
+              "type": "Age",
+              "maxAge": 604800
+            }
+          }
+        }
+      ]
+    },
+    "customDomains": {
+      "domains": []
+    },
+    "managedDomain": {
+      "enabled": false,
+      "bucketId": "b0d18bd552f14fd6984211a80f954ee4",
+      "domain": "pub-b0d18bd552f14fd6984211a80f954ee4.r2.dev"
+    },
+    "notificationsError": "Error: Cloudflare API error: GET /accounts/d1c24135f8b8eb634e49ae26346090ea/event_notifications/r2/qabs-formation-private-staging/configuration returned HTTP 40"
+  },
+  {
+    "bucket": "qabs-isolated-staging-artifacts-20261110",
+    "details": {
+      "name": "qabs-isolated-staging-artifacts-20261110",
+      "creation_date": "2026-11-09T21:36:28.085Z",
+      "location": "WNAM",
+      "storage_class": "Standard",
+      "jurisdiction": "default"
+    },
+    "corsError": "Error: Cloudflare API error: GET /accounts/d1c24135f8b8eb634e49ae26346090ea/r2/buckets/qabs-isolated-staging-artifacts-20261110/cors returned HTTP 404 (Ray ID a",
+    "lifecycle": {
+      "rules": [
+        {
+          "id": "Default Multipart Abort Rule",
+          "enabled": true,
+          "conditions": {},
+          "abortMultipartUploadsTransition": {
+            "condition": {
+              "type": "Age",
+              "maxAge": 604800
+            }
+          }
+        }
+      ]
+    },
+    "customDomains": {
+      "domains": []
+    },
+    "managedDomain": {
+      "enabled": false,
+      "bucketId": "c583f16fffc24f5e838753a9a817769e",
+      "domain": "pub-c583f16fffc24f5e838753a9a817769e.r2.dev"
+    },
+    "notificationsError": "Error: Cloudflare API error: GET /accounts/d1c24135f8b8eb634e49ae26346090ea/event_notifications/r2/qabs-isolated-staging-artifacts-20261110/configuration return"
+  },
+  {
+    "bucket": "qabs-recovered-commerce-artifacts-20261110",
+    "details": {
+      "name": "qabs-recovered-commerce-artifacts-20261110",
+      "creation_date": "2026-11-10T02:30:27.474Z",
+      "location": "WNAM",
+      "storage_class": "Standard",
+      "jurisdiction": "default"
+    },
+    "corsError": "Error: Cloudflare API error: GET /accounts/d1c24135f8b8eb634e49ae26346090ea/r2/buckets/qabs-recovered-commerce-artifacts-20261110/cors returned HTTP 404 (Ray ID",
+    "lifecycle": {
+      "rules": [
+        {
+          "id": "Default Multipart Abort Rule",
+          "enabled": true,
+          "conditions": {},
+          "abortMultipartUploadsTransition": {
+            "condition": {
+              "type": "Age",
+              "maxAge": 604800
+            }
+          }
+        }
+      ]
+    },
+    "customDomains": {
+      "domains": []
+    },
+    "managedDomain": {
+      "enabled": false,
+      "bucketId": "e7ba8eb1bd2541f78cc14fdaa8ba63b4",
+      "domain": "pub-e7ba8eb1bd2541f78cc14fdaa8ba63b4.r2.dev"
+    },
+    "notificationsError": "Error: Cloudflare API error: GET /accounts/d1c24135f8b8eb634e49ae26346090ea/event_notifications/r2/qabs-recovered-commerce-artifacts-20261110/configuration retu"
+  },
+  {
+    "bucket": "qabs-recovered-dashboard-artifacts-20261110",
+    "details": {
+      "name": "qabs-recovered-dashboard-artifacts-20261110",
+      "creation_date": "2026-11-10T02:16:09.918Z",
+      "location": "WNAM",
+      "storage_class": "Standard",
+      "jurisdiction": "default"
+    },
+    "corsError": "Error: Cloudflare API error: GET /accounts/d1c24135f8b8eb634e49ae26346090ea/r2/buckets/qabs-recovered-dashboard-artifacts-20261110/cors returned HTTP 404 (Ray I",
+    "lifecycle": {
+      "rules": [
+        {
+          "id": "Default Multipart Abort Rule",
+          "enabled": true,
+          "conditions": {},
+          "abortMultipartUploadsTransition": {
+            "condition": {
+              "type": "Age",
+              "maxAge": 604800
+            }
+          }
+        }
+      ]
+    },
+    "customDomains": {
+      "domains": []
+    },
+    "managedDomain": {
+      "enabled": false,
+      "bucketId": "cf3a2e66f2e54c01843bbe753dac6913",
+      "domain": "pub-cf3a2e66f2e54c01843bbe753dac6913.r2.dev"
+    },
+    "notificationsError": "Error: Cloudflare API error: GET /accounts/d1c24135f8b8eb634e49ae26346090ea/event_notifications/r2/qabs-recovered-dashboard-artifacts-20261110/configuration ret"
+  },
+  {
+    "bucket": "qabs-stores-images",
+    "details": {
+      "name": "qabs-stores-images",
+      "creation_date": "2026-10-11T10:45:28.228Z",
+      "location": "ENAM",
+      "storage_class": "Standard",
+      "jurisdiction": "default"
+    },
+    "corsError": "Error: Cloudflare API error: GET /accounts/d1c24135f8b8eb634e49ae26346090ea/r2/buckets/qabs-stores-images/cors returned HTTP 404 (Ray ID a5d3045e1fcfc0d9-BOM).\n",
+    "lifecycle": {
+      "rules": [
+        {
+          "id": "Default Multipart Abort Rule",
+          "enabled": true,
+          "conditions": {},
+          "abortMultipartUploadsTransition": {
+            "condition": {
+              "type": "Age",
+              "maxAge": 604800
+            }
+          }
+        }
+      ]
+    },
+    "customDomains": {
+      "domains": []
+    },
+    "managedDomain": {
+      "enabled": false,
+      "bucketId": "71354c0b948049589b93d8395414d1b0",
+      "domain": "pub-71354c0b948049589b93d8395414d1b0.r2.dev"
+    },
+    "notificationsError": "Error: Cloudflare API error: GET /accounts/d1c24135f8b8eb634e49ae26346090ea/event_notifications/r2/qabs-stores-images/configuration returned HTTP 404 (Ray ID a5"
+  }
+]
