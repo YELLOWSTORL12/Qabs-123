@@ -1095,16 +1095,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const issueRefund = (orderNumber: string, amount: number, reasonAr: string, reasonEn: string) => {
+    const order = orders.find(item => item.orderNumber.trim().toLowerCase() === orderNumber.trim().toLowerCase());
+    if (!order || !Number.isFinite(amount) || amount <= 0 || amount > order.total) {
+      showToast(language === 'ar' ? 'رقم الطلب غير موجود أو مبلغ الاسترداد غير صالح.' : 'Order not found or refund amount is invalid.');
+      return;
+    }
+    if (refunds.some(refund => refund.orderNumber === order.orderNumber && refund.status === 'requested')) {
+      showToast(language === 'ar' ? 'يوجد طلب استرداد معلّق لهذا الطلب بالفعل.' : 'A refund request is already pending for this order.');
+      return;
+    }
     const newRefund: RefundRecord = {
       id: `ref_${Date.now()}`,
-      orderNumber,
+      orderNumber: order.orderNumber,
       amount,
-      currency: 'USD',
+      currency: order.currency || 'USD',
       reasonAr,
       reasonEn,
       status: 'requested',
       date: new Date().toISOString().split('T')[0],
-      customerName: user.name
+      customerName: order.customerName
     };
     setRefunds(prev => [newRefund, ...prev]);
 
