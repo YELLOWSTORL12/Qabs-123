@@ -52,7 +52,7 @@ export const StoreBuilderView: React.FC<StoreBuilderViewProps> = ({ onOpenStoreM
   } = useApp();
 
   const isAr = language === 'ar';
-  // Match the merchant's demo tenant scope used in the client portal.
+  // Match the non-admin owner/assigned-staff demo scope used in the client portal.
   const visibleStores = user.role === 'super_admin'
     ? stores
     : stores.filter(store => store.ownerId === user.id || store.ownerEmail?.toLowerCase() === user.email.toLowerCase() || staff.some(member => member.status === 'active' && member.storeId === store.id && member.email.toLowerCase() === user.email.toLowerCase()));
