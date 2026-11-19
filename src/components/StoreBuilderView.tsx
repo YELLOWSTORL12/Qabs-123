@@ -32,6 +32,7 @@ interface StoreBuilderViewProps {
 export const StoreBuilderView: React.FC<StoreBuilderViewProps> = ({ onOpenStoreModal }) => {
   const {
     language,
+    user,
     stores,
     activeStoreId,
     setActiveStoreId,
@@ -50,7 +51,11 @@ export const StoreBuilderView: React.FC<StoreBuilderViewProps> = ({ onOpenStoreM
   } = useApp();
 
   const isAr = language === 'ar';
-  const currentStore = stores.find(s => s.id === activeStoreId) || stores[0];
+  // Match the merchant's demo tenant scope used in the client portal.
+  const visibleStores = user.role === 'merchant'
+    ? stores.filter(store => store.ownerId === user.id || store.ownerEmail?.toLowerCase() === user.email.toLowerCase())
+    : stores;
+  const currentStore = visibleStores.find(s => s.id === activeStoreId) || visibleStores[0];
   const storeProducts = products.filter(p => p.storeId === currentStore?.id);
   const currentPages = storePages.filter(p => p.storeId === currentStore?.id);
   const sections = currentStore?.sections || DEFAULT_STORE_SECTIONS;
@@ -68,7 +73,7 @@ export const StoreBuilderView: React.FC<StoreBuilderViewProps> = ({ onOpenStoreM
   const [checkoutCustomerName, setCheckoutCustomerName] = useState('عميل متجر قبس');
   const [checkoutSuccess, setCheckoutSuccess] = useState(false);
 
-  if (!currentStore) return null;
+  if (!currentStore) return <div className="max-w-3xl mx-auto p-10 text-center text-slate-500">{isAr ? 'لا توجد متاجر مرتبطة بهذا الملف التجريبي.' : 'No stores are linked to this demo profile.'}</div>;
 
   const moveSection = (index: number, direction: 'up' | 'down') => {
     const newArr = [...sections];
