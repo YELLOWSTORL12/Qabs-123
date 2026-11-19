@@ -186,7 +186,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }));
   const savedInvoices = readLocalValue(savedWorkspace, 'invoices', INITIAL_INVOICES).map(invoice => ({
     ...invoice,
-    status: invoice.status === 'paid' ? 'pending' as const : invoice.status
+    status: (invoice.status as string) === 'paid' ? 'pending' as const : invoice.status
   }));
   const savedRefunds = readLocalValue(savedWorkspace, 'refunds', INITIAL_REFUNDS).map(refund => ({
     ...refund,
@@ -369,8 +369,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addCompany = (comp: Omit<CompanyFormation, 'id' | 'filingDate' | 'status' | 'documents'>) => {
-    if (!comp.companyName?.trim() || !comp.ownerName?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(comp.ownerEmail || '')) {
-      showToast(language === 'ar' ? 'أدخل اسم الشركة واسم المالك وبريداً إلكترونياً صحيحاً.' : 'Enter a company name, owner name and valid email.');
+    if (!comp.companyName?.trim() || comp.companyName.trim().length < 2) {
+      showToast(language === 'ar' ? 'أدخل اسماً صحيحاً للشركة.' : 'Enter a valid company name.');
       return;
     }
     const newComp: CompanyFormation = {
@@ -1140,7 +1140,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addBankAccount = (bank: Omit<BankingAccount, 'id' | 'balance' | 'status'>) => {
-    if (!bank.bankName?.trim() || !bank.accountName?.trim() || !bank.accountNumberMasked?.trim()) {
+    if (!bank.provider || !bank.accountName?.trim() || !bank.accountNumberMasked?.trim() || !bank.currency?.trim()) {
       showToast(language === 'ar' ? 'أكمل بيانات الحساب التجريبي المطلوبة.' : 'Complete the required demo account fields.');
       return;
     }
@@ -1154,8 +1154,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addTicket = (t: Omit<SupportTicket, 'id' | 'ticketNumber' | 'createdAt' | 'updatedAt' | 'status'>) => {
-    if (!t.subject?.trim() || !t.message?.trim() || t.subject.trim().length > 160 || t.message.trim().length > 5000) {
-      showToast(language === 'ar' ? 'أدخل عنواناً ورسالة صحيحة (حتى 5000 حرف).' : 'Enter a valid subject and message (up to 5000 characters).');
+    const ticketSubject = (t.subject || t.subjectAr || t.subjectEn || '').trim();
+    const ticketMessage = (t.lastMessage || '').trim();
+    if (!ticketSubject || !t.clientName?.trim() || ticketSubject.length > 160 || ticketMessage.length > 5000) {
+      showToast(language === 'ar' ? 'أدخل عنواناً واسم عميل صحيحين؛ يجب ألا تتجاوز الرسالة 5000 حرف.' : 'Enter a valid subject and customer name; message must be under 5000 characters.');
       return;
     }
     const newTicket: SupportTicket = {
