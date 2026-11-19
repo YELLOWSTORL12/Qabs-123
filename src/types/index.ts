@@ -102,6 +102,8 @@ export interface CompanyFormation {
   id: string;
   ownerId?: string;
   companyName: string;
+  ownerName?: string;
+  ownerEmail?: string;
   jurisdiction: Jurisdiction;
   entityType: 'LLC' | 'C-CORP' | 'LTD';
   stateFileNumber?: string;
@@ -351,6 +353,7 @@ export interface StoreInstance {
 
 export interface BankingAccount {
   id: string;
+  bankName?: string;
   provider: 'Mercury' | 'Wise Business' | 'Relay' | 'Payoneer';
   accountName: string;
   accountNumberMasked: string;
@@ -368,6 +371,7 @@ export interface SupportTicket {
   subject?: string;
   subjectAr?: string;
   subjectEn?: string;
+  message?: string;
   category: 'formation' | 'store' | 'payments' | 'billing' | 'technical' | 'compliance';
   priority: 'low' | 'medium' | 'high' | 'urgent';
   status: 'open' | 'in_progress' | 'waiting_on_client' | 'resolved';
