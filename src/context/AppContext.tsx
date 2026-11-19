@@ -474,6 +474,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(language === 'ar' ? 'المتجر غير موجود.' : 'Store not found.');
       return;
     }
+    if (updates.name !== undefined && updates.name.trim().length < 2) {
+      showToast(language === 'ar' ? 'اسم المتجر يجب أن يتكون من حرفين على الأقل.' : 'Store name must contain at least two characters.');
+      return;
+    }
+    if (updates.taxRate !== undefined && (!Number.isFinite(updates.taxRate) || updates.taxRate < 0 || updates.taxRate > 100)) {
+      showToast(language === 'ar' ? 'نسبة الضريبة يجب أن تكون بين 0 و100.' : 'Tax rate must be between 0 and 100.');
+      return;
+    }
     // Keep identity, ownership, approval, payment and financial state outside editable profile fields.
     const {
       id: _id, ownerId: _ownerId, ownerName: _ownerName, ownerEmail: _ownerEmail,
@@ -481,6 +489,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       paymentApprovalStatus: _paymentApprovalStatus, totalRevenue: _totalRevenue,
       productsCount: _productsCount, ordersCount: _ordersCount, ...safeUpdates
     } = updates;
+    if (safeUpdates.name !== undefined) safeUpdates.name = safeUpdates.name.trim();
     setStores(prev => prev.map(store => (store.id === id ? { ...store, ...safeUpdates } : store)));
     showToast(language === 'ar' ? 'تم حفظ إعدادات وتصميم المتجر محلياً' : 'Store settings & design saved locally');
   };
@@ -799,7 +808,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // --- ORDERS ---
   const addOrder = (orderData: Omit<StoreOrder, 'id' | 'orderNumber' | 'date'>) => {
     if (!stores.some(s => s.id === orderData.storeId) || !Number.isFinite(orderData.total) || orderData.total < 0 ||
-        !Number.isFinite(orderData.itemsCount) || orderData.itemsCount < 0) {
+        !Number.isInteger(orderData.itemsCount) || orderData.itemsCount < 1 ||
+        (orderData.taxAmount !== undefined && (!Number.isFinite(orderData.taxAmount) || orderData.taxAmount < 0)) ||
+        (orderData.shippingAmount !== undefined && (!Number.isFinite(orderData.shippingAmount) || orderData.shippingAmount < 0)) ||
+        (orderData.shippingCost !== undefined && (!Number.isFinite(orderData.shippingCost) || orderData.shippingCost < 0))) {
       showToast(language === 'ar' ? 'بيانات الطلب غير صالحة أو المتجر غير موجود.' : 'Invalid order data or store not found.');
       return;
     }
@@ -876,7 +888,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...c,
       email: normalizedEmail,
       id: `cust_${Date.now()}`,
-      ordersCount: 1,
+      ordersCount: 0,
       totalSpent: 0,
       lastOrderDate: new Date().toISOString().split('T')[0]
     };
