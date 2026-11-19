@@ -42,14 +42,18 @@ Table DDL only (no rows/customer data) is captured for seven databases:
 Schema files live under `infrastructure/cloudflare/d1/`. These captures contain table definitions from sqlite_master only. Index definitions, triggers, views, and migration ordering have not yet been captured. Live database data has not been exported.
 
 ## Remaining D1 schema captures
-- qabs-recovered-commerce-staging-20261110 — 58 tables.
-- qabs-recovered-dashboard-staging-20261110 — 45 tables.
+- qabs-recovered-commerce-staging-20261110 — 58 tables; DDL exactly matches qabs-stores-db.
+- qabs-recovered-dashboard-staging-20261110 — 45 tables; DDL exactly matches qabs-digital-portal-staging-db.
+- qabs-commerce-tenant-isolation-preview-20261107 — 58 tables; DDL exactly matches qabs-stores-db.
+- home- — 0 user tables reported by sqlite_master.
+
+The matching DDL databases are documented as schema-equivalent to the captured canonical SQL rather than duplicating the same DDL. Their live data remains separate and has not been migrated.
+
+## Additional D1 schema captures completed
 - qabs-isolated-staging-db-20261110 — 18 tables.
 - qabs-backup-restore-synthetic-20261107 — 2 tables.
-- qabs-commerce-tenant-isolation-preview-20261107 — 58 tables.
-- qabs-commerce-reference-preview-db — 47 tables.
-- qabs-services-preview — 39 tables.
-- home- — 0 user tables reported by sqlite_master.
+- qabs-commerce-reference-preview-db — 47 tables, split into three SQL files.
+- qabs-services-preview — 39 tables, split into two SQL files.
 
 The API's `num_tables` summary was misleading for these databases; schema was queried read-only from sqlite_master. Do not delete or assume empty any D1 database based on summary counts.
 
