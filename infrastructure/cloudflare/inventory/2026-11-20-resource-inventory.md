@@ -1,0 +1,86 @@
+# QABS Cloudflare Resource Inventory — 2026-11-20
+
+Read-only inventory captured for migration planning. No Cloudflare resources were modified.
+
+## Pages projects
+
+| Project | Build | Production branch | Source / domains |
+|---|---|---|---|
+| qabs-phase1-preview | `npm run build`, output `dist`, root `/` | `main` | GitHub `velouraa12-design/Qabs-123`; production deployments disabled; preview branches include `offline/local-data-backup-20261119` and `preview/qabs-unified-consolidated-20261120`; `qabs-phase1-preview.pages.dev` |
+| qabs-workspace-reference-preview | empty build command, output `dist` | `autonomous/qabs-baseline-audit-20261118` | `qabs-workspace-reference-preview.pages.dev`, `studio-preview.qabs1.store` |
+| qabs-123-demo | build config not returned | `main` | `qabs-123-demo.pages.dev`, `demo.qabs1.store` |
+| qabs-services-complete | empty build command/output; caching disabled | `main` | `qabs-services-complete.pages.dev` |
+| qabs-cloudflare-api | build config not returned | `main` | `qabs-cloudflare-api.pages.dev` |
+
+Only `qabs-phase1-preview` is explicitly connected to the canonical GitHub repository in this inventory. The other Pages projects need source/deployment inspection before retirement. Do not remove or repoint their custom domains during migration.
+
+## Worker settings and bindings
+
+Only binding names/types and non-secret identifiers are recorded. Secret values are not requested or stored.
+
+| Worker | Compatibility date | Non-secret bindings / dependencies |
+|---|---|---|
+| lingering-disk-d349 | 2026-11-17 | none returned |
+| qabs-123-preview-c31cc600 | 2026-11-13 | service API → qabs-isolated-staging-worker-staging |
+| qabs-auth-staging-20261115 | 2026-11-15 | plain APP_ENV, APP_ORIGIN; D1 DB → 3c377d25-40c6-423c-8efb-6073e242547f; secret binding names AUTH_MAIL_FROM, RESEND_API_KEY |
+| qabs-commerce-reference-preview | 2025-01-01 | D1 DB → 79efe682-3cc5-48b8-9678-4c5f6855e6f6; secret binding name ACCOUNT_SECURITY_KEY; feature flags and app-origin vars |
+| qabs-commerce-tenant-isolation-preview-20261107 | 2026-10-15 | D1 DB → 2d25e890-671a-4a32-91da-69446f7fef27; APP_ORIGIN |
+| qabs-company-formation-page | 2025-01-01 | none |
+| qabs-digital-portal-staging | 2025-01-01 | D1 DB → cb88d911-8b7f-45d3-b361-37d88f402333; R2 → qabs-formation-private-staging; service COMMERCE → qabs-stores; AI binding; secret binding names ACCOUNT_SECURITY_KEY, FORMATION_DATA_KEY, RESEND_API_KEY; feature flags |
+| qabs-engineering-isolated-preview | 2025-01-01 | QABS_PREVIEW_ONLY |
+| qabs-forms | 2026-10-11 | D1 DB → 5ce0fa7f-d455-4db0-bdeb-b9caec7b24fa; secret binding names RESEND_API_KEY, TURNSTILE_SECRET_KEY |
+| qabs-isolated-staging-worker-staging | 2026-11-12 | D1 DB → bee3d2a1-def7-4e71-857e-3c21e42f809d; R2 → qabs-isolated-staging-artifacts-20261110 |
+| qabs-nine-portals-preview | 2026-10-15 | none |
+| qabs-partnerships-preview-20261113 | 2026-11-13 | D1 DB → a14876e3-0569-4f55-a0c2-862e5f6200f4 |
+| qabs-portal-home-20261111 | 2026-10-15 | none |
+| qabs-preview-router-backup-20261115 | 2026-11-13 | service API → qabs-isolated-staging-worker-staging |
+| qabs-recovered-commerce-staging-20261110 | 2026-11-10 | D1 DB → 15b5be72-6554-490a-8d6c-ae1be9e36ad5; R2 → qabs-recovered-commerce-artifacts-20261110 |
+| qabs-recovered-dashboard-staging-20261110 | 2026-11-10 | D1 DB → 4f4021d3-2ade-409f-b923-cf1bb5e0827b; R2 → qabs-recovered-dashboard-artifacts-20261110 |
+| qabs-recovered-formation-staging-20261110 | 2026-11-10 | none |
+| qabs-reference-public | 2025-01-01 | D1 DB → a0fd3654-d0cc-4606-a300-003cef120cd3 |
+| qabs-services-preview | 2025-01-01 | D1 DB → 6180b976-335c-49f8-b714-74d9d94a08e8; secret binding name ACCOUNT_SECURITY_KEY |
+| qabs-stores | 2026-10-15 | D1 DB → 26464e53-52d2-45e1-8fa8-c3fd64dab074; R2 → qabs-stores-images; services FORMATION → qabs-company-formation-page and STUDIO → qabs-digital-portal-staging; secret binding names include BACKUP_ENCRYPTION_KEY, DOCUMENT_ENCRYPTION_KEY, RESEND_API_KEY, SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET, STRIPE_SECRET_KEY and DNA live credentials |
+| qabs-stores-acceptance-preview | 2025-01-01 | D1 DB → bd839609-07d8-4155-ae5c-d7bbcf9f0ade; secret binding name ACCOUNT_SECURITY_KEY |
+| qabs-unified-workspace-staging | 2026-11-13 | service API → qabs-stores-acceptance-preview |
+| qabs-unified-workspace-staging-v2 | 2026-11-13 | service API → qabs-stores-acceptance-preview |
+
+## D1 databases
+
+The API's `num_tables` field returned zero for several databases despite non-zero file sizes. This field is not reliable enough to conclude that any database is empty. Query `sqlite_master` read-only before preparing schema migrations; never delete or overwrite data based on this count.
+
+| Database | UUID | Reported file size (bytes) |
+|---|---|---:|
+| qabs-auth-staging-20261115 | 3c377d25-40c6-423c-8efb-6073e242547f | 286720 |
+| qabs-partnerships-preview-db-20261113 | a14876e3-0569-4f55-a0c2-862e5f6200f4 | 135168 |
+| qabs-recovered-commerce-staging-20261110 | 15b5be72-6554-490a-8d6c-ae1be9e36ad5 | 737280 |
+| qabs-recovered-dashboard-staging-20261110 | 4f4021d3-2ade-409f-b923-cf1bb5e0827b | 569344 |
+| qabs-isolated-staging-db-20261110 | bee3d2a1-def7-4e71-857e-3c21e42f809d | 266240 |
+| qabs-backup-restore-synthetic-20261107 | 92d4ae8c-2dfc-4eac-bed9-0f54f88e7552 | 28672 |
+| qabs-commerce-tenant-isolation-preview-20261107 | 2d25e890-671a-4a32-91da-69446f7fef27 | 737280 |
+| qabs-reference-public-db | a0fd3654-d0cc-4606-a300-003cef120cd3 | 143360 |
+| qabs-commerce-reference-preview-db | 79efe682-3cc5-48b8-9678-4c5f6855e6f6 | 602112 |
+| qabs-stores-acceptance-preview | bd839609-07d8-4155-ae5c-d7bbcf9f0ade | 479232 |
+| qabs-services-preview | 6180b976-335c-49f8-b714-74d9d94a08e8 | 876544 |
+| qabs-digital-portal-staging-db | cb88d911-8b7f-45d3-b361-37d88f402333 | 761856 |
+| qabs-stores-db | 26464e53-52d2-45e1-8fa8-c3fd64dab074 | 1097728 |
+| qabs-forms-db | 5ce0fa7f-d455-4db0-bdeb-b9caec7b24fa | 57344 |
+| home- | 94c4d2ae-b8f8-492e-9792-3063440f4391 | 12288 |
+
+## KV namespaces
+
+- Commerce llms.txt — 1a5e3c5f944d4bc6947a5a91ba8dc41b
+- AI Agent Visibility — 82f3b527bdfe4071b018d9b70c16631a
+- qabs-recovered-dashboard-staging-upload-20261110 — e6c0aaa8ba5c4bd2a6c1c07cfffcee03
+
+KV values were not exported.
+
+## R2 inventory caveat
+
+The R2 list endpoint did not return a normalized bucket array in this pass. Known R2 bucket names are listed only where confirmed through Worker bindings and previous inventory. Re-query the bucket inventory endpoint before any migration or retirement action.
+
+## Migration restrictions
+
+- Do not put live secret values, customer data, database exports, KV values, or private R2 objects into GitHub.
+- Capture source, settings templates, schema, migrations, and runbooks in the private repository.
+- Preserve current runtime dependencies until a consolidated application has passed build, integration, tenant-isolation, and rollback tests.
+- No Worker/Pages deletion, production deployment, DNS update, domain repointing, or database mutation was performed.
