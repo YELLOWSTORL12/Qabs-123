@@ -939,7 +939,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       customerName: user.name
     };
     setRefunds(prev => [newRefund, ...prev]);
-    
+
 
     showToast(
       language === 'ar'
@@ -984,7 +984,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       credits: 200
     });
     setAuthModalOpen(false);
-    showToast(language === 'ar' ? 'تم إنشاء حساب التاجر بنجاح!' : 'Merchant account created successfully!');
+    showToast(language === 'ar' ? 'تم إنشاء ملف حساب تجريبي محلياً فقط؛ لا يوجد حساب مصادقة فعلي.' : 'Local demo profile created; no authenticated account was provisioned.');
   };
 
   const logout = () => {
