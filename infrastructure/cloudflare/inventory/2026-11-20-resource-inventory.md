@@ -84,3 +84,24 @@ The R2 list endpoint did not return a normalized bucket array in this pass. Know
 - Capture source, settings templates, schema, migrations, and runbooks in the private repository.
 - Preserve current runtime dependencies until a consolidated application has passed build, integration, tenant-isolation, and rollback tests.
 - No Worker/Pages deletion, production deployment, DNS update, domain repointing, or database mutation was performed.
+
+
+## R2 buckets — confirmed inventory
+
+The Cloudflare R2 bucket-list endpoint returned six buckets:
+- qabs-d1-backups-private
+- qabs-formation-private-staging
+- qabs-isolated-staging-artifacts-20261110
+- qabs-recovered-commerce-artifacts-20261110
+- qabs-recovered-dashboard-artifacts-20261110
+- qabs-stores-images
+
+Only bucket names are recorded. No object bodies, private documents, or backups were copied to GitHub. Object inventories, lifecycle rules, CORS, and consumer references still need review.
+
+## Pages source extraction note
+
+The Pages `/source` read endpoint returned HTTP 405 for all five projects during this pass. Project settings and Git source linkage were captured above; direct-upload deployment artifacts were not exported. Preserve those projects until source artifacts are recovered or confirmed unnecessary.
+
+## Empty Worker response
+
+The `lingering-disk-d349` Worker settings endpoint exists, but its script endpoint returned an empty body in this pass. Its source was not captured; do not infer that it is safe to delete.
