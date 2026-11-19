@@ -214,8 +214,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
                   </h3>
                   <p className="text-xs text-slate-500 mt-1">
                     {isAr
-                      ? 'تشمل تأسيس الشركة الأمريكية، الرقم الضريبي EIN، العنوان، وتجهيز بوابات الدفع والمتجر الإلكتروني'
-                      : 'Includes US LLC formation, IRS EIN, Registered Agent address, payment gateway prep & store'}
+                      ? 'تشمل المساعدة في طلب تأسيس شركة أمريكية وطلب EIN وتجهيز مستندات التقديم لبوابات الدفع؛ تُراجع الأهلية والتوفر والرسوم قبل اعتماد التنفيذ.'
+                      : 'Includes assistance with US formation and EIN applications and payment-provider documents; eligibility, availability and fees are reviewed before work is approved.'}
                   </p>
                 </div>
 
@@ -293,8 +293,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
             </span>
             <h2 className="text-2xl font-black text-[#003445] dark:text-white mt-1">
               {isAr
-                ? 'كل ما تحتاجه لتأسيس شركتك وربط مدفوعاتك وإدارة متاجرك الإلكترونية'
-                : 'Everything Needed to Form Companies, Connect Global Payments & Run Online Stores'}
+                ? 'أدوات ومساعدة لتأسيس شركتك وتجهيز طلبات الدفع وإدارة متاجرك الإلكترونية'
+                : 'Tools and assistance for company formation, payment applications and online-store management'}
             </h2>
           </div>
         </div>
@@ -338,8 +338,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
                 {isAr
-                  ? 'استخراج خطاب EIN الرسمي من IRS، عنوان أمريكي معتمد، وإدارة التقارير والتجديدات السنوية.'
-                  : 'Official IRS CP575 EIN issuance, registered agent address, and annual state filings.'}
+                  ? 'مساعدة في طلب EIN وتجهيز العنوان والوكيل المسجل، مع متابعة متطلبات التقارير والتجديدات وفق نطاق الخدمة.'
+                  : 'Assistance with EIN application documents, registered-agent address and annual compliance requirements within the agreed scope.'}
               </p>
             </div>
             <span className="text-xs font-black text-[#00A896] flex items-center gap-1">
@@ -386,8 +386,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
                 {isAr
-                  ? 'ربط حسابات Mercury و Wise وبوابات الدفع Stripe و PayPal و Tap و Moyasar بعد اعتماد قبس.'
-                  : 'Connect Mercury, Wise, Stripe, PayPal, Tap & Moyasar with verified governance.'}
+                  ? 'إرشاد وتجهيز طلبات Mercury وWise وStripe وPayPal وTap وMoyasar؛ الموافقة والتفعيل بيد مزودي الخدمة وبعد موافقة العميل.'
+                  : 'Prepare and guide applications for Mercury, Wise, Stripe, PayPal, Tap & Moyasar; provider approval and activation remain external.'}
               </p>
             </div>
             <span className="text-xs font-black text-[#00A896] flex items-center gap-1">
@@ -410,8 +410,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
             </h2>
             <p className="text-xs sm:text-sm text-slate-500">
               {isAr
-                ? 'نتولى عنك كافة الإجراءات الحكومية والقانونية والتقنية لتتفرغ لتنمية تجارتك'
-                : 'We manage all legal, governmental, and technical procedures so you can focus on scale'}
+                ? 'نساعدك في تجهيز ومتابعة الإجراءات الحكومية والتقنية المتفق عليها، مع بقاء قرارات الموافقة لدى الجهات المختصة.'
+                : 'We help prepare and coordinate agreed governmental and technical steps; approvals remain with the relevant authorities.'}
             </p>
           </div>
 
@@ -453,8 +453,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
                 {isAr
-                  ? 'نوجهك لفتح حساب Mercury أو Wise، وربط بوابة Stripe، وتفعيل متجرك الإلكتروني المستقل في قبس.'
-                  : 'Open Mercury or Wise accounts, connect Stripe payment gateway, and launch your store on QABS.'}
+                  ? 'نرشدك إلى تقديم طلبات الحسابات والبوابات المناسبة، ثم نجهز المتجر بعد تأكيد الأهلية وموافقتك على التفعيل.'
+                  : 'We guide eligible applications for banking and gateways, then prepare the store after eligibility review and your activation approval.'}
               </p>
             </div>
           </div>

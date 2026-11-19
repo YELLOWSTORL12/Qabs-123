@@ -38,9 +38,9 @@ const DEFAULT_SITE_CONTENT: SiteContent = {
   heroTitleAr: 'خلّ تجارتك تنطلق عالميًا مع قبس!',
   heroTitleEn: 'Propel Your Global Commerce with QABS!',
   heroSubtitleAr:
-    'بوابتك المعتمدة نحو التجارة العالمية: تأسيس شركات LLC أمريكية، استخراج الرقم الضريبي الفيدرالي EIN، تجهيز بوابات Stripe و PayPal، وفتح الحسابات البنكية الدولية.',
+    'نساعدك على مراجعة خيارات تأسيس الشركات وتجهيز طلبات EIN وبوابات الدفع والحسابات الدولية، وفق أهلية بلد الإقامة والنشاط ومتطلبات الجهات.',
   heroSubtitleEn:
-    'Your sovereign gateway to global business: US LLC formation, Federal EIN issuance, Stripe & PayPal turnkey setup, and commercial fintech banking.',
+    'Assistance with company-formation options, EIN applications, payment-provider documents and international banking requests, subject to country, activity and provider eligibility.',
   heroCtaTextAr: 'ابدأ الآن — اطلب مراجعة باقتك',
   heroCtaTextEn: 'Start Now — Review Package',
   heroCtaLink: 'https://qabs1.store',
@@ -49,19 +49,19 @@ const DEFAULT_SITE_CONTENT: SiteContent = {
   whatsappNumber: '+159 710 784 967',
   storeDomain: 'qabs1.store',
   showcasePackageTitleAr: 'باقة انطلاقة الدفع العالمي المتكاملة',
-  showcasePackageTitleEn: 'Turnkey Global Payment & Formation Package',
+  showcasePackageTitleEn: 'Global Formation & Payment Application Assistance',
   showcasePrice: 349,
   showcaseFeaturesAr: [
-    'تأسيس LLC أمريكية معتمدة رسمياً',
+    'مساعدة في إعداد وتقديم طلب LLC وفق الولاية والأهلية',
     'المساعدة في تجهيز Stripe و PayPal',
-    'استخراج الرقم الضريبي الفيدرالي EIN',
+    'مساعدة في طلب EIN وفق متطلبات IRS',
     'الوكيل المسجل والعنوان الأمريكي للسنة الأولى'
   ],
   showcaseFeaturesEn: [
-    'Official US LLC Formation',
-    'Turnkey Stripe & PayPal Integration',
-    'IRS Federal EIN Issuance',
-    'Registered Agent & US Street Address (1st Year)'
+    'Assistance with US LLC application, subject to eligibility',
+    'Stripe & PayPal application preparation; approval is not guaranteed',
+    'Assistance with EIN application under IRS requirements',
+    'Registered-agent and address coordination subject to availability'
   ],
   customPages: [
     {
