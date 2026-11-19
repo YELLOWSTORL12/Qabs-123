@@ -187,7 +187,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     status: store.status === 'active' ? 'draft' as const : store.status,
     approvalStatus: store.approvalStatus === 'approved_published' ? 'draft' as const : store.approvalStatus,
     paymentConnected: false,
-    paymentApprovalStatus: store.paymentApprovalStatus === 'approved_active' ? 'unconfigured' as const : store.paymentApprovalStatus,
+    paymentApprovalStatus: store.paymentApprovalStatus === 'approved_active' || store.paymentApprovalStatus === 'demo_approved_not_connected' ? 'unconfigured' as const : store.paymentApprovalStatus,
     domainVerified: false,
     domainStatus: store.domainStatus === 'verified_active' ? 'pending_verification' as const : store.domainStatus,
     totalRevenue: 0
@@ -659,6 +659,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
     const targetStore = stores.find(s => s.id === storeId);
+    if (!targetStore || targetStore.paymentApprovalStatus !== 'pending_admin_approval') {
+      showToast(language === 'ar' ? 'لا يوجد طلب دفع معلّق لهذا المتجر.' : 'No pending payment request exists for this store.');
+      return;
+    }
     // A local demo cannot verify provider credentials or activate a real payment gateway.
     setStores(prev =>
       prev.map(s =>
@@ -666,7 +670,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ? {
               ...s,
               paymentConnected: false,
-              paymentApprovalStatus: approved ? 'pending_admin_approval' : 'unconfigured'
+              paymentApprovalStatus: approved ? 'demo_approved_not_connected' : 'unconfigured'
             }
           : s
       )
