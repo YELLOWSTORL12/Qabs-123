@@ -606,7 +606,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const requestDomainVerification = (storeId: string, customDomain: string) => {
-    const cleanDomain = customDomain.trim().toLowerCase().replace(/^https?:\/\//, '');
+    const cleanDomain = customDomain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
+    const validDomain = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(cleanDomain);
+    if (!stores.some(store => store.id === storeId) || !validDomain) {
+      showToast(language === 'ar' ? 'أدخل نطاقاً صحيحاً مثل shop.example.com.' : 'Enter a valid domain such as shop.example.com.');
+      return;
+    }
     setStores(prev =>
       prev.map(s =>
         s.id === storeId
@@ -620,14 +625,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     appendAudit(
       `طلب ربط نطاق مخصص (${cleanDomain}) بانتظار فحص DNS من قبس`,
-      `Requested custom domain (${cleanDomain}) DNS verification`,
+      `Saved custom domain request (${cleanDomain}) locally; DNS was not checked`,
       cleanDomain,
       'info'
     );
     showToast(
       language === 'ar'
-        ? `تم تسجيل النطاق ${cleanDomain} وإرسال طلب فحص DNS إلى لوحة قبس`
-        : `Domain ${cleanDomain} registered and queued for DNS verification`
+        ? `تم حفظ النطاق ${cleanDomain} محلياً؛ لم يتم إرسال طلب أو فحص DNS`
+        : `Domain ${cleanDomain} saved locally; no request was sent and DNS was not checked`
     );
   };
 
@@ -754,7 +759,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(language === 'ar' ? 'رمز SKU فارغ أو مستخدم في المتجر.' : 'SKU is empty or already used in this store.');
       return;
     }
-    setProducts(prev => prev.map(p => (p.id === id ? { ...updates, ...p, ...updates, id: p.id, storeId: p.storeId, sku: nextSku } : p)));
+    setProducts(prev => prev.map(p => (p.id === id ? { ...p, ...updates, id: p.id, storeId: p.storeId, sku: nextSku } : p)));
     showToast(language === 'ar' ? 'تم تعديل بيانات المنتج والمخزون' : 'Product & inventory updated');
   };
 
