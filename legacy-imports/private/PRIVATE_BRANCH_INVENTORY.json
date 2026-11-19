@@ -1,0 +1,459 @@
+{
+  "generated_at": "2026-11-20",
+  "destination": "velouraa12-design/Qabs-123",
+  "description": "Source branch inventory with exact commit SHAs. This records branch pointers only; it does not claim that branch contents or Git history have been copied.",
+  "sources": [
+    {
+      "repository": "YELLOWSTORL12/QABS-UNIFIED",
+      "branch_count": 103,
+      "branches": [
+        {
+          "name": "agent/audit-failure-no-retry-20261109",
+          "commit_sha": "b2d30c05947fcbddf2513cca05405ab287ab25dc"
+        },
+        {
+          "name": "agent/audit-ownkeys-failclosed-20261109",
+          "commit_sha": "f4b696481125a4293e63b0dad3ceffee99538d8c"
+        },
+        {
+          "name": "agent/audit-redaction-accessor-guard-20261109",
+          "commit_sha": "01dd92becebae53d343e3012a4557837f674445f"
+        },
+        {
+          "name": "agent/audit-redaction-accessors-20261110",
+          "commit_sha": "b9f4e32592c2c1d7efe6bbca8414b0e2c2dcb1d4"
+        },
+        {
+          "name": "agent/audit-redaction-ownkeys-20261109",
+          "commit_sha": "44c329c64af1a5bca79bd897065c3cbac5af0e89"
+        },
+        {
+          "name": "agent/audit-scope-redaction-20261109",
+          "commit_sha": "732817a8c68979c48c5f8f3b6229c9b8b80b8dda"
+        },
+        {
+          "name": "agent/cloudflare-isolation-gate-20261110",
+          "commit_sha": "1eb58cae530c825baf031de32f40bb80db17607e"
+        },
+        {
+          "name": "agent/commerce-prefix-routing-20261110",
+          "commit_sha": "7bdc235675ce405ba867d9a1df9dc6658e504f61"
+        },
+        {
+          "name": "agent/commerce-script-bounded-read-20261110",
+          "commit_sha": "551f62d692d84f7dafdb3601abb5298e46cc3e53"
+        },
+        {
+          "name": "agent/document-metadata-contract-20261109",
+          "commit_sha": "5c2224bc710df066d8e52ff8b4483af55a83c42a"
+        },
+        {
+          "name": "agent/document-metadata-entropy-guard-20261109",
+          "commit_sha": "c2f13e42a7942a578a3e5d287cef16e08a790abd"
+        },
+        {
+          "name": "agent/document-metadata-uuidv4-fix-20261109",
+          "commit_sha": "0beb6e109520a66206e09cdf61f6de11af65074e"
+        },
+        {
+          "name": "agent/fix-staging-invalid-password-hash-20261110",
+          "commit_sha": "2ad43510736930c7b295f5bb1bcae45a09966400"
+        },
+        {
+          "name": "agent/fix-staging-malformed-cookie-20261110",
+          "commit_sha": "993549df07a49f0c904df80caae61d1bd472f46e"
+        },
+        {
+          "name": "agent/integrated-local-audit-seam-20261109",
+          "commit_sha": "491d1839a34e9422753979bad0ea1c64e7e13b96"
+        },
+        {
+          "name": "agent/isolated-staging-entrypoint-20261110",
+          "commit_sha": "252f0d46a2a1c8087a0668e3a539e30376361631"
+        },
+        {
+          "name": "agent/isolated-staging-foundation-20261110",
+          "commit_sha": "7dce702ad01b5dc476294fa7e51fb7bb3873d0ee"
+        },
+        {
+          "name": "agent/local-browser-journey-20261110",
+          "commit_sha": "a62632066585cd0e0e51918e7bb68ab2b3bf0c17"
+        },
+        {
+          "name": "agent/local-contract-ci-audit-20261109",
+          "commit_sha": "e6f8d3761fb412343e0d826183ff4f6624fb37a8"
+        },
+        {
+          "name": "agent/master-rc-baseline-20261109",
+          "commit_sha": "1b6e0ece4ab29aee571137c87b362489b583c6ee"
+        },
+        {
+          "name": "agent/operations-audit-least-privilege-20261109",
+          "commit_sha": "e8c0602a8fe7776bd61bc7997b355ea37997ccb6"
+        },
+        {
+          "name": "agent/operations-request-list-20261109",
+          "commit_sha": "bd9ba38fc826ccf1c84b17c4733cbe228f95ab8c"
+        },
+        {
+          "name": "agent/payment-ecosystem-contracts-20261109",
+          "commit_sha": "4924adf07a6b515208a90ff8b5048795c629671d"
+        },
+        {
+          "name": "agent/payment-status-transitions-20261109",
+          "commit_sha": "3d06f1a30c5aa5335efad6c06b7dc92448e9d979"
+        },
+        {
+          "name": "agent/qabs-banking-services-20261109",
+          "commit_sha": "df5ba3dc003f1a0f3505b8971502fc94842480ac"
+        },
+        {
+          "name": "agent/qabs-full-build-20261108",
+          "commit_sha": "b0a3df79e8f81b6629d8bb9723e5b6ff12a44392"
+        },
+        {
+          "name": "agent/qabs-portal-staging-20261109",
+          "commit_sha": "afb4fb0018cd545a626397c4d089d7380e5d6086"
+        },
+        {
+          "name": "agent/qabs-staging-consolidation-20261110",
+          "commit_sha": "e5cd2e42ff9ae6fd3d07170f4187cfc442e20b14"
+        },
+        {
+          "name": "agent/rc-blocker-runbook-20261109",
+          "commit_sha": "4513ab576bcf25fa744f5fcec7f8a369b74f2b0a"
+        },
+        {
+          "name": "agent/rc-gate-matrix-admin-rbac-20261109",
+          "commit_sha": "2ccf49d05d6164bc47ef5916646f30e42f752b35"
+        },
+        {
+          "name": "agent/rc-gates-member-cas-20261109",
+          "commit_sha": "d668cc4658c9d5038eee6526f72d88af74f939aa"
+        },
+        {
+          "name": "agent/recovered-store-source-20261110",
+          "commit_sha": "b6a86790f1b39ecf284c80eee5662c705c536e95"
+        },
+        {
+          "name": "agent/role-compat-review-fix-20261109",
+          "commit_sha": "e9b053f7330d874f4a89ef47d0136f3998784fbc"
+        },
+        {
+          "name": "agent/role-session-contract-20261109",
+          "commit_sha": "1906965a068f37adf5a53dc414c7bc63ef71e77e"
+        },
+        {
+          "name": "agent/service-request-cas-docs-20261109",
+          "commit_sha": "7f57846a266e316521d7ae78f1dcf4f22c05edb9"
+        },
+        {
+          "name": "agent/service-request-lifecycle-e2e-20261109",
+          "commit_sha": "45763cd1bfa3e4942e2adfad9b8211fdf7fe5662"
+        },
+        {
+          "name": "agent/shopify-sync-contract-20261109",
+          "commit_sha": "8e44833fef4b1d51564693b4c665d57d4a3505cf"
+        },
+        {
+          "name": "agent/shopify-sync-guard-20261109",
+          "commit_sha": "a3a314d0a940bce63786b8b42b9ce1da7d6e5420"
+        },
+        {
+          "name": "agent/storage-boundary-atomicity-retention-20261109",
+          "commit_sha": "fba8f95b3336ca69171344b2ee7a3e4c7bda45eb"
+        },
+        {
+          "name": "agent/storage-boundary-claim-allowlist-20261109",
+          "commit_sha": "3d609a0de029c426cbce4c7315709841ea237c02"
+        },
+        {
+          "name": "agent/storage-boundary-contract-20261109",
+          "commit_sha": "995ead5a09cd2b2f4e6cb8cb3638cf408a7bdba8"
+        },
+        {
+          "name": "agent/storage-boundary-strict-input-20261109",
+          "commit_sha": "82555d906271d307c5d3c8c6d02b7f82eb725793"
+        },
+        {
+          "name": "agent/storage-provider-contract-20261109",
+          "commit_sha": "6445bf971f0787228a4f3c0c1e1263dbb9ecdb8e"
+        },
+        {
+          "name": "agent/subscription-admin-contract-20261109",
+          "commit_sha": "b50251b46534cc5d2e9149290628e522b4bcd78e"
+        },
+        {
+          "name": "agent/synthetic-backup-manifest-20261110",
+          "commit_sha": "58a0f7ad75eba112d590049cf18ded5e7b5dff08"
+        },
+        {
+          "name": "agent/upload-intent-contract-20261109",
+          "commit_sha": "2241afb23d41a467c94b59c9cf87a7ccd7c3e90a"
+        },
+        {
+          "name": "agent/uuid-ttl-contract-fix-20261109",
+          "commit_sha": "23ee4bc44cb95a918d45e3b7c3716eda061f81a7"
+        },
+        {
+          "name": "audit/restored-commerce-isolation-tests",
+          "commit_sha": "4138918053b34e790e74004e0f3070688c835c67"
+        },
+        {
+          "name": "develop",
+          "commit_sha": "1b6e0ece4ab29aee571137c87b362489b583c6ee"
+        },
+        {
+          "name": "docs/execution-checkpoint-20261107",
+          "commit_sha": "58c8a39997da02615596b854de7727db4e8fda9b"
+        },
+        {
+          "name": "docs/qabs-integration-map-source-evidence",
+          "commit_sha": "eee64fc8379959335fdd2eb4bd1bb1c96bf63fc9"
+        },
+        {
+          "name": "experiment/medusa-synthetic-catalog-adapter",
+          "commit_sha": "589ab44cb16f820fbe9efbac7cbaff4c2391f1b6"
+        },
+        {
+          "name": "feat/auth-staging-db-foundation-20261115",
+          "commit_sha": "edd07d9bd1fc061344c3b12a7322ae8c1b37e23f"
+        },
+        {
+          "name": "feat/qabs-complete-template",
+          "commit_sha": "37156a45f155a9fec45b7789626e8db63cb0f58e"
+        },
+        {
+          "name": "feat/qabs-complete-workspace-rebuild",
+          "commit_sha": "c366848b00bcace8d7ff7d7f441ad2d64f38ed5a"
+        },
+        {
+          "name": "feat/qabs-platform-foundation-20261114",
+          "commit_sha": "9dc93f486094ca0b55d7f3a50eeadfd149080574"
+        },
+        {
+          "name": "feat/qabs-resend-webhook-monitoring-20261115",
+          "commit_sha": "e156fbb397f610c6e0c68dbfa26ff4ea7fdbf0b4"
+        },
+        {
+          "name": "feat/requests-auth-session-integration-20261115",
+          "commit_sha": "8047256661442631df98338668a5ca2e32a61f7a"
+        },
+        {
+          "name": "feat/requests-portal-ui",
+          "commit_sha": "ad0a80410dc2fb7a72a67d44527f565dfceee50b"
+        },
+        {
+          "name": "feat/worker-service-requests-api",
+          "commit_sha": "e1a63d4470f9a46c7137cb3a5b7667c2a1c061dd"
+        },
+        {
+          "name": "feature/isolated-auth-files",
+          "commit_sha": "6d40f7ca7da55814e187a7637a4dcd9be667c34b"
+        },
+        {
+          "name": "feature/qabs-complete-control-center",
+          "commit_sha": "c6593b32e66a4e13d5dc021a4e11b2826af0f199"
+        },
+        {
+          "name": "feature/synthetic-tenant-api",
+          "commit_sha": "3d66ad744b48464ef7d7dda9724a4982b9d6290f"
+        },
+        {
+          "name": "fix/auth-pbkdf2-cloudflare-limit-20261115",
+          "commit_sha": "0187ee161c9f1521f63673f74cc3f4664790dceb"
+        },
+        {
+          "name": "fix/auth-signup-idempotency-hardening",
+          "commit_sha": "81f3b2b55516ec2f8a7e6093128c3d6b019ad40b"
+        },
+        {
+          "name": "fix/formation-server-record-identity",
+          "commit_sha": "90d55639893a80ee4cd1a414ebecb44264e1b0dc"
+        },
+        {
+          "name": "fix/linked-checkout-explicit-test-flag",
+          "commit_sha": "e95467778ab03b059ffc660f5147d7c4a8bf45ea"
+        },
+        {
+          "name": "fix/product-import-result-20261107",
+          "commit_sha": "fb0e9232e3e3a11cae4efa368b4c6f166ab39b06"
+        },
+        {
+          "name": "fix/recovery-race-guards-20261108",
+          "commit_sha": "9d9204ccb257707f29eac4c1d086c5e57298125e"
+        },
+        {
+          "name": "fix/requests-tenant-rbac-safety",
+          "commit_sha": "c08cbd77f74ce4ace1bed61f4fe07a627950e00f"
+        },
+        {
+          "name": "fix/service-admin-selection-preview",
+          "commit_sha": "f86e278841c5ae4b814cb2d4a2e5f427f4fa856e"
+        },
+        {
+          "name": "fix/service-draft-idempotency-20261107",
+          "commit_sha": "bbf6fbd5710aca4fdbb71b156df804c53f4a7e4f"
+        },
+        {
+          "name": "fix/service-review-d1-trigger-20261107",
+          "commit_sha": "3094c9d991c890dc70f64d3ecdd8b183f4e8065e"
+        },
+        {
+          "name": "fix/store-brief-revision-20261107",
+          "commit_sha": "02cda36718d1ae3888dd1d6ad596e3d6578cef5d"
+        },
+        {
+          "name": "fix/support-ticket-result-20261107",
+          "commit_sha": "daa3f8fab17772ff47b85a641d8798560db4654b"
+        },
+        {
+          "name": "fix/workspace-head-headers-20261108",
+          "commit_sha": "41c2734dc6be364ac0fb6e385a877ed0c2f45910"
+        },
+        {
+          "name": "infra/auth-staging-worker-config-20261115",
+          "commit_sha": "037a73dc8312935cbb0cf7096b2df8693058178b"
+        },
+        {
+          "name": "integration/merge-seven-repositories",
+          "commit_sha": "53538aa3440ab56388002c090276f4d11ca3ebe6"
+        },
+        {
+          "name": "integration/worker-foundation-on-latest",
+          "commit_sha": "227fd4080a523f88076c56b1926a01db3b4f13a8"
+        },
+        {
+          "name": "main",
+          "commit_sha": "5e7811d9ef3d69b7800f242bee07127337cbe76c"
+        },
+        {
+          "name": "phase2/p0-crypto-local-experiment-20261106",
+          "commit_sha": "f3e8b79fc87bac1c5abc0eca67ab498a13b83481"
+        },
+        {
+          "name": "research/reference-engine-screening",
+          "commit_sha": "ee431d09a7022ed3d2d8f3db3261b5c5e4a959e5"
+        },
+        {
+          "name": "review/qabs-core-auth-integration-20261114",
+          "commit_sha": "49366b58fb0ca297afacac416af0cd3c173e24ac"
+        },
+        {
+          "name": "security/api-postgres-rls-integration",
+          "commit_sha": "68e2e1c13d0d4e90a2487c6f4c63684909d3c180"
+        },
+        {
+          "name": "security/api-private-file-isolation",
+          "commit_sha": "6c14117b2dddad10834a8881678558112fea5abd"
+        },
+        {
+          "name": "security/auth-hash-concurrency",
+          "commit_sha": "da6b4a2a2b13deca6624c4c5010ccaf6a9a47303"
+        },
+        {
+          "name": "security/local-login-attempt-limits",
+          "commit_sha": "72debcacffaebf43c2fe44e92cd9e80f3054034e"
+        },
+        {
+          "name": "security/medusa-dependency-audit-gate",
+          "commit_sha": "3458c9a362aaf5477521b19e7f7aa230f52f23c4"
+        },
+        {
+          "name": "security/medusa-global-admin-boundary",
+          "commit_sha": "06b20d35ad081aa60c8be1e8a402a6bfbd65efc8"
+        },
+        {
+          "name": "security/medusa-reproducible-lock-snapshot",
+          "commit_sha": "d457a4d7379a8e5205773e259a8a431ec163a876"
+        },
+        {
+          "name": "security/phase2-script-threat-regressions",
+          "commit_sha": "f776d94c62b1f645a58de1839a68778bce860cca"
+        },
+        {
+          "name": "security/postgres-rls-review",
+          "commit_sha": "f278536732528486115331a980a5c623e48a4c16"
+        },
+        {
+          "name": "security/pr19-audit-diagnostics-20261107",
+          "commit_sha": "1cd6b3600088c5897c92222ae6c4815f1559080f"
+        },
+        {
+          "name": "security/remove-seeded-portal-tokens-20261115",
+          "commit_sha": "cec433c886960504cee24bb0290f4339e3b6c0db"
+        },
+        {
+          "name": "security/rls-pooling-isolation-tests",
+          "commit_sha": "0b21a77521b599cb52c330f284ee106344fa8a09"
+        },
+        {
+          "name": "security/synthetic-collision-regression-20261107",
+          "commit_sha": "5b435a0c9256d9b00057aa303e6da2761c9dba2f"
+        },
+        {
+          "name": "source/recovered-baseline-20261107",
+          "commit_sha": "efa7f93ab7a9b7209715ed4ff5d642ca41200ca8"
+        },
+        {
+          "name": "staging/qabs-unified-preview-20261114",
+          "commit_sha": "9dc93f486094ca0b55d7f3a50eeadfd149080574"
+        },
+        {
+          "name": "test/isolated-workerd-smoke-20261107",
+          "commit_sha": "8941f200c438b6ae5f5272d1c2c0d30d7c263afb"
+        },
+        {
+          "name": "test/synthetic-id-collision-20261108",
+          "commit_sha": "eb0e9e49d9bbafaf483ab9f821aec3b1df7bbba7"
+        },
+        {
+          "name": "test/synthetic-schema-restore-20261107",
+          "commit_sha": "4599a8088555dda45c2269e667ed04deeb9c9d89"
+        },
+        {
+          "name": "test/workspace-source-provenance-20261108",
+          "commit_sha": "3e03b43ab6572d7e4b23af8e2565998d6d54de8d"
+        },
+        {
+          "name": "tools/source-manifest-comparison",
+          "commit_sha": "518b8e039380aae65a765d0a5648ab38e375f3bc"
+        }
+      ]
+    },
+    {
+      "repository": "velouraa12-design/qabs-unified-dashboard-template",
+      "branch_count": 7,
+      "branches": [
+        {
+          "name": "agent/source-baseline-validation-20261110",
+          "commit_sha": "a508991cadb49dee5747dc24f209d30e92d7619a"
+        },
+        {
+          "name": "audit/archive-recovery",
+          "commit_sha": "a2caa291603232fb7ab642abb17625a806641f89"
+        },
+        {
+          "name": "audit/cloudflare-readonly-2026-11-07",
+          "commit_sha": "fa1594f295a838d3b2e997ffddf5443887619642"
+        },
+        {
+          "name": "fix/archive-test-path-20261107",
+          "commit_sha": "1bcbe4665688feb83f9b8a54cf3e7fecd78a633c"
+        },
+        {
+          "name": "fix/v14-homepage-claims-20261108",
+          "commit_sha": "7f97cff718045ef1fc52fed7a98db20467bb3588"
+        },
+        {
+          "name": "import/shopify-theme-v14",
+          "commit_sha": "1220e203b3be4ae97db157b87ab85b9ec964e231"
+        },
+        {
+          "name": "main",
+          "commit_sha": "eaca3945d45695efe5cf00d7dc19ea3b1de5f3d7"
+        }
+      ]
+    }
+  ]
+}
