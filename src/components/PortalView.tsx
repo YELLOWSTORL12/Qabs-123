@@ -105,9 +105,9 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
   // UI-level demo scoping: merchants see only stores owned by their current demo profile.
   // This is not a security boundary; production tenant isolation requires server authorization.
-  const visibleStores = user.role === 'merchant'
-    ? stores.filter(store => store.ownerId === user.id || store.ownerEmail?.toLowerCase() === user.email.toLowerCase())
-    : stores;
+  const visibleStores = user.role === 'super_admin'
+    ? stores
+    : stores.filter(store => store.ownerId === user.id || store.ownerEmail?.toLowerCase() === user.email.toLowerCase() || staff.some(member => member.status === 'active' && member.storeId === store.id && member.email.toLowerCase() === user.email.toLowerCase()));
   const visibleCompanies = user.role === 'merchant' ? companies.filter(company => company.ownerId === user.id) : companies;
   const currentStore = visibleStores.find(s => s.id === activeStoreId) || visibleStores[0];
   const storeProducts = products.filter(p => p.storeId === currentStore?.id);
