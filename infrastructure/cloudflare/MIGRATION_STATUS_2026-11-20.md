@@ -70,9 +70,8 @@ The QABS Platform CI & Quality Check completed successfully on the captured-sour
 1. Resolve the source retrieval exception for `lingering-disk-d349`.
 2. Review D1 schemas and map each legacy database to the canonical data model; no database consolidation has occurred.
 3. Refactor the required backend modules behind one tested entrypoint and explicit binding adapters.
-4. Refactor the required backend modules behind one tested entrypoint and explicit binding adapters.
-5. Add a single deployment configuration and preview workflow without production or DNS changes.
-6. Run integrated API, auth, tenant-isolation, and D1/R2 binding tests against the unified preview.
+4. Add a single deployment configuration and preview workflow without production or DNS changes.
+5. Run integrated API, auth, tenant-isolation, and D1/R2 binding tests against the unified preview.
 7. Only after successful tests and a rollback plan, prepare a preview cutover for approval.
 8. Retain legacy Cloudflare resources until the unified preview is verified and the user approves retirement.
 
