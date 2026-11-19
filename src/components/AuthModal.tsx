@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
-import { X, Lock, Mail, User, Building, ShieldCheck, KeyRound, CheckCircle2 } from 'lucide-react';
+import { X, Lock, Mail, User, Building, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { UserRole } from '../types/index.ts';
 
 export const AuthModal: React.FC = () => {
@@ -18,7 +18,6 @@ export const AuthModal: React.FC = () => {
   const isAr = language === 'ar';
 
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [selectedRole, setSelectedRole] = useState<UserRole>('merchant');
@@ -140,32 +139,6 @@ export const AuthModal: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <div className="flex justify-between items-center mb-1.5">
-                  <label className="text-xs font-semibold text-slate-300">
-                    {isAr ? 'كلمة المرور' : 'Password'}
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setAuthMode('recover')}
-                    className="text-[11px] text-[#D4AF37] hover:underline"
-                  >
-                    {isAr ? 'نسيت كلمة المرور؟' : 'Forgot Password?'}
-                  </button>
-                </div>
-                <div className="relative">
-                  <KeyRound className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-                  <input
-                    type="password"
-                    required
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    className="w-full bg-[#051724] border border-cyan-950 rounded-lg pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-[#D4AF37]"
-                  />
-                </div>
-              </div>
-
               {/* Role selection */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
@@ -216,12 +189,12 @@ export const AuthModal: React.FC = () => {
                 <span className="text-slate-400 font-semibold block">
                   {isAr ? 'دخول تجريبي سريع بنقرة واحدة:' : 'Instant Demo Login Presets:'}
                 </span>
+                <p className="text-[10px] text-amber-300">{isAr ? 'لا تستخدم كلمة مرور حقيقية؛ هذه الواجهة لا تطلب كلمة مرور ولا تتحقق من الهوية.' : 'Do not enter a real password. This demo does not request passwords or authenticate identities.'}</p>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       setEmail('admin@qabs1.store');
-                      setPassword('demo123456');
                       setSelectedRole('super_admin');
                       login('admin@qabs1.store', 'super_admin');
                     }}
@@ -300,23 +273,6 @@ export const AuthModal: React.FC = () => {
                     placeholder="e.g. Atlas Ventures LLC"
                     value={companyName}
                     onChange={e => setCompanyName(e.target.value)}
-                    className="w-full bg-[#051724] border border-cyan-950 rounded-lg pl-9 pr-3 py-2 text-xs text-white"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  {isAr ? 'كلمة المرور' : 'Password'}
-                </label>
-                <div className="relative">
-                  <KeyRound className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-                  <input
-                    type="password"
-                    required
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
                     className="w-full bg-[#051724] border border-cyan-950 rounded-lg pl-9 pr-3 py-2 text-xs text-white"
                   />
                 </div>
