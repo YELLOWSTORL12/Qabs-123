@@ -38,7 +38,7 @@ export const LocalBackupButton: React.FC = () => {
       schemaVersion: 1,
       exportedAt: new Date().toISOString(),
       scope: 'browser-demo-data',
-      notice: 'Local export only. This file contains workspace records but no passwords, API keys, or payment credentials.',
+      notice: 'Local export only. This file contains workspace records but no passwords, API keys, bank account details, or payment credentials.',
       profile: {
         id: user.id,
         name: user.name,
@@ -57,7 +57,7 @@ export const LocalBackupButton: React.FC = () => {
         storePages,
         storeApps,
         storeTemplates,
-        banking,
+
         tickets,
         staff,
         auditLogs,
