@@ -495,11 +495,11 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   </div>
                   <div className="text-sm font-black text-[#004457] dark:text-white mt-2">
                     {currentStore.paymentApprovalStatus === 'approved_active'
-                      ? `${currentStore.gatewayType} (${isAr ? 'مفعل' : 'Active'})`
+                      ? `${currentStore.gatewayType} (${isAr ? 'حالة تجريبية — غير متصل' : 'Demo state — disconnected'})`
                       : currentStore.paymentApprovalStatus === 'pending_admin_approval'
                       ? isAr
-                        ? 'بانتظار موافقة قبس'
-                        : 'Pending Admin Approval'
+                        ? 'طلب تجريبي محفوظ محلياً'
+                        : 'Demo request saved locally'
                       : isAr
                       ? 'غير مفعل بعد'
                       : 'Not Configured'}
@@ -541,8 +541,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                     { step: 4, title: isAr ? '4. تخصيص التصميم' : '4. Design Customized', done: true, tab: 'store_design' as ClientTab },
                     { step: 5, title: isAr ? '5. إضافة المنتجات' : '5. Products Added', done: storeProducts.length > 0, tab: 'products' as ClientTab },
                     { step: 6, title: isAr ? '6. إعداد الدفع والشحن' : '6. Payment & Shipping', done: currentStore.paymentApprovalStatus !== 'unconfigured', tab: 'payments' as ClientTab },
-                    { step: 7, title: isAr ? '7. إرسال للاعتماد' : '7. Submitted for Review', done: currentStore.approvalStatus === 'pending_review' || currentStore.approvalStatus === 'approved_published', tab: 'overview' as ClientTab },
-                    { step: 8, title: isAr ? '8. نشر المتجر بموافقة قبس' : '8. Published by QABS', done: currentStore.approvalStatus === 'approved_published', tab: 'overview' as ClientTab }
+                    { step: 7, title: isAr ? '7. تسجيل طلب مراجعة محلي' : '7. Local review request', done: currentStore.approvalStatus === 'pending_review' || currentStore.approvalStatus === 'approved_published', tab: 'overview' as ClientTab },
+                    { step: 8, title: isAr ? '8. اعتماد تجريبي — دون نشر فعلي' : '8. Demo approval — not published', done: currentStore.approvalStatus === 'approved_published', tab: 'overview' as ClientTab }
                   ].map(st => (
                     <div
                       key={st.step}
@@ -1786,7 +1786,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   </div>
                 </div>
                 <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
-                  SSL Active
+                  {isAr ? 'SSL غير متحقق' : 'SSL not verified'}
                 </span>
               </div>
 
@@ -2100,7 +2100,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                       {companies.filter(c => c.status === 'approved').length}
                     </div>
                     <div className="text-[11px] text-emerald-600 font-bold mt-1">
-                      {isAr ? 'جاهزة للحسابات والمدفوعات' : 'Ready for Banking'}
+                      {isAr ? 'بيانات عرض فقط — غير متحقق' : 'Demo data — not verified'}
                     </div>
                   </div>
 
