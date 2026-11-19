@@ -163,19 +163,26 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const savedWorkspace = readLocalWorkspace();
+  const savedStores = readLocalValue(savedWorkspace, 'stores', INITIAL_STORES);
   const [language, setLanguageState] = useState<Language>(() => {
-    return (localStorage.getItem('qabs_lang') as Language) || 'ar';
+    const storedLanguage = localStorage.getItem('qabs_lang');
+    return storedLanguage === 'en' || storedLanguage === 'ar' ? storedLanguage : 'ar';
   });
 
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    return (localStorage.getItem('qabs_theme_v2') as 'dark' | 'light') || 'light';
+    return localStorage.getItem('qabs_theme_v2') === 'dark' ? 'dark' : 'light';
   });
 
   const [mode, setMode] = useState<AppMode>('landing');
   const [user, setUser] = useState<UserProfile>(INITIAL_USER);
   const [companies, setCompanies] = useState<CompanyFormation[]>(readLocalValue(savedWorkspace, 'companies', INITIAL_COMPANIES));
-  const [stores, setStores] = useState<StoreInstance[]>(readLocalValue(savedWorkspace, 'stores', INITIAL_STORES));
-  const [activeStoreId, setActiveStoreId] = useState<string>(readLocalValue(savedWorkspace, 'activeStoreId', INITIAL_STORES[0]?.id || 'store_01'));
+  const [stores, setStores] = useState<StoreInstance[]>(savedStores);
+  const [activeStoreId, setActiveStoreId] = useState<string>(() => {
+    const savedActiveId = savedWorkspace.activeStoreId;
+    return typeof savedActiveId === 'string' && savedStores.some(store => store.id === savedActiveId)
+      ? savedActiveId
+      : savedStores[0]?.id || INITIAL_STORES[0]?.id || 'store_01';
+  });
   const [products, setProducts] = useState<StoreProduct[]>(readLocalValue(savedWorkspace, 'products', INITIAL_PRODUCTS));
   const [orders, setOrders] = useState<StoreOrder[]>(readLocalValue(savedWorkspace, 'orders', INITIAL_ORDERS));
   const [customers, setCustomers] = useState<StoreCustomer[]>(readLocalValue(savedWorkspace, 'customers', INITIAL_CUSTOMERS));
@@ -441,8 +448,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateStoreDetails = (id: string, updates: Partial<StoreInstance>) => {
-    setStores(prev => prev.map(s => (s.id === id ? { ...s, ...updates } : s)));
-    showToast(language === 'ar' ? 'تم حفظ إعدادات وتصميم المتجر بنجاح' : 'Store settings & design saved');
+    if (!stores.some(store => store.id === id)) {
+      showToast(language === 'ar' ? 'المتجر غير موجود.' : 'Store not found.');
+      return;
+    }
+    // Keep identity, ownership, approval, payment and financial state outside editable profile fields.
+    const {
+      id: _id, ownerId: _ownerId, ownerName: _ownerName, ownerEmail: _ownerEmail,
+      approvalStatus: _approvalStatus, status: _status, paymentConnected: _paymentConnected,
+      paymentApprovalStatus: _paymentApprovalStatus, totalRevenue: _totalRevenue,
+      productsCount: _productsCount, ordersCount: _ordersCount, ...safeUpdates
+    } = updates;
+    setStores(prev => prev.map(store => (store.id === id ? { ...store, ...safeUpdates } : store)));
+    showToast(language === 'ar' ? 'تم حفظ إعدادات وتصميم المتجر محلياً' : 'Store settings & design saved locally');
   };
 
   const submitStoreForApproval = (storeId: string) => {
@@ -496,7 +514,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ? {
               ...s,
               approvalStatus: decision,
-              status: decision === 'approved_published' ? 'active' : decision === 'rejected' ? 'suspended' : 'draft',
+              // Approval is a local preview state; this browser cannot publish a live storefront.
+              status: decision === 'rejected' ? 'suspended' : 'draft',
               adminFeedback: feedback
             }
           : s
