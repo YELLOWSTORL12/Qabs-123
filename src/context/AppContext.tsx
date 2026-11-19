@@ -922,12 +922,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : 'Payment cannot be confirmed in local demo mode; keep the order processing until a live provider verifies it.');
       return;
     }
-    const revenueDelta = (status === 'paid' ? existing.total : 0) - (existing.status === 'paid' ? existing.total : 0);
-    if (revenueDelta !== 0) {
-      setStores(prev => prev.map(store => store.id === existing.storeId
-        ? { ...store, totalRevenue: Math.max(0, store.totalRevenue + revenueDelta) }
-        : store));
-    }
     setOrders(prev =>
       prev.map(order =>
         order.id === id
