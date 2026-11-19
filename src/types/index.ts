@@ -341,7 +341,7 @@ export interface StoreInstance {
   adminFeedback?: string;
   // Payment gateway lifecycle (Strict rule: no payment gateway activated automatically)
   paymentConnected: boolean;
-  paymentApprovalStatus?: 'unconfigured' | 'pending_admin_approval' | 'approved_active';
+  paymentApprovalStatus?: 'unconfigured' | 'pending_admin_approval' | 'approved_active' | 'demo_approved_not_connected';
   gatewayType: 'Stripe' | 'Tap' | 'Moyasar' | 'PayPal';
   taxRate?: number;
   sections?: StoreSectionBlock[];
