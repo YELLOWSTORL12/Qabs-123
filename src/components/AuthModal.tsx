@@ -206,7 +206,6 @@ export const AuthModal: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setEmail('khalidi@lux-qabs.com');
-                      setPassword('demo123456');
                       setSelectedRole('merchant');
                       login('khalidi@lux-qabs.com', 'merchant');
                     }}
