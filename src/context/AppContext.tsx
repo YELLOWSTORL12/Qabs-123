@@ -1290,7 +1290,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     setUser(prev => ({
       ...prev,
-      id: role === 'merchant' && normalizedEmail === 'khalidi@lux-qabs.com' ? 'usr_merchant_01' : 'usr_demo_' + Date.now(),
+      id: role === 'super_admin' ? 'usr_qabs_admin_demo' : role === 'merchant' && normalizedEmail === 'khalidi@lux-qabs.com' ? 'usr_merchant_01' : 'usr_demo_' + Date.now(),
       email: normalizedEmail,
       role,
       name:
