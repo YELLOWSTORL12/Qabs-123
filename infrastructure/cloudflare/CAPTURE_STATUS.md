@@ -74,3 +74,10 @@ This document reflects the latest read-only Cloudflare inventory and the source/
 - Email Routing settings, 12 rules (including catch-all), two verified destination addresses, and routing DNS requirements are stored in `inventory/email-routing-and-dns.json`.
 - The same file includes 28 DNS record metadata entries. TXT record values (SPF/DKIM/DMARC/verification) are redacted; MX/CNAME/A/AAAA routing targets are recorded for reference.
 - No email routing, MX, DNS, or domain settings were modified.
+
+
+## Static Pages artifact recovery
+- Exact deployed HTML/JS/CSS artifacts for `qabs-workspace-reference-preview` and `qabs-123-demo` are archived under `pages-recovery/` (four assets plus their HTML files).
+- The latest `qabs-cloudflare-api` deployment served HTML successfully; one JWT-like `meta` query parameter was redacted before archiving the HTML. The project subdomain itself returned 404.
+- `qabs-services-complete` project and latest deployment URLs both returned HTTP 404 despite the API listing a successful deployment stage; no assets were recovered.
+- These are deployed build artifacts, not original source repositories or source maps. The four Pages projects not connected to GitHub still require source recovery/reconstruction; no claim of full source recovery is made.
