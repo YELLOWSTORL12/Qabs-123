@@ -42,6 +42,8 @@ export const StoreBuilderView: React.FC<StoreBuilderViewProps> = ({ onOpenStoreM
     submitStoreForApproval,
     products,
     addOrder,
+    updateProduct,
+    showToast,
     storeTemplates,
     storePages,
     saveStorePage
