@@ -6,9 +6,11 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue)](https://www.typescriptlang.org/)
 [![Vite & React](https://img.shields.io/badge/Vite-8.x_React_19-teal)](https://vitejs.dev/)
 [![Bilingual RTL/LTR](https://img.shields.io/badge/i18n-Arabic_RTL_%7C_English_LTR-emerald)](https://qabs1.store)
-[![Security Audited](https://img.shields.io/badge/Security-Zero_Leaks_Audited-green)](SECURITY.md)
+[![Security Review](https://img.shields.io/badge/Security-Review_In_Progress-yellow)](SECURITY.md)
 
 ---
+
+> **Verified release status (2026-11-20):** The current root app is a browser-local demonstration preview. It does not yet provide production server authentication, persistent customer data, verified tenant isolation, live payment processing, bank/gateway activation, or production DNS management. Provider names and feature screens do not prove integrations are connected. CI runs TypeScript/lint, unit tests, a production build, and a limited secret-pattern scan; passing CI is not production security certification. Do not enter real customer or payment data.
 
 ## 🌟 نظرة عامة (Overview)
 
@@ -81,7 +83,7 @@ npm run dev
 
 ## 🔒 الأمان والتراخيص
 
-- **خلو تام من الأسرار المكشوفة**: لا يحتوي المستودع على أي مفاتيح خاصة أو أسرار، ويتم عزل المعاملات في بيئة Sandbox آمنة.
+- **فحص أسرار محدود في CI**: يجري فحص أنماط محددة فقط؛ لا يمثل شهادة خلو شاملة من الأسرار. لا تُحفظ مفاتيح الإنتاج أو بيانات العملاء في Git.
 - **التراخيص**: مرخص بموجب رخصة **Apache License 2.0** المتوافقة والمفتوحة المصدر.
 
 ---
