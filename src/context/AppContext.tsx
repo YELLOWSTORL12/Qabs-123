@@ -131,6 +131,22 @@ interface AppContextType {
   showToast: (msg: string) => void;
 }
 
+const safeStorageGet = (key: string): string | null => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+const safeStorageSet = (key: string, value: string): void => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage may be disabled or full; the in-memory demo remains usable.
+  }
+};
+
 const LOCAL_WORKSPACE_KEY = 'qabs_workspace_data_v1';
 
 type LocalWorkspaceData = Record<string, unknown>;
@@ -193,12 +209,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     totalRevenue: 0
   }));
   const [language, setLanguageState] = useState<Language>(() => {
-    const storedLanguage = localStorage.getItem('qabs_lang');
+    const storedLanguage = safeStorageGet('qabs_lang');
     return storedLanguage === 'en' || storedLanguage === 'ar' ? storedLanguage : 'ar';
   });
 
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    return localStorage.getItem('qabs_theme_v2') === 'dark' ? 'dark' : 'light';
+    return safeStorageGet('qabs_theme_v2') === 'dark' ? 'dark' : 'light';
   });
 
   const [mode, setMode] = useState<AppMode>('landing');
@@ -239,7 +255,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     document.documentElement.lang = language;
     document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
-    localStorage.setItem('qabs_lang', language);
+    safeStorageSet('qabs_lang', language);
   }, [language]);
 
   useEffect(() => {
@@ -248,7 +264,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } else {
       document.documentElement.classList.remove('dark');
     }
-    localStorage.setItem('qabs_theme_v2', theme);
+    safeStorageSet('qabs_theme_v2', theme);
   }, [theme]);
 
   // Persist demo workspace records on this device only. No credentials or bank-account details are stored.
