@@ -163,7 +163,16 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const savedWorkspace = readLocalWorkspace();
-  const savedStores = readLocalValue(savedWorkspace, 'stores', INITIAL_STORES);
+  const savedStores = readLocalValue(savedWorkspace, 'stores', INITIAL_STORES).map(store => ({
+    ...store,
+    // Local preview data must never claim that a real storefront, payment gateway or domain is live.
+    status: store.status === 'active' ? 'draft' as const : store.status,
+    approvalStatus: store.approvalStatus === 'approved_published' ? 'draft' as const : store.approvalStatus,
+    paymentConnected: false,
+    paymentApprovalStatus: store.paymentApprovalStatus === 'approved_active' ? 'unconfigured' as const : store.paymentApprovalStatus,
+    domainVerified: false,
+    domainStatus: store.domainStatus === 'verified_active' ? 'pending_verification' as const : store.domainStatus
+  }));
   const [language, setLanguageState] = useState<Language>(() => {
     const storedLanguage = localStorage.getItem('qabs_lang');
     return storedLanguage === 'en' || storedLanguage === 'ar' ? storedLanguage : 'ar';
