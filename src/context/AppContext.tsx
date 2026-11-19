@@ -316,6 +316,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ]);
   };
 
+  // Client-side tenant guard for the local demo only; production requires server-side authorization.
+  const canAccessStore = (storeId: string) => {
+    const target = stores.find(store => store.id === storeId);
+    if (!target) return false;
+    return user.role !== 'merchant' || target.ownerId === user.id || target.ownerEmail?.toLowerCase() === user.email.toLowerCase();
+  };
+
   const switchRole = (newRole: UserRole) => {
     setUser(prev => ({
       ...prev,
@@ -761,7 +768,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const price = Number(p.price);
     const stock = Number(p.stock);
     const cost = Number(p.costPrice ?? p.cost ?? 0);
-    if (!stores.some(s => s.id === targetStoreId)) {
+    if (!canAccessStore(targetStoreId)) {
       showToast(language === 'ar' ? 'تعذر إضافة المنتج: المتجر غير موجود.' : 'Cannot add product: store not found.');
       return;
     }
@@ -789,8 +796,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateProduct = (id: string, updates: Partial<StoreProduct>) => {
     const existing = products.find(p => p.id === id);
-    if (!existing) {
-      showToast(language === 'ar' ? 'المنتج غير موجود.' : 'Product not found.');
+    if (!existing || !canAccessStore(existing.storeId)) {
+      showToast(language === 'ar' ? 'المنتج غير موجود أو لا تملك الوصول إليه.' : 'Product not found.');
       return;
     }
     if (updates.storeId !== undefined && updates.storeId !== existing.storeId) {
@@ -816,6 +823,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteProduct = (id: string) => {
     const prod = products.find(p => p.id === id);
+    if (!prod || !canAccessStore(prod.storeId)) {
+      showToast(language === 'ar' ? 'المنتج غير موجود أو لا تملك الوصول إليه.' : 'Product not found or access denied.');
+      return;
+    }
     setProducts(prev => prev.filter(p => p.id !== id));
     if (prod) {
       setStores(prev =>
@@ -827,7 +838,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // --- ORDERS ---
   const addOrder = (orderData: Omit<StoreOrder, 'id' | 'orderNumber' | 'date'>) => {
-    if (!stores.some(s => s.id === orderData.storeId) || !Number.isFinite(orderData.total) || orderData.total < 0 ||
+    if (!canAccessStore(orderData.storeId) || !Number.isFinite(orderData.total) || orderData.total < 0 ||
         !Number.isInteger(orderData.itemsCount) || orderData.itemsCount < 1 ||
         (orderData.taxAmount !== undefined && (!Number.isFinite(orderData.taxAmount) || orderData.taxAmount < 0)) ||
         (orderData.shippingAmount !== undefined && (!Number.isFinite(orderData.shippingAmount) || orderData.shippingAmount < 0)) ||
@@ -862,8 +873,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateOrderStatus = (id: string, status: StoreOrder['status'], trackingNumber?: string) => {
     const existing = orders.find(order => order.id === id);
-    if (!existing) {
-      showToast(language === 'ar' ? 'الطلب غير موجود.' : 'Order not found.');
+    if (!existing || !canAccessStore(existing.storeId)) {
+      showToast(language === 'ar' ? 'الطلب غير موجود أو لا تملك الوصول إليه.' : 'Order not found.');
       return;
     }
     if (status === 'refunded') {
@@ -895,7 +906,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // --- CUSTOMERS ---
   const addCustomer = (c: Omit<StoreCustomer, 'id' | 'ordersCount' | 'totalSpent' | 'lastOrderDate'>) => {
     const normalizedEmail = c.email.trim().toLowerCase();
-    if (!stores.some(s => s.id === c.storeId) || !c.name.trim() ||
+    if (!canAccessStore(c.storeId) || !c.name.trim() ||
         !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       showToast(language === 'ar' ? 'أدخل اسماً وبريداً إلكترونياً صحيحاً واختر متجراً صالحاً.' : 'Enter a name, valid email and existing store.');
       return;
@@ -919,7 +930,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // --- DISCOUNTS ---
   const addDiscount = (d: Omit<StoreDiscount, 'id' | 'usedCount'>) => {
     const code = d.code.trim().toUpperCase();
-    if (!stores.some(s => s.id === d.storeId) || !/^[A-Z0-9_-]{3,32}$/.test(code) ||
+    if (!canAccessStore(d.storeId) || !/^[A-Z0-9_-]{3,32}$/.test(code) ||
         !Number.isFinite(d.value) || d.value <= 0 ||
         (d.type === 'percentage' && d.value > 100) ||
         !Number.isFinite(d.minOrderAmount) || d.minOrderAmount < 0 ||
@@ -950,7 +961,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // --- SHIPPING ZONES ---
   const addShippingZone = (z: Omit<StoreShippingZone, 'id'>) => {
-    if (!stores.some(s => s.id === z.storeId) || !z.regionNameAr.trim() || !z.carrier.trim() ||
+    if (!canAccessStore(z.storeId) || !z.regionNameAr.trim() || !z.carrier.trim() ||
         !Number.isFinite(z.rate) || z.rate < 0) {
       showToast(language === 'ar' ? 'تحقق من المنطقة وشركة الشحن والتكلفة.' : 'Check shipping region, carrier and rate.');
       return;
@@ -967,7 +978,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const saveStorePage = (page: Omit<StorePageItem, 'id' | 'updatedAt'> & { id?: string }) => {
     const today = new Date().toISOString().split('T')[0];
     const normalizedSlug = page.slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
-    if (!stores.some(s => s.id === page.storeId) || !normalizedSlug || !page.titleAr.trim()) {
+    if (!canAccessStore(page.storeId) || !normalizedSlug || !page.titleAr.trim()) {
       showToast(language === 'ar' ? 'تحقق من عنوان الصفحة والرابط والمتجر.' : 'Check page title, URL slug and store.');
       return;
     }
@@ -994,7 +1005,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteStorePage = (id: string) => {
     const target = storePages.find(page => page.id === id);
-    if (!target) return;
+    if (!target || !canAccessStore(target.storeId)) return;
     if (target.isSystem || target.type === 'home') {
       showToast(language === 'ar' ? 'لا يمكن حذف الصفحة الرئيسية أو صفحات النظام.' : 'Home and system pages cannot be deleted.');
       return;
@@ -1008,6 +1019,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setStoreApps(prev =>
       prev.map(app => {
         if (app.id !== appId) return app;
+        if (!canAccessStore(storeId)) return app;
         const currentIds = app.installedStoreIds || app.installedStores || [];
         const exists = currentIds.includes(storeId);
         const updatedIds = exists
