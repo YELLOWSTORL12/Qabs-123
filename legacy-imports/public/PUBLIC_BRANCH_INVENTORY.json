@@ -1,0 +1,75 @@
+{
+  "generated_at": "2026-11-20",
+  "destination": "velouraa12-design/Qabs-123",
+  "description": "Public source branch inventory with exact source commit SHAs. Branch contents are not implied to be copied unless separately listed in the migration index.",
+  "sources": [
+    {
+      "repository": "velouraa12-design/-Qabs1.store-",
+      "branches": [
+        {
+          "name": "main",
+          "commit_sha": "ea2a6707bca910195b65d563b341479d1350bf88"
+        },
+        {
+          "name": "qabs/full-platform-audit-2026-11-17",
+          "commit_sha": "c164c3a4a632d82fd8b30ef7ecaa4e8e3ef1fd78"
+        }
+      ]
+    },
+    {
+      "repository": "velouraa12-design/Qabs",
+      "branches": [
+        {
+          "name": "main",
+          "commit_sha": "31442b7d0dee4da718754460763f0992ca49d592"
+        }
+      ]
+    },
+    {
+      "repository": "velouraa12-design/QABS-",
+      "branches": [
+        {
+          "name": "autonomous/qabs-baseline-audit-20261118",
+          "commit_sha": "4f9c6c632393d3b7711c33dd09c9da8fcdb25acb"
+        },
+        {
+          "name": "chore/qabs-123-unified-completion",
+          "commit_sha": "8c2375b61a05a0f93fa19a66d0438c05dc37d56b"
+        },
+        {
+          "name": "fix/cloudflare-preview-secret-condition-20261118",
+          "commit_sha": "186a1e84b260c37aa13bdb03e43787fc95f1017f"
+        },
+        {
+          "name": "integration/qabs-auth-tenant-hardening-20261118",
+          "commit_sha": "60810c46105b7b8e0a8af56ad99e8e23bfc67914"
+        },
+        {
+          "name": "integration/qabs-unified-preview-20261117",
+          "commit_sha": "111731790b898475bd3235aa759d52765ae2f679"
+        },
+        {
+          "name": "integration/qabs-unified-preview-20261118",
+          "commit_sha": "1ab7858cd07787d7ff6a685dab5969dd5e13989a"
+        },
+        {
+          "name": "main",
+          "commit_sha": "bc1d6ff25a9afdf0947ea564b2326ad99bd8b934"
+        },
+        {
+          "name": "preview/workspace-reference-layout",
+          "commit_sha": "6c877e3786f7da212bc9d1c181fc5af5c2b6f0a3"
+        }
+      ]
+    },
+    {
+      "repository": "YELLOWSTORL12/Qabs1.store",
+      "branches": [
+        {
+          "name": "main",
+          "commit_sha": "5f5778d7cceb72c533f0bdc82598818b76f96bf1"
+        }
+      ]
+    }
+  ]
+}
