@@ -90,9 +90,18 @@ export const StoreBuilderView: React.FC<StoreBuilderViewProps> = ({ onOpenStoreM
   };
 
   const addToCart = (prod: StoreProduct) => {
+    if (prod.status !== 'active' || (prod.productType === 'physical' && prod.stock <= 0)) {
+      showToast(language === 'ar' ? 'هذا المنتج غير متاح حالياً.' : 'This product is currently unavailable.');
+      return;
+    }
+    const existing = cart.find(item => item.product.id === prod.id);
+    if (existing && prod.productType === 'physical' && existing.qty >= prod.stock) {
+      showToast(language === 'ar' ? 'لا توجد كمية إضافية متاحة في المخزون.' : 'No additional stock is available.');
+      return;
+    }
     setCart(prev => {
-      const existing = prev.find(item => item.product.id === prod.id);
-      if (existing) {
+      const current = prev.find(item => item.product.id === prod.id);
+      if (current) {
         return prev.map(item => (item.product.id === prod.id ? { ...item, qty: item.qty + 1 } : item));
       }
       return [...prev, { product: prod, qty: 1 }];
