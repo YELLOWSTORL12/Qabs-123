@@ -131,6 +131,28 @@ interface AppContextType {
   showToast: (msg: string) => void;
 }
 
+const LOCAL_WORKSPACE_KEY = 'qabs_workspace_data_v1';
+
+type LocalWorkspaceData = Record<string, unknown>;
+
+const readLocalWorkspace = (): LocalWorkspaceData => {
+  try {
+    const raw = localStorage.getItem(LOCAL_WORKSPACE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as LocalWorkspaceData)
+      : {};
+  } catch {
+    return {};
+  }
+};
+
+const readLocalValue = <T,>(saved: LocalWorkspaceData, key: string, fallback: T): T => {
+  const value = saved[key];
+  return value === undefined ? fallback : (value as T);
+};
+
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -144,29 +166,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [mode, setMode] = useState<AppMode>('landing');
   const [user, setUser] = useState<UserProfile>(INITIAL_USER);
-  const [companies, setCompanies] = useState<CompanyFormation[]>(INITIAL_COMPANIES);
-  const [stores, setStores] = useState<StoreInstance[]>(INITIAL_STORES);
-  const [activeStoreId, setActiveStoreId] = useState<string>(INITIAL_STORES[0]?.id || 'store_01');
-  const [products, setProducts] = useState<StoreProduct[]>(INITIAL_PRODUCTS);
-  const [orders, setOrders] = useState<StoreOrder[]>(INITIAL_ORDERS);
-  const [customers, setCustomers] = useState<StoreCustomer[]>(INITIAL_CUSTOMERS);
-  const [discounts, setDiscounts] = useState<StoreDiscount[]>(INITIAL_DISCOUNTS);
-  const [shippingZones, setShippingZones] = useState<StoreShippingZone[]>(INITIAL_SHIPPING_ZONES);
-  const [storePages, setStorePages] = useState<StorePageItem[]>(INITIAL_STORE_PAGES);
-  const [storeApps, setStoreApps] = useState<StoreAppAddon[]>(INITIAL_STORE_APPS);
-  const [storeTemplates, setStoreTemplates] = useState<StoreTemplatePreset[]>(INITIAL_STORE_TEMPLATES);
+  const [companies, setCompanies] = useState<CompanyFormation[]>(readLocalValue(savedWorkspace, 'companies', INITIAL_COMPANIES));
+  const [stores, setStores] = useState<StoreInstance[]>(readLocalValue(savedWorkspace, 'stores', INITIAL_STORES));
+  const [activeStoreId, setActiveStoreId] = useState<string>(readLocalValue(savedWorkspace, 'activeStoreId', INITIAL_STORES[0]?.id || 'store_01'));
+  const [products, setProducts] = useState<StoreProduct[]>(readLocalValue(savedWorkspace, 'products', INITIAL_PRODUCTS));
+  const [orders, setOrders] = useState<StoreOrder[]>(readLocalValue(savedWorkspace, 'orders', INITIAL_ORDERS));
+  const [customers, setCustomers] = useState<StoreCustomer[]>(readLocalValue(savedWorkspace, 'customers', INITIAL_CUSTOMERS));
+  const [discounts, setDiscounts] = useState<StoreDiscount[]>(readLocalValue(savedWorkspace, 'discounts', INITIAL_DISCOUNTS));
+  const [shippingZones, setShippingZones] = useState<StoreShippingZone[]>(readLocalValue(savedWorkspace, 'shippingZones', INITIAL_SHIPPING_ZONES));
+  const [storePages, setStorePages] = useState<StorePageItem[]>(readLocalValue(savedWorkspace, 'storePages', INITIAL_STORE_PAGES));
+  const [storeApps, setStoreApps] = useState<StoreAppAddon[]>(readLocalValue(savedWorkspace, 'storeApps', INITIAL_STORE_APPS));
+  const [storeTemplates, setStoreTemplates] = useState<StoreTemplatePreset[]>(readLocalValue(savedWorkspace, 'storeTemplates', INITIAL_STORE_TEMPLATES));
 
   const [banking, setBanking] = useState<BankingAccount[]>(INITIAL_BANKING);
-  const [tickets, setTickets] = useState<SupportTicket[]>(INITIAL_TICKETS);
-  const [staff, setStaff] = useState<StaffMember[]>(INITIAL_STAFF);
-  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>(INITIAL_AUDIT_LOGS);
+  const [tickets, setTickets] = useState<SupportTicket[]>(readLocalValue(savedWorkspace, 'tickets', INITIAL_TICKETS));
+  const [staff, setStaff] = useState<StaffMember[]>(readLocalValue(savedWorkspace, 'staff', INITIAL_STAFF));
+  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>(readLocalValue(savedWorkspace, 'auditLogs', INITIAL_AUDIT_LOGS));
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Subscription & Billing states
-  const [subscription, setSubscription] = useState<UserSubscription>(INITIAL_USER_SUBSCRIPTION);
-  const [invoices, setInvoices] = useState<Invoice[]>(INITIAL_INVOICES);
-  const [commissions] = useState<CommissionRecord[]>(INITIAL_COMMISSIONS);
-  const [refunds, setRefunds] = useState<RefundRecord[]>(INITIAL_REFUNDS);
+  const [subscription, setSubscription] = useState<UserSubscription>(readLocalValue(savedWorkspace, 'subscription', INITIAL_USER_SUBSCRIPTION));
+  const [invoices, setInvoices] = useState<Invoice[]>(readLocalValue(savedWorkspace, 'invoices', INITIAL_INVOICES));
+  const [commissions] = useState<CommissionRecord[]>(readLocalValue(savedWorkspace, 'commissions', INITIAL_COMMISSIONS));
+  const [refunds, setRefunds] = useState<RefundRecord[]>(readLocalValue(savedWorkspace, 'refunds', INITIAL_REFUNDS));
 
   // Auth modal states
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
@@ -186,6 +208,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     localStorage.setItem('qabs_theme_v2', theme);
   }, [theme]);
+
+  // Persist demo workspace records on this device only. No credentials or bank-account details are stored.
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOCAL_WORKSPACE_KEY, JSON.stringify({
+        schemaVersion: 1,
+        companies,
+        stores,
+        activeStoreId,
+        products,
+        orders,
+        customers,
+        discounts,
+        shippingZones,
+        storePages,
+        storeApps,
+        storeTemplates,
+        tickets,
+        staff,
+        auditLogs,
+        subscription,
+        invoices,
+        commissions,
+        refunds
+      }));
+    } catch {
+      showToast(language === 'ar'
+        ? 'تعذر حفظ بعض بيانات العرض محلياً؛ قد تكون مساحة التخزين ممتلئة.'
+        : 'Some demo data could not be saved locally; browser storage may be full.');
+    }
+  }, [
+    companies, stores, activeStoreId, products, orders, customers, discounts,
+    shippingZones, storePages, storeApps, storeTemplates, tickets, staff,
+    auditLogs, subscription, invoices, commissions, refunds
+  ]);
 
   const setLanguage = (lang: Language) => {
     setLanguageState(lang);
