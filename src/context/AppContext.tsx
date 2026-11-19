@@ -490,6 +490,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateStoreTheme = (id: string, newTheme: StoreInstance['theme'], customDomain?: string) => {
+    if (!canAccessStore(id)) return;
     setStores(prev =>
       prev.map(s => (s.id === id ? { ...s, theme: newTheme, customDomain: customDomain ?? s.customDomain } : s))
     );
@@ -610,6 +611,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const requestPaymentActivation = (storeId: string, gatewayType: StoreInstance['gatewayType']) => {
+    if (!canAccessStore(storeId)) return;
     const targetStore = stores.find(s => s.id === storeId);
     setStores(prev =>
       prev.map(s =>
@@ -676,6 +678,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const requestDomainVerification = (storeId: string, customDomain: string) => {
+    if (!canAccessStore(storeId)) return;
     const cleanDomain = customDomain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
     const validDomain = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(cleanDomain);
     if (!stores.some(store => store.id === storeId) || !validDomain) {
@@ -723,6 +726,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const saveStoreSnapshot = (storeId: string, label: string) => {
+    if (!canAccessStore(storeId)) return;
     setStores(prev =>
       prev.map(s => {
         if (s.id !== storeId) return s;
@@ -750,6 +754,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const restoreStoreSnapshot = (storeId: string, snapshotId: string) => {
+    if (!canAccessStore(storeId)) return;
     setStores(prev =>
       prev.map(s => {
         if (s.id !== storeId) return s;
@@ -966,6 +971,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const toggleDiscountStatus = (id: string) => {
+    const target = discounts.find(discount => discount.id === id);
+    if (!target || !canAccessStore(target.storeId)) return;
     setDiscounts(prev =>
       prev.map(d => (d.id === id ? { ...d, status: d.status === 'active' ? 'expired' : 'active' } : d))
     );
@@ -1166,7 +1173,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const issueRefund = (orderNumber: string, amount: number, reasonAr: string, reasonEn: string) => {
     const order = orders.find(item => item.orderNumber.trim().toLowerCase() === orderNumber.trim().toLowerCase());
-    if (!order || !Number.isFinite(amount) || amount <= 0 || amount > order.total) {
+    if (!order || !canAccessStore(order.storeId) || !Number.isFinite(amount) || amount <= 0 || amount > order.total) {
       showToast(language === 'ar' ? 'رقم الطلب غير موجود أو مبلغ الاسترداد غير صالح.' : 'Order not found or refund amount is invalid.');
       return;
     }
