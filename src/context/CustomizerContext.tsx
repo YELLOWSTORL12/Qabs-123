@@ -53,9 +53,9 @@ const DEFAULT_SITE_CONTENT: SiteContent = {
   showcasePrice: 349,
   showcaseFeaturesAr: [
     'مساعدة في إعداد وتقديم طلب LLC وفق الولاية والأهلية',
-    'المساعدة في تجهيز Stripe و PayPal',
+    'تجهيز مستندات طلب Stripe وPayPal؛ قرار القبول لدى المزود',
     'مساعدة في طلب EIN وفق متطلبات IRS',
-    'الوكيل المسجل والعنوان الأمريكي للسنة الأولى'
+    'تنسيق الوكيل المسجل والعنوان للسنة الأولى بعد تأكيد التوفر'
   ],
   showcaseFeaturesEn: [
     'Assistance with US LLC application, subject to eligibility',
