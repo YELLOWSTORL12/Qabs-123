@@ -673,8 +673,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     showToast(
       language === 'ar'
-        ? `تم رفع طلب ربط بوابة ${gatewayType} إلى إدارة قبس (لا يتم التفعيل التلقائي إلا بعد الاعتماد)`
-        : `Payment gateway ${gatewayType} request sent to QABS Admin for manual approval`
+        ? `تم حفظ طلب ربط بوابة ${gatewayType} محلياً؛ لم يتم إرساله إلى إدارة قبس.`
+        : `Payment gateway ${gatewayType} request saved locally; nothing was sent to QABS Admin.`
     );
   };
 
@@ -928,8 +928,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     showToast(
       language === 'ar'
-        ? `تم إنشاء الطلب ${newOrder.orderNumber} بنجاح!`
-        : `Order ${newOrder.orderNumber} placed successfully!`
+        ? `تم تسجيل الطلب التجريبي ${newOrder.orderNumber} محلياً؛ لم يتم تحصيل أي مبلغ.`
+        : `Demo order ${newOrder.orderNumber} recorded locally; no payment was collected.`
     );
   };
 
@@ -1118,7 +1118,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       `Added new store template preset: ${tpl.nameEn}`,
       newTpl.id
     );
-    showToast(language === 'ar' ? 'تم نشر القالب الجديد لجميع متاجر قبس' : 'New store template published');
+    showToast(language === 'ar' ? 'تمت إضافة القالب إلى مكتبة العرض التجريبية محلياً.' : 'Template added to the local demo library.');
   };
 
   const triggerSystemBackup = (targetLabel?: string) => {
