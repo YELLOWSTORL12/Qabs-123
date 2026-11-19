@@ -205,10 +205,10 @@ export const AuthModal: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      setEmail('merchant@qabs1.store');
+                      setEmail('khalidi@lux-qabs.com');
                       setPassword('demo123456');
                       setSelectedRole('merchant');
-                      login('merchant@qabs1.store', 'merchant');
+                      login('khalidi@lux-qabs.com', 'merchant');
                     }}
                     className="flex-1 py-1 bg-slate-800 hover:bg-slate-700 text-[#00A389] font-semibold rounded text-[10px] cursor-pointer"
                   >
