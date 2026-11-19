@@ -19,6 +19,18 @@ The canonical repository `velouraa12-design/Qabs-123` was verified as **Private*
 
 The Pages project `qabs-phase1-preview` is connected to this GitHub repository, builds with `npm run build`, and publishes `dist`. Four other Pages projects were also present in the account inventory. They have not been retired or modified.
 
+
+
+## Current routing snapshot
+
+The read-only route/domain inventory is included in `runtime-inventory.json`:
+- `preview.qabs1.store` is currently a Worker Custom Domain attached to `qabs-123-preview-c31cc600`, not to the Git-connected Pages project.
+- `portal.qabs1.store` is attached to `qabs-stores`.
+- `test.qabs1.store` is attached to `qabs-commerce-tenant-isolation-preview-20261107`.
+- Eight zone Worker Routes currently dispatch to multiple legacy Workers.
+
+No custom domain or route was reassigned. A one-project cutover must include a reviewed route/domain plan; do not assume the Git-connected Pages project currently serves `preview.qabs1.store`.
+
 ## Dependencies that prevent a blind one-Worker cutover
 
 The current runtime is not just a static website:
