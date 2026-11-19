@@ -163,6 +163,24 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const savedWorkspace = readLocalWorkspace();
+  const savedOrders = readLocalValue(savedWorkspace, 'orders', INITIAL_ORDERS).map(order => ({
+    ...order,
+    // No local demo action can confirm a real charge or refund.
+    status: order.status === 'paid' || order.status === 'refunded' ? 'processing' as const : order.status
+  }));
+  const savedInvoices = readLocalValue(savedWorkspace, 'invoices', INITIAL_INVOICES).map(invoice => ({
+    ...invoice,
+    status: invoice.status === 'paid' ? 'pending' as const : invoice.status
+  }));
+  const savedRefunds = readLocalValue(savedWorkspace, 'refunds', INITIAL_REFUNDS).map(refund => ({
+    ...refund,
+    status: refund.status === 'processed' ? 'requested' as const : refund.status
+  }));
+  const savedCommissions = readLocalValue(savedWorkspace, 'commissions', INITIAL_COMMISSIONS).map(commission => ({
+    ...commission,
+    status: commission.status === 'settled' ? 'pending' as const : commission.status
+  }));
+  const savedSubscription = readLocalValue(savedWorkspace, 'subscription', INITIAL_USER_SUBSCRIPTION);
   const savedStores = readLocalValue(savedWorkspace, 'stores', INITIAL_STORES).map(store => ({
     ...store,
     // Local preview data must never claim that a real storefront, payment gateway or domain is live.
@@ -171,7 +189,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     paymentConnected: false,
     paymentApprovalStatus: store.paymentApprovalStatus === 'approved_active' ? 'unconfigured' as const : store.paymentApprovalStatus,
     domainVerified: false,
-    domainStatus: store.domainStatus === 'verified_active' ? 'pending_verification' as const : store.domainStatus
+    domainStatus: store.domainStatus === 'verified_active' ? 'pending_verification' as const : store.domainStatus,
+    totalRevenue: 0
   }));
   const [language, setLanguageState] = useState<Language>(() => {
     const storedLanguage = localStorage.getItem('qabs_lang');
@@ -193,7 +212,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       : savedStores[0]?.id || INITIAL_STORES[0]?.id || 'store_01';
   });
   const [products, setProducts] = useState<StoreProduct[]>(readLocalValue(savedWorkspace, 'products', INITIAL_PRODUCTS));
-  const [orders, setOrders] = useState<StoreOrder[]>(readLocalValue(savedWorkspace, 'orders', INITIAL_ORDERS));
+  const [orders, setOrders] = useState<StoreOrder[]>(savedOrders);
   const [customers, setCustomers] = useState<StoreCustomer[]>(readLocalValue(savedWorkspace, 'customers', INITIAL_CUSTOMERS));
   const [discounts, setDiscounts] = useState<StoreDiscount[]>(readLocalValue(savedWorkspace, 'discounts', INITIAL_DISCOUNTS));
   const [shippingZones, setShippingZones] = useState<StoreShippingZone[]>(readLocalValue(savedWorkspace, 'shippingZones', INITIAL_SHIPPING_ZONES));
@@ -208,10 +227,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Subscription & Billing states
-  const [subscription, setSubscription] = useState<UserSubscription>(readLocalValue(savedWorkspace, 'subscription', INITIAL_USER_SUBSCRIPTION));
-  const [invoices, setInvoices] = useState<Invoice[]>(readLocalValue(savedWorkspace, 'invoices', INITIAL_INVOICES));
-  const [commissions] = useState<CommissionRecord[]>(readLocalValue(savedWorkspace, 'commissions', INITIAL_COMMISSIONS));
-  const [refunds, setRefunds] = useState<RefundRecord[]>(readLocalValue(savedWorkspace, 'refunds', INITIAL_REFUNDS));
+  const [subscription, setSubscription] = useState<UserSubscription>({ ...savedSubscription, status: savedSubscription.status === 'active' ? 'pending' : savedSubscription.status });
+  const [invoices, setInvoices] = useState<Invoice[]>(savedInvoices);
+  const [commissions] = useState<CommissionRecord[]>(savedCommissions);
+  const [refunds, setRefunds] = useState<RefundRecord[]>(savedRefunds);
 
   // Auth modal states
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
