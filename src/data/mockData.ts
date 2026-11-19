@@ -171,7 +171,7 @@ export const INITIAL_STORES: StoreInstance[] = [
     defaultLang: 'ar',
     subdomain: 'lux.qabs1.store',
     customDomain: 'www.lux-qabs.com',
-    domainStatus: 'verified_active',
+    domainStatus: 'pending_verification',
     currency: 'SAR',
     theme: 'gold_executive',
     primaryColor: '#C8A24A',
@@ -184,11 +184,11 @@ export const INITIAL_STORES: StoreInstance[] = [
     productsCount: 3,
     ordersCount: 1380,
     totalRevenue: 148920,
-    status: 'active',
-    approvalStatus: 'approved_published',
+    status: 'draft',
+    approvalStatus: 'draft',
     adminReviewNotes: 'تم التحقق من السجل التجاري والمنتجات واعتماد النشر من إدارة قبس.',
-    paymentConnected: true,
-    paymentApprovalStatus: 'approved_active',
+    paymentConnected: false,
+    paymentApprovalStatus: 'unconfigured',
     gatewayType: 'Stripe',
     taxRate: 15,
     sections: DEFAULT_STORE_SECTIONS,
@@ -226,7 +226,7 @@ export const INITIAL_STORES: StoreInstance[] = [
     defaultLang: 'ar',
     subdomain: 'oud.qabs1.store',
     customDomain: 'andalus-oud.ae',
-    domainStatus: 'verified_active',
+    domainStatus: 'pending_verification',
     currency: 'AED',
     theme: 'aqua_petrol',
     primaryColor: '#00A896',
@@ -239,11 +239,11 @@ export const INITIAL_STORES: StoreInstance[] = [
     productsCount: 2,
     ordersCount: 640,
     totalRevenue: 89400,
-    status: 'active',
-    approvalStatus: 'approved_published',
+    status: 'draft',
+    approvalStatus: 'draft',
     adminReviewNotes: 'متجر معتمد ومنشور.',
-    paymentConnected: true,
-    paymentApprovalStatus: 'approved_active',
+    paymentConnected: false,
+    paymentApprovalStatus: 'unconfigured',
     gatewayType: 'Tap',
     taxRate: 5,
     sections: DEFAULT_STORE_SECTIONS,
@@ -285,8 +285,8 @@ export const INITIAL_STORES: StoreInstance[] = [
     productsCount: 2,
     ordersCount: 920,
     totalRevenue: 112450,
-    status: 'active',
-    approvalStatus: 'approved_published',
+    status: 'draft',
+    approvalStatus: 'draft',
     paymentConnected: false,
     paymentApprovalStatus: 'pending_admin_approval',
     gatewayType: 'Stripe',
@@ -904,56 +904,52 @@ export const INITIAL_COMPANIES: CompanyFormation[] = [
     companyName: 'QABS GLOBAL COMMERCE LLC',
     jurisdiction: 'US_WYOMING',
     entityType: 'LLC',
-    stateFileNumber: 'WY-2025-00194829',
-    ein: '98-4720194',
     registeredAgent: 'Northwest Registered Agent LLC (Cheyenne, WY)',
     registeredAddress: '30 N Gould St Ste R, Sheridan, WY 82801, USA',
     filingDate: '2025-01-14',
     renewalDueDate: '2027-01-01',
-    status: 'approved',
+    status: 'under_review',
     documents: [
-      { name: 'Articles of Organization', type: 'articles', status: 'ready', date: '2025-01-14' },
-      { name: 'Official IRS EIN Letter (CP575)', type: 'ein_letter', status: 'ready', date: '2025-01-20' },
-      { name: 'Operating Agreement (LLC Agreement)', type: 'operating_agreement', status: 'ready', date: '2025-01-15' },
-      { name: 'Banking Resolution & Authority Certificate', type: 'resolution', status: 'ready', date: '2025-01-22' }
+      { name: 'Demo sample — Articles of Organization', type: 'articles', status: 'pending', date: '2025-01-14' },
+      { name: 'Official IRS EIN Letter (CP575)', type: 'ein_letter', status: 'pending', date: '2025-01-20' },
+      { name: 'Operating Agreement (LLC Agreement)', type: 'operating_agreement', status: 'pending', date: '2025-01-15' },
+      { name: 'Demo sample — Banking Resolution & Authority Certificate', type: 'resolution', status: 'pending', date: '2025-01-22' }
     ],
-    notes: 'Wyoming Annual Report filing completed for 2026. Mercury & Stripe connected.'
+    notes: 'Demo sample record only. No state filing, EIN issuance, bank connection or payment verification is represented.'
   },
   {
     id: 'comp_02',
     companyName: 'ANDALUS COMMERCE GROUP LTD',
     jurisdiction: 'UK_LTD',
     entityType: 'LTD',
-    crn: '14920412',
     registeredAgent: 'QABS UK Company Secretarial & Registered Office',
     registeredAddress: '71-75 Shelton Street, Covent Garden, London, WC2H 9JQ, UK',
     filingDate: '2025-06-18',
     renewalDueDate: '2026-06-18',
-    status: 'approved',
+    status: 'under_review',
     documents: [
-      { name: 'Certificate of Incorporation', type: 'certificate_of_inc', status: 'ready', date: '2025-06-18' },
-      { name: 'Articles of Association', type: 'articles', status: 'ready', date: '2025-06-18' },
-      { name: 'HMRC Corporation Tax UTR Confirmation', type: 'ein_letter', status: 'ready', date: '2025-06-25' }
+      { name: 'Demo sample — Certificate of Incorporation', type: 'certificate_of_inc', status: 'pending', date: '2025-06-18' },
+      { name: 'Demo sample — Articles of Association', type: 'articles', status: 'pending', date: '2025-06-18' },
+      { name: 'Demo sample — HMRC Corporation Tax UTR Confirmation', type: 'ein_letter', status: 'pending', date: '2025-06-25' }
     ],
-    notes: 'UK Companies House active. Wise Business account linked.'
+    notes: 'Demo sample record only. No Companies House filing or Wise Business connection is represented.'
   },
   {
     id: 'comp_03',
     companyName: 'TECHVOLT VENTURES INC',
     jurisdiction: 'US_DELAWARE',
     entityType: 'C-CORP',
-    stateFileNumber: 'DE-2026-7839102',
     registeredAgent: 'The Corporation Trust Company (Wilmington, DE)',
     registeredAddress: '1209 N Orange St, Wilmington, DE 19801, USA',
     filingDate: '2026-02-10',
     renewalDueDate: '2027-03-01',
     status: 'submitted_to_state',
     documents: [
-      { name: 'Certificate of Incorporation (Filed)', type: 'certificate_of_inc', status: 'ready', date: '2026-02-10' },
-      { name: 'Federal EIN (IRS Review Pending)', type: 'ein_letter', status: 'generating', date: '2026-02-12' },
-      { name: 'Bylaws & Initial Shareholder Agreement', type: 'operating_agreement', status: 'ready', date: '2026-02-11' }
+      { name: 'Certificate of Incorporation (Filed)', type: 'certificate_of_inc', status: 'pending', date: '2026-02-10' },
+      { name: 'Federal EIN (IRS Review Pending)', type: 'ein_letter', status: 'pending', date: '2026-02-12' },
+      { name: 'Demo sample — Bylaws & Initial Shareholder Agreement', type: 'operating_agreement', status: 'pending', date: '2026-02-11' }
     ],
-    notes: 'Delaware Division of Corporations submission approved. Awaiting IRS CP575 letter.'
+    notes: 'Demo sample record only. No state filing or IRS submission is represented.'
   }
 ];
 
