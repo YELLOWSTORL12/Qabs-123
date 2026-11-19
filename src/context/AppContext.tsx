@@ -374,6 +374,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       name: cleanName,
       subdomain: `${slug}.qabs1.store`,
       id: newStoreId,
+      ownerId: storeData.ownerId || user.id,
       ownerName: storeData.ownerName || user.name,
       ownerEmail: storeData.ownerEmail || user.email,
       activityAr: storeData.activityAr || 'تجارة إلكترونية عامة',
