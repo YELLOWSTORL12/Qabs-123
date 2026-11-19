@@ -957,11 +957,11 @@ export const INITIAL_BANKING: BankingAccount[] = [
   {
     id: 'bnk_01',
     provider: 'Mercury',
-    accountName: 'QABS STORES SETTLEMENT ACCOUNT',
-    accountNumberMasked: '•••• 8920',
-    routingNumber: '021000021',
+    accountName: 'DEMO — NOT A REAL BANK ACCOUNT',
+    accountNumberMasked: 'Not connected',
+    routingNumber: 'Not configured',
     currency: 'USD',
-    balance: 84320.50,
+    balance: 0,
     status: 'verified',
     linkedCompany: 'QABS GLOBAL COMMERCE LLC'
   }
@@ -1011,7 +1011,7 @@ export const INITIAL_TICKETS: SupportTicket[] = [
     updatedAt: '2026-03-07 14:00',
     clientName: 'محمد الخالدي (قبس لكشري)',
     assignedTo: 'فريق البنية السحابية Cloudflare',
-    lastMessage: 'تم التحقق من سجلات CNAME وتفعيل HTTPS على شبكة Cloudflare بنجاح.'
+    lastMessage: 'طلب تجريبي فقط؛ لم يتم فحص DNS أو تفعيل HTTPS.'
   }
 ];
 
@@ -1055,8 +1055,8 @@ export const INITIAL_AUDIT_LOGS: AuditLogItem[] = [
     storeId: 'store_01',
     timestamp: '2026-03-09 14:38',
     actor: 'عبدالله السعدي (إدارة قبس)',
-    actionAr: 'اعتماد نشر متجر قبس لكشري (store_01) وتفعيل النطاق المستقل www.lux-qabs.com',
-    actionEn: 'Approved publication of store_01 and activated custom domain www.lux-qabs.com',
+    actionAr: 'سجل تجريبي: موافقة شكلية على متجر store_01 دون نشر أو تفعيل نطاق',
+    actionEn: 'Demo record: store_01 approval state only; no publication or domain activation',
     target: 'Tenant Store #store_01 (Isolated D1 Database)',
     status: 'success'
   },
@@ -1075,9 +1075,9 @@ export const INITIAL_AUDIT_LOGS: AuditLogItem[] = [
     storeId: 'store_03',
     timestamp: '2026-03-09 09:40',
     actor: 'نظام الحماية وعزل المتاجر (Tenant Guard)',
-    actionAr: 'نجاح فحص عزل قواعد البيانات وأخذ نسخة احتياطية تلقائية لجميع المتاجر (D1 + R2)',
-    actionEn: 'Verified 100% multi-tenant data isolation and completed automated D1/R2 backup',
-    target: 'Cloudflare Workers + D1 Multi-Tenant Engine',
+    actionAr: 'سجل توضيحي فقط: عزل البيانات والنسخ الاحتياطي السحابي غير منفذين في وضع العرض',
+    actionEn: 'Informational demo entry only: server-side tenant isolation and cloud backups are not implemented',
+    target: 'Local demo — no Cloudflare connection',
     status: 'success'
   }
 ];
@@ -1191,7 +1191,7 @@ export const INITIAL_INVOICES = [
     date: '2026-03-01',
     amount: 39,
     currency: 'USD',
-    status: 'paid' as const,
+    status: 'pending' as const,
     descriptionAr: 'اشتراك باقة النمو للمتاجر (Growth Store Plan — 30 يوماً)',
     descriptionEn: 'Growth Store Plan Subscription (30 Days)',
     clientName: 'قبس لكشري للساعات والجلديات (store_01)'
@@ -1218,7 +1218,7 @@ export const INITIAL_COMMISSIONS = [
     grossAmount: 675,
     commissionRate: 0,
     commissionAmount: 0,
-    status: 'settled' as const,
+    status: 'pending' as const,
     date: '2026-03-09'
   }
 ];
@@ -1231,7 +1231,7 @@ export const INITIAL_REFUNDS = [
     currency: 'SAR',
     reasonAr: 'طلب العميل إلغاء الطلب قبل الشحن',
     reasonEn: 'Customer cancellation requested before dispatch',
-    status: 'processed' as const,
+    status: 'requested' as const,
     date: '2026-03-02',
     customerName: 'طارق الزهراني'
   }
