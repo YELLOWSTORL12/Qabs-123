@@ -36,7 +36,7 @@ export interface UserSubscription {
   planId: 'starter' | 'growth' | 'enterprise';
   billingCycle: 'monthly' | 'annual';
   renewalDate: string;
-  status: 'active' | 'past_due' | 'canceled';
+  status: 'pending' | 'active' | 'past_due' | 'canceled';
   currentPrice: number;
 }
 
