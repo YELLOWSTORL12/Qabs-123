@@ -28,6 +28,10 @@ The current runtime is not just a static website:
 
 The modules can be versioned together in GitHub, but moving them into one runtime requires deliberate refactoring of environment bindings and database aliases. A single `env.DB` cannot transparently represent several different existing D1 databases without code changes. Preserve these live services and data until the unified runtime passes isolated tests.
 
+
+
+**D1 inventory note:** Cloudflare's database-list metadata reported `num_tables: 0` for these databases, but read-only `sqlite_master` queries returned 897 actual schema objects. The schema exports are based on `sqlite_master`, not the inconsistent summary field; this is why the live D1 databases must not be treated as empty.
+
 ## Secrets and data policy
 
 - Actual secrets remain in Cloudflare secret bindings; only binding names are recorded.
