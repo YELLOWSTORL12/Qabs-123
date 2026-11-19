@@ -369,6 +369,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addCompany = (comp: Omit<CompanyFormation, 'id' | 'filingDate' | 'status' | 'documents'>) => {
+    if (!comp.companyName?.trim() || !comp.ownerName?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(comp.ownerEmail || '')) {
+      showToast(language === 'ar' ? 'أدخل اسم الشركة واسم المالك وبريداً إلكترونياً صحيحاً.' : 'Enter a company name, owner name and valid email.');
+      return;
+    }
     const newComp: CompanyFormation = {
       ...comp,
       id: `comp_${Date.now()}`,
@@ -1136,6 +1140,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addBankAccount = (bank: Omit<BankingAccount, 'id' | 'balance' | 'status'>) => {
+    if (!bank.bankName?.trim() || !bank.accountName?.trim() || !bank.accountNumberMasked?.trim()) {
+      showToast(language === 'ar' ? 'أكمل بيانات الحساب التجريبي المطلوبة.' : 'Complete the required demo account fields.');
+      return;
+    }
     const newAccount: BankingAccount = {
       ...bank,
       id: `bnk_${Date.now()}`,
@@ -1146,6 +1154,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addTicket = (t: Omit<SupportTicket, 'id' | 'ticketNumber' | 'createdAt' | 'updatedAt' | 'status'>) => {
+    if (!t.subject?.trim() || !t.message?.trim() || t.subject.trim().length > 160 || t.message.trim().length > 5000) {
+      showToast(language === 'ar' ? 'أدخل عنواناً ورسالة صحيحة (حتى 5000 حرف).' : 'Enter a valid subject and message (up to 5000 characters).');
+      return;
+    }
     const newTicket: SupportTicket = {
       ...t,
       id: `tkt_${Date.now()}`,
@@ -1163,10 +1175,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const resolveTicket = (id: string) => {
+    if (user.role !== 'super_admin' && user.role !== 'support_agent') {
+      showToast(language === 'ar' ? 'ليس لديك صلاحية إغلاق تذاكر الدعم.' : 'You are not allowed to resolve support tickets.');
+      return;
+    }
+    const ticket = tickets.find(item => item.id === id);
+    if (!ticket || ticket.status === 'resolved') {
+      showToast(language === 'ar' ? 'التذكرة غير موجودة أو مغلقة بالفعل.' : 'Ticket not found or already resolved.');
+      return;
+    }
     setTickets(prev =>
-      prev.map(t => (t.id === id ? { ...t, status: 'resolved', updatedAt: 'الآن' } : t))
+      prev.map(t => (t.id === id ? { ...t, status: 'resolved', updatedAt: new Date().toISOString() } : t))
     );
-    showToast(language === 'ar' ? 'تم إغلاق التذكرة بنجاح' : 'Ticket resolved');
+    showToast(language === 'ar' ? 'تم إغلاق التذكرة محلياً.' : 'Ticket resolved locally.');
   };
 
   const addStaff = (s: Omit<StaffMember, 'id' | 'lastActive' | 'status'>) => {
