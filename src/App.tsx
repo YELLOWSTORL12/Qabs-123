@@ -20,6 +20,7 @@ import { AIChatModal } from './components/AIChatModal.tsx';
 import { AuthModal } from './components/AuthModal.tsx';
 import { ContentEditorModal } from './components/ContentEditorModal.tsx';
 import { Footer } from './components/Footer.tsx';
+import { LocalBackupButton } from './components/LocalBackupButton.tsx';
 import { CheckCircle } from 'lucide-react';
 
 const MainLayout: React.FC = () => {
@@ -115,6 +116,9 @@ const MainLayout: React.FC = () => {
       <AuthModal />
 
       <ContentEditorModal />
+
+      {/* Offline-first data portability: exports locally without external services. */}
+      <LocalBackupButton />
     </div>
   );
 };
