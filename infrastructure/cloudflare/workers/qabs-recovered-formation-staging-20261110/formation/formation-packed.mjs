@@ -1,0 +1,1 @@
+import {part as a} from './formation-parts-a.mjs';import {part as b} from './formation-parts-b.mjs';const packed=a+b;let cached;export async function getFormation(){if(!cached){const b=Uint8Array.from(atob(packed),c=>c.charCodeAt(0));cached=JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).text())}return cached}
