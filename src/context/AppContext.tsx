@@ -447,6 +447,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const submitStoreForApproval = (storeId: string) => {
     const targetStore = stores.find(s => s.id === storeId);
+    if (!targetStore) {
+      showToast(language === 'ar' ? 'المتجر المحدد غير موجود.' : 'Selected store was not found.');
+      return;
+    }
+    if (!targetStore.name.trim() || !targetStore.subdomain.trim()) {
+      showToast(language === 'ar' ? 'أكمل اسم المتجر والنطاق الفرعي أولاً.' : 'Complete the store name and subdomain first.');
+      return;
+    }
     setStores(prev =>
       prev.map(s =>
         s.id === storeId
@@ -467,8 +475,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     showToast(
       language === 'ar'
-        ? 'تم إرسال المتجر إلى لوحة إدارة قبس للمراجعة والاعتماد!'
-        : 'Store submitted to QABS Central Admin for approval!'
+        ? 'تم تسجيل طلب المراجعة محلياً في الوضع التجريبي؛ لم يُرسل إلى خادم.'
+        : 'Review request recorded locally in demo mode; nothing was sent to a server.'
     );
   };
 
@@ -478,6 +486,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     feedback?: string
   ) => {
     const targetStore = stores.find(s => s.id === storeId);
+    if (!targetStore || targetStore.approvalStatus !== 'pending_review') {
+      showToast(language === 'ar' ? 'لا يوجد طلب مراجعة صالح لهذا المتجر.' : 'No valid pending review exists for this store.');
+      return;
+    }
     setStores(prev =>
       prev.map(s =>
         s.id === storeId
@@ -507,8 +519,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     showToast(
       language === 'ar'
-        ? `تم تحديث حالة اعتماد المتجر: ${statusLabelAr}`
-        : `Store approval status updated: ${decision}`
+        ? `تم تحديث حالة العرض التجريبي للمتجر: ${statusLabelAr}`
+        : `Demo store review state updated: ${decision}`
     );
   };
 
@@ -671,6 +683,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // --- PRODUCTS (Strictly isolated by storeId) ---
   const addProduct = (p: Omit<StoreProduct, 'id' | 'salesCount' | 'storeId'> & { storeId?: string }) => {
     const targetStoreId = p.storeId || activeStoreId;
+    const price = Number(p.price);
+    const stock = Number(p.stock);
+    const cost = Number(p.costPrice ?? p.cost ?? 0);
+    if (!stores.some(s => s.id === targetStoreId)) {
+      showToast(language === 'ar' ? 'تعذر إضافة المنتج: المتجر غير موجود.' : 'Cannot add product: store not found.');
+      return;
+    }
+    if (!Number.isFinite(price) || price < 0 || !Number.isFinite(stock) || stock < 0 ||
+        !Number.isFinite(cost) || cost < 0 || !p.sku.trim()) {
+      showToast(language === 'ar' ? 'تحقق من السعر والتكلفة والمخزون ورمز SKU.' : 'Check price, cost, stock and SKU values.');
+      return;
+    }
+    if (products.some(item => item.storeId === targetStoreId && item.sku.trim().toLowerCase() === p.sku.trim().toLowerCase())) {
+      showToast(language === 'ar' ? 'رمز SKU مستخدم بالفعل في هذا المتجر.' : 'This SKU is already used in this store.');
+      return;
+    }
     const newProduct: StoreProduct = {
       ...p,
       storeId: targetStoreId,
@@ -685,7 +713,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateProduct = (id: string, updates: Partial<StoreProduct>) => {
-    setProducts(prev => prev.map(p => (p.id === id ? { ...p, ...updates } : p)));
+    const existing = products.find(p => p.id === id);
+    if (!existing) {
+      showToast(language === 'ar' ? 'المنتج غير موجود.' : 'Product not found.');
+      return;
+    }
+    if (updates.storeId !== undefined && updates.storeId !== existing.storeId) {
+      showToast(language === 'ar' ? 'لا يمكن نقل المنتج بين المتاجر من هذا النموذج.' : 'Products cannot be reassigned to another store here.');
+      return;
+    }
+    const nextPrice = updates.price ?? existing.price;
+    const nextStock = updates.stock ?? existing.stock;
+    const nextCost = updates.costPrice ?? updates.cost ?? existing.costPrice ?? existing.cost ?? 0;
+    if (!Number.isFinite(nextPrice) || nextPrice < 0 || !Number.isFinite(nextStock) || nextStock < 0 ||
+        !Number.isFinite(nextCost) || nextCost < 0) {
+      showToast(language === 'ar' ? 'القيم الرقمية يجب أن تكون أرقاماً موجبة أو صفراً.' : 'Numeric values must be zero or positive.');
+      return;
+    }
+    const nextSku = (updates.sku ?? existing.sku).trim();
+    if (!nextSku || products.some(p => p.id !== id && p.storeId === existing.storeId && p.sku.toLowerCase() === nextSku.toLowerCase())) {
+      showToast(language === 'ar' ? 'رمز SKU فارغ أو مستخدم في المتجر.' : 'SKU is empty or already used in this store.');
+      return;
+    }
+    setProducts(prev => prev.map(p => (p.id === id ? { ...updates, ...p, ...updates, id: p.id, storeId: p.storeId, sku: nextSku } : p)));
     showToast(language === 'ar' ? 'تم تعديل بيانات المنتج والمخزون' : 'Product & inventory updated');
   };
 
@@ -702,6 +752,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // --- ORDERS ---
   const addOrder = (orderData: Omit<StoreOrder, 'id' | 'orderNumber' | 'date'>) => {
+    if (!stores.some(s => s.id === orderData.storeId) || !Number.isFinite(orderData.total) || orderData.total < 0 ||
+        !Number.isFinite(orderData.itemsCount) || orderData.itemsCount < 0) {
+      showToast(language === 'ar' ? 'بيانات الطلب غير صالحة أو المتجر غير موجود.' : 'Invalid order data or store not found.');
+      return;
+    }
     const newOrder: StoreOrder = {
       ...orderData,
       id: `ord_${Date.now()}`,
@@ -740,8 +795,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // --- CUSTOMERS ---
   const addCustomer = (c: Omit<StoreCustomer, 'id' | 'ordersCount' | 'totalSpent' | 'lastOrderDate'>) => {
+    const normalizedEmail = c.email.trim().toLowerCase();
+    if (!stores.some(s => s.id === c.storeId) || !c.name.trim() ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      showToast(language === 'ar' ? 'أدخل اسماً وبريداً إلكترونياً صحيحاً واختر متجراً صالحاً.' : 'Enter a name, valid email and existing store.');
+      return;
+    }
+    if (customers.some(customer => customer.storeId === c.storeId && customer.email.toLowerCase() === normalizedEmail)) {
+      showToast(language === 'ar' ? 'هذا العميل مسجل بالفعل في المتجر.' : 'This customer already exists in this store.');
+      return;
+    }
     const newCustomer: StoreCustomer = {
       ...c,
+      email: normalizedEmail,
       id: `cust_${Date.now()}`,
       ordersCount: 1,
       totalSpent: 0,
@@ -753,8 +819,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // --- DISCOUNTS ---
   const addDiscount = (d: Omit<StoreDiscount, 'id' | 'usedCount'>) => {
+    const code = d.code.trim().toUpperCase();
+    if (!stores.some(s => s.id === d.storeId) || !/^[A-Z0-9_-]{3,32}$/.test(code) ||
+        !Number.isFinite(d.value) || d.value <= 0 ||
+        (d.type === 'percentage' && d.value > 100) ||
+        !Number.isFinite(d.minOrderAmount) || d.minOrderAmount < 0 ||
+        (d.maxUses !== undefined && (!Number.isInteger(d.maxUses) || d.maxUses < 1))) {
+      showToast(language === 'ar' ? 'بيانات الخصم غير صالحة؛ تحقق من الرمز والقيمة والحدود.' : 'Invalid discount code, value or limits.');
+      return;
+    }
+    if (discounts.some(item => item.storeId === d.storeId && item.code.toUpperCase() === code)) {
+      showToast(language === 'ar' ? 'رمز الخصم موجود بالفعل في هذا المتجر.' : 'Discount code already exists in this store.');
+      return;
+    }
     const newDiscount: StoreDiscount = {
       ...d,
+      code,
       id: `dsc_${Date.now()}`,
       usedCount: 0
     };
@@ -771,6 +851,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // --- SHIPPING ZONES ---
   const addShippingZone = (z: Omit<StoreShippingZone, 'id'>) => {
+    if (!stores.some(s => s.id === z.storeId) || !z.regionNameAr.trim() || !z.carrier.trim() ||
+        !Number.isFinite(z.rate) || z.rate < 0) {
+      showToast(language === 'ar' ? 'تحقق من المنطقة وشركة الشحن والتكلفة.' : 'Check shipping region, carrier and rate.');
+      return;
+    }
     const newZone: StoreShippingZone = {
       ...z,
       id: `shp_${Date.now()}`
@@ -782,6 +867,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // --- STORE PAGES ---
   const saveStorePage = (page: Omit<StorePageItem, 'id' | 'updatedAt'> & { id?: string }) => {
     const today = new Date().toISOString().split('T')[0];
+    const normalizedSlug = page.slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+    if (!stores.some(s => s.id === page.storeId) || !normalizedSlug || !page.titleAr.trim()) {
+      showToast(language === 'ar' ? 'تحقق من عنوان الصفحة والرابط والمتجر.' : 'Check page title, URL slug and store.');
+      return;
+    }
+    if (storePages.some(existing => existing.storeId === page.storeId && existing.slug === normalizedSlug && existing.id !== page.id)) {
+      showToast(language === 'ar' ? 'رابط الصفحة مستخدم بالفعل في هذا المتجر.' : 'This page URL is already used in this store.');
+      return;
+    }
+    page = { ...page, slug: normalizedSlug };
     if (page.id) {
       setStorePages(prev =>
         prev.map(p => (p.id === page.id ? { ...p, ...page, id: page.id, updatedAt: today } : p))
@@ -799,6 +894,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteStorePage = (id: string) => {
+    const target = storePages.find(page => page.id === id);
+    if (!target) return;
+    if (target.isSystem || target.type === 'home') {
+      showToast(language === 'ar' ? 'لا يمكن حذف الصفحة الرئيسية أو صفحات النظام.' : 'Home and system pages cannot be deleted.');
+      return;
+    }
     setStorePages(prev => prev.filter(p => p.id !== id));
     showToast(language === 'ar' ? 'تم حذف الصفحة' : 'Page deleted');
   };
