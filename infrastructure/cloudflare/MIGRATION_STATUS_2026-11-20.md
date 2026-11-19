@@ -44,6 +44,14 @@ The modules can be versioned together in GitHub, but moving them into one runtim
 
 **D1 inventory note:** Cloudflare's database-list metadata reported `num_tables: 0` for these databases, but read-only `sqlite_master` queries returned 897 actual schema objects. The schema exports are based on `sqlite_master`, not the inconsistent summary field; this is why the live D1 databases must not be treated as empty.
 
+
+
+## Integration blockers found during entrypoint review
+
+- The digital-portal Worker and the public forms Worker both expose `/api/requests`. Their request contracts differ, so a unified router must assign an explicit route (for example, a versioned contact-form path) and update the corresponding frontend before cutover.
+- The digital-portal Worker calls the commerce Worker through the `COMMERCE` service binding, while the commerce Worker calls back into the digital portal through `STUDIO` and also calls the formation Worker through `FORMATION`. A single runtime needs explicit in-process adapters and recursion-safe dispatch; simply copying the modules or binding all code to one `env.DB` is not sufficient.
+- Auth, forms, digital-portal, and commerce use separate D1 databases. The unified entrypoint must preserve those database boundaries with distinct bindings until a separately reviewed schema/data migration is completed.
+
 ## Secrets and data policy
 
 - Actual secrets remain in Cloudflare secret bindings; only binding names are recorded.
