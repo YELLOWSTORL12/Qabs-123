@@ -1,9 +1,11 @@
 # QABS single-Cloudflare-project architecture
 
-## Decision
-Use one Cloudflare Pages project as the single web application and preview entry point for QABS, connected to the private canonical GitHub repository `velouraa12-design/Qabs-123`.
+## Decision (updated after runtime-trigger inventory)
+Use **one Cloudflare Worker with Workers Static Assets** as the final single QABS deployment target, connected to the private canonical GitHub repository `velouraa12-design/Qabs-123`.
 
-This is a consolidation of the application entry point and source repository. It is **not** a blanket instruction to delete every Worker or storage resource.
+Reason: the live account has scheduled jobs on `qabs-forms` (`*/5 * * * *`) and `qabs-stores` (`* * * * *`, `17 3 * * *`). Cloudflare Cron Triggers are supported on Workers, while the Pages-to-Workers migration capability matrix lists Cron Triggers as unavailable on Pages. A single Pages project would therefore require a separate scheduled Worker and violate the strict one-project requirement. A Worker with Static Assets can serve the built frontend and expose HTTP routes plus `scheduled()` handlers from one deployment.
+
+Keep `qabs-phase1-preview` Pages as a temporary reference/build source until the Worker replacement is fully tested. This decision changes no live Cloudflare resource. It is **not** permission to delete existing Workers or storage resources.
 
 ## What belongs in GitHub
 - Frontend application and Pages Functions source.
@@ -20,10 +22,15 @@ This is a consolidation of the application entry point and source repository. It
 - Any runtime service that has not yet been safely ported and tested.
 - Domain and routing configuration until a controlled preview cutover is approved.
 
-## Pages capabilities and constraints
-Cloudflare Pages Functions can bind to D1, KV, R2, and other platform resources. Bindings can be configured in a Wrangler configuration file and/or dashboard.
-A Wrangler configuration file can be committed to source control and used as the source of truth for Pages configuration. It supports environment-specific bindings and settings.
-Some capabilities still require separately deployed Workers. In particular, Cloudflare documentation states that a Durable Object Worker must be created and bound to the Pages project; it cannot be created and deployed inside a Pages project.
+## Pages versus Workers Static Assets
+Pages Functions can bind to D1, KV, R2, and other platform resources and remain a useful temporary preview/build source. However, the current QABS runtime requires Cron Triggers, which Pages does not support directly.
+
+Workers Static Assets provides a single Worker deployment that can serve the Vite `dist/` output and run the backend HTTP router and scheduled handlers. The target Wrangler configuration should own the asset directory, compatibility date, Cron schedules, D1/KV/R2 bindings, and secret variable names. Secret values must remain in Cloudflare and must never be written to GitHub.
+
+Official references:
+- Cloudflare Pages Functions bindings: https://developers.cloudflare.com/pages/functions/bindings/
+- Cloudflare Workers Cron Triggers: https://developers.cloudflare.com/workers/configuration/cron-triggers/
+- Cloudflare Pages-to-Workers capability comparison: https://developers.cloudflare.com/workers/static-assets/migration-guides/migrate-from-pages/
 
 ## Migration sequence
 1. Inventory all Pages projects, Workers, routes, custom domains, service bindings, D1, KV, R2, and secrets.
