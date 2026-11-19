@@ -912,7 +912,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       date: new Date().toISOString().split('T')[0],
       amount: newPrice,
       currency: 'USD',
-      status: 'paid',
+      status: 'pending',
       descriptionAr: `اشتراك متاجر قبس — ${targetPlan.nameAr} (${cycle === 'annual' ? 'سنوي' : 'شهري'})`,
       descriptionEn: `QABS Stores Subscription — ${targetPlan.nameEn} (${cycle})`,
       clientName: user.companyName || user.name
@@ -921,8 +921,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     showToast(
       language === 'ar'
-        ? `تم تحديث باقة متجرك إلى: ${targetPlan.nameAr}`
-        : `Updated store plan to: ${targetPlan.nameEn}`
+        ? `تم تحديث اختيار الباقة التجريبي إلى: ${targetPlan.nameAr} دون تحصيل رسوم`
+        : `Demo plan selection updated to: ${targetPlan.nameEn}; no payment collected`
     );
   };
 
@@ -952,7 +952,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setUser(prev => ({ ...prev, credits: prev.credits + amount }));
     showToast(
       language === 'ar'
-        ? `تم شحن رصيد حساب المتجر بمبلغ +$${amount}`
+        ? `تمت إضافة رصيد تجريبي +${amount} دون تحصيل مالي`
         : `Added +${amount} demo credits; no payment was collected`
     );
   };
@@ -970,7 +970,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           : 'سارة المنصوري (فريق قبس)'
     }));
     setAuthModalOpen(false);
-    showToast(language === 'ar' ? `مرحباً بك في منصة متاجر قبس!` : `Welcome to QABS Stores!`);
+    showToast(language === 'ar' ? `مرحباً بك في الوضع التجريبي لمنصة قبس!` : `Welcome to the QABS demo workspace!`);
   };
 
   const register = (name: string, email: string, companyName: string, role: UserRole) => {
