@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
-import { X, Lock, Mail, User, Building, ShieldCheck, KeyRound, CheckCircle2 } from 'lucide-react';
+import { X, Lock, Mail, User, Building, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { UserRole } from '../types/index.ts';
 
 export const AuthModal: React.FC = () => {
@@ -18,7 +18,6 @@ export const AuthModal: React.FC = () => {
   const isAr = language === 'ar';
 
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [selectedRole, setSelectedRole] = useState<UserRole>('merchant');
@@ -35,22 +34,18 @@ export const AuthModal: React.FC = () => {
   const handleRegisterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !name) return;
-    register(name, email, companyName || 'QABS Merchant LLC', selectedRole);
+    register(name, email, companyName || 'QABS Merchant LLC', 'merchant');
   };
 
   const handleRecoverSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) return;
-    setResetSent(true);
+    setResetSent(false);
     showToast(
       isAr
-        ? `تم إرسال رابط استعادة كلمة المرور إلى ${email}`
-        : `Password recovery link dispatched to ${email}`
+        ? 'استعادة كلمة المرور غير متاحة في الوضع التجريبي؛ لم يتم إرسال أي بريد.'
+        : 'Password recovery is unavailable in demo mode. No email was sent.'
     );
-    setTimeout(() => {
-      setResetSent(false);
-      setAuthMode('login');
-    }, 2500);
   };
 
   return (
@@ -77,7 +72,7 @@ export const AuthModal: React.FC = () => {
                   : 'Recover Password'}
               </h2>
               <p className="text-[11px] text-slate-400">
-                {isAr ? 'نظام المصادقة والصلاحيات الآمن (RBAC)' : 'Secure Role-Based Authentication'}
+                {isAr ? 'وضع تجريبي محلي — لا توجد مصادقة خلفية' : 'Local demo mode — no backend authentication'}
               </p>
             </div>
           </div>
@@ -144,36 +139,10 @@ export const AuthModal: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <div className="flex justify-between items-center mb-1.5">
-                  <label className="text-xs font-semibold text-slate-300">
-                    {isAr ? 'كلمة المرور' : 'Password'}
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setAuthMode('recover')}
-                    className="text-[11px] text-[#D4AF37] hover:underline"
-                  >
-                    {isAr ? 'نسيت كلمة المرور؟' : 'Forgot Password?'}
-                  </button>
-                </div>
-                <div className="relative">
-                  <KeyRound className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-                  <input
-                    type="password"
-                    required
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    className="w-full bg-[#051724] border border-cyan-950 rounded-lg pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-[#D4AF37]"
-                  />
-                </div>
-              </div>
-
               {/* Role selection */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  {isAr ? 'اختر مستوى الصلاحيات للدخول (RBAC Role)' : 'Select Permission Role to Login'}
+                  {isAr ? 'اختر دور العرض التجريبي (ليس صلاحية فعلية)' : 'Select a demo preview role'}
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   <button
@@ -220,14 +189,14 @@ export const AuthModal: React.FC = () => {
                 <span className="text-slate-400 font-semibold block">
                   {isAr ? 'دخول تجريبي سريع بنقرة واحدة:' : 'Instant Demo Login Presets:'}
                 </span>
+                <p className="text-[10px] text-amber-300">{isAr ? 'لا تستخدم كلمة مرور حقيقية؛ هذه الواجهة لا تطلب كلمة مرور ولا تتحقق من الهوية.' : 'Do not enter a real password. This demo does not request passwords or authenticate identities.'}</p>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={() => {
-                      setEmail('admin@qabs1.store');
-                      setPassword('demo123456');
+                      setEmail('founder@qabs1.store');
                       setSelectedRole('super_admin');
-                      login('admin@qabs1.store', 'super_admin');
+                      login('founder@qabs1.store', 'super_admin');
                     }}
                     className="flex-1 py-1 bg-slate-800 hover:bg-slate-700 text-[#D4AF37] font-semibold rounded text-[10px] cursor-pointer"
                   >
@@ -236,10 +205,9 @@ export const AuthModal: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      setEmail('merchant@qabs1.store');
-                      setPassword('demo123456');
+                      setEmail('khalidi@lux-qabs.com');
                       setSelectedRole('merchant');
-                      login('merchant@qabs1.store', 'merchant');
+                      login('khalidi@lux-qabs.com', 'merchant');
                     }}
                     className="flex-1 py-1 bg-slate-800 hover:bg-slate-700 text-[#00A389] font-semibold rounded text-[10px] cursor-pointer"
                   >
@@ -309,23 +277,6 @@ export const AuthModal: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  {isAr ? 'كلمة المرور' : 'Password'}
-                </label>
-                <div className="relative">
-                  <KeyRound className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-                  <input
-                    type="password"
-                    required
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    className="w-full bg-[#051724] border border-cyan-950 rounded-lg pl-9 pr-3 py-2 text-xs text-white"
-                  />
-                </div>
-              </div>
-
               <button
                 type="submit"
                 className="w-full py-2.5 bg-gradient-to-r from-[#00A389] to-[#2DD4BF] text-slate-950 font-bold rounded-lg text-xs hover:from-[#008F78] hover:to-[#14B8A6] transition-all cursor-pointer shadow-md"
@@ -339,8 +290,8 @@ export const AuthModal: React.FC = () => {
             <form onSubmit={handleRecoverSubmit} className="space-y-4">
               <p className="text-xs text-slate-300 leading-relaxed">
                 {isAr
-                  ? 'أدخل بريدك الإلكتروني المسجل وسنرسل لك رابطاً مشفراً لإعادة تعيين كلمة المرور فوراً.'
-                  : 'Enter your registered email address and we will dispatch a secure password reset token.'}
+                  ? 'هذه واجهة تجريبية فقط. استعادة كلمة المرور تتطلب إعداد خدمة مصادقة فعلية.'
+                  : 'Demo mode only. Password recovery requires a configured authentication service.'}
               </p>
 
               <div>

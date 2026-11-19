@@ -36,7 +36,7 @@ export interface UserSubscription {
   planId: 'starter' | 'growth' | 'enterprise';
   billingCycle: 'monthly' | 'annual';
   renewalDate: string;
-  status: 'active' | 'past_due' | 'canceled';
+  status: 'pending' | 'active' | 'past_due' | 'canceled';
   currentPrice: number;
 }
 
@@ -100,7 +100,10 @@ export interface StatePricingItem {
 
 export interface CompanyFormation {
   id: string;
+  ownerId?: string;
   companyName: string;
+  ownerName?: string;
+  ownerEmail?: string;
   jurisdiction: Jurisdiction;
   entityType: 'LLC' | 'C-CORP' | 'LTD';
   stateFileNumber?: string;
@@ -340,7 +343,7 @@ export interface StoreInstance {
   adminFeedback?: string;
   // Payment gateway lifecycle (Strict rule: no payment gateway activated automatically)
   paymentConnected: boolean;
-  paymentApprovalStatus?: 'unconfigured' | 'pending_admin_approval' | 'approved_active';
+  paymentApprovalStatus?: 'unconfigured' | 'pending_admin_approval' | 'approved_active' | 'demo_approved_not_connected';
   gatewayType: 'Stripe' | 'Tap' | 'Moyasar' | 'PayPal';
   taxRate?: number;
   sections?: StoreSectionBlock[];
@@ -350,6 +353,7 @@ export interface StoreInstance {
 
 export interface BankingAccount {
   id: string;
+  bankName?: string;
   provider: 'Mercury' | 'Wise Business' | 'Relay' | 'Payoneer';
   accountName: string;
   accountNumberMasked: string;
@@ -367,6 +371,7 @@ export interface SupportTicket {
   subject?: string;
   subjectAr?: string;
   subjectEn?: string;
+  message?: string;
   category: 'formation' | 'store' | 'payments' | 'billing' | 'technical' | 'compliance';
   priority: 'low' | 'medium' | 'high' | 'urgent';
   status: 'open' | 'in_progress' | 'waiting_on_client' | 'resolved';

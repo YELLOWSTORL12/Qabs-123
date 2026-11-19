@@ -27,6 +27,7 @@ export const BillingSubscriptionView: React.FC = () => {
     invoices,
     commissions,
     refunds,
+    orders,
     issueRefund,
     user,
     topUpCredits,
@@ -48,7 +49,10 @@ export const BillingSubscriptionView: React.FC = () => {
 
   const handleRefundSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!refundOrderNumber.trim()) return;
+    if (!refundOrderNumber.trim() || !Number.isFinite(Number(refundAmount)) || Number(refundAmount) <= 0) {
+      showToast(isAr ? 'أدخل رقم طلب ومبلغ استرداد صحيحاً.' : 'Enter an order number and a valid refund amount.');
+      return;
+    }
 
     issueRefund(
       refundOrderNumber,
@@ -70,7 +74,7 @@ export const BillingSubscriptionView: React.FC = () => {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-bold text-white">
-                {isAr ? 'نظام الاشتراكات والفوترة والأرصدة' : 'Subscriptions, Invoicing & Billing'}
+                {isAr ? 'الاشتراكات والفوترة — وضع تجريبي' : 'Subscriptions & Billing — Demo Mode'}
               </h1>
               <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#D4AF37]/15 text-[#D4AF37] font-medium border border-[#D4AF37]/30">
                 qabs-billing v2.4
@@ -78,8 +82,8 @@ export const BillingSubscriptionView: React.FC = () => {
             </div>
             <p className="text-xs text-slate-400 mt-1">
               {isAr
-                ? 'إدارة باقات الخدمة الشهرية والسنوية، المحفظة مسبقة الدفع، سجل الفواتير، ونظام العمولات والاسترداد'
-                : 'Manage recurring subscription plans, pre-paid wallet, invoice receipts, and transaction commissions'}
+                ? 'عرض الباقات والفواتير والأرصدة التجريبية؛ لا يتم تحصيل رسوم أو تنفيذ استرداد مالي'
+                : 'Demo plans, invoices and credits only; no charges or refunds are processed'}
             </p>
           </div>
 
@@ -194,7 +198,7 @@ export const BillingSubscriptionView: React.FC = () => {
                   <div className="pt-6">
                     {isCurrent ? (
                       <div className="w-full py-2.5 rounded-lg bg-[#D4AF37]/15 border border-[#D4AF37]/30 text-[#D4AF37] text-xs font-bold text-center">
-                        {isAr ? '✓ باقتك الحالية النشطة' : '✓ Current Active Plan'}
+                        {subscription.status === 'pending' ? (isAr ? 'اختيار تجريبي — بانتظار الدفع' : 'Demo selection — payment pending') : (isAr ? 'الباقة المختارة (تجريبي)' : 'Selected plan (demo)')}
                       </div>
                     ) : (
                       <button
@@ -458,7 +462,7 @@ export const BillingSubscriptionView: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
           <form onSubmit={handleRefundSubmit} className="bg-[#082030] border border-cyan-950 rounded-xl shadow-2xl max-w-md w-full text-slate-100 p-6 space-y-4">
             <div className="flex justify-between items-center pb-2 border-b border-slate-800">
-              <h3 className="text-sm font-bold text-white">{isAr ? 'إجراء استرداد مالي لطلب' : 'Issue Order Refund'}</h3>
+              <h3 className="text-sm font-bold text-white">{isAr ? 'تسجيل طلب استرداد تجريبي' : 'Record Demo Refund Request'}</h3>
               <button type="button" onClick={() => setRefundModalOpen(false)} className="text-slate-400">✕</button>
             </div>
 
@@ -478,11 +482,14 @@ export const BillingSubscriptionView: React.FC = () => {
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1">
-                {isAr ? 'المبلغ المسترد ($)' : 'Refund Amount ($)'}
+                {isAr ? 'مبلغ طلب الاسترداد ($)' : 'Requested Refund Amount ($)'}
               </label>
               <input
                 type="number"
                 required
+                min="0.01"
+                step="0.01"
+                max={orders.find(order => order.orderNumber.toLowerCase() === refundOrderNumber.trim().toLowerCase())?.total}
                 value={refundAmount}
                 onChange={e => setRefundAmount(Number(e.target.value))}
                 className="w-full bg-[#051724] border border-cyan-950 rounded px-3 py-2 text-xs text-white font-mono"

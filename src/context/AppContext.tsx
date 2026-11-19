@@ -131,42 +131,122 @@ interface AppContextType {
   showToast: (msg: string) => void;
 }
 
+const safeStorageGet = (key: string): string | null => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+const safeStorageSet = (key: string, value: string): void => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage may be disabled or full; the in-memory demo remains usable.
+  }
+};
+
+const LOCAL_WORKSPACE_KEY = 'qabs_workspace_data_v1';
+
+type LocalWorkspaceData = Record<string, unknown>;
+
+const readLocalWorkspace = (): LocalWorkspaceData => {
+  try {
+    const raw = localStorage.getItem(LOCAL_WORKSPACE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as LocalWorkspaceData)
+      : {};
+  } catch {
+    return {};
+  }
+};
+
+const readLocalValue = <T,>(saved: LocalWorkspaceData, key: string, fallback: T): T => {
+  if (saved.schemaVersion !== 1) return fallback;
+  const value = saved[key];
+  if (value === undefined || value === null) return fallback;
+  if (Array.isArray(fallback)) return (Array.isArray(value) ? value : fallback) as T;
+  if (typeof fallback === 'object') {
+    return (typeof value === 'object' && !Array.isArray(value) ? value : fallback) as T;
+  }
+  return (typeof value === typeof fallback ? value : fallback) as T;
+};
+
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const savedWorkspace = readLocalWorkspace();
+  const savedOrders = readLocalValue(savedWorkspace, 'orders', INITIAL_ORDERS).map(order => ({
+    ...order,
+    // No local demo action can confirm a real charge or refund.
+    status: order.status === 'paid' || order.status === 'refunded' ? 'processing' as const : order.status
+  }));
+  const savedInvoices = readLocalValue(savedWorkspace, 'invoices', INITIAL_INVOICES).map(invoice => ({
+    ...invoice,
+    status: (invoice.status as string) === 'paid' ? 'pending' as const : invoice.status
+  }));
+  const savedRefunds = readLocalValue(savedWorkspace, 'refunds', INITIAL_REFUNDS).map(refund => ({
+    ...refund,
+    status: (refund.status as string) === 'processed' ? 'requested' as const : refund.status
+  }));
+  const savedCommissions = readLocalValue(savedWorkspace, 'commissions', INITIAL_COMMISSIONS).map(commission => ({
+    ...commission,
+    status: (commission.status as string) === 'settled' ? 'pending' as const : commission.status
+  }));
+  const savedSubscription = readLocalValue(savedWorkspace, 'subscription', INITIAL_USER_SUBSCRIPTION);
+  const savedStores = readLocalValue(savedWorkspace, 'stores', INITIAL_STORES).map(store => ({
+    ...store,
+    // Local preview data must never claim that a real storefront, payment gateway or domain is live.
+    status: store.status === 'active' ? 'draft' as const : store.status,
+    approvalStatus: store.approvalStatus === 'approved_published' ? 'draft' as const : store.approvalStatus,
+    paymentConnected: false,
+    paymentApprovalStatus: store.paymentApprovalStatus === 'approved_active' ? 'unconfigured' as const : store.paymentApprovalStatus,
+    domainVerified: false,
+    domainStatus: store.domainStatus === 'verified_active' ? 'pending_verification' as const : store.domainStatus,
+    totalRevenue: 0
+  }));
   const [language, setLanguageState] = useState<Language>(() => {
-    return (localStorage.getItem('qabs_lang') as Language) || 'ar';
+    const storedLanguage = safeStorageGet('qabs_lang');
+    return storedLanguage === 'en' || storedLanguage === 'ar' ? storedLanguage : 'ar';
   });
 
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    return (localStorage.getItem('qabs_theme_v2') as 'dark' | 'light') || 'light';
+    return safeStorageGet('qabs_theme_v2') === 'dark' ? 'dark' : 'light';
   });
 
   const [mode, setMode] = useState<AppMode>('landing');
   const [user, setUser] = useState<UserProfile>(INITIAL_USER);
-  const [companies, setCompanies] = useState<CompanyFormation[]>(INITIAL_COMPANIES);
-  const [stores, setStores] = useState<StoreInstance[]>(INITIAL_STORES);
-  const [activeStoreId, setActiveStoreId] = useState<string>(INITIAL_STORES[0]?.id || 'store_01');
-  const [products, setProducts] = useState<StoreProduct[]>(INITIAL_PRODUCTS);
-  const [orders, setOrders] = useState<StoreOrder[]>(INITIAL_ORDERS);
-  const [customers, setCustomers] = useState<StoreCustomer[]>(INITIAL_CUSTOMERS);
-  const [discounts, setDiscounts] = useState<StoreDiscount[]>(INITIAL_DISCOUNTS);
-  const [shippingZones, setShippingZones] = useState<StoreShippingZone[]>(INITIAL_SHIPPING_ZONES);
-  const [storePages, setStorePages] = useState<StorePageItem[]>(INITIAL_STORE_PAGES);
-  const [storeApps, setStoreApps] = useState<StoreAppAddon[]>(INITIAL_STORE_APPS);
-  const [storeTemplates, setStoreTemplates] = useState<StoreTemplatePreset[]>(INITIAL_STORE_TEMPLATES);
+  const [companies, setCompanies] = useState<CompanyFormation[]>(readLocalValue(savedWorkspace, 'companies', INITIAL_COMPANIES));
+  const [stores, setStores] = useState<StoreInstance[]>(savedStores);
+  const [activeStoreId, setActiveStoreId] = useState<string>(() => {
+    const savedActiveId = savedWorkspace.activeStoreId;
+    return typeof savedActiveId === 'string' && savedStores.some(store => store.id === savedActiveId)
+      ? savedActiveId
+      : savedStores[0]?.id || INITIAL_STORES[0]?.id || 'store_01';
+  });
+  const [products, setProducts] = useState<StoreProduct[]>(readLocalValue(savedWorkspace, 'products', INITIAL_PRODUCTS));
+  const [orders, setOrders] = useState<StoreOrder[]>(savedOrders);
+  const [customers, setCustomers] = useState<StoreCustomer[]>(readLocalValue(savedWorkspace, 'customers', INITIAL_CUSTOMERS));
+  const [discounts, setDiscounts] = useState<StoreDiscount[]>(readLocalValue(savedWorkspace, 'discounts', INITIAL_DISCOUNTS));
+  const [shippingZones, setShippingZones] = useState<StoreShippingZone[]>(readLocalValue(savedWorkspace, 'shippingZones', INITIAL_SHIPPING_ZONES));
+  const [storePages, setStorePages] = useState<StorePageItem[]>(readLocalValue(savedWorkspace, 'storePages', INITIAL_STORE_PAGES));
+  const [storeApps, setStoreApps] = useState<StoreAppAddon[]>(readLocalValue(savedWorkspace, 'storeApps', INITIAL_STORE_APPS));
+  const [storeTemplates, setStoreTemplates] = useState<StoreTemplatePreset[]>(readLocalValue(savedWorkspace, 'storeTemplates', INITIAL_STORE_TEMPLATES));
 
   const [banking, setBanking] = useState<BankingAccount[]>(INITIAL_BANKING);
-  const [tickets, setTickets] = useState<SupportTicket[]>(INITIAL_TICKETS);
-  const [staff, setStaff] = useState<StaffMember[]>(INITIAL_STAFF);
-  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>(INITIAL_AUDIT_LOGS);
+  const [tickets, setTickets] = useState<SupportTicket[]>(readLocalValue(savedWorkspace, 'tickets', INITIAL_TICKETS));
+  const [staff, setStaff] = useState<StaffMember[]>(readLocalValue(savedWorkspace, 'staff', INITIAL_STAFF));
+  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>(readLocalValue(savedWorkspace, 'auditLogs', INITIAL_AUDIT_LOGS));
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Subscription & Billing states
-  const [subscription, setSubscription] = useState<UserSubscription>(INITIAL_USER_SUBSCRIPTION);
-  const [invoices, setInvoices] = useState<Invoice[]>(INITIAL_INVOICES);
-  const [commissions] = useState<CommissionRecord[]>(INITIAL_COMMISSIONS);
-  const [refunds, setRefunds] = useState<RefundRecord[]>(INITIAL_REFUNDS);
+  const [subscription, setSubscription] = useState<UserSubscription>({ ...savedSubscription, status: (savedSubscription.status as string) === 'active' ? 'pending' : savedSubscription.status });
+  const [invoices, setInvoices] = useState<Invoice[]>(savedInvoices);
+  const [commissions] = useState<CommissionRecord[]>(savedCommissions);
+  const [refunds, setRefunds] = useState<RefundRecord[]>(savedRefunds);
 
   // Auth modal states
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
@@ -175,7 +255,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     document.documentElement.lang = language;
     document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
-    localStorage.setItem('qabs_lang', language);
+    safeStorageSet('qabs_lang', language);
   }, [language]);
 
   useEffect(() => {
@@ -184,8 +264,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } else {
       document.documentElement.classList.remove('dark');
     }
-    localStorage.setItem('qabs_theme_v2', theme);
+    safeStorageSet('qabs_theme_v2', theme);
   }, [theme]);
+
+  // Persist demo workspace records on this device only. No credentials or bank-account details are stored.
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOCAL_WORKSPACE_KEY, JSON.stringify({
+        schemaVersion: 1,
+        companies,
+        stores,
+        activeStoreId,
+        products,
+        orders,
+        customers,
+        discounts,
+        shippingZones,
+        storePages,
+        storeApps,
+        storeTemplates,
+        tickets,
+        staff,
+        auditLogs,
+        subscription,
+        invoices,
+        commissions,
+        refunds
+      }));
+    } catch {
+      showToast(language === 'ar'
+        ? 'تعذر حفظ بعض بيانات العرض محلياً؛ قد تكون مساحة التخزين ممتلئة.'
+        : 'Some demo data could not be saved locally; browser storage may be full.');
+    }
+  }, [
+    companies, stores, activeStoreId, products, orders, customers, discounts,
+    shippingZones, storePages, storeApps, storeTemplates, tickets, staff,
+    auditLogs, subscription, invoices, commissions, refunds
+  ]);
 
   const setLanguage = (lang: Language) => {
     setLanguageState(lang);
@@ -217,7 +332,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ]);
   };
 
+  // Client-side tenant guard for the local demo only; production requires server-side authorization.
+  const canAccessStore = (storeId: string) => {
+    const target = stores.find(store => store.id === storeId);
+    if (!target) return false;
+    if (user.role === 'super_admin') return true;
+    const isOwner = target.ownerId === user.id || target.ownerEmail?.toLowerCase() === user.email.toLowerCase();
+    const isAssignedStaff = staff.some(member => member.status === 'active' && member.storeId === storeId && member.email.toLowerCase() === user.email.toLowerCase());
+    return isOwner || isAssignedStaff;
+  };
+
   const switchRole = (newRole: UserRole) => {
+    // Only the explicitly selected local demo-admin profile can switch preview perspectives.
+    // This is still not authentication or a production authorization mechanism.
+    if (user.role !== 'super_admin') {
+      showToast(language === 'ar' ? 'تبديل أدوار العرض متاح لملف المدير التجريبي فقط.' : 'Only the demo-admin profile can switch preview roles.');
+      return;
+    }
     setUser(prev => ({
       ...prev,
       role: newRole,
@@ -232,24 +363,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
     showToast(
       language === 'ar'
-        ? `تم التبديل إلى صلاحيات: ${newRole === 'super_admin' ? 'إدارة قبس المركزية' : 'مالك المتجر'}`
-        : `Switched perspective to: ${newRole}`
+        ? `تم تبديل منظور العرض التجريبي إلى: ${newRole}`
+        : `Demo preview perspective switched to: ${newRole}`
     );
   };
 
   const addCompany = (comp: Omit<CompanyFormation, 'id' | 'filingDate' | 'status' | 'documents'>) => {
+    if (!comp.companyName?.trim() || comp.companyName.trim().length < 2) {
+      showToast(language === 'ar' ? 'أدخل اسماً صحيحاً للشركة.' : 'Enter a valid company name.');
+      return;
+    }
     const newComp: CompanyFormation = {
       ...comp,
       id: `comp_${Date.now()}`,
+      ownerId: user.id,
       filingDate: new Date().toISOString().split('T')[0],
-      status: 'submitted_to_state',
+      status: 'under_review',
       renewalDueDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       documents: []
     };
     setCompanies(prev => [newComp, ...prev]);
+    showToast(language === 'ar'
+      ? 'تم حفظ طلب التأسيس محلياً كمسودة تجريبية؛ لم يتم إرساله إلى أي جهة حكومية.'
+      : 'Formation request saved locally as a demo draft; nothing was filed with a government agency.');
   };
 
   const updateCompanyStatus = (id: string, status: CompanyFormation['status']) => {
+    const target = companies.find(company => company.id === id);
+    if (!target || (user.role !== 'super_admin' && target.ownerId !== user.id)) {
+      showToast(language === 'ar' ? 'لا تملك الوصول إلى ملف الشركة هذا.' : 'You do not have access to this company record.');
+      return;
+    }
+    if (status === 'approved' || status === 'submitted_to_state') {
+      showToast(language === 'ar'
+        ? 'لا يمكن تسجيل اعتماد حكومي أو إيداع فعلي في الوضع التجريبي.'
+        : 'Government approval and state filing cannot be recorded in local demo mode.');
+      return;
+    }
     setCompanies(prev => prev.map(c => (c.id === id ? { ...c, status } : c)));
   };
 
@@ -257,13 +407,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addStore = (
     storeData: Omit<StoreInstance, 'id' | 'productsCount' | 'ordersCount' | 'totalRevenue' | 'createdAt'>
   ) => {
+    const cleanName = storeData.name.trim();
+    const cleanSubdomain = storeData.subdomain.trim().toLowerCase();
+    const slug = cleanSubdomain.replace(/\.qabs1\.store$/, '');
+    if (cleanName.length < 2 || !/^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?$/.test(slug)) {
+      showToast(language === 'ar' ? 'اسم المتجر أو الرابط الفرعي غير صالح.' : 'Store name or subdomain is invalid.');
+      return;
+    }
+    if (stores.some(store => store.subdomain.toLowerCase() === `${slug}.qabs1.store`)) {
+      showToast(language === 'ar' ? 'الرابط الفرعي مستخدم بالفعل.' : 'That subdomain is already in use.');
+      return;
+    }
     const newStoreId = `store_${Date.now()}`;
     const today = new Date().toISOString().split('T')[0];
     const newStore: StoreInstance = {
       ...storeData,
+      name: cleanName,
+      subdomain: `${slug}.qabs1.store`,
       id: newStoreId,
-      ownerName: storeData.ownerName || user.name,
-      ownerEmail: storeData.ownerEmail || user.email,
+      ownerId: user.role === 'super_admin' ? (storeData.ownerId || user.id) : user.id,
+      ownerName: user.role === 'super_admin' ? (storeData.ownerName || user.name) : user.name,
+      ownerEmail: user.role === 'super_admin' ? (storeData.ownerEmail || user.email) : user.email,
       activityAr: storeData.activityAr || 'تجارة إلكترونية عامة',
       activityEn: storeData.activityEn || 'General Commerce',
       country: storeData.country || 'SA',
@@ -314,7 +478,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         type: 'home',
         contentAr: `مرحباً بكم في ${storeData.name} — وجهتكم الأولى للتسوق الإلكتروني الموثوق.`,
         contentEn: `Welcome to ${storeData.name} — your premier online shopping destination.`,
-        published: true,
+        published: false,
         updatedAt: today
       },
       {
@@ -326,7 +490,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         type: 'about',
         contentAr: `نحن في ${storeData.name} نلتزم بتقديم منتجات عالية الجودة وخدمة عملاء استثنائية.`,
         contentEn: `At ${storeData.name}, we are committed to top-tier quality and customer care.`,
-        published: true,
+        published: false,
         updatedAt: today
       },
       {
@@ -370,6 +534,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateStoreTheme = (id: string, newTheme: StoreInstance['theme'], customDomain?: string) => {
+    if (!canAccessStore(id)) return;
     setStores(prev =>
       prev.map(s => (s.id === id ? { ...s, theme: newTheme, customDomain: customDomain ?? s.customDomain } : s))
     );
@@ -377,12 +542,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateStoreDetails = (id: string, updates: Partial<StoreInstance>) => {
-    setStores(prev => prev.map(s => (s.id === id ? { ...s, ...updates } : s)));
-    showToast(language === 'ar' ? 'تم حفظ إعدادات وتصميم المتجر بنجاح' : 'Store settings & design saved');
+    if (!canAccessStore(id)) {
+      showToast(language === 'ar' ? 'المتجر غير موجود أو لا تملك الوصول إليه.' : 'Store not found or access denied.');
+      return;
+    }
+    if (updates.name !== undefined && updates.name.trim().length < 2) {
+      showToast(language === 'ar' ? 'اسم المتجر يجب أن يتكون من حرفين على الأقل.' : 'Store name must contain at least two characters.');
+      return;
+    }
+    if (updates.taxRate !== undefined && (!Number.isFinite(updates.taxRate) || updates.taxRate < 0 || updates.taxRate > 100)) {
+      showToast(language === 'ar' ? 'نسبة الضريبة يجب أن تكون بين 0 و100.' : 'Tax rate must be between 0 and 100.');
+      return;
+    }
+    // Keep identity, ownership, approval, payment and financial state outside editable profile fields.
+    const {
+      id: _id, ownerId: _ownerId, ownerName: _ownerName, ownerEmail: _ownerEmail,
+      approvalStatus: _approvalStatus, status: _status, paymentConnected: _paymentConnected,
+      paymentApprovalStatus: _paymentApprovalStatus, totalRevenue: _totalRevenue,
+      productsCount: _productsCount, ordersCount: _ordersCount, ...safeUpdates
+    } = updates;
+    if (safeUpdates.name !== undefined) safeUpdates.name = safeUpdates.name.trim();
+    setStores(prev => prev.map(store => (store.id === id ? { ...store, ...safeUpdates } : store)));
+    showToast(language === 'ar' ? 'تم حفظ إعدادات وتصميم المتجر محلياً' : 'Store settings & design saved locally');
   };
 
   const submitStoreForApproval = (storeId: string) => {
     const targetStore = stores.find(s => s.id === storeId);
+    if (!canAccessStore(storeId)) {
+      showToast(language === 'ar' ? 'لا تملك الوصول إلى هذا المتجر.' : 'You do not have access to this store.');
+      return;
+    }
+    if (!targetStore) {
+      showToast(language === 'ar' ? 'المتجر المحدد غير موجود.' : 'Selected store was not found.');
+      return;
+    }
+    if (!targetStore.name.trim() || !targetStore.subdomain.trim()) {
+      showToast(language === 'ar' ? 'أكمل اسم المتجر والنطاق الفرعي أولاً.' : 'Complete the store name and subdomain first.');
+      return;
+    }
     setStores(prev =>
       prev.map(s =>
         s.id === storeId
@@ -403,8 +600,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     showToast(
       language === 'ar'
-        ? 'تم إرسال المتجر إلى لوحة إدارة قبس للمراجعة والاعتماد!'
-        : 'Store submitted to QABS Central Admin for approval!'
+        ? 'تم تسجيل طلب المراجعة محلياً في الوضع التجريبي؛ لم يُرسل إلى خادم.'
+        : 'Review request recorded locally in demo mode; nothing was sent to a server.'
     );
   };
 
@@ -413,14 +610,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     decision: 'approved_published' | 'changes_requested' | 'rejected',
     feedback?: string
   ) => {
+    if (user.role !== 'super_admin' || !canAccessStore(storeId)) {
+      showToast(language === 'ar' ? 'هذه العملية متاحة لمعاينة الإدارة العليا فقط.' : 'This demo action is limited to the super-admin preview.');
+      return;
+    }
     const targetStore = stores.find(s => s.id === storeId);
+    if (!targetStore || targetStore.approvalStatus !== 'pending_review') {
+      showToast(language === 'ar' ? 'لا يوجد طلب مراجعة صالح لهذا المتجر.' : 'No valid pending review exists for this store.');
+      return;
+    }
     setStores(prev =>
       prev.map(s =>
         s.id === storeId
           ? {
               ...s,
               approvalStatus: decision,
-              status: decision === 'approved_published' ? 'active' : decision === 'rejected' ? 'suspended' : 'draft',
+              // Approval is a local preview state; this browser cannot publish a live storefront.
+              status: decision === 'rejected' ? 'suspended' : 'draft',
               adminFeedback: feedback
             }
           : s
@@ -438,17 +644,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       `${statusLabelAr}: ${targetStore?.name || storeId}`,
       `Store review decision (${decision}): ${targetStore?.name || storeId}`,
       targetStore?.subdomain || storeId,
-      decision === 'approved_published' ? 'success' : 'warning'
+      decision === 'approved_published' ? 'info' : 'warning'
     );
 
     showToast(
       language === 'ar'
-        ? `تم تحديث حالة اعتماد المتجر: ${statusLabelAr}`
-        : `Store approval status updated: ${decision}`
+        ? `تم تحديث حالة العرض التجريبي للمتجر: ${statusLabelAr}`
+        : `Demo store review state updated: ${decision}`
     );
   };
 
   const requestPaymentActivation = (storeId: string, gatewayType: StoreInstance['gatewayType']) => {
+    if (!canAccessStore(storeId)) return;
     const targetStore = stores.find(s => s.id === storeId);
     setStores(prev =>
       prev.map(s =>
@@ -470,47 +677,62 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     showToast(
       language === 'ar'
-        ? `تم رفع طلب ربط بوابة ${gatewayType} إلى إدارة قبس (لا يتم التفعيل التلقائي إلا بعد الاعتماد)`
-        : `Payment gateway ${gatewayType} request sent to QABS Admin for manual approval`
+        ? `تم حفظ طلب ربط بوابة ${gatewayType} محلياً؛ لم يتم إرساله إلى إدارة قبس.`
+        : `Payment gateway ${gatewayType} request saved locally; nothing was sent to QABS Admin.`
     );
   };
 
   const approveStorePayment = (storeId: string, approved: boolean) => {
+    if (user.role !== 'super_admin' || !canAccessStore(storeId)) {
+      showToast(language === 'ar' ? 'هذه العملية متاحة لمعاينة الإدارة العليا فقط.' : 'This demo action is limited to the super-admin preview.');
+      return;
+    }
     const targetStore = stores.find(s => s.id === storeId);
+    if (!targetStore || targetStore.paymentApprovalStatus !== 'pending_admin_approval') {
+      showToast(language === 'ar' ? 'لا يوجد طلب دفع معلّق لهذا المتجر.' : 'No pending payment request exists for this store.');
+      return;
+    }
+    // A local demo cannot verify provider credentials or activate a real payment gateway.
     setStores(prev =>
       prev.map(s =>
         s.id === storeId
           ? {
               ...s,
-              paymentConnected: approved,
-              paymentApprovalStatus: approved ? 'approved_active' : 'unconfigured'
+              paymentConnected: false,
+              paymentApprovalStatus: approved ? 'demo_approved_not_connected' : 'unconfigured'
             }
           : s
       )
     );
     appendAudit(
       approved
-        ? `اعتماد وتفعيل بوابة الدفع (${targetStore?.gatewayType}) للمتجر ${targetStore?.name}`
+        ? `تسجيل موافقة تجريبية على طلب بوابة الدفع (${targetStore?.gatewayType}) دون تفعيل فعلي للمتجر ${targetStore?.name}`
         : `إيقاف/رفض تفعيل بوابة الدفع للمتجر ${targetStore?.name}`,
       approved
-        ? `Approved & activated payment gateway (${targetStore?.gatewayType}) for ${targetStore?.name}`
+        ? `Demo approval recorded for ${targetStore?.gatewayType}; real gateway remains disconnected for ${targetStore?.name}`
         : `Rejected payment gateway for ${targetStore?.name}`,
       targetStore?.subdomain || storeId,
-      approved ? 'success' : 'warning'
+      approved ? 'info' : 'warning'
     );
     showToast(
       language === 'ar'
         ? approved
-          ? 'تم اعتماد وتفعيل بوابة الدفع للمتجر بنجاح!'
+          ? 'تم تسجيل الموافقة التجريبية فقط؛ بوابة الدفع غير مفعّلة فعلياً.'
           : 'تم رفض طلب بوابة الدفع'
         : approved
-        ? 'Payment gateway approved and activated!'
+        ? 'Demo approval recorded only; no real payment gateway was activated.'
         : 'Payment gateway request rejected'
     );
   };
 
   const requestDomainVerification = (storeId: string, customDomain: string) => {
-    const cleanDomain = customDomain.trim().toLowerCase().replace(/^https?:\/\//, '');
+    if (!canAccessStore(storeId)) return;
+    const cleanDomain = customDomain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
+    const validDomain = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(cleanDomain);
+    if (!stores.some(store => store.id === storeId) || !validDomain) {
+      showToast(language === 'ar' ? 'أدخل نطاقاً صحيحاً مثل shop.example.com.' : 'Enter a valid domain such as shop.example.com.');
+      return;
+    }
     setStores(prev =>
       prev.map(s =>
         s.id === storeId
@@ -524,34 +746,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     appendAudit(
       `طلب ربط نطاق مخصص (${cleanDomain}) بانتظار فحص DNS من قبس`,
-      `Requested custom domain (${cleanDomain}) DNS verification`,
+      `Saved custom domain request (${cleanDomain}) locally; DNS was not checked`,
       cleanDomain,
       'info'
     );
     showToast(
       language === 'ar'
-        ? `تم تسجيل النطاق ${cleanDomain} وإرسال طلب فحص DNS إلى لوحة قبس`
-        : `Domain ${cleanDomain} registered and queued for DNS verification`
+        ? `تم حفظ النطاق ${cleanDomain} محلياً؛ لم يتم إرسال طلب أو فحص DNS`
+        : `Domain ${cleanDomain} saved locally; no request was sent and DNS was not checked`
     );
   };
 
   const verifyStoreDomain = (storeId: string) => {
     const targetStore = stores.find(s => s.id === storeId);
-    setStores(prev => prev.map(s => (s.id === storeId ? { ...s, domainVerified: true } : s)));
+    // DNS and certificate provisioning require an external provider; never simulate success locally.
     appendAudit(
-      `تأكيد فحص CNAME وتفعيل شهادة SSL للنطاق ${targetStore?.customDomain}`,
-      `Verified DNS & provisioned SSL for ${targetStore?.customDomain}`,
+      `تعذر التحقق الفعلي من DNS للنطاق ${targetStore?.customDomain} في الوضع المحلي`,
+      `DNS verification was not performed for ${targetStore?.customDomain}; local demo only`,
       targetStore?.customDomain || storeId,
-      'success'
+      'warning'
     );
     showToast(
       language === 'ar'
-        ? 'تم التحقق من النطاق وتفعيل شهادة SSL بنجاح!'
-        : 'Custom domain verified and SSL activated!'
+        ? 'لم يتم التحقق من DNS أو تفعيل SSL؛ يلزم فحص فعلي لدى مزود النطاق.'
+        : 'DNS was not verified and SSL was not provisioned; provider-side verification is required.'
     );
   };
 
   const saveStoreSnapshot = (storeId: string, label: string) => {
+    if (!canAccessStore(storeId)) return;
     setStores(prev =>
       prev.map(s => {
         if (s.id !== storeId) return s;
@@ -579,6 +802,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const restoreStoreSnapshot = (storeId: string, snapshotId: string) => {
+    if (!canAccessStore(storeId)) return;
     setStores(prev =>
       prev.map(s => {
         if (s.id !== storeId) return s;
@@ -600,12 +824,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateStoreSections = (storeId: string, sections: StoreSectionBlock[]) => {
+    if (!canAccessStore(storeId)) return;
     setStores(prev => prev.map(s => (s.id === storeId ? { ...s, sections } : s)));
   };
 
   // --- PRODUCTS (Strictly isolated by storeId) ---
   const addProduct = (p: Omit<StoreProduct, 'id' | 'salesCount' | 'storeId'> & { storeId?: string }) => {
     const targetStoreId = p.storeId || activeStoreId;
+    const price = Number(p.price);
+    const stock = Number(p.stock);
+    const cost = Number(p.costPrice ?? p.cost ?? 0);
+    if (!canAccessStore(targetStoreId)) {
+      showToast(language === 'ar' ? 'تعذر إضافة المنتج: المتجر غير موجود.' : 'Cannot add product: store not found.');
+      return;
+    }
+    if (!Number.isFinite(price) || price < 0 || !Number.isFinite(stock) || stock < 0 ||
+        !Number.isFinite(cost) || cost < 0 || !p.sku.trim()) {
+      showToast(language === 'ar' ? 'تحقق من السعر والتكلفة والمخزون ورمز SKU.' : 'Check price, cost, stock and SKU values.');
+      return;
+    }
+    if (products.some(item => item.storeId === targetStoreId && item.sku.trim().toLowerCase() === p.sku.trim().toLowerCase())) {
+      showToast(language === 'ar' ? 'رمز SKU مستخدم بالفعل في هذا المتجر.' : 'This SKU is already used in this store.');
+      return;
+    }
     const newProduct: StoreProduct = {
       ...p,
       storeId: targetStoreId,
@@ -620,12 +861,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateProduct = (id: string, updates: Partial<StoreProduct>) => {
-    setProducts(prev => prev.map(p => (p.id === id ? { ...p, ...updates } : p)));
+    const existing = products.find(p => p.id === id);
+    if (!existing || !canAccessStore(existing.storeId)) {
+      showToast(language === 'ar' ? 'المنتج غير موجود أو لا تملك الوصول إليه.' : 'Product not found.');
+      return;
+    }
+    if (updates.storeId !== undefined && updates.storeId !== existing.storeId) {
+      showToast(language === 'ar' ? 'لا يمكن نقل المنتج بين المتاجر من هذا النموذج.' : 'Products cannot be reassigned to another store here.');
+      return;
+    }
+    const nextPrice = updates.price ?? existing.price;
+    const nextStock = updates.stock ?? existing.stock;
+    const nextCost = updates.costPrice ?? updates.cost ?? existing.costPrice ?? existing.cost ?? 0;
+    if (!Number.isFinite(nextPrice) || nextPrice < 0 || !Number.isFinite(nextStock) || nextStock < 0 ||
+        !Number.isFinite(nextCost) || nextCost < 0) {
+      showToast(language === 'ar' ? 'القيم الرقمية يجب أن تكون أرقاماً موجبة أو صفراً.' : 'Numeric values must be zero or positive.');
+      return;
+    }
+    const nextSku = (updates.sku ?? existing.sku).trim();
+    if (!nextSku || products.some(p => p.id !== id && p.storeId === existing.storeId && p.sku.toLowerCase() === nextSku.toLowerCase())) {
+      showToast(language === 'ar' ? 'رمز SKU فارغ أو مستخدم في المتجر.' : 'SKU is empty or already used in this store.');
+      return;
+    }
+    setProducts(prev => prev.map(p => (p.id === id ? { ...p, ...updates, id: p.id, storeId: p.storeId, sku: nextSku } : p)));
     showToast(language === 'ar' ? 'تم تعديل بيانات المنتج والمخزون' : 'Product & inventory updated');
   };
 
   const deleteProduct = (id: string) => {
     const prod = products.find(p => p.id === id);
+    if (!prod || !canAccessStore(prod.storeId)) {
+      showToast(language === 'ar' ? 'المنتج غير موجود أو لا تملك الوصول إليه.' : 'Product not found or access denied.');
+      return;
+    }
     setProducts(prev => prev.filter(p => p.id !== id));
     if (prod) {
       setStores(prev =>
@@ -637,6 +904,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // --- ORDERS ---
   const addOrder = (orderData: Omit<StoreOrder, 'id' | 'orderNumber' | 'date'>) => {
+    if (!canAccessStore(orderData.storeId) || orderData.status === 'paid' || !Number.isFinite(orderData.total) || orderData.total < 0 ||
+        !Number.isInteger(orderData.itemsCount) || orderData.itemsCount < 1 ||
+        (orderData.taxAmount !== undefined && (!Number.isFinite(orderData.taxAmount) || orderData.taxAmount < 0)) ||
+        (orderData.shippingAmount !== undefined && (!Number.isFinite(orderData.shippingAmount) || orderData.shippingAmount < 0)) ||
+        (orderData.shippingCost !== undefined && (!Number.isFinite(orderData.shippingCost) || orderData.shippingCost < 0))) {
+      showToast(language === 'ar' ? 'بيانات الطلب غير صالحة أو المتجر غير موجود.' : 'Invalid order data or store not found.');
+      return;
+    }
     const newOrder: StoreOrder = {
       ...orderData,
       id: `ord_${Date.now()}`,
@@ -647,38 +922,70 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setStores(prev =>
       prev.map(s =>
         s.id === orderData.storeId
-          ? { ...s, ordersCount: s.ordersCount + 1, totalRevenue: s.totalRevenue + orderData.total }
+          ? {
+              ...s,
+              ordersCount: s.ordersCount + 1,
+              totalRevenue: s.totalRevenue + (orderData.status === 'paid' ? orderData.total : 0)
+            }
           : s
       )
     );
     showToast(
       language === 'ar'
-        ? `تم إنشاء الطلب ${newOrder.orderNumber} بنجاح!`
-        : `Order ${newOrder.orderNumber} placed successfully!`
+        ? `تم تسجيل الطلب التجريبي ${newOrder.orderNumber} محلياً؛ لم يتم تحصيل أي مبلغ.`
+        : `Demo order ${newOrder.orderNumber} recorded locally; no payment was collected.`
     );
   };
 
   const updateOrderStatus = (id: string, status: StoreOrder['status'], trackingNumber?: string) => {
+    const existing = orders.find(order => order.id === id);
+    if (!existing || !canAccessStore(existing.storeId)) {
+      showToast(language === 'ar' ? 'الطلب غير موجود أو لا تملك الوصول إليه.' : 'Order not found.');
+      return;
+    }
+    if (status === 'refunded') {
+      showToast(language === 'ar'
+        ? 'سجل طلب استرداد منفصلاً؛ تغيير الحالة لا ينفذ تحويل أموال.'
+        : 'Create a refund request separately; changing status does not move money.');
+      return;
+    }
+    if (status === 'paid') {
+      showToast(language === 'ar'
+        ? 'لا يمكن تأكيد الدفع في الوضع المحلي؛ استخدم حالة قيد المعالجة حتى يتم الربط والتحقق.'
+        : 'Payment cannot be confirmed in local demo mode; keep the order processing until a live provider verifies it.');
+      return;
+    }
     setOrders(prev =>
-      prev.map(o =>
-        o.id === id
+      prev.map(order =>
+        order.id === id
           ? {
-              ...o,
+              ...order,
               status,
-              trackingNumber: trackingNumber !== undefined ? trackingNumber : o.trackingNumber
+              trackingNumber: trackingNumber !== undefined ? trackingNumber : order.trackingNumber
             }
-          : o
+          : order
       )
     );
-    showToast(language === 'ar' ? 'تم تحديث حالة الطلب والشحنة' : 'Order & shipment status updated');
+    showToast(language === 'ar' ? 'تم تحديث حالة الطلب محلياً' : 'Order status updated locally');
   };
 
   // --- CUSTOMERS ---
   const addCustomer = (c: Omit<StoreCustomer, 'id' | 'ordersCount' | 'totalSpent' | 'lastOrderDate'>) => {
+    const normalizedEmail = c.email.trim().toLowerCase();
+    if (!canAccessStore(c.storeId) || !c.name.trim() ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      showToast(language === 'ar' ? 'أدخل اسماً وبريداً إلكترونياً صحيحاً واختر متجراً صالحاً.' : 'Enter a name, valid email and existing store.');
+      return;
+    }
+    if (customers.some(customer => customer.storeId === c.storeId && customer.email.toLowerCase() === normalizedEmail)) {
+      showToast(language === 'ar' ? 'هذا العميل مسجل بالفعل في المتجر.' : 'This customer already exists in this store.');
+      return;
+    }
     const newCustomer: StoreCustomer = {
       ...c,
+      email: normalizedEmail,
       id: `cust_${Date.now()}`,
-      ordersCount: 1,
+      ordersCount: 0,
       totalSpent: 0,
       lastOrderDate: new Date().toISOString().split('T')[0]
     };
@@ -688,8 +995,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // --- DISCOUNTS ---
   const addDiscount = (d: Omit<StoreDiscount, 'id' | 'usedCount'>) => {
+    const code = d.code.trim().toUpperCase();
+    if (!canAccessStore(d.storeId) || !/^[A-Z0-9_-]{3,32}$/.test(code) ||
+        !Number.isFinite(d.value) || d.value <= 0 ||
+        (d.type === 'percentage' && d.value > 100) ||
+        !Number.isFinite(d.minOrderAmount) || d.minOrderAmount < 0 ||
+        (d.maxUses !== undefined && (!Number.isInteger(d.maxUses) || d.maxUses < 1))) {
+      showToast(language === 'ar' ? 'بيانات الخصم غير صالحة؛ تحقق من الرمز والقيمة والحدود.' : 'Invalid discount code, value or limits.');
+      return;
+    }
+    if (discounts.some(item => item.storeId === d.storeId && item.code.toUpperCase() === code)) {
+      showToast(language === 'ar' ? 'رمز الخصم موجود بالفعل في هذا المتجر.' : 'Discount code already exists in this store.');
+      return;
+    }
     const newDiscount: StoreDiscount = {
       ...d,
+      code,
       id: `dsc_${Date.now()}`,
       usedCount: 0
     };
@@ -698,6 +1019,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const toggleDiscountStatus = (id: string) => {
+    const target = discounts.find(discount => discount.id === id);
+    if (!target || !canAccessStore(target.storeId)) return;
     setDiscounts(prev =>
       prev.map(d => (d.id === id ? { ...d, status: d.status === 'active' ? 'expired' : 'active' } : d))
     );
@@ -706,6 +1029,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // --- SHIPPING ZONES ---
   const addShippingZone = (z: Omit<StoreShippingZone, 'id'>) => {
+    if (!canAccessStore(z.storeId) || !z.regionNameAr.trim() || !z.carrier.trim() ||
+        !Number.isFinite(z.rate) || z.rate < 0) {
+      showToast(language === 'ar' ? 'تحقق من المنطقة وشركة الشحن والتكلفة.' : 'Check shipping region, carrier and rate.');
+      return;
+    }
     const newZone: StoreShippingZone = {
       ...z,
       id: `shp_${Date.now()}`
@@ -717,9 +1045,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // --- STORE PAGES ---
   const saveStorePage = (page: Omit<StorePageItem, 'id' | 'updatedAt'> & { id?: string }) => {
     const today = new Date().toISOString().split('T')[0];
+    const normalizedSlug = page.slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+    if (!canAccessStore(page.storeId) || !normalizedSlug || !page.titleAr.trim()) {
+      showToast(language === 'ar' ? 'تحقق من عنوان الصفحة والرابط والمتجر.' : 'Check page title, URL slug and store.');
+      return;
+    }
+    if (storePages.some(existing => existing.storeId === page.storeId && existing.slug === normalizedSlug && existing.id !== page.id)) {
+      showToast(language === 'ar' ? 'رابط الصفحة مستخدم بالفعل في هذا المتجر.' : 'This page URL is already used in this store.');
+      return;
+    }
+    page = { ...page, slug: normalizedSlug };
     if (page.id) {
+      const existingPage = storePages.find(item => item.id === page.id);
+      if (!existingPage || existingPage.storeId !== page.storeId || !canAccessStore(existingPage.storeId)) {
+        showToast(language === 'ar' ? 'لا يمكن تعديل صفحة من متجر آخر.' : 'Cannot edit a page from another store.');
+        return;
+      }
       setStorePages(prev =>
-        prev.map(p => (p.id === page.id ? { ...p, ...page, id: page.id, updatedAt: today } : p))
+        prev.map(p => (p.id === page.id ? { ...p, ...page, id: p.id, storeId: p.storeId, updatedAt: today } : p))
       );
       showToast(language === 'ar' ? 'تم تحديث محتوى الصفحة بنجاح' : 'Store page updated');
     } else {
@@ -734,6 +1077,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteStorePage = (id: string) => {
+    const target = storePages.find(page => page.id === id);
+    if (!target || !canAccessStore(target.storeId)) return;
+    if (target.isSystem || target.type === 'home') {
+      showToast(language === 'ar' ? 'لا يمكن حذف الصفحة الرئيسية أو صفحات النظام.' : 'Home and system pages cannot be deleted.');
+      return;
+    }
     setStorePages(prev => prev.filter(p => p.id !== id));
     showToast(language === 'ar' ? 'تم حذف الصفحة' : 'Page deleted');
   };
@@ -743,6 +1092,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setStoreApps(prev =>
       prev.map(app => {
         if (app.id !== appId) return app;
+        if (!canAccessStore(storeId)) return app;
         const currentIds = app.installedStoreIds || app.installedStores || [];
         const exists = currentIds.includes(storeId);
         const updatedIds = exists
@@ -758,6 +1108,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // --- CENTRAL TEMPLATES ---
   const addStoreTemplate = (tpl: Omit<StoreTemplatePreset, 'id'>) => {
+    if (user.role !== 'super_admin') {
+      showToast(language === 'ar' ? 'إضافة القوالب متاحة لمعاينة الإدارة العليا فقط.' : 'Template management is limited to the super-admin preview.');
+      return;
+    }
     const newTpl: StoreTemplatePreset = {
       ...tpl,
       id: `tpl_${Date.now()}`
@@ -768,34 +1122,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       `Added new store template preset: ${tpl.nameEn}`,
       newTpl.id
     );
-    showToast(language === 'ar' ? 'تم نشر القالب الجديد لجميع متاجر قبس' : 'New store template published');
+    showToast(language === 'ar' ? 'تمت إضافة القالب إلى مكتبة العرض التجريبية محلياً.' : 'Template added to the local demo library.');
   };
 
   const triggerSystemBackup = (targetLabel?: string) => {
     appendAudit(
-      `نسخ احتياطي مشفر لبيانات المتاجر والمنتجات والطلبات (${targetLabel || 'جميع متاجر قبس'})`,
-      `Encrypted multi-tenant snapshot backup completed (${targetLabel || 'All QABS Stores'})`,
-      targetLabel || 'QABS-Cloud-Vault',
-      'success'
+      `تم تسجيل طلب نسخة احتياطية محلية تجريبية (${targetLabel || 'مساحة العمل'})`,
+      `Logged a local demo backup request (${targetLabel || 'workspace'})`,
+      targetLabel || 'browser-local',
+      'info'
     );
     showToast(
       language === 'ar'
-        ? 'تم إنشاء نسخة احتياطية مشفرة كاملة وحفظها في سجل العمليات!'
-        : 'Full encrypted backup snapshot created and logged!'
+        ? 'هذا سجل تجريبي فقط؛ لتنزيل البيانات استخدم زر النسخة الاحتياطية المحلية.'
+        : 'Demo log only. Use the local backup button to download your data.'
     );
   };
 
   const addBankAccount = (bank: Omit<BankingAccount, 'id' | 'balance' | 'status'>) => {
+    if (!bank.provider || !bank.accountName?.trim() || !bank.accountNumberMasked?.trim() || !bank.currency?.trim()) {
+      showToast(language === 'ar' ? 'أكمل بيانات الحساب التجريبي المطلوبة.' : 'Complete the required demo account fields.');
+      return;
+    }
     const newAccount: BankingAccount = {
       ...bank,
       id: `bnk_${Date.now()}`,
-      balance: 1000,
-      status: 'verified'
+      balance: 0,
+      status: 'pending_verification'
     };
     setBanking(prev => [newAccount, ...prev]);
   };
 
   const addTicket = (t: Omit<SupportTicket, 'id' | 'ticketNumber' | 'createdAt' | 'updatedAt' | 'status'>) => {
+    const ticketSubject = (t.subject || t.subjectAr || t.subjectEn || '').trim();
+    const ticketMessage = (t.lastMessage || '').trim();
+    if (!ticketSubject || !t.clientName?.trim() || ticketSubject.length > 160 || ticketMessage.length > 5000) {
+      showToast(language === 'ar' ? 'أدخل عنواناً واسم عميل صحيحين؛ يجب ألا تتجاوز الرسالة 5000 حرف.' : 'Enter a valid subject and customer name; message must be under 5000 characters.');
+      return;
+    }
     const newTicket: SupportTicket = {
       ...t,
       id: `tkt_${Date.now()}`,
@@ -813,13 +1177,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const resolveTicket = (id: string) => {
+    if (user.role !== 'super_admin' && user.role !== 'support_agent') {
+      showToast(language === 'ar' ? 'ليس لديك صلاحية إغلاق تذاكر الدعم.' : 'You are not allowed to resolve support tickets.');
+      return;
+    }
+    const ticket = tickets.find(item => item.id === id);
+    if (!ticket || ticket.status === 'resolved') {
+      showToast(language === 'ar' ? 'التذكرة غير موجودة أو مغلقة بالفعل.' : 'Ticket not found or already resolved.');
+      return;
+    }
     setTickets(prev =>
-      prev.map(t => (t.id === id ? { ...t, status: 'resolved', updatedAt: 'الآن' } : t))
+      prev.map(t => (t.id === id ? { ...t, status: 'resolved', updatedAt: new Date().toISOString() } : t))
     );
-    showToast(language === 'ar' ? 'تم إغلاق التذكرة بنجاح' : 'Ticket resolved');
+    showToast(language === 'ar' ? 'تم إغلاق التذكرة محلياً.' : 'Ticket resolved locally.');
   };
 
   const addStaff = (s: Omit<StaffMember, 'id' | 'lastActive' | 'status'>) => {
+    if ((s.storeId && !canAccessStore(s.storeId)) || (s.role === 'super_admin' && user.role !== 'super_admin')) {
+      showToast(language === 'ar' ? 'لا تملك صلاحية إضافة هذا العضو أو الدور.' : 'You cannot add this staff member or privileged role.');
+      return;
+    }
     const newMember: StaffMember = {
       ...s,
       id: `stf_${Date.now()}`,
@@ -837,7 +1214,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       planId,
       billingCycle: cycle,
       renewalDate: new Date(Date.now() + (cycle === 'annual' ? 365 : 30) * 86400000).toISOString().split('T')[0],
-      status: 'active',
+      status: 'pending',
       currentPrice: newPrice
     });
 
@@ -845,9 +1222,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: `inv_${Date.now()}`,
       invoiceNumber: `INV-QBS-${Math.floor(1000 + Math.random() * 9000)}`,
       date: new Date().toISOString().split('T')[0],
-      amount: newPrice * (cycle === 'annual' ? 12 : 1),
+      amount: newPrice,
       currency: 'USD',
-      status: 'paid',
+      status: 'pending',
       descriptionAr: `اشتراك متاجر قبس — ${targetPlan.nameAr} (${cycle === 'annual' ? 'سنوي' : 'شهري'})`,
       descriptionEn: `QABS Stores Subscription — ${targetPlan.nameEn} (${cycle})`,
       clientName: user.companyName || user.name
@@ -856,30 +1233,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     showToast(
       language === 'ar'
-        ? `تم تحديث باقة متجرك إلى: ${targetPlan.nameAr}`
-        : `Updated store plan to: ${targetPlan.nameEn}`
+        ? `تم تحديث اختيار الباقة التجريبي إلى: ${targetPlan.nameAr} دون تحصيل رسوم`
+        : `Demo plan selection updated to: ${targetPlan.nameEn}; no payment collected`
     );
   };
 
   const issueRefund = (orderNumber: string, amount: number, reasonAr: string, reasonEn: string) => {
+    const order = orders.find(item => item.orderNumber.trim().toLowerCase() === orderNumber.trim().toLowerCase());
+    if (!order || !canAccessStore(order.storeId) || !Number.isFinite(amount) || amount <= 0 || amount > order.total) {
+      showToast(language === 'ar' ? 'رقم الطلب غير موجود أو مبلغ الاسترداد غير صالح.' : 'Order not found or refund amount is invalid.');
+      return;
+    }
+    if (refunds.some(refund => refund.orderNumber === order.orderNumber && refund.status === 'requested')) {
+      showToast(language === 'ar' ? 'يوجد طلب استرداد معلّق لهذا الطلب بالفعل.' : 'A refund request is already pending for this order.');
+      return;
+    }
     const newRefund: RefundRecord = {
       id: `ref_${Date.now()}`,
-      orderNumber,
+      orderNumber: order.orderNumber,
       amount,
-      currency: 'USD',
+      currency: order.currency || 'USD',
       reasonAr,
       reasonEn,
-      status: 'processed',
+      status: 'requested',
       date: new Date().toISOString().split('T')[0],
-      customerName: user.name
+      customerName: order.customerName
     };
     setRefunds(prev => [newRefund, ...prev]);
-    setOrders(prev => prev.map(o => (o.orderNumber === orderNumber ? { ...o, status: 'refunded' } : o)));
+
 
     showToast(
       language === 'ar'
-        ? `تم تنفيذ استرجاع الطلب ${orderNumber} بقيمة $${amount}`
-        : `Processed refund of $${amount} for order ${orderNumber}`
+        ? `تم تسجيل طلب استرجاع للطلب ${orderNumber} بقيمة ${amount} دون تنفيذ تحويل مالي`
+        : `Refund request recorded for order ${orderNumber}; no money was moved`
     );
   };
 
@@ -887,39 +1273,56 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setUser(prev => ({ ...prev, credits: prev.credits + amount }));
     showToast(
       language === 'ar'
-        ? `تم شحن رصيد حساب المتجر بمبلغ +$${amount}`
-        : `Recharged store account balance by +$${amount}`
+        ? `تمت إضافة رصيد تجريبي +${amount} دون تحصيل مالي`
+        : `Added +${amount} demo credits; no payment was collected`
     );
   };
 
   const login = (email: string, role: UserRole) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      showToast(language === 'ar' ? 'أدخل بريداً إلكترونياً صالحاً.' : 'Enter a valid email address.');
+      return;
+    }
+    if (role === 'super_admin' && normalizedEmail !== 'founder@qabs1.store') {
+      showToast(language === 'ar'
+        ? 'معاينة المدير التجريبية مخصصة للبريد founder@qabs1.store فقط. هذه ليست مصادقة فعلية.'
+        : 'The demo-admin preview is reserved for founder@qabs1.store. This is not real authentication.');
+      return;
+    }
     setUser(prev => ({
       ...prev,
-      email,
+      id: role === 'super_admin' ? 'usr_qabs_admin_demo' : role === 'merchant' && normalizedEmail === 'khalidi@lux-qabs.com' ? 'usr_merchant_01' : 'usr_demo_' + Date.now(),
+      email: normalizedEmail,
       role,
       name:
         role === 'super_admin'
-          ? 'عبدالله السعدي (إدارة قبس المركزية)'
+          ? 'عبدالله السعدي (إدارة قبس التجريبية)'
           : role === 'merchant'
-          ? 'محمد الخالدي (مالك متجر قبس)'
-          : 'سارة المنصوري (فريق قبس)'
+          ? 'مالك متجر قبس (عرض تجريبي)'
+          : 'فريق قبس (عرض تجريبي)'
     }));
     setAuthModalOpen(false);
-    showToast(language === 'ar' ? `مرحباً بك في منصة متاجر قبس!` : `Welcome to QABS Stores!`);
+    showToast(language === 'ar' ? 'تم فتح مساحة العمل التجريبية؛ لا توجد مصادقة أو جلسة خادم.' : 'Demo workspace opened; no server authentication or session exists.');
   };
 
-  const register = (name: string, email: string, companyName: string, role: UserRole) => {
+  const register = (name: string, email: string, companyName: string, _role: UserRole) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (name.trim().length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      showToast(language === 'ar' ? 'أدخل اسماً وبريداً إلكترونياً صالحين.' : 'Enter a valid name and email address.');
+      return;
+    }
     setUser({
       id: `usr_${Date.now()}`,
-      name,
-      email,
-      role,
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
+      name: name.trim(),
+      email: normalizedEmail,
+      role: 'merchant',
+      avatar: '',
       companyName,
       credits: 200
     });
     setAuthModalOpen(false);
-    showToast(language === 'ar' ? 'تم إنشاء حساب التاجر بنجاح!' : 'Merchant account created successfully!');
+    showToast(language === 'ar' ? 'تم إنشاء ملف حساب تجريبي محلياً فقط؛ لا يوجد حساب مصادقة فعلي.' : 'Local demo profile created; no authenticated account was provisioned.');
   };
 
   const logout = () => {

@@ -36,6 +36,7 @@ type CentralAdminTab =
 export const AdminView: React.FC = () => {
   const {
     language,
+    user,
     setMode,
     stores,
     setActiveStoreId,
@@ -91,6 +92,18 @@ export const AdminView: React.FC = () => {
 
   const totalPlatformGMV = stores.reduce((acc, s) => acc + s.totalRevenue, 0);
 
+  if (user.role !== 'super_admin') {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-16 text-center">
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-8 text-amber-900">
+          <ShieldCheck className="w-10 h-10 mx-auto mb-3" />
+          <h2 className="text-lg font-black">{isAr ? 'هذه لوحة معاينة الإدارة العليا فقط' : 'Super-admin demo preview only'}</h2>
+          <p className="mt-2 text-sm">{isAr ? 'بدّل دور العرض التجريبي إلى الإدارة العليا للمتابعة. هذا ليس نظام صلاحيات إنتاجياً.' : 'Switch the demo preview role to super admin to continue. This is not production authorization.'}</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       {/* Central Control Header */}
@@ -111,8 +124,8 @@ export const AdminView: React.FC = () => {
           </h1>
           <p className="text-xs text-teal-100">
             {isAr
-              ? 'حوكمة كاملة: لا يتم نشر أي متجر أو تفعيل بوابة دفع إلا باعتماد يدوي مباشر من هذه اللوحة'
-              : 'Strict governance: No store is published and no payment gateway is activated without explicit approval here'}
+              ? 'وضع تجريبي محلي: الموافقات تسجل داخل المتصفح فقط ولا تنشر المتاجر أو تفعّل الدفع.'
+              : 'Local demo mode: approvals are recorded in this browser only; stores are not published and payments are not activated.'}
           </p>
         </div>
 
@@ -234,8 +247,8 @@ export const AdminView: React.FC = () => {
                             >
                               {st.approvalStatus === 'approved_published'
                                 ? isAr
-                                  ? 'معتمد ومنشور'
-                                  : 'Approved'
+                                  ? 'موافقة تجريبية — غير منشور'
+                                  : 'Demo approved — not published'
                                 : st.approvalStatus === 'pending_review'
                                 ? isAr
                                   ? 'بانتظار الموافقة'
@@ -257,7 +270,7 @@ export const AdminView: React.FC = () => {
                                   : 'bg-amber-100 text-amber-800'
                               }`}
                             >
-                              {st.gatewayType} ({st.paymentApprovalStatus === 'approved_active' ? (isAr ? 'مفعل' : 'Active') : isAr ? 'غير مفعل' : 'Pending'})
+                              {st.gatewayType} ({st.paymentApprovalStatus === 'demo_approved_not_connected' ? (isAr ? 'موافقة تجريبية — غير متصل' : 'Demo approved — disconnected') : isAr ? 'غير متصل — تجريبي' : 'Disconnected — demo'})
                             </span>
                           </td>
                           <td className="p-3.5">
@@ -325,8 +338,8 @@ export const AdminView: React.FC = () => {
                 </h2>
                 <p className="text-xs text-slate-500">
                   {isAr
-                    ? 'قاعدة حاكمة: لا يتم نشر أي متجر للجمهور قبل مراجعته واعتماده هنا من إدارة قبس'
-                    : 'Governance rule: No client store is published publicly prior to explicit approval here'}
+                    ? 'حالة مراجعة تجريبية فقط؛ لا يتم نشر المتجر فعلياً من هذا المتصفح'
+                    : 'Demo review state only; no storefront is published from this browser'}
                 </p>
               </div>
 
@@ -378,7 +391,7 @@ export const AdminView: React.FC = () => {
                           className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>{isAr ? 'قبول ونشر المتجر' : 'Approve & Publish'}</span>
+                          <span>{isAr ? 'تسجيل موافقة تجريبية' : 'Record Demo Approval'}</span>
                         </button>
 
                         <button
@@ -585,19 +598,21 @@ export const AdminView: React.FC = () => {
                         {st.name} — <span className="text-[#00A896]">{st.gatewayType}</span>
                       </div>
                       <div className="text-xs text-slate-500">
-                        {isAr ? 'حالة التفعيل:' : 'Gateway Status:'} {st.paymentApprovalStatus}
+                        {isAr ? 'حالة الطلب:' : 'Request status:'} {st.paymentApprovalStatus}
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => approveStorePayment(st.id, true)}
-                        className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black cursor-pointer"
+                        disabled={st.paymentApprovalStatus !== 'pending_admin_approval'}
+                        className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
-                        {isAr ? 'اعتماد وتفعيل البوابة' : 'Approve & Activate'}
+                        {isAr ? 'تسجيل موافقة تجريبية فقط' : 'Record Demo Approval Only'}
                       </button>
                       <button
                         onClick={() => approveStorePayment(st.id, false)}
-                        className="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer"
+                        disabled={st.paymentApprovalStatus !== 'pending_admin_approval'}
+                        className="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         {isAr ? 'إيقاف' : 'Suspend'}
                       </button>
@@ -628,7 +643,9 @@ export const AdminView: React.FC = () => {
                     </div>
                     <button
                       onClick={() => verifyStoreDomain(st.id)}
-                      className={`px-4 py-2 rounded-xl font-black cursor-pointer ${
+                      disabled
+                      title={isAr ? 'يتطلب فحصاً لدى مزود النطاق' : 'Requires provider-side verification'}
+                      className={`px-4 py-2 rounded-xl font-black cursor-not-allowed opacity-60 ${
                         st.domainVerified
                           ? 'bg-emerald-100 text-emerald-800'
                           : 'bg-[#004457] text-white'
@@ -636,11 +653,11 @@ export const AdminView: React.FC = () => {
                     >
                       {st.domainVerified
                         ? isAr
-                          ? 'النطاق موثق و SSL فعال ✓'
-                          : 'Verified ✓'
+                          ? 'حالة محفوظة محلياً — غير متحقق'
+                          : 'Local state — not verified'
                         : isAr
-                        ? 'تأكيد CNAME وتفعيل SSL'
-                        : 'Verify DNS & SSL'}
+                        ? 'فحص DNS غير متاح محلياً'
+                        : 'DNS check unavailable offline'}
                     </button>
                   </div>
                 ))}
