@@ -328,10 +328,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addStore = (
     storeData: Omit<StoreInstance, 'id' | 'productsCount' | 'ordersCount' | 'totalRevenue' | 'createdAt'>
   ) => {
+    const cleanName = storeData.name.trim();
+    const cleanSubdomain = storeData.subdomain.trim().toLowerCase();
+    const slug = cleanSubdomain.replace(/\.qabs1\.store$/, '');
+    if (cleanName.length < 2 || !/^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?$/.test(slug)) {
+      showToast(language === 'ar' ? 'اسم المتجر أو الرابط الفرعي غير صالح.' : 'Store name or subdomain is invalid.');
+      return;
+    }
+    if (stores.some(store => store.subdomain.toLowerCase() === `${slug}.qabs1.store`)) {
+      showToast(language === 'ar' ? 'الرابط الفرعي مستخدم بالفعل.' : 'That subdomain is already in use.');
+      return;
+    }
     const newStoreId = `store_${Date.now()}`;
     const today = new Date().toISOString().split('T')[0];
     const newStore: StoreInstance = {
       ...storeData,
+      name: cleanName,
+      subdomain: `${slug}.qabs1.store`,
       id: newStoreId,
       ownerName: storeData.ownerName || user.name,
       ownerEmail: storeData.ownerEmail || user.email,
