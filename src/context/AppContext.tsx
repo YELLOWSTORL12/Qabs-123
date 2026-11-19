@@ -561,7 +561,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ? `Demo approval recorded for ${targetStore?.gatewayType}; real gateway remains disconnected for ${targetStore?.name}`
         : `Rejected payment gateway for ${targetStore?.name}`,
       targetStore?.subdomain || storeId,
-      approved ? 'success' : 'warning'
+      approved ? 'info' : 'warning'
     );
     showToast(
       language === 'ar'
