@@ -103,7 +103,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   const isAr = language === 'ar';
   const [activeTab, setActiveTab] = useState<ClientTab>('overview');
 
-  // UI-level demo scoping: merchants see only stores owned by their current demo profile.
+  // UI-level demo scoping: non-admin profiles see only owned or explicitly assigned stores.
   // This is not a security boundary; production tenant isolation requires server authorization.
   const visibleStores = user.role === 'super_admin'
     ? stores
