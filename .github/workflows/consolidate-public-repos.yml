@@ -1,0 +1,83 @@
+name: Consolidate public QABS repositories
+
+on:
+  push:
+    branches:
+      - migration/consolidate-repositories-20261120
+
+permissions:
+  contents: write
+
+concurrency:
+  group: qabs-public-repository-consolidation
+  cancel-in-progress: false
+
+jobs:
+  import-public-snapshots:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout destination migration branch
+        uses: actions/checkout@v4
+        with:
+          ref: migration/consolidate-repositories-20261120
+          fetch-depth: 1
+
+      - name: Import public repository snapshots without overwriting the app
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p legacy-imports
+          import_repo() {
+            local repo="$1"
+            local slug="$2"
+            local work="$RUNNER_TEMP/$slug"
+            local dest="$GITHUB_WORKSPACE/legacy-imports/$slug/main"
+            rm -rf "$work" "$dest"
+            mkdir -p "$dest"
+            git clone --quiet --depth 1 --branch main "https://github.com/$repo.git" "$work"
+            git -C "$work" archive main | tar -x -C "$dest"
+          }
+          import_repo "velouraa12-design/-Qabs1.store-" "hyphenated-qabs1-store"
+          import_repo "velouraa12-design/Qabs" "qabs-minimal"
+          import_repo "velouraa12-design/QABS-" "qabs-hyphen"
+          import_repo "YELLOWSTORL12/Qabs1.store" "yellowstor-qabs1-store"
+
+          cat > MIGRATION_INDEX.md <<'EOF'
+          # QABS repository consolidation index
+
+          Destination: `velouraa12-design/Qabs-123`
+          Migration branch: `migration/consolidate-repositories-20261120`
+
+          The existing root application is preserved. Public source snapshots are stored under `legacy-imports/<repository-slug>/main/`.
+
+          ## Imported public repositories
+          - `velouraa12-design/-Qabs1.store-`
+          - `velouraa12-design/Qabs`
+          - `velouraa12-design/QABS-`
+          - `YELLOWSTORL12/Qabs1.store`
+
+          ## Private repositories not copied
+          - `YELLOWSTORL12/QABS-UNIFIED`
+          - `velouraa12-design/qabs-unified-dashboard-template`
+
+          The destination repository is public. Copying private repository contents here would disclose them publicly. No private data has been copied.
+
+          ## Scope
+          This imports the default-branch file snapshots, including binary assets, without importing source Git histories or non-default branch snapshots. Source repositories remain unchanged.
+          EOF
+
+      - name: Commit imported snapshots
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A legacy-imports MIGRATION_INDEX.md
+          if git diff --cached --quiet; then
+            echo "No import changes."
+            exit 0
+          fi
+          git commit -m "Consolidate public QABS repository snapshots"
+          git push origin HEAD:migration/consolidate-repositories-20261120
