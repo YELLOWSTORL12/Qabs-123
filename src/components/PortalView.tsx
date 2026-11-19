@@ -103,8 +103,12 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   const isAr = language === 'ar';
   const [activeTab, setActiveTab] = useState<ClientTab>('overview');
 
-  // Strictly isolated data for the active store (`storeId === activeStoreId`)
-  const currentStore = stores.find(s => s.id === activeStoreId) || stores[0];
+  // UI-level demo scoping: merchants see only stores owned by their current demo profile.
+  // This is not a security boundary; production tenant isolation requires server authorization.
+  const visibleStores = user.role === 'merchant'
+    ? stores.filter(store => store.ownerId === user.id || store.ownerEmail?.toLowerCase() === user.email.toLowerCase())
+    : stores;
+  const currentStore = visibleStores.find(s => s.id === activeStoreId) || visibleStores[0];
   const storeProducts = products.filter(p => p.storeId === currentStore?.id);
   const storeOrders = orders.filter(o => o.storeId === currentStore?.id);
   const storeCustomers = customers.filter(c => c.storeId === currentStore?.id);
@@ -176,7 +180,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
   const sidebarItems: { id: ClientTab; labelAr: string; labelEn: string; descAr: string; icon: React.ElementType; badge?: number | string }[] = [
     { id: 'overview', labelAr: 'الرئيسية', labelEn: 'Overview', descAr: 'ملخص المبيعات والطلبات', icon: LayoutDashboard },
-    { id: 'my_stores', labelAr: 'متاجري', labelEn: 'My Stores', descAr: 'إنشاء عدة متاجر وإدارتها', icon: Store, badge: stores.length },
+    { id: 'my_stores', labelAr: 'متاجري', labelEn: 'My Stores', descAr: 'إنشاء عدة متاجر وإدارتها', icon: Store, badge: visibleStores.length },
     { id: 'create_store', labelAr: 'إنشاء متجر', labelEn: 'Create Store', descAr: 'الاسم والنشاط واللغة والعملة', icon: PlusCircle },
     { id: 'store_design', labelAr: 'تصميم المتجر', labelEn: 'Store Design', descAr: 'القوالب والألوان والخطوط', icon: Palette },
     { id: 'pages', labelAr: 'الصفحات', labelEn: 'Pages', descAr: 'الرئيسية، من نحن، اتصل بنا', icon: FileText, badge: currentStorePages.length },
@@ -277,7 +281,24 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     setProdNameEn('');
   };
 
-  if (!currentStore) return null;
+  if (!currentStore) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-16 text-center">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#071D2B] p-8 space-y-4">
+          <Store className="w-12 h-12 mx-auto text-[#00A896]" />
+          <h2 className="text-xl font-black text-[#004457] dark:text-white">
+            {isAr ? 'لا توجد متاجر مرتبطة بهذا الملف التجريبي' : 'No stores are linked to this demo profile'}
+          </h2>
+          <p className="text-sm text-slate-500">
+            {isAr ? 'أنشئ متجرك الأول لبدء إدارة المنتجات والطلبات.' : 'Create your first store to manage products and orders.'}
+          </p>
+          <button type="button" onClick={onOpenStoreModal} className="rounded-xl bg-[#004457] px-5 py-3 text-sm font-bold text-white">
+            {isAr ? 'إنشاء متجر' : 'Create Store'}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const totalCostValue = storeProducts.reduce((acc, p) => acc + (p.costPrice || p.price * 0.5) * p.salesCount, 0);
   const totalSalesRevenue = storeOrders
@@ -348,7 +369,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
             onChange={e => setActiveStoreId(e.target.value)}
             className="bg-white/10 border border-white/25 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none cursor-pointer"
           >
-            {stores.map(s => (
+            {visibleStores.map(s => (
               <option key={s.id} value={s.id} className="text-slate-900">
                 {s.name} ({s.subdomain})
               </option>
@@ -2018,7 +2039,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                 </form>
 
                 <div className="space-y-2">
-                  {staff.map(member => (
+                  {staff.filter(member => member.storeId === currentStore.id).map(member => (
                     <div
                       key={member.id}
                       className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 flex items-center justify-between text-xs"
