@@ -162,6 +162,7 @@ const readLocalValue = <T,>(saved: LocalWorkspaceData, key: string, fallback: T)
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const savedWorkspace = readLocalWorkspace();
   const [language, setLanguageState] = useState<Language>(() => {
     return (localStorage.getItem('qabs_lang') as Language) || 'ar';
   });
