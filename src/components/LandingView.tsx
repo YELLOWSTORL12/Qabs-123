@@ -68,10 +68,10 @@ export const LandingView: React.FC<LandingViewProps> = ({
 
   const faqs = [
     {
-      qAr: 'هل يمكن لغير المقيم في أمريكا تأسيس شركة قانونية 100%؟',
-      qEn: 'Can non-US residents legally form a US company 100%?',
-      aAr: 'نعم، يتيح القانون الأمريكي لرواد الأعمال والمستثمرين من كافة دول العالم تأسيس شركات LLC أو C-Corp وامتلاكها بنسبة 100% دون اشتراط إقامة أو زيارة للولايات المتحدة أو وجود شريك أمريكي.',
-      aEn: 'Yes, US law allows global founders to form and own 100% of an LLC or C-Corp without requiring US residency, travel, or a domestic partner.'
+      qAr: 'هل يمكن لغير المقيم في أمريكا امتلاك شركة LLC؟',
+      qEn: 'Can a non-US resident own a US LLC?',
+      aAr: 'يمكن لغير المقيمين امتلاك LLC أمريكية في حالات كثيرة، لكن أهلية المالك ونوع النشاط ومتطلبات الولاية والبنك وبوابة الدفع تختلف. نراجع الحالة والاختصاص قبل قبول الطلب.',
+      aEn: 'Non-US residents can own a US LLC in many cases, but owner eligibility, business activity, state rules, bank and payment-provider requirements vary. We review the case and jurisdiction before accepting a request.'
     },
     {
       qAr: 'ما هو الفرق بين التأسيس في وايومنغ (Wyoming) وديلاوير (Delaware)؟',
@@ -314,8 +314,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
                 {isAr
-                  ? 'تأسيس LLC أو C-Corp في كافة الولايات الخمسين (وايومنغ، ديلاوير، نيو مكسيكو...) والشركات البريطانية LTD.'
-                  : 'Register LLC or C-Corp in all 50 US states or UK LTD with full corporate documents.'}
+                  ? 'مساعدة في طلبات تأسيس LLC أو C-Corp وفق الولاية والأهلية وتوفر الخدمة، وكذلك طلبات UK LTD.'
+                  : 'Assistance with LLC or C-Corp formation requests subject to state eligibility and service availability, plus UK LTD requests.'}
               </p>
             </div>
             <span className="text-xs font-black text-[#00A896] flex items-center gap-1">
@@ -439,8 +439,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
                 {isAr
-                  ? 'نقوم بإيداع النظام الأساسي لدى سكرتير الولاية واستخراج الرقم الضريبي الفيدرالي EIN وتجهيز عقد التأسيس.'
-                  : 'We file Articles of Organization, obtain IRS EIN letter, and issue the custom Operating Agreement.'}
+                  ? 'نجهز ونراجع مستندات الطلب وننسق الإيداع وفق نطاق الخدمة؛ يصدر EIN من IRS وتخضع الموافقة والمدة لمتطلبات الجهة.'
+                  : 'We prepare and review application documents and coordinate filing within the agreed scope; the IRS issues EINs and controls eligibility and timing.'}
               </p>
             </div>
 
@@ -489,8 +489,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 <td className="p-4 font-black text-[#004457] dark:text-white">
                   {isAr ? 'وايومنغ (Wyoming - WY) ⭐' : 'Wyoming (WY)'}
                 </td>
-                <td className="p-4 text-emerald-600 font-bold">0% (معفاة تماماً)</td>
-                <td className="p-4 font-bold text-slate-800 dark:text-slate-200">سرية تامة (لا تظهر بالسجلات العامة)</td>
+                <td className="p-4 text-emerald-600 font-bold">لا توجد ضريبة دخل على مستوى الولاية؛ قد تنطبق ضرائب ورسوم أخرى</td>
+                <td className="p-4 font-bold text-slate-800 dark:text-slate-200">قواعد الإفصاح تختلف؛ بعض بيانات الشركة قد تكون علنية</td>
                 <td className="p-4 font-mono">$60 / سنوياً</td>
                 <td className="p-4 text-slate-600 dark:text-slate-400">التجارة الإلكترونية، المتاجر الرقمية، والخدمات عن بعد</td>
                 <td className="p-4 text-center">
@@ -506,7 +506,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 <td className="p-4 font-black text-[#004457] dark:text-white">
                   {isAr ? 'ديلاوير (Delaware - DE)' : 'Delaware (DE)'}
                 </td>
-                <td className="p-4 text-slate-700 dark:text-slate-300 font-bold">0% (خارج الولاية)</td>
+                <td className="p-4 text-slate-700 dark:text-slate-300 font-bold">حسب مصدر الدخل والنشاط؛ راجع الالتزامات الضريبية</td>
                 <td className="p-4 font-bold text-slate-800 dark:text-slate-200">حماية قانونية متقدمة (Court of Chancery)</td>
                 <td className="p-4 font-mono">$300 / سنوياً</td>
                 <td className="p-4 text-slate-600 dark:text-slate-400">الشركات الناشئة التقنية، جذب الاستثمار وصناديق VC</td>
@@ -523,8 +523,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 <td className="p-4 font-black text-[#004457] dark:text-white">
                   {isAr ? 'نيو مكسيكو (New Mexico - NM)' : 'New Mexico (NM)'}
                 </td>
-                <td className="p-4 text-emerald-600 font-bold">0% (للأعمال الخارجية)</td>
-                <td className="p-4 font-bold text-slate-800 dark:text-slate-200">سرية تامة ومطلقة للملاك</td>
+                <td className="p-4 text-emerald-600 font-bold">حسب النشاط ومصدر الدخل؛ راجع الالتزامات الضريبية</td>
+                <td className="p-4 font-bold text-slate-800 dark:text-slate-200">تختلف متطلبات الإفصاح والسجلات بحسب الحالة</td>
                 <td className="p-4 font-mono text-emerald-600 font-bold">$0 (لا يوجد تقرير سنوي)</td>
                 <td className="p-4 text-slate-600 dark:text-slate-400">أقل تكلفة صيانة سنوية وميزانية اقتصادية</td>
                 <td className="p-4 text-center">
