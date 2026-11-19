@@ -360,6 +360,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateCompanyStatus = (id: string, status: CompanyFormation['status']) => {
+    const target = companies.find(company => company.id === id);
+    if (!target || (user.role === 'merchant' && target.ownerId !== user.id)) {
+      showToast(language === 'ar' ? 'لا تملك الوصول إلى ملف الشركة هذا.' : 'You do not have access to this company record.');
+      return;
+    }
     if (status === 'approved' || status === 'submitted_to_state') {
       showToast(language === 'ar'
         ? 'لا يمكن تسجيل اعتماد حكومي أو إيداع فعلي في الوضع التجريبي.'
