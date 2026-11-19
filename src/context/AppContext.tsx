@@ -370,7 +370,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateCompanyStatus = (id: string, status: CompanyFormation['status']) => {
     const target = companies.find(company => company.id === id);
-    if (!target || (user.role === 'merchant' && target.ownerId !== user.id)) {
+    if (!target || (user.role !== 'super_admin' && target.ownerId !== user.id)) {
       showToast(language === 'ar' ? 'لا تملك الوصول إلى ملف الشركة هذا.' : 'You do not have access to this company record.');
       return;
     }
@@ -405,9 +405,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       name: cleanName,
       subdomain: `${slug}.qabs1.store`,
       id: newStoreId,
-      ownerId: storeData.ownerId || user.id,
-      ownerName: storeData.ownerName || user.name,
-      ownerEmail: storeData.ownerEmail || user.email,
+      ownerId: user.role === 'super_admin' ? (storeData.ownerId || user.id) : user.id,
+      ownerName: user.role === 'super_admin' ? (storeData.ownerName || user.name) : user.name,
+      ownerEmail: user.role === 'super_admin' ? (storeData.ownerEmail || user.email) : user.email,
       activityAr: storeData.activityAr || 'تجارة إلكترونية عامة',
       activityEn: storeData.activityEn || 'General Commerce',
       country: storeData.country || 'SA',
@@ -458,7 +458,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         type: 'home',
         contentAr: `مرحباً بكم في ${storeData.name} — وجهتكم الأولى للتسوق الإلكتروني الموثوق.`,
         contentEn: `Welcome to ${storeData.name} — your premier online shopping destination.`,
-        published: true,
+        published: false,
         updatedAt: today
       },
       {
@@ -1154,8 +1154,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addStaff = (s: Omit<StaffMember, 'id' | 'lastActive' | 'status'>) => {
-    if (s.storeId && !canAccessStore(s.storeId)) {
-      showToast(language === 'ar' ? 'لا تملك الوصول إلى هذا المتجر.' : 'You do not have access to this store.');
+    if ((s.storeId && !canAccessStore(s.storeId)) || (s.role === 'super_admin' && user.role !== 'super_admin')) {
+      showToast(language === 'ar' ? 'لا تملك صلاحية إضافة هذا العضو أو الدور.' : 'You cannot add this staff member or privileged role.');
       return;
     }
     const newMember: StaffMember = {
