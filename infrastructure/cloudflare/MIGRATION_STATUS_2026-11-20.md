@@ -59,13 +59,20 @@ Official guide: https://developers.cloudflare.com/workers/static-assets/migratio
 
 The single-project target should be selected after the application entrypoint and each D1/R2/service-binding dependency have been mapped and tested. This capture does not itself make the current Workers one runtime.
 
+
+
+## GitHub CI result
+
+The QABS Platform CI & Quality Check completed successfully on the captured-source branch: dependency installation, TypeScript/lint checks, automated tests, application build, and security/secret scan all passed. These checks validate the repository's current app and captured files; they do not yet prove the future unified Worker runtime, live D1/R2 bindings, or custom-domain cutover.
+
 ## Remaining work
 
 1. Resolve the source retrieval exception for `lingering-disk-d349`.
 2. Review D1 schemas and map each legacy database to the canonical data model; no database consolidation has occurred.
 3. Refactor the required backend modules behind one tested entrypoint and explicit binding adapters.
-4. Add a single deployment configuration and preview workflow without production or DNS changes.
-5. Run build, type, unit, API, auth, tenant-isolation, and D1/R2 integration tests.
-6. Only after successful tests and a rollback plan, prepare a preview cutover for approval.
-7. Retain legacy Cloudflare resources until the unified preview is verified and the user approves retirement.
+4. Refactor the required backend modules behind one tested entrypoint and explicit binding adapters.
+5. Add a single deployment configuration and preview workflow without production or DNS changes.
+6. Run integrated API, auth, tenant-isolation, and D1/R2 binding tests against the unified preview.
+7. Only after successful tests and a rollback plan, prepare a preview cutover for approval.
+8. Retain legacy Cloudflare resources until the unified preview is verified and the user approves retirement.
 
