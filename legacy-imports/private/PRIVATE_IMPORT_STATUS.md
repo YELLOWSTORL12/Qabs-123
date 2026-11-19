@@ -1,14 +1,23 @@
-# Private source repository import — 2026-11-20
+# Private repository import status — 2026-11-20
 
-The target repository `velouraa12-design/Qabs-123` is confirmed Private.
+Destination: `velouraa12-design/Qabs-123` (Private; confirmed).
 
-## Imported in this batch
-- `YELLOWSTORL12/QABS-UNIFIED` — default branch `main` README only. Source blob: `a349d0da334c59eeba5a5bca5596b7fc53580f9d`.
-- `velouraa12-design/qabs-unified-dashboard-template` — default branch `main` README only. Source blob: `2d8c590f75705389d6975a6abf56d97fc0bf0f31`.
+## Imported source A
+- Repository: `velouraa12-design/qabs-unified-dashboard-template`
+- Branch: `main`
+- Commit: `eaca3945d45695efe5cf00d7dc19ea3b1de5f3d7`
+- 32 files copied exactly under `legacy-imports/private/qabs-unified-dashboard-template/main/`: README, 30 base64 archive chunks, and restore.py.
+- The source README states the archive excludes customer data and Cloudflare secret values. The restore script validates the archive SHA-256 and prevents extraction outside `qabs-dashboard-template/`.
+- Archive chunks remain encoded and have not been executed or extracted.
 
-## Deferred for safe inspection
-- `YELLOWSTORL12/QABS-UNIFIED`: its main branch contains only README.md; many non-default branches remain to inventory and migrate.
-- `velouraa12-design/qabs-unified-dashboard-template`: main has 32 files including 31 base64 archive chunks (about 1.6 MB total). The archive payload has not yet been decoded or scanned, so the chunks were intentionally not copied.
-- No environment files, credentials, customer data, secrets, or archive payloads were copied in this batch.
-- No source repository was deleted or modified.
-- These are source snapshots, not merged application code; no claim of deployment readiness is made.
+## Imported source B
+- Repository: `YELLOWSTORL12/QABS-UNIFIED`
+- Branch: `main`
+- Commit: `5e7811d9ef3d69b7800f242bee07127337cbe76c`
+- README copied under `legacy-imports/private/YELLOWSTORL12__QABS-UNIFIED/main/README.md`.
+- The default branch contains only README.md. Its non-default branches (more than 100) remain to be imported/reviewed.
+
+## Remaining work
+- Preserve/import all non-default branches from both private repositories.
+- Copy Git history only if the repository objects can be transferred safely; this snapshot does not preserve history.
+- Do not delete source repositories until complete verification and explicit approval.
