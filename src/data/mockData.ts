@@ -1180,7 +1180,7 @@ export const INITIAL_USER_SUBSCRIPTION = {
   planId: 'growth' as const,
   billingCycle: 'monthly' as const,
   renewalDate: '2026-04-10',
-  status: 'active' as const,
+  status: 'pending' as const,
   currentPrice: 39
 };
 
