@@ -690,8 +690,8 @@ export const StoreBuilderView: React.FC<StoreBuilderViewProps> = ({ onOpenStoreM
                     <CheckCircle2 className="w-4 h-4" />
                     <span>
                       {isAr
-                        ? 'تم تسجيل الطلب بنجاح في لوحة تحكم هذا المتجر المعزول!'
-                        : 'Order placed and recorded in this store dashboard!'}
+                        ? 'تم تسجيل الطلب التجريبي محلياً؛ لم يتم تحصيل أي مبلغ.'
+                        : 'Demo order recorded locally; no payment was collected.'}
                     </span>
                   </div>
                 ) : cart.length === 0 ? (
