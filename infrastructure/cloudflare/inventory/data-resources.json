@@ -1,0 +1,134 @@
+{
+  "d1": [
+    {
+      "name": "qabs-auth-staging-20261115",
+      "uuid": "3c377d25-40c6-423c-8efb-6073e242547f",
+      "file_size": 286720,
+      "num_tables_reported": 0
+    },
+    {
+      "name": "qabs-partnerships-preview-db-20261113",
+      "uuid": "a14876e3-0569-4f55-a0c2-862e5f6200f4",
+      "file_size": 135168,
+      "num_tables_reported": 0
+    },
+    {
+      "name": "qabs-recovered-commerce-staging-20261110",
+      "uuid": "15b5be72-6554-490a-8d6c-ae1be9e36ad5",
+      "file_size": 737280,
+      "num_tables_reported": 0
+    },
+    {
+      "name": "qabs-recovered-dashboard-staging-20261110",
+      "uuid": "4f4021d3-2ade-409f-b923-cf1bb5e0827b",
+      "file_size": 569344,
+      "num_tables_reported": 0
+    },
+    {
+      "name": "qabs-isolated-staging-db-20261110",
+      "uuid": "bee3d2a1-def7-4e71-857e-3c21e42f809d",
+      "file_size": 266240,
+      "num_tables_reported": 0
+    },
+    {
+      "name": "qabs-backup-restore-synthetic-20261107",
+      "uuid": "92d4ae8c-2dfc-4eac-bed9-0f54f88e7552",
+      "file_size": 28672,
+      "num_tables_reported": 0
+    },
+    {
+      "name": "qabs-commerce-tenant-isolation-preview-20261107",
+      "uuid": "2d25e890-671a-4a32-91da-69446f7fef27",
+      "file_size": 737280,
+      "num_tables_reported": 0
+    },
+    {
+      "name": "qabs-reference-public-db",
+      "uuid": "a0fd3654-d0cc-4606-a300-003cef120cd3",
+      "file_size": 143360,
+      "num_tables_reported": 0
+    },
+    {
+      "name": "qabs-commerce-reference-preview-db",
+      "uuid": "79efe682-3cc5-48b8-9678-4c5f6855e6f6",
+      "file_size": 602112,
+      "num_tables_reported": 0
+    },
+    {
+      "name": "qabs-stores-acceptance-preview",
+      "uuid": "bd839609-07d8-4155-ae5c-d7bbcf9f0ade",
+      "file_size": 479232,
+      "num_tables_reported": 0
+    },
+    {
+      "name": "qabs-services-preview",
+      "uuid": "6180b976-335c-49f8-b714-74d9d94a08e8",
+      "file_size": 876544,
+      "num_tables_reported": 0
+    },
+    {
+      "name": "qabs-digital-portal-staging-db",
+      "uuid": "cb88d911-8b7f-45d3-b361-37d88f402333",
+      "file_size": 761856,
+      "num_tables_reported": 0
+    },
+    {
+      "name": "qabs-stores-db",
+      "uuid": "26464e53-52d2-45e1-8fa8-c3fd64dab074",
+      "file_size": 1097728,
+      "num_tables_reported": 0
+    },
+    {
+      "name": "qabs-forms-db",
+      "uuid": "5ce0fa7f-d455-4db0-bdeb-b9caec7b24fa",
+      "file_size": 57344,
+      "num_tables_reported": 0
+    },
+    {
+      "name": "home-",
+      "uuid": "94c4d2ae-b8f8-492e-9792-3063440f4391",
+      "file_size": 12288,
+      "num_tables_reported": 0
+    }
+  ],
+  "r2": [
+    {
+      "name": "qabs-d1-backups-private",
+      "creation_date": "2026-11-07T04:50:31.776Z"
+    },
+    {
+      "name": "qabs-formation-private-staging",
+      "creation_date": "2026-10-27T11:35:18.642Z"
+    },
+    {
+      "name": "qabs-isolated-staging-artifacts-20261110",
+      "creation_date": "2026-11-09T21:36:28.085Z"
+    },
+    {
+      "name": "qabs-recovered-commerce-artifacts-20261110",
+      "creation_date": "2026-11-10T02:30:27.474Z"
+    },
+    {
+      "name": "qabs-recovered-dashboard-artifacts-20261110",
+      "creation_date": "2026-11-10T02:16:09.918Z"
+    },
+    {
+      "name": "qabs-stores-images",
+      "creation_date": "2026-10-11T10:45:28.228Z"
+    }
+  ],
+  "kv": [
+    {
+      "title": "Commerce llms.txt",
+      "id": "1a5e3c5f944d4bc6947a5a91ba8dc41b"
+    },
+    {
+      "title": "AI Agent Visibility",
+      "id": "82f3b527bdfe4071b018d9b70c16631a"
+    },
+    {
+      "title": "qabs-recovered-dashboard-staging-upload-20261110",
+      "id": "e6c0aaa8ba5c4bd2a6c1c07cfffcee03"
+    }
+  ]
+}

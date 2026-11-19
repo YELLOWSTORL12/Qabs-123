@@ -1,0 +1,79 @@
+[
+  {
+    "name": "qabs-phase1-preview",
+    "subdomain": "qabs-phase1-preview.pages.dev",
+    "production_branch": "main",
+    "source": {
+      "type": "github",
+      "config": {
+        "owner": "velouraa12-design",
+        "repo_name": "Qabs-123",
+        "production_branch": "main",
+        "deployments_enabled": true,
+        "production_deployments_enabled": false,
+        "preview_deployment_setting": "custom",
+        "preview_branch_includes": [
+          "offline/local-data-backup-20261119",
+          "preview/qabs-unified-consolidated-20261120"
+        ],
+        "path_includes": [
+          "*"
+        ]
+      }
+    },
+    "build_config": {
+      "build_command": "npm run build",
+      "destination_dir": "dist",
+      "root_dir": "/",
+      "web_analytics_tag": null,
+      "web_analytics_token": null
+    }
+  },
+  {
+    "name": "qabs-workspace-reference-preview",
+    "subdomain": "qabs-workspace-reference-preview.pages.dev",
+    "production_branch": "autonomous/qabs-baseline-audit-20261118",
+    "source": null,
+    "build_config": {
+      "build_command": "",
+      "destination_dir": "dist",
+      "root_dir": "/",
+      "web_analytics_tag": null,
+      "web_analytics_token": null
+    }
+  },
+  {
+    "name": "qabs-123-demo",
+    "subdomain": "qabs-123-demo.pages.dev",
+    "production_branch": "main",
+    "source": null,
+    "build_config": {
+      "web_analytics_tag": null,
+      "web_analytics_token": null
+    }
+  },
+  {
+    "name": "qabs-services-complete",
+    "subdomain": "qabs-services-complete.pages.dev",
+    "production_branch": "main",
+    "source": null,
+    "build_config": {
+      "build_command": "",
+      "destination_dir": "",
+      "build_caching": false,
+      "root_dir": "/",
+      "web_analytics_tag": null,
+      "web_analytics_token": null
+    }
+  },
+  {
+    "name": "qabs-cloudflare-api",
+    "subdomain": "qabs-cloudflare-api.pages.dev",
+    "production_branch": "main",
+    "source": null,
+    "build_config": {
+      "web_analytics_tag": null,
+      "web_analytics_token": null
+    }
+  }
+]
