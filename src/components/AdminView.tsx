@@ -630,7 +630,7 @@ export const AdminView: React.FC = () => {
                       onClick={() => verifyStoreDomain(st.id)}
                       disabled
                       title={isAr ? 'يتطلب فحصاً لدى مزود النطاق' : 'Requires provider-side verification'}
-                      className={``px-4 py-2 rounded-xl font-black cursor-pointer ${
+                      className={`px-4 py-2 rounded-xl font-black cursor-not-allowed opacity-60 ${
                         st.domainVerified
                           ? 'bg-emerald-100 text-emerald-800'
                           : 'bg-[#004457] text-white'
@@ -638,11 +638,11 @@ export const AdminView: React.FC = () => {
                     >
                       {st.domainVerified
                         ? isAr
-                          ? 'النطاق موثق و SSL فعال ✓'
-                          : 'Verified ✓'
+                          ? 'حالة محفوظة محلياً — غير متحقق'
+                          : 'Local state — not verified'
                         : isAr
-                        ? 'تأكيد CNAME وتفعيل SSL'
-                        : 'Verify DNS & SSL'}
+                        ? 'فحص DNS غير متاح محلياً'
+                        : 'DNS check unavailable offline'}
                     </button>
                   </div>
                 ))}
