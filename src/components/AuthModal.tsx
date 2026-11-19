@@ -34,7 +34,7 @@ export const AuthModal: React.FC = () => {
   const handleRegisterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !name) return;
-    register(name, email, companyName || 'QABS Merchant LLC', selectedRole);
+    register(name, email, companyName || 'QABS Merchant LLC', 'merchant');
   };
 
   const handleRecoverSubmit = (e: React.FormEvent) => {
@@ -194,9 +194,9 @@ export const AuthModal: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      setEmail('admin@qabs1.store');
+                      setEmail('founder@qabs1.store');
                       setSelectedRole('super_admin');
-                      login('admin@qabs1.store', 'super_admin');
+                      login('founder@qabs1.store', 'super_admin');
                     }}
                     className="flex-1 py-1 bg-slate-800 hover:bg-slate-700 text-[#D4AF37] font-semibold rounded text-[10px] cursor-pointer"
                   >
