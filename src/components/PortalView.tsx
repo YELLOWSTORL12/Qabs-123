@@ -703,7 +703,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {stores.map(st => {
+                {visibleStores.map(st => {
                   const stProds = products.filter(p => p.storeId === st.id).length;
                   const stOrders = orders.filter(o => o.storeId === st.id).length;
                   const isCurrent = st.id === activeStoreId;
