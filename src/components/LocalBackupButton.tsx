@@ -20,7 +20,6 @@ export const LocalBackupButton: React.FC = () => {
     storePages,
     storeApps,
     storeTemplates,
-    banking,
     tickets,
     staff,
     auditLogs,
