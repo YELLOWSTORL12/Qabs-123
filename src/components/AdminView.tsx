@@ -36,6 +36,7 @@ type CentralAdminTab =
 export const AdminView: React.FC = () => {
   const {
     language,
+    user,
     setMode,
     stores,
     setActiveStoreId,
@@ -54,6 +55,17 @@ export const AdminView: React.FC = () => {
   } = useApp();
 
   const isAr = language === 'ar';
+  if (user.role !== 'super_admin') {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-16 text-center">
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-8 text-amber-900">
+          <ShieldCheck className="w-10 h-10 mx-auto mb-3" />
+          <h2 className="text-lg font-black">{isAr ? 'هذه لوحة معاينة الإدارة العليا فقط' : 'Super-admin demo preview only'}</h2>
+          <p className="mt-2 text-sm">{isAr ? 'بدّل دور العرض التجريبي إلى الإدارة العليا للمتابعة. هذا ليس نظام صلاحيات إنتاجياً.' : 'Switch the demo preview role to super admin to continue. This is not production authorization.'}</p>
+        </div>
+      </div>
+    );
+  }
   const [activeTab, setActiveTab] = useState<CentralAdminTab>('all_stores');
   const [feedbackNotes, setFeedbackNotes] = useState<Record<string, string>>({});
 
