@@ -1240,19 +1240,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const login = (email: string, role: UserRole) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+      showToast(language === 'ar' ? 'أدخل بريداً إلكترونياً صالحاً.' : 'Enter a valid email address.');
+      return;
+    }
+    if (role === 'super_admin' && normalizedEmail !== 'founder@qabs1.store') {
+      showToast(language === 'ar'
+        ? 'معاينة المدير التجريبية مخصصة للبريد founder@qabs1.store فقط. هذه ليست مصادقة فعلية.'
+        : 'The demo-admin preview is reserved for founder@qabs1.store. This is not real authentication.');
+      return;
+    }
     setUser(prev => ({
       ...prev,
-      email,
+      id: role === 'merchant' && normalizedEmail === 'khalidi@lux-qabs.com' ? 'usr_merchant_01' : 'usr_demo_' + Date.now(),
+      email: normalizedEmail,
       role,
       name:
         role === 'super_admin'
-          ? 'عبدالله السعدي (إدارة قبس المركزية)'
+          ? 'عبدالله السعدي (إدارة قبس التجريبية)'
           : role === 'merchant'
-          ? 'محمد الخالدي (مالك متجر قبس)'
-          : 'سارة المنصوري (فريق قبس)'
+          ? 'مالك متجر قبس (عرض تجريبي)'
+          : 'فريق قبس (عرض تجريبي)'
     }));
     setAuthModalOpen(false);
-    showToast(language === 'ar' ? `مرحباً بك في الوضع التجريبي لمنصة قبس!` : `Welcome to the QABS demo workspace!`);
+    showToast(language === 'ar' ? 'تم فتح مساحة العمل التجريبية؛ لا توجد مصادقة أو جلسة خادم.' : 'Demo workspace opened; no server authentication or session exists.');
   };
 
   const register = (name: string, email: string, companyName: string, role: UserRole) => {
