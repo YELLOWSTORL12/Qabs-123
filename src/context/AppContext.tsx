@@ -804,7 +804,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setStores(prev =>
       prev.map(s =>
         s.id === orderData.storeId
-          ? { ...s, ordersCount: s.ordersCount + 1, totalRevenue: s.totalRevenue + orderData.total }
+          ? {
+              ...s,
+              ordersCount: s.ordersCount + 1,
+              totalRevenue: s.totalRevenue + (orderData.status === 'paid' ? orderData.total : 0)
+            }
           : s
       )
     );
@@ -816,18 +820,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateOrderStatus = (id: string, status: StoreOrder['status'], trackingNumber?: string) => {
+    const existing = orders.find(order => order.id === id);
+    if (!existing) {
+      showToast(language === 'ar' ? 'الطلب غير موجود.' : 'Order not found.');
+      return;
+    }
+    if (status === 'refunded') {
+      showToast(language === 'ar'
+        ? 'سجل طلب استرداد منفصلاً؛ تغيير الحالة لا ينفذ تحويل أموال.'
+        : 'Create a refund request separately; changing status does not move money.');
+      return;
+    }
+    const revenueDelta = (status === 'paid' ? existing.total : 0) - (existing.status === 'paid' ? existing.total : 0);
+    if (revenueDelta !== 0) {
+      setStores(prev => prev.map(store => store.id === existing.storeId
+        ? { ...store, totalRevenue: Math.max(0, store.totalRevenue + revenueDelta) }
+        : store));
+    }
     setOrders(prev =>
-      prev.map(o =>
-        o.id === id
+      prev.map(order =>
+        order.id === id
           ? {
-              ...o,
+              ...order,
               status,
-              trackingNumber: trackingNumber !== undefined ? trackingNumber : o.trackingNumber
+              trackingNumber: trackingNumber !== undefined ? trackingNumber : order.trackingNumber
             }
-          : o
+          : order
       )
     );
-    showToast(language === 'ar' ? 'تم تحديث حالة الطلب والشحنة' : 'Order & shipment status updated');
+    showToast(language === 'ar' ? 'تم تحديث حالة الطلب محلياً' : 'Order status updated locally');
   };
 
   // --- CUSTOMERS ---
