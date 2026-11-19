@@ -2207,19 +2207,19 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                         >
                           {comp.status === 'approved'
                             ? isAr
-                              ? 'معتمدة ومسجلة رسمياً ✓'
-                              : 'Approved & Active ✓'
+                              ? 'حالة تجريبية — غير موثقة حكومياً'
+                              : 'Demo status — not government verified'
                             : isAr
                             ? 'قيد الإيداع والمراجعة الحكومية'
                             : 'Submitted to State'}
                         </span>
                       </div>
 
-                      {/* Official Registration Data Grid */}
+                      {/* Demo Registration Data Grid */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
                         <div>
                           <span className="text-slate-400 block text-[11px]">
-                            {isAr ? 'رقم قيد الولاية / CRN' : 'State File / CRN'}
+                            {isAr ? 'رقم قيد الولاية / CRN (إن توفر)' : 'State File / CRN (if issued)'}
                           </span>
                           <span className="font-mono font-bold text-[#004457] dark:text-teal-300 mt-0.5 block">
                             {comp.stateFileNumber || comp.crn || 'قيد الإصدار'}
@@ -2229,7 +2229,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                         <div>
                           <div className="flex items-center justify-between">
                             <span className="text-slate-400 text-[11px]">
-                              {isAr ? 'الرقم الضريبي الفيدرالي EIN' : 'IRS Federal EIN'}
+                              {isAr ? 'الرقم الضريبي الفيدرالي EIN (إن توفر)' : 'IRS Federal EIN (if issued)'}
                             </span>
                             {comp.ein && (
                               <button
@@ -2242,7 +2242,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                             )}
                           </div>
                           <span className="font-mono font-bold text-[#004457] dark:text-teal-300 mt-0.5 block">
-                            {comp.ein || (isAr ? 'بانتظار خطاب IRS' : 'Pending CP575')}
+                            {comp.ein || (isAr ? 'غير متوفر في بيانات العرض' : 'Not present in demo data')}
                           </span>
                         </div>
 
@@ -2402,11 +2402,11 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                     <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.fileNumber || (isAr ? 'غير متوفر — نموذج تجريبي' : 'Not provided — demo sample')}</span>
                   </div>
                   <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
-                    <span className="font-bold text-slate-500">IRS FEDERAL EIN:</span>
+                    <span className="font-bold text-slate-500">IRS FEDERAL EIN (IF ISSUED):</span>
                     <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.ein || (isAr ? 'غير متوفر — نموذج تجريبي' : 'Not provided — demo sample')}</span>
                   </div>
                   <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
-                    <span className="font-bold text-slate-500">DATE OF CERTIFICATION:</span>
+                    <span className="font-bold text-slate-500">DEMO RECORD DATE:</span>
                     <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.date}</span>
                   </div>
                   <div className="flex items-center justify-between">
