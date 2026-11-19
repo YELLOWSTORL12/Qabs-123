@@ -174,11 +174,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }));
   const savedRefunds = readLocalValue(savedWorkspace, 'refunds', INITIAL_REFUNDS).map(refund => ({
     ...refund,
-    status: refund.status === 'processed' ? 'requested' as const : refund.status
+    status: (refund.status as string) === 'processed' ? 'requested' as const : refund.status
   }));
   const savedCommissions = readLocalValue(savedWorkspace, 'commissions', INITIAL_COMMISSIONS).map(commission => ({
     ...commission,
-    status: commission.status === 'settled' ? 'pending' as const : commission.status
+    status: (commission.status as string) === 'settled' ? 'pending' as const : commission.status
   }));
   const savedSubscription = readLocalValue(savedWorkspace, 'subscription', INITIAL_USER_SUBSCRIPTION);
   const savedStores = readLocalValue(savedWorkspace, 'stores', INITIAL_STORES).map(store => ({
@@ -227,7 +227,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Subscription & Billing states
-  const [subscription, setSubscription] = useState<UserSubscription>({ ...savedSubscription, status: savedSubscription.status === 'active' ? 'pending' : savedSubscription.status });
+  const [subscription, setSubscription] = useState<UserSubscription>({ ...savedSubscription, status: (savedSubscription.status as string) === 'active' ? 'pending' : savedSubscription.status });
   const [invoices, setInvoices] = useState<Invoice[]>(savedInvoices);
   const [commissions] = useState<CommissionRecord[]>(savedCommissions);
   const [refunds, setRefunds] = useState<RefundRecord[]>(savedRefunds);
