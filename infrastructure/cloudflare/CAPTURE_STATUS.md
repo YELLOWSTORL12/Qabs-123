@@ -59,3 +59,11 @@ This document reflects the latest read-only Cloudflare inventory and the source/
 - No production deployment or routing cutover occurred.
 - No customer data, live D1 rows, KV values, R2 object bodies, or secret values were copied.
 - Preserve every existing runtime resource until its source, consumers, bindings, scheduled triggers, data-retention requirements, replacement, acceptance tests, and rollback are verified.
+
+
+## Pages deployment history and schedules
+- Sanitized project/deployment metadata for the five Pages projects (latest five deployments per project) is captured in `inventory/pages-deployments.json`. The four Pages projects not connected to the canonical repository have deployment metadata but no source repository configured in the inspected project details; their deployed source files still need separate recovery or reconstruction.
+- Worker Cron schedules are captured in `inventory/worker-schedules.json`.
+- `qabs-forms`: `*/5 * * * *` (notification outbox retry/cleanup).
+- `qabs-stores`: `* * * * *` (alert dispatch) and `17 3 * * *` UTC (daily operations, cleanup, and subscription-expiry notices).
+- Because Pages does not support Cron Triggers directly, the strict one-deployment target is now a single Worker with Workers Static Assets, not a Pages-only project. The existing Pages project remains a temporary reference until the Worker replacement passes tests. See `SINGLE_PROJECT_ARCHITECTURE.md`.
