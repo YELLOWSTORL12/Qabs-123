@@ -14,6 +14,10 @@ Requested custom preview hostname: `preview.qabs1.store` (still served by its ex
 - No production deployment or DNS changes as part of this migration.
 - Preserve rollback capability and document each resource's consumers before consolidation.
 
+## Current account inventory
+
+The latest read-only inventory is captured in `infrastructure/cloudflare/INVENTORY_CURRENT_2026-11-20.md`: 5 Pages projects and 23 Workers. It records resource identifiers, non-secret bindings, routes and deployment metadata only; it excludes secret values and live data.
+
 ## Captured source
 
 Worker source snapshots are stored under `infrastructure/cloudflare/workers/`. The capture includes application, auth, forms, formation, commerce, tenant-isolation and related preview Worker source folders. The capture does not include secret values, customer data, or live database contents.
@@ -26,7 +30,8 @@ The source files are archival snapshots. They have not all been independently bu
 - Production branch: `main`
 - Production deployments: **disabled**
 - Preview deployment: successful on a branch dedicated to the consolidated preview.
-- Pages custom domains: only `qabs-phase1-preview.pages.dev`.
+- Pages custom domains for `qabs-phase1-preview`: only `qabs-phase1-preview.pages.dev`.
+- `preview.qabs1.store` is a Cloudflare Worker custom domain on `qabs-123-preview-c31cc600`; it is not attached to the Pages project.
 - The requested `preview.qabs1.store` hostname remains associated with the existing Worker route; no route or DNS change was made.
 
 ## Runtime dependencies to preserve
