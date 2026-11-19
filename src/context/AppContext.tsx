@@ -497,8 +497,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateStoreDetails = (id: string, updates: Partial<StoreInstance>) => {
-    if (!stores.some(store => store.id === id)) {
-      showToast(language === 'ar' ? 'المتجر غير موجود.' : 'Store not found.');
+    if (!canAccessStore(id)) {
+      showToast(language === 'ar' ? 'المتجر غير موجود أو لا تملك الوصول إليه.' : 'Store not found or access denied.');
       return;
     }
     if (updates.name !== undefined && updates.name.trim().length < 2) {
@@ -523,6 +523,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const submitStoreForApproval = (storeId: string) => {
     const targetStore = stores.find(s => s.id === storeId);
+    if (!canAccessStore(storeId)) {
+      showToast(language === 'ar' ? 'لا تملك الوصول إلى هذا المتجر.' : 'You do not have access to this store.');
+      return;
+    }
     if (!targetStore) {
       showToast(language === 'ar' ? 'المتجر المحدد غير موجود.' : 'Selected store was not found.');
       return;
@@ -561,6 +565,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     decision: 'approved_published' | 'changes_requested' | 'rejected',
     feedback?: string
   ) => {
+    if (user.role !== 'super_admin' || !canAccessStore(storeId)) {
+      showToast(language === 'ar' ? 'هذه العملية متاحة لمعاينة الإدارة العليا فقط.' : 'This demo action is limited to the super-admin preview.');
+      return;
+    }
     const targetStore = stores.find(s => s.id === storeId);
     if (!targetStore || targetStore.approvalStatus !== 'pending_review') {
       showToast(language === 'ar' ? 'لا يوجد طلب مراجعة صالح لهذا المتجر.' : 'No valid pending review exists for this store.');
@@ -629,6 +637,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const approveStorePayment = (storeId: string, approved: boolean) => {
+    if (user.role !== 'super_admin' || !canAccessStore(storeId)) {
+      showToast(language === 'ar' ? 'هذه العملية متاحة لمعاينة الإدارة العليا فقط.' : 'This demo action is limited to the super-admin preview.');
+      return;
+    }
     const targetStore = stores.find(s => s.id === storeId);
     // A local demo cannot verify provider credentials or activate a real payment gateway.
     setStores(prev =>
@@ -759,6 +771,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateStoreSections = (storeId: string, sections: StoreSectionBlock[]) => {
+    if (!canAccessStore(storeId)) return;
     setStores(prev => prev.map(s => (s.id === storeId ? { ...s, sections } : s)));
   };
 
@@ -988,8 +1001,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     page = { ...page, slug: normalizedSlug };
     if (page.id) {
+      const existingPage = storePages.find(item => item.id === page.id);
+      if (!existingPage || existingPage.storeId !== page.storeId || !canAccessStore(existingPage.storeId)) {
+        showToast(language === 'ar' ? 'لا يمكن تعديل صفحة من متجر آخر.' : 'Cannot edit a page from another store.');
+        return;
+      }
       setStorePages(prev =>
-        prev.map(p => (p.id === page.id ? { ...p, ...page, id: page.id, updatedAt: today } : p))
+        prev.map(p => (p.id === page.id ? { ...p, ...page, id: p.id, storeId: p.storeId, updatedAt: today } : p))
       );
       showToast(language === 'ar' ? 'تم تحديث محتوى الصفحة بنجاح' : 'Store page updated');
     } else {
@@ -1035,6 +1053,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // --- CENTRAL TEMPLATES ---
   const addStoreTemplate = (tpl: Omit<StoreTemplatePreset, 'id'>) => {
+    if (user.role !== 'super_admin') {
+      showToast(language === 'ar' ? 'إضافة القوالب متاحة لمعاينة الإدارة العليا فقط.' : 'Template management is limited to the super-admin preview.');
+      return;
+    }
     const newTpl: StoreTemplatePreset = {
       ...tpl,
       id: `tpl_${Date.now()}`
@@ -1097,6 +1119,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addStaff = (s: Omit<StaffMember, 'id' | 'lastActive' | 'status'>) => {
+    if (s.storeId && !canAccessStore(s.storeId)) {
+      showToast(language === 'ar' ? 'لا تملك الوصول إلى هذا المتجر.' : 'You do not have access to this store.');
+      return;
+    }
     const newMember: StaffMember = {
       ...s,
       id: `stf_${Date.now()}`,
