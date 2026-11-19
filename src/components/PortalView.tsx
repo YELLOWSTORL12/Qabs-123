@@ -366,7 +366,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Switch Store Selector */}
           <select
-            value={activeStoreId}
+            value={currentStore.id}
             onChange={e => setActiveStoreId(e.target.value)}
             className="bg-white/10 border border-white/25 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none cursor-pointer"
           >
