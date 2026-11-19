@@ -9,7 +9,6 @@ import { useApp } from '../context/AppContext.tsx';
 export const LocalBackupButton: React.FC = () => {
   const {
     language,
-    user,
     activeStoreId,
     companies,
     stores,
@@ -41,13 +40,6 @@ export const LocalBackupButton: React.FC = () => {
       exportedAt: new Date().toISOString(),
       scope: 'browser-demo-data',
       notice: 'Local export only. This file contains workspace records but no passwords, API keys, bank account details, or payment credentials.',
-      profile: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        companyName: user.companyName
-      },
       data: {
         companies,
         stores,
