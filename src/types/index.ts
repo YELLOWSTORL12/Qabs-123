@@ -100,6 +100,7 @@ export interface StatePricingItem {
 
 export interface CompanyFormation {
   id: string;
+  ownerId?: string;
   companyName: string;
   jurisdiction: Jurisdiction;
   entityType: 'LLC' | 'C-CORP' | 'LTD';
