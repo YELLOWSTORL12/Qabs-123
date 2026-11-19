@@ -1,0 +1,564 @@
+{
+  "settings": {
+    "id": "2ff7438aa198ad14f05607c1050d6b97",
+    "tag": "2ff7438aa198ad14f05607c1050d6b97",
+    "name": "qabs1.store",
+    "enabled": true,
+    "created": "2026-08-17T15:37:47.821511Z",
+    "modified": "2026-11-19T21:21:30.986777Z",
+    "skip_wizard": true,
+    "support_subaddress": true,
+    "synced": true,
+    "admin_locked": false,
+    "subdomains": [
+      {
+        "id": "2a0158225d3f4b3e97b121cec10dcdfa",
+        "tag": "2a0158225d3f4b3e97b121cec10dcdfa",
+        "name": "n.qabs1.store",
+        "enabled": true,
+        "created": "2026-10-11T04:13:31.163078Z",
+        "modified": "2026-11-05T01:48:31.029846Z",
+        "status": "ready"
+      }
+    ],
+    "status": "ready"
+  },
+  "dns": [
+    {
+      "name": "qabs1.store",
+      "content": "route1.mx.cloudflare.net.",
+      "type": "MX",
+      "priority": 17,
+      "ttl": 1
+    },
+    {
+      "name": "qabs1.store",
+      "content": "route2.mx.cloudflare.net.",
+      "type": "MX",
+      "priority": 82,
+      "ttl": 1
+    },
+    {
+      "name": "qabs1.store",
+      "content": "route3.mx.cloudflare.net.",
+      "type": "MX",
+      "priority": 88,
+      "ttl": 1
+    },
+    {
+      "name": "cf2024-1._domainkey.qabs1.store",
+      "content": "\"v=DKIM1; h=sha256; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAiweykoi+o48IOGuP7GR3X0MOExCUDY/BCRHoWBnh3rChl7WhdyCxW3jgq1daEjPPqoi7sJvdg5hEQVsgVRQP4DcnQDVjGMbASQtrY4WmB1VebF+RPJB2ECPsEDTpeiI5ZyUAwJaVX7r6bznU67g7LvFq35yIo4sdlmtZGV+i0H4cpYH9+3JJ78km4KXwaf9xUJCWF6nxeD+qG6Fyruw1Qlbds2r85U9dkNDVAS3gioCvELryh1TxKGiVTkg4wqHTyHfWsp7KD3WQHYJn0RyfJJu6YEmL77zonn7p2SRMvTMP3ZEXibnC9gz3nnhR6wcYL8Q7zXypKTMD58bTixDSJwIDAQAB\"",
+      "type": "TXT",
+      "ttl": 1
+    },
+    {
+      "name": "qabs1.store",
+      "content": "\"v=spf1 include:_spf.mx.cloudflare.net ~all\"",
+      "type": "TXT",
+      "ttl": 1
+    }
+  ],
+  "rules": [
+    {
+      "id": "a94fc29ea08c4f0893de1f36c92d42a4",
+      "name": "QABS security forwarding",
+      "matchers": [
+        {
+          "type": "literal",
+          "field": "to",
+          "value": "security@qabs1.store"
+        }
+      ],
+      "actions": [
+        {
+          "type": "forward",
+          "value": [
+            "qabs.1store@gmail.com"
+          ]
+        }
+      ],
+      "enabled": true,
+      "priority": 0,
+      "source": "api"
+    },
+    {
+      "id": "403f6cc7cc524f35808af217f432ad0c",
+      "name": "QABS orders forwarding",
+      "matchers": [
+        {
+          "type": "literal",
+          "field": "to",
+          "value": "orders@qabs1.store"
+        }
+      ],
+      "actions": [
+        {
+          "type": "forward",
+          "value": [
+            "qabs.1store@gmail.com"
+          ]
+        }
+      ],
+      "enabled": true,
+      "priority": 0,
+      "source": "api"
+    },
+    {
+      "id": "3877c93963424ab38f62d9753da797b2",
+      "name": "QABS compliance forwarding",
+      "matchers": [
+        {
+          "type": "literal",
+          "field": "to",
+          "value": "compliance@qabs1.store"
+        }
+      ],
+      "actions": [
+        {
+          "type": "forward",
+          "value": [
+            "qabs.1store@gmail.com"
+          ]
+        }
+      ],
+      "enabled": true,
+      "priority": 0,
+      "source": "api"
+    },
+    {
+      "id": "1dc5ed65dfc649b7971701d9d0328793",
+      "name": "QABS legal forwarding",
+      "matchers": [
+        {
+          "type": "literal",
+          "field": "to",
+          "value": "legal@qabs1.store"
+        }
+      ],
+      "actions": [
+        {
+          "type": "forward",
+          "value": [
+            "qabs.1store@gmail.com"
+          ]
+        }
+      ],
+      "enabled": true,
+      "priority": 0,
+      "source": "api"
+    },
+    {
+      "id": "29773d0d6e804e07b0a57607828fafb1",
+      "name": "QABS billing forwarding",
+      "matchers": [
+        {
+          "type": "literal",
+          "field": "to",
+          "value": "billing@qabs1.store"
+        }
+      ],
+      "actions": [
+        {
+          "type": "forward",
+          "value": [
+            "qabs.1store@gmail.com"
+          ]
+        }
+      ],
+      "enabled": true,
+      "priority": 0,
+      "source": "api"
+    },
+    {
+      "id": "7f28f5e89740409ba5148e8006467e90",
+      "name": "QABS support forwarding",
+      "matchers": [
+        {
+          "type": "literal",
+          "field": "to",
+          "value": "support@qabs1.store"
+        }
+      ],
+      "actions": [
+        {
+          "type": "forward",
+          "value": [
+            "qabs.1store@gmail.com"
+          ]
+        }
+      ],
+      "enabled": true,
+      "priority": 0,
+      "source": "api"
+    },
+    {
+      "id": "fcac085b31f649819788d1e87e618554",
+      "name": "QABS sales forwarding",
+      "matchers": [
+        {
+          "type": "literal",
+          "field": "to",
+          "value": "sales@qabs1.store"
+        }
+      ],
+      "actions": [
+        {
+          "type": "forward",
+          "value": [
+            "qabs.1store@gmail.com"
+          ]
+        }
+      ],
+      "enabled": true,
+      "priority": 0,
+      "source": "api"
+    },
+    {
+      "id": "117f8a68c4974ed5a75be0855ec1c8f9",
+      "name": "QABS partnerships forwarding",
+      "matchers": [
+        {
+          "type": "literal",
+          "field": "to",
+          "value": "partnerships@qabs1.store"
+        }
+      ],
+      "actions": [
+        {
+          "type": "forward",
+          "value": [
+            "qabs.1store@gmail.com"
+          ]
+        }
+      ],
+      "enabled": true,
+      "priority": 0,
+      "source": "api"
+    },
+    {
+      "id": "03adc744337e41049671d26dafdcceb1",
+      "name": "QABS info forwarding",
+      "matchers": [
+        {
+          "type": "literal",
+          "field": "to",
+          "value": "info@qabs1.store"
+        }
+      ],
+      "actions": [
+        {
+          "type": "forward",
+          "value": [
+            "qabs.1store@gmail.com"
+          ]
+        }
+      ],
+      "enabled": true,
+      "priority": 0,
+      "source": "api"
+    },
+    {
+      "id": "bd338a4bc994459da91d243b8724df91",
+      "name": "",
+      "matchers": [
+        {
+          "type": "literal",
+          "field": "to",
+          "value": "n@qabs1.store"
+        }
+      ],
+      "actions": [
+        {
+          "type": "forward",
+          "value": [
+            "qabs.1store@gmail.com"
+          ]
+        }
+      ],
+      "enabled": true,
+      "priority": 0,
+      "source": "api"
+    },
+    {
+      "id": "940f8989fd534c89b4f6134be2241501",
+      "name": "",
+      "matchers": [
+        {
+          "type": "literal",
+          "field": "to",
+          "value": "edu.pl@qabs1.store"
+        }
+      ],
+      "actions": [
+        {
+          "type": "forward",
+          "value": [
+            "qabs1.store@outlook.com"
+          ]
+        }
+      ],
+      "enabled": true,
+      "priority": 0,
+      "source": "api"
+    },
+    {
+      "id": "54c4596e20f24972a7d4086583e7b311",
+      "name": "",
+      "matchers": [
+        {
+          "type": "all"
+        }
+      ],
+      "actions": [
+        {
+          "type": "forward",
+          "value": [
+            "qabs.1store@gmail.com"
+          ]
+        }
+      ],
+      "enabled": true,
+      "priority": 2147483647,
+      "source": "api"
+    }
+  ],
+  "catchAll": {
+    "id": "54c4596e20f24972a7d4086583e7b311",
+    "tag": "54c4596e20f24972a7d4086583e7b311",
+    "name": "",
+    "matchers": [
+      {
+        "type": "all"
+      }
+    ],
+    "actions": [
+      {
+        "type": "forward",
+        "value": [
+          "qabs.1store@gmail.com"
+        ]
+      }
+    ],
+    "enabled": true,
+    "priority": 2147483647,
+    "source": "api"
+  },
+  "destinations": [
+    {
+      "id": "e3395e005d284f8aa4e2f2555bb46e93",
+      "email": "qabs.1store@gmail.com",
+      "verified": "2026-11-05T01:42:59.336681Z",
+      "created": "2026-11-05T01:40:49.49279Z"
+    },
+    {
+      "id": "fd075234775a45b086881d6b56616e01",
+      "email": "qabs1.store@gmail.com",
+      "verified": "2026-11-15T19:31:50.125181Z",
+      "created": "2026-11-15T19:29:59.431787Z"
+    }
+  ],
+  "dnsRecords": [
+    {
+      "type": "A",
+      "name": "qabs1.store",
+      "content": "23.227.38.65",
+      "proxied": false,
+      "ttl": 3600
+    },
+    {
+      "type": "AAAA",
+      "name": "qabs1.store",
+      "content": "2620:127:f00f:5::",
+      "proxied": false,
+      "ttl": 3600
+    },
+    {
+      "type": "CNAME",
+      "name": "269ef79c-c5e2-4c75-aa1e-57ab59050e03.qabs1.store",
+      "content": "dns-verification.shopify.com",
+      "proxied": false,
+      "ttl": 3600
+    },
+    {
+      "type": "CNAME",
+      "name": "37d91a02-1125-4ead-8a35-8858a0035e43.qabs1.store",
+      "content": "dns-verification.shopify.com",
+      "proxied": false,
+      "ttl": 3600
+    },
+    {
+      "type": "CNAME",
+      "name": "account.qabs1.store",
+      "content": "shops.myshopify.com",
+      "proxied": false,
+      "ttl": 1
+    },
+    {
+      "type": "CNAME",
+      "name": "demo.qabs1.store",
+      "content": "qabs-123-demo.pages.dev",
+      "proxied": true,
+      "ttl": 1
+    },
+    {
+      "type": "CNAME",
+      "name": "rsend.qabs1.store",
+      "content": "rsend-apne1.forge.rmta.net",
+      "proxied": false,
+      "ttl": 1
+    },
+    {
+      "type": "CNAME",
+      "name": "send.qabs1.store",
+      "content": "send.forge.rmta.net",
+      "proxied": false,
+      "ttl": 1
+    },
+    {
+      "type": "CNAME",
+      "name": "staging.qabs1.store",
+      "content": "qabs1store.workers.dev",
+      "proxied": true,
+      "ttl": 1
+    },
+    {
+      "type": "CNAME",
+      "name": "studio-preview.qabs1.store",
+      "content": "qabs-workspace-reference-preview.pages.dev",
+      "proxied": true,
+      "ttl": 1
+    },
+    {
+      "type": "CNAME",
+      "name": "www.qabs1.store",
+      "content": "shops.myshopify.com",
+      "proxied": false,
+      "ttl": 3600
+    },
+    {
+      "type": "MX",
+      "name": "n.qabs1.store",
+      "content": "route3.mx.cloudflare.net",
+      "priority": 88,
+      "proxied": false,
+      "ttl": 1
+    },
+    {
+      "type": "MX",
+      "name": "n.qabs1.store",
+      "content": "route2.mx.cloudflare.net",
+      "priority": 82,
+      "proxied": false,
+      "ttl": 1
+    },
+    {
+      "type": "MX",
+      "name": "n.qabs1.store",
+      "content": "route1.mx.cloudflare.net",
+      "priority": 17,
+      "proxied": false,
+      "ttl": 1
+    },
+    {
+      "type": "MX",
+      "name": "qabs1.store",
+      "content": "route3.mx.cloudflare.net",
+      "priority": 88,
+      "proxied": false,
+      "ttl": 1
+    },
+    {
+      "type": "MX",
+      "name": "qabs1.store",
+      "content": "route2.mx.cloudflare.net",
+      "priority": 82,
+      "proxied": false,
+      "ttl": 1
+    },
+    {
+      "type": "MX",
+      "name": "qabs1.store",
+      "content": "route1.mx.cloudflare.net",
+      "priority": 17,
+      "proxied": false,
+      "ttl": 1
+    },
+    {
+      "type": "TXT",
+      "name": "cf2024-1._domainkey.qabs1.store",
+      "content": "[REDACTED]",
+      "proxied": false,
+      "ttl": 1
+    },
+    {
+      "type": "TXT",
+      "name": "_dmarc.qabs1.store",
+      "content": "[REDACTED]",
+      "proxied": false,
+      "ttl": 1
+    },
+    {
+      "type": "TXT",
+      "name": "*._domainkey.qabs1.store",
+      "content": "[REDACTED]",
+      "proxied": false,
+      "ttl": 1
+    },
+    {
+      "type": "TXT",
+      "name": "n.qabs1.store",
+      "content": "[REDACTED]",
+      "proxied": false,
+      "ttl": 1
+    },
+    {
+      "type": "TXT",
+      "name": "qabs1.store",
+      "content": "[REDACTED]",
+      "proxied": false,
+      "ttl": 1
+    },
+    {
+      "type": "TXT",
+      "name": "qabs1.store",
+      "content": "[REDACTED]",
+      "proxied": false,
+      "ttl": 3600
+    },
+    {
+      "type": "TXT",
+      "name": "resend._domainkey.qabs1.store",
+      "content": "[REDACTED]",
+      "proxied": false,
+      "ttl": 1
+    },
+    {
+      "type": "TXT",
+      "name": "shopify_verification.qabs1.store",
+      "content": "[REDACTED]",
+      "proxied": false,
+      "ttl": 3600
+    },
+    {
+      "type": "AAAA",
+      "name": "portal.qabs1.store",
+      "content": "100::",
+      "proxied": true,
+      "ttl": 1
+    },
+    {
+      "type": "AAAA",
+      "name": "preview.qabs1.store",
+      "content": "100::",
+      "proxied": true,
+      "ttl": 1
+    },
+    {
+      "type": "AAAA",
+      "name": "test.qabs1.store",
+      "content": "100::",
+      "proxied": true,
+      "ttl": 1
+    }
+  ]
+}
