@@ -10,6 +10,7 @@ export const LocalBackupButton: React.FC = () => {
   const {
     language,
     user,
+    activeStoreId,
     companies,
     stores,
     products,
@@ -29,7 +30,9 @@ export const LocalBackupButton: React.FC = () => {
     refunds
   } = useApp();
 
-  const isAr = language === 'ar';\n  const fileInputRef = useRef<HTMLInputElement>(null);\n  const [isRestoring, setIsRestoring] = useState(false);
+  const isAr = language === 'ar';
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isRestoring, setIsRestoring] = useState(false);
 
   const exportBackup = () => {
     const backup = {
@@ -48,6 +51,7 @@ export const LocalBackupButton: React.FC = () => {
       data: {
         companies,
         stores,
+        activeStoreId,
         products,
         orders,
         customers,
