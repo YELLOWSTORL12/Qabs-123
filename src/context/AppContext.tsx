@@ -1070,7 +1070,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       planId,
       billingCycle: cycle,
       renewalDate: new Date(Date.now() + (cycle === 'annual' ? 365 : 30) * 86400000).toISOString().split('T')[0],
-      status: 'active',
+      status: 'pending',
       currentPrice: newPrice
     });
 
