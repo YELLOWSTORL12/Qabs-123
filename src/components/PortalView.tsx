@@ -709,8 +709,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                           >
                             {st.approvalStatus === 'approved_published'
                               ? isAr
-                                ? 'معتمد ومنشور'
-                                : 'Published'
+                                ? 'موافقة تجريبية — غير منشور'
+                                : 'Demo approved — not published'
                               : st.approvalStatus === 'pending_review'
                               ? isAr
                                 ? 'بانتظار الاعتماد'
@@ -2273,7 +2273,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                             <span>{isAr ? 'نماذج ووثائق تجريبية — ليست شهادات رسمية' : 'Demo document samples — not official certificates'}</span>
                           </h4>
                           <span className="text-[11px] text-slate-400">
-                            {comp.documents.length} {isAr ? 'وثائق معتمدة' : 'Documents'}
+                            {comp.documents.length} {isAr ? 'نماذج تجريبية' : 'Demo samples'}
                           </span>
                         </div>
 
@@ -2317,7 +2317,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                       {/* Linked Banking & Store Quick Actions */}
                       <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-slate-500 font-bold">{isAr ? 'الربط المالي والتجاري:' : 'Linked Services:'}</span>
+                          <span className="text-slate-500 font-bold">{isAr ? 'حالة الربط (تجريبية):' : 'Connection status (demo):'}</span>
                           <span className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold flex items-center gap-1">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             <span>{isAr ? 'Mercury / Wise — غير مربوط' : 'Mercury / Wise — not connected'}</span>
