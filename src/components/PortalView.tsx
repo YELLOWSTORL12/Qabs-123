@@ -196,17 +196,26 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
   const handleInlineCreateStore = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newStoreName.trim()) return;
+    const cleanName = newStoreName.trim();
+    const cleanSlug = newStoreSubdomain.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+    if (cleanName.length < 2 || !/^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?$/.test(cleanSlug)) {
+      window.alert(isAr ? 'أدخل اسم متجر صحيحاً ورابطاً فرعياً من 3 إلى 32 حرفاً إنجليزياً أو رقماً.' : 'Enter a valid store name and a 3–32 character English subdomain.');
+      return;
+    }
+    if (stores.some(store => store.subdomain.toLowerCase() === `${cleanSlug}.qabs1.store`)) {
+      window.alert(isAr ? 'الرابط الفرعي مستخدم بالفعل. اختر رابطاً آخر.' : 'That subdomain is already in use. Choose another.');
+      return;
+    }
     const tpl = storeTemplates.find(t => t.id === newStoreTemplate) || storeTemplates[0];
     addStore({
-      name: newStoreName,
+      name: cleanName,
       ownerName: user.name,
       ownerEmail: user.email,
       activityAr: newStoreActivity,
       activityEn: newStoreActivity,
       country: newStoreCountry,
       defaultLanguage: newStoreLang,
-      subdomain: `${newStoreSubdomain || 'mystore'}.qabs1.store`,
+      subdomain: `${cleanSlug}.qabs1.store`,
       currency: newStoreCurrency,
       taxRate: newStoreCountry === 'SA' ? 15 : newStoreCountry === 'AE' ? 5 : 0,
       theme: tpl?.theme || 'gold_executive',
@@ -228,17 +237,25 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   const handleAddProductSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!prodNameAr.trim() || !currentStore) return;
+    const price = Number(prodPrice);
+    const cost = Number(prodCost);
+    const stock = Number(prodStock);
+    if (!Number.isFinite(price) || price < 0 || !Number.isFinite(cost) || cost < 0 ||
+        !Number.isInteger(stock) || stock < 0 || !prodSku.trim()) {
+      window.alert(isAr ? 'تحقق من السعر والتكلفة والمخزون الصحيح ورمز SKU.' : 'Enter valid non-negative price, cost, whole-number stock and SKU.');
+      return;
+    }
     addProduct({
       storeId: currentStore.id,
       nameAr: prodNameAr,
       nameEn: prodNameEn || prodNameAr,
-      descriptionAr: `منتج أصلي معتمد في ${currentStore.name}`,
-      descriptionEn: `Verified product in ${currentStore.name}`,
-      price: Number(prodPrice) || 100,
-      costPrice: Number(prodCost) || 50,
+      descriptionAr: `منتج تجريبي في ${currentStore.name}`,
+      descriptionEn: `Demo product in ${currentStore.name}`,
+      price,
+      costPrice: cost,
       sku: prodSku,
       barcode: prodBarcode,
-      stock: Number(prodStock) || 10,
+      stock,
       lowStockThreshold: 5,
       warehouse: prodWarehouse,
       category: prodCategory,
@@ -251,8 +268,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
           nameAr: prodVariantLabel,
           nameEn: prodVariantLabel,
           sku: `${prodSku}-V1`,
-          price: Number(prodPrice) || 100,
-          stock: Number(prodStock) || 10
+          price,
+          stock
         }
       ]
     });
@@ -353,7 +370,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                 className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>{isAr ? 'إرسال المتجر للاعتماد والنشر' : 'Submit Store for Approval'}</span>
+                <span>{isAr ? 'تسجيل طلب مراجعة تجريبي' : 'Record Demo Review Request'}</span>
               </button>
             )}
         </div>
@@ -1045,11 +1062,11 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                       storeId: currentStore.id,
                       titleAr: pageTitleAr,
                       titleEn: pageTitleAr,
-                      slug: pageSlug || 'custom-page',
+                      slug: pageSlug.trim() || pageTitleAr.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-'),
                       type: 'custom',
                       contentAr: pageContentAr || pageTitleAr,
                       contentEn: pageContentAr || pageTitleAr,
-                      published: true
+                      published: false
                     });
                     setPageTitleAr('');
                     setPageSlug('');
@@ -1088,7 +1105,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                     type="submit"
                     className="px-4 py-2 rounded-xl bg-[#004457] text-white text-xs font-bold cursor-pointer"
                   >
-                    {isAr ? 'حفظ ونشر الصفحة في المتجر' : 'Save & Publish Page'}
+                    {isAr ? 'حفظ الصفحة كمسودة محلية' : 'Save Page as Local Draft'}
                   </button>
                 </form>
               </div>
@@ -1441,11 +1458,14 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
               <form
                 onSubmit={e => {
                   e.preventDefault();
-                  if (!custName.trim()) return;
+                  if (!custName.trim() || !custEmail.trim()) {
+                    window.alert(isAr ? 'أدخل اسم العميل وبريده الإلكتروني.' : 'Enter the customer name and email address.');
+                    return;
+                  }
                   addCustomer({
                     storeId: currentStore.id,
                     name: custName,
-                    email: custEmail || 'customer@domain.com',
+                    email: custEmail,
                     phone: custPhone,
                     city: custCity
                   });
@@ -1520,12 +1540,15 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
               <form
                 onSubmit={e => {
                   e.preventDefault();
-                  if (!discCode.trim()) return;
+                  if (!discCode.trim() || !Number.isFinite(Number(discValue)) || Number(discValue) <= 0 || (discType === 'percentage' && Number(discValue) > 100)) {
+                    window.alert(isAr ? 'أدخل رمزاً صحيحاً وقيمة خصم صالحة.' : 'Enter a valid code and discount value.');
+                    return;
+                  }
                   addDiscount({
                     storeId: currentStore.id,
                     code: discCode.toUpperCase(),
                     type: discType,
-                    value: Number(discValue) || 10,
+                    value: Number(discValue),
                     minOrderAmount: 100,
                     expiresAt: '2026-12-31',
                     status: 'active'
@@ -1677,13 +1700,16 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
               <form
                 onSubmit={e => {
                   e.preventDefault();
-                  if (!shipRegionAr.trim()) return;
+                  if (!shipRegionAr.trim() || !shipCarrier.trim() || !Number.isFinite(Number(shipRate)) || Number(shipRate) < 0) {
+                    window.alert(isAr ? 'تحقق من المنطقة وشركة الشحن والتكلفة.' : 'Check region, carrier and shipping rate.');
+                    return;
+                  }
                   addShippingZone({
                     storeId: currentStore.id,
                     regionNameAr: shipRegionAr,
                     regionNameEn: shipRegionAr,
                     carrier: shipCarrier,
-                    rate: Number(shipRate) || 25,
+                    rate: Number(shipRate),
                     deliveryTimeAr: shipTime,
                     deliveryTimeEn: shipTime,
                     active: true
@@ -1773,7 +1799,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                 className="space-y-3"
               >
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                  {isAr ? 'ربط نطاق خاص بمتجرك (مثال: www.mybrand.sa)' : 'Connect Custom Domain'}
+                  {isAr ? 'تسجيل نطاق خاص للمتجر (دون فحص DNS)' : 'Save a custom domain (DNS not checked)'}
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -1787,7 +1813,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                     type="submit"
                     className="px-5 py-2.5 rounded-xl bg-[#004457] text-white text-xs font-black cursor-pointer"
                   >
-                    {isAr ? 'طلب ربط وفحص DNS' : 'Verify Domain'}
+                    {isAr ? 'حفظ طلب النطاق محلياً' : 'Save Domain Request Locally'}
                   </button>
                 </div>
               </form>
@@ -1807,11 +1833,11 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   >
                     {currentStore.domainVerified
                       ? isAr
-                        ? 'تم التحقق وتفعيل SSL'
-                        : 'Verified & Active'
+                        ? 'حالة تجريبية — لا يوجد تحقق DNS فعلي'
+                        : 'Demo state — DNS not verified'
                       : isAr
-                      ? 'بانتظار تأكيد إدارة قبس'
-                      : 'Pending DNS Verification'}
+                      ? 'مسجل محلياً — بانتظار فحص فعلي'
+                      : 'Saved locally — provider check required'}
                   </span>
                 </div>
               )}
@@ -1945,17 +1971,20 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                 <div className="flex items-center gap-2">
                   <Lock className="w-4 h-4 text-[#00A896]" />
                   <h3 className="text-sm font-black text-[#004457] dark:text-white">
-                    {isAr ? 'صلاحيات مالك المتجر والموظفين المنفصلة' : 'Store Owner & Staff Role Permissions'}
+                    {isAr ? 'توزيع أدوار تجريبية للموظفين (ليست صلاحيات آمنة)' : 'Demo staff roles (not enforced security)'}
                   </h3>
                 </div>
 
                 <form
                   onSubmit={e => {
                     e.preventDefault();
-                    if (!staffName.trim()) return;
+                    if (!staffName.trim() || !staffEmail.trim()) {
+                      window.alert(isAr ? 'أدخل اسم الموظف وبريده الإلكتروني.' : 'Enter the staff member name and email.');
+                      return;
+                    }
                     addStaff({
                       name: staffName,
-                      email: staffEmail || 'staff@store.com',
+                      email: staffEmail,
                       role: 'support_agent',
                       departmentAr: `موظف مبيعات وتجهيز طلبات (${currentStore.name})`,
                       departmentEn: `Store Fulfillment Staff (${currentStore.name})`,
@@ -2066,7 +2095,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   </div>
 
                   <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                    <div className="text-xs text-slate-500 font-bold">{isAr ? 'معتمدة وفعالة' : 'Active & Approved'}</div>
+                    <div className="text-xs text-slate-500 font-bold">{isAr ? 'حالة تجريبية' : 'Demo status'}</div>
                     <div className="text-2xl font-black text-emerald-600 font-mono mt-1">
                       {companies.filter(c => c.status === 'approved').length}
                     </div>
@@ -2117,7 +2146,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                     }`}
                   >
-                    {isAr ? 'المعتمدة رسمياً' : 'Approved'} ({companies.filter(c => c.status === 'approved').length})
+                    {isAr ? 'الموافقات التجريبية' : 'Demo approvals'} ({companies.filter(c => c.status === 'approved').length})
                   </button>
                   <button
                     onClick={() => setCompanyFilter('in_progress')}
@@ -2370,11 +2399,11 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   </div>
                   <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
                     <span className="font-bold text-slate-500">REGISTRATION FILE NUMBER:</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.fileNumber || 'WY-2025-00194829'}</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.fileNumber || (isAr ? 'غير متوفر — نموذج تجريبي' : 'Not provided — demo sample')}</span>
                   </div>
                   <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
                     <span className="font-bold text-slate-500">IRS FEDERAL EIN:</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.ein || '98-4720194'}</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.ein || (isAr ? 'غير متوفر — نموذج تجريبي' : 'Not provided — demo sample')}</span>
                   </div>
                   <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
                     <span className="font-bold text-slate-500">DATE OF CERTIFICATION:</span>
@@ -2382,14 +2411,14 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-500">STATUS:</span>
-                    <span className="font-bold text-emerald-600 uppercase">GOOD STANDING / FILED & VERIFIED</span>
+                    <span className="font-bold text-emerald-600 uppercase">SAMPLE DATA — NOT AN OFFICIAL FILING</span>
                   </div>
                 </div>
 
                 {/* Actions */}
                 <div className="flex items-center justify-between pt-2">
                   <span className="text-[11px] text-slate-400 font-mono">
-                    Seal & Signature Verified by QABS Registrar
+                    DEMO PREVIEW — NOT A GOVERNMENT DOCUMENT
                   </span>
                   <div className="flex items-center gap-2">
                     <button
@@ -2399,7 +2428,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                       className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-[#004457] dark:text-slate-200 text-xs font-bold cursor-pointer flex items-center gap-1.5"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      <span>{isAr ? 'طباعة / تصدير PDF' : 'Print / Export PDF'}</span>
+                      <span>{isAr ? 'طباعة نموذج تجريبي' : 'Print Demo Sample'}</span>
                     </button>
                     <button
                       onClick={() => setViewingDoc(null)}
