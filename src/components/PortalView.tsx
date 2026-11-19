@@ -1084,7 +1084,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                       storeId: currentStore.id,
                       titleAr: pageTitleAr,
                       titleEn: pageTitleAr,
-                      slug: pageSlug.trim() || pageTitleAr.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-'),
+                      slug: pageSlug.trim() || `custom-page-${Date.now()}`,
                       type: 'custom',
                       contentAr: pageContentAr || pageTitleAr,
                       contentEn: pageContentAr || pageTitleAr,
