@@ -105,17 +105,34 @@ export const StoreBuilderView: React.FC<StoreBuilderViewProps> = ({ onOpenStoreM
   const handleSimulatedCheckout = (e: React.FormEvent) => {
     e.preventDefault();
     if (cart.length === 0) return;
+    const unavailable = cart.find(item => item.product.productType === 'physical' && item.qty > item.product.stock);
+    if (unavailable) {
+      showToast(language === 'ar'
+        ? `الكمية المطلوبة من ${unavailable.product.nameAr || unavailable.product.titleAr || 'المنتج'} غير متوفرة في المخزون.`
+        : `Insufficient stock for ${unavailable.product.nameEn || unavailable.product.titleEn || 'this product'}.`);
+      return;
+    }
+    const buyerName = checkoutCustomerName.trim();
+    if (!buyerName) {
+      showToast(language === 'ar' ? 'أدخل اسم العميل لإكمال الطلب التجريبي.' : 'Enter a customer name to create the demo order.');
+      return;
+    }
     addOrder({
       storeId: currentStore.id,
-      customerName: checkoutCustomerName || 'عميل المتجر',
-      customerEmail: 'buyer@customer.sa',
+      customerName: buyerName,
+      customerEmail: 'demo-customer@qabs.local',
       total: cartTotal,
       taxAmount: cartTax,
       shippingCost: 0,
       shippingCarrier: 'DHL Express',
-      trackingNumber: `QBS-TRK-${Math.floor(100000 + Math.random() * 900000)}`,
+      trackingNumber: undefined,
       status: 'processing',
       itemsCount: cart.reduce((a, b) => a + b.qty, 0)
+    });
+    cart.forEach(item => {
+      if (item.product.productType === 'physical') {
+        updateProduct(item.product.id, { stock: item.product.stock - item.qty });
+      }
     });
     setCart([]);
     setCheckoutSuccess(true);
