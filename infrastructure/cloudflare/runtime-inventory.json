@@ -906,5 +906,77 @@
       "title": "qabs-recovered-dashboard-staging-upload-20261110",
       "id": "e6c0aaa8ba5c4bd2a6c1c07cfffcee03"
     }
+  ],
+  "routes": [
+    {
+      "id": "2ff7438aa198ad14f05607c1050d6b97",
+      "name": "qabs1.store",
+      "status": "active",
+      "routes": [
+        {
+          "pattern": "portal.qabs1.store/studio*",
+          "script": "qabs-digital-portal-staging",
+          "request_limit_fail_open": false
+        },
+        {
+          "pattern": "portal.qabs1.store/studio/formation*",
+          "script": "qabs-company-formation-page",
+          "request_limit_fail_open": false
+        },
+        {
+          "pattern": "portal.qabs1.store/reference-store*",
+          "script": "qabs-reference-public",
+          "request_limit_fail_open": false
+        },
+        {
+          "pattern": "staging.qabs1.store/*",
+          "script": "qabs-isolated-staging-worker-staging",
+          "request_limit_fail_open": false
+        },
+        {
+          "pattern": "staging.qabs1.store/recovered-formation/*",
+          "script": "qabs-recovered-formation-staging-20261110",
+          "request_limit_fail_open": false
+        },
+        {
+          "pattern": "staging.qabs1.store/recovered-dashboard/*",
+          "script": "qabs-recovered-dashboard-staging-20261110",
+          "request_limit_fail_open": false
+        },
+        {
+          "pattern": "staging.qabs1.store/recovered-commerce/*",
+          "script": "qabs-recovered-commerce-staging-20261110",
+          "request_limit_fail_open": false
+        },
+        {
+          "pattern": "portal.qabs1.store/",
+          "script": "qabs-portal-home-20261111",
+          "request_limit_fail_open": false
+        }
+      ]
+    }
+  ],
+  "custom_domains": [
+    {
+      "hostname": "portal.qabs1.store",
+      "service": "qabs-stores",
+      "environment": "production",
+      "enabled": true,
+      "previews_enabled": false
+    },
+    {
+      "hostname": "test.qabs1.store",
+      "service": "qabs-commerce-tenant-isolation-preview-20261107",
+      "environment": "production",
+      "enabled": true,
+      "previews_enabled": false
+    },
+    {
+      "hostname": "preview.qabs1.store",
+      "service": "qabs-123-preview-c31cc600",
+      "environment": "production",
+      "enabled": true,
+      "previews_enabled": false
+    }
   ]
 }
