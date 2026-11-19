@@ -1,0 +1,54 @@
+import {retryPendingShopifyEvents} from './shopify-invoices.mjs';
+const encoder=new TextEncoder(),stamp=()=>new Date().toISOString(),MAX_BYTES=5*1024*1024,MAX_ROWS=2000;
+const failure=(c,status=400)=>Object.assign(Error(c),{status});const all=async q=>(await q.all()).results;
+const keyReady=env=>typeof env.BACKUP_ENCRYPTION_KEY==='string'&&/^[a-f0-9]{64}$/.test(env.BACKUP_ENCRYPTION_KEY);
+async function encryptionKey(env){if(!keyReady(env))throw failure('backup_key_not_configured',503);return crypto.subtle.importKey('raw',Uint8Array.from(env.BACKUP_ENCRYPTION_KEY.match(/../g),h=>parseInt(h,16)),{name:'AES-GCM'},false,['encrypt','decrypt']);}
+const aad=id=>encoder.encode('QABS-D1-SNAPSHOT-V1:'+id);
+export async function encryptSnapshot(env,id,bytes){const iv=crypto.getRandomValues(new Uint8Array(12)),encrypted=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(id)},await encryptionKey(env),bytes));const out=new Uint8Array(12+encrypted.byteLength);out.set(iv);out.set(encrypted,12);return out;}
+export async function decryptSnapshot(env,id,bytes){if(!(bytes instanceof Uint8Array)||bytes.length<29)throw failure('invalid_backup_format');return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12),additionalData:aad(id)},await encryptionKey(env),bytes.slice(12)));}
+async function notifyAdmin(env,type,title,message){const user=await env.DB.prepare('SELECT id FROM qs_users WHERE email=?').bind((env.ADMIN_EMAIL||'').trim().toLowerCase()).first();if(!user)return;await env.DB.prepare('INSERT OR IGNORE INTO qs_notifications(id,user_id,store_id,type,resource_id,title,message,created_at) VALUES(?,?,NULL,?,?,?,?,?)').bind(crypto.randomUUID(),user.id,'ops_'+type,stamp().slice(0,10),title,message,stamp()).run();}
+export async function createEncryptedBackup(env){
+ if(!env.IMAGES)throw failure('backup_storage_not_bound',503);await encryptionKey(env);
+ const id=crypto.randomUUID(),t=stamp(),key='_qabs_backups/v32/'+t.slice(0,10)+'/'+id+'.aesgcm';
+ // Stop concurrent operations rather than create unbounded snapshots.
+ await env.DB.prepare("UPDATE qs_ops_backups SET state='failed',error_code='backup_interrupted' WHERE state='creating' AND created_at<=?").bind(new Date(Date.now()-30*60000).toISOString()).run();
+ if(await env.DB.prepare("SELECT id FROM qs_ops_backups WHERE state='creating' AND created_at>? LIMIT 1").bind(new Date(Date.now()-30*60000).toISOString()).first())throw failure('backup_already_running',409);
+ try{await env.DB.prepare("INSERT INTO qs_ops_backups(id,object_key,state,created_at) VALUES(?,?,'creating',?)").bind(id,key,t).run();}catch{throw failure('backup_already_running',409);}
+ try{
+  const schema=await all(env.DB.prepare("SELECT name,sql FROM sqlite_master WHERE type='table' AND (name GLOB 'qs_*' OR name='qabs_identity_links') ORDER BY name"));if(!schema.length||schema.length>100||schema.some(x=>!/^qs_[a-z0-9_]+$/.test(x.name)&&x.name!=='qabs_identity_links'))throw failure('backup_schema_limit');
+  const results=await env.DB.batch(schema.map(s=>env.DB.prepare('SELECT * FROM "'+s.name+'" LIMIT '+(MAX_ROWS+1))));
+  if(results.some(r=>!Array.isArray(r.results)||r.results.length>MAX_ROWS))throw failure('backup_row_limit');
+  const objects=await all(env.DB.prepare("SELECT type,name,tbl_name,sql FROM sqlite_master WHERE type IN ('index','trigger','view') AND sql IS NOT NULL AND (tbl_name GLOB 'qs_*' OR tbl_name='qabs_identity_links') ORDER BY type,name"));
+  const encodeValue=v=>{if(v===null||['string','number'].includes(typeof v))return v;const bytes=v instanceof ArrayBuffer?new Uint8Array(v):ArrayBuffer.isView(v)?new Uint8Array(v.buffer,v.byteOffset,v.byteLength):Array.isArray(v)?Uint8Array.from(v):null;if(!bytes)throw failure('backup_unsupported_value');let binary='';for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.slice(i,i+16384));return{__qabs_blob_base64:btoa(binary)};};
+  const payload={format:'qabs-d1-logical-v1',createdAt:t,backupId:id,schemaObjects:objects,tables:schema.map((s,i)=>({name:s.name,sql:s.sql,rows:results[i].results.map(row=>Object.fromEntries(Object.entries(row).map(([k,v])=>[k,encodeValue(v)])))}))};
+  const plain=encoder.encode(JSON.stringify(payload));if(plain.byteLength>MAX_BYTES)throw failure('backup_size_limit');
+  const encrypted=await encryptSnapshot(env,id,plain);await env.IMAGES.put(key,encrypted,{httpMetadata:{contentType:'application/octet-stream'},customMetadata:{format:'qabs-d1-logical-v1',encrypted:'AES-256-GCM',backupId:id}});
+  const saved=await env.IMAGES.get(key);if(!saved)throw failure('backup_roundtrip_failed');const retrieved=new Uint8Array(await saved.arrayBuffer()),decoded=await decryptSnapshot(env,id,retrieved);if(decoded.byteLength!==plain.byteLength||decoded.some((b,i)=>b!==plain[i]))throw failure('backup_roundtrip_failed');
+  const checksum=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',retrieved)),x=>x.toString(16).padStart(2,'0')).join('');
+  await env.DB.prepare("UPDATE qs_ops_backups SET state='verified',bytes=?,checksum=?,verified_at=? WHERE id=?").bind(encrypted.byteLength,checksum,stamp(),id).run();
+  const old=await all(env.DB.prepare("SELECT id,object_key FROM qs_ops_backups WHERE state='verified' AND id!=? ORDER BY created_at DESC,id DESC LIMIT -1 OFFSET 6").bind(id));for(const b of old){await env.IMAGES.delete(b.object_key);await env.DB.prepare('DELETE FROM qs_ops_backups WHERE id=?').bind(b.id).run();}
+  return{id,state:'verified',encryptedBytes:encrypted.byteLength,tables:schema.length,restoredProduction:false};
+ }catch(e){try{await env.IMAGES.delete(key)}catch{}const allowed=['backup_schema_limit','backup_row_limit','backup_size_limit','backup_roundtrip_failed','backup_unsupported_value'];const code=allowed.includes(e.message)?e.message:'backup_operation_failed';await env.DB.prepare("UPDATE qs_ops_backups SET state='failed',error_code=? WHERE id=?").bind(code,id).run();throw failure(code,503);}
+}
+export async function operationalHealth(env){
+ await env.DB.prepare('SELECT 1 AS ready').first();
+ const pending=(await env.DB.prepare("SELECT COUNT(*) n FROM qs_shopify_events WHERE state='pending'").first()).n;
+ const stale=(await env.DB.prepare("SELECT COUNT(*) n FROM qs_shopify_events WHERE state='pending' AND created_at<?").bind(new Date(Date.now()-15*60000).toISOString()).first()).n;
+ const attention=(await env.DB.prepare("SELECT COUNT(*) n FROM qs_checkout_intents WHERE state='requires_attention'").first()).n;
+ const failures=(await env.DB.prepare('SELECT COALESCE(SUM(count),0) n FROM qs_ops_errors WHERE hour>=?').bind(new Date(Date.now()-24*3600000).toISOString().slice(0,13)).first()).n;
+ const backup=await env.DB.prepare("SELECT id,state,bytes,created_at,verified_at FROM qs_ops_backups WHERE state='verified' ORDER BY created_at DESC,id DESC LIMIT 1").first();
+ const integration=await env.DB.prepare('SELECT enabled FROM qs_shopify_integration WHERE id=1').first();
+ const checks={database:true,imageStorageBinding:!!env.IMAGES,mailConfigured:!!env.RESEND_API_KEY,shopifyConfigured:!!env.SHOPIFY_CLIENT_ID&&!!env.SHOPIFY_CLIENT_SECRET&&integration?.enabled===1,backupKeyConfigured:keyReady(env),pendingPaymentEvents:pending,stalePaymentEvents:stale,paymentsNeedingReview:attention,serverErrors24h:failures,lastVerifiedBackup:backup||null};
+ const alerts=[];if(stale)alerts.push({code:'pending_payment_events',severity:'warning',count:stale});if(attention)alerts.push({code:'payment_review_required',severity:'warning',count:attention});if(failures)alerts.push({code:'server_errors',severity:'warning',count:failures});if(!backup||Date.parse(backup.verified_at)<Date.now()-36*3600000)alerts.push({code:'backup_not_recent',severity:'warning',count:1});if(!keyReady(env)||!env.IMAGES)alerts.push({code:'backup_not_configured',severity:'critical',count:1});
+ return{checkedAt:stamp(),checks,alerts,productionReady:false,externalExecutionEnabled:false,financialLiveTestVerified:false,limits:{backupRowsPerTable:MAX_ROWS,backupPlainBytes:MAX_BYTES,retainedSnapshots:7},monitoringScope:'Internal application checks, not external uptime monitoring'};
+}
+async function saveHealth(env){const health=await operationalHealth(env);await env.DB.prepare('INSERT INTO qs_ops_health(id,checked_at,summary_json) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET checked_at=excluded.checked_at,summary_json=excluded.summary_json').bind(health.checkedAt,JSON.stringify(health)).run();for(const a of health.alerts)await notifyAdmin(env,a.code,'تنبيه جاهزية تشغيل قبس','توجد ملاحظة تشغيلية ('+a.code+'). راجع لوحة التشغيل. لا تُعتمد معاملات مالية دون تحقق.');return health;}
+export async function dailyOperations(env){const result={retry:null,backup:null,health:null};try{result.retry=await retryPendingShopifyEvents(env)}catch{result.retry={failed:true}}try{result.backup=await createEncryptedBackup(env)}catch{result.backup={failed:true};try{await notifyAdmin(env,'backup_failed','تعذر النسخ الاحتياطي المشفّر','لم تؤكد نسخة جديدة. راجع التشغيل واستخدم إجراءات D1 Time Travel المعتمدة عند الحاجة.')}catch{}}try{result.health=await saveHealth(env)}catch{}try{await env.DB.prepare('DELETE FROM qs_ops_errors WHERE hour<?').bind(new Date(Date.now()-7*86400000).toISOString().slice(0,13)).run()}catch{}return result;}
+export async function recordOperationalFailure(env,status){if(!Number.isInteger(status)||status<500||status>599||!env.DB)return;try{await env.DB.prepare('INSERT INTO qs_ops_errors(hour,code,count) VALUES(?,?,1) ON CONFLICT(hour,code) DO UPDATE SET count=count+1').bind(stamp().slice(0,13),status).run()}catch{}}
+export async function operationsRoute(req,env,u,{json,body,limit}){
+ const path=new URL(req.url).pathname;if(!path.startsWith('/api/admin/operations'))return null;if(!u.is_admin)throw failure('admin_required',403);
+ if(path==='/api/admin/operations'&&req.method==='GET'){const health=await operationalHealth(env),last=await env.DB.prepare('SELECT checked_at FROM qs_ops_health WHERE id=1').first();return json({...health,lastScheduledOrManualCheck:last?.checked_at||null,backups:await all(env.DB.prepare('SELECT id,state,bytes,created_at,verified_at,error_code FROM qs_ops_backups ORDER BY created_at DESC,id DESC LIMIT 10'))});}
+ if(path!=='/api/admin/operations/action'||req.method!=='POST')throw failure('method_not_allowed',405);const b=await body(req,256);if(!b||Object.keys(b).length!==2||b.confirm!==true||!['check','backup','retry'].includes(b.action))throw failure('confirmation_required');await limit(env,'ops-'+b.action+':'+u.user_id,b.action==='backup'?2:6);
+ if(b.action==='backup')return json({backup:await createEncryptedBackup(env),productionDataRestored:false});if(b.action==='retry')return json({retry:await retryPendingShopifyEvents(env),providerExecutionStarted:false});return json({health:await saveHealth(env)});
+}
+
