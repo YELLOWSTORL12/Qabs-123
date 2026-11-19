@@ -22,3 +22,13 @@ Target branch: main
 - `.env.example` was copied; it contains variable names with empty values only.
 - No source repository was deleted.
 - No Cloudflare, Shopify, DNS, payment, or production resources were changed.
+
+
+## Branch review — 2026-11-20
+
+Compared source branches against `main`:
+
+- `fix/align-esbuild-with-vite`: diverged (3 commits ahead, 2 behind); only two file changes: `.github/workflows/ci.yml` removes the npm cache setting, and `package.json` changes one dependency/configuration line. The branch head commit is `a7bd6f6f7dd37b259515caafc5fba3b2c019f60c`. This is a small build/CI-specific change set; it is documented but not merged into the central application because branch integration requires a clean build/test run.
+- `security/p0-hardening`: diverged (3 commits ahead, 2 behind); changes include `.env.example`, CI, `.gitignore`, `package.json`, security tests, and major deletions from `server.ts` and `data/qabs_storage.json`. The removed storage file contains user/customer records, password hashes and session tokens, so it remains excluded from the import. The large `server.ts` deletion is not safe to apply without a complete code review and tests. Branch head: `0837563b841b5ee001136107a02b58bb7ce7712e`.
+
+**Decision:** both branch histories are identified; neither branch is represented as fully migrated or merged. Keep source repositories until all branch-specific changes are reviewed and verified. No source branch or repository was deleted.
