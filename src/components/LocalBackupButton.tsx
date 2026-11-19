@@ -1,5 +1,5 @@
-import React from 'react';
-import { Download, ShieldCheck } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Download, ShieldCheck, Upload } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
 
 /**
@@ -29,7 +29,7 @@ export const LocalBackupButton: React.FC = () => {
     refunds
   } = useApp();
 
-  const isAr = language === 'ar';
+  const isAr = language === 'ar';\n  const fileInputRef = useRef<HTMLInputElement>(null);\n  const [isRestoring, setIsRestoring] = useState(false);
 
   const exportBackup = () => {
     const backup = {
@@ -82,17 +82,75 @@ export const LocalBackupButton: React.FC = () => {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const restoreBackup = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      window.alert(isAr ? 'حجم الملف يتجاوز الحد المسموح (5MB).' : 'Backup file exceeds the 5MB limit.');
+      return;
+    }
+
+    setIsRestoring(true);
+    try {
+      const parsed: unknown = JSON.parse(await file.text());
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('invalid');
+      const backup = parsed as { format?: string; schemaVersion?: number; data?: Record<string, unknown> };
+      const requiredArrays = [
+        'companies', 'stores', 'products', 'orders', 'customers', 'discounts',
+        'shippingZones', 'storePages', 'storeApps', 'storeTemplates', 'tickets',
+        'staff', 'auditLogs', 'invoices', 'commissions', 'refunds'
+      ];
+      if (backup.format !== 'qabs-local-workspace-backup' || backup.schemaVersion !== 1 ||
+          !backup.data || typeof backup.data !== 'object' ||
+          requiredArrays.some(key => !Array.isArray(backup.data?.[key])) ||
+          !backup.data.subscription || typeof backup.data.subscription !== 'object') {
+        throw new Error('invalid');
+      }
+
+      const accepted = window.confirm(isAr
+        ? 'سيتم حفظ نسخة من بيانات هذا المتصفح أولاً، ثم استبدال بيانات مساحة العمل بالنسخة المختارة وإعادة تحميل الصفحة. هل تريد المتابعة؟'
+        : 'The current browser workspace will be backed up first, then replaced by this file and the page reloaded. Continue?');
+      if (!accepted) return;
+
+      // Preserve the current in-memory workspace as a downloadable file before replacing local data.
+      exportBackup();
+      const nextState = { ...backup.data, schemaVersion: 1 };
+      localStorage.setItem('qabs_workspace_data_v1', JSON.stringify(nextState));
+      window.setTimeout(() => window.location.reload(), 700);
+    } catch {
+      window.alert(isAr
+        ? 'تعذر استعادة الملف. تأكد أنه نسخة قبس محلية سليمة بالإصدار 1.'
+        : 'Restore failed. Select a valid QABS local backup (schema version 1).');
+    } finally {
+      setIsRestoring(false);
+    }
+  };
+
   return (
-    <button
-      type="button"
-      onClick={exportBackup}
-      title={isAr ? 'تنزيل نسخة احتياطية محلية' : 'Download a local backup'}
-      aria-label={isAr ? 'تنزيل نسخة احتياطية محلية لبيانات مساحة العمل' : 'Download local workspace backup'}
-      className="fixed bottom-5 left-5 z-40 inline-flex items-center gap-2 rounded-xl border border-[#D4AF37]/40 bg-[#03131D] px-3.5 py-2.5 text-xs font-bold text-[#F3E5AB] shadow-xl transition hover:border-[#D4AF37] hover:bg-[#082030] focus:outline-none focus:ring-2 focus:ring-[#D4AF37] focus:ring-offset-2 focus:ring-offset-[#03131D]"
-    >
-      <Download className="h-4 w-4" />
-      <span>{isAr ? 'نسخة احتياطية' : 'Local backup'}</span>
-      <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-    </button>
+    <div className="fixed bottom-5 left-5 z-40 flex items-center gap-2">
+      <button
+        type="button"
+        onClick={exportBackup}
+        title={isAr ? 'تنزيل نسخة احتياطية محلية' : 'Download a local backup'}
+        aria-label={isAr ? 'تنزيل نسخة احتياطية محلية لبيانات مساحة العمل' : 'Download local workspace backup'}
+        className="inline-flex items-center gap-2 rounded-xl border border-[#D4AF37]/40 bg-[#03131D] px-3.5 py-2.5 text-xs font-bold text-[#F3E5AB] shadow-xl transition hover:border-[#D4AF37] hover:bg-[#082030] focus:outline-none focus:ring-2 focus:ring-[#D4AF37] focus:ring-offset-2 focus:ring-offset-[#03131D]"
+      >
+        <Download className="h-4 w-4" />
+        <span>{isAr ? 'نسخة احتياطية' : 'Backup'}</span>
+        <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+      </button>
+      <button
+        type="button"
+        onClick={() => fileInputRef.current?.click()}
+        disabled={isRestoring}
+        title={isAr ? 'استعادة نسخة محلية' : 'Restore a local backup'}
+        className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-[#03131D] px-3.5 py-2.5 text-xs font-bold text-emerald-300 shadow-xl transition hover:border-emerald-400 disabled:opacity-60"
+      >
+        <Upload className="h-4 w-4" />
+        <span>{isRestoring ? (isAr ? 'جارٍ الاستعادة…' : 'Restoring…') : (isAr ? 'استعادة' : 'Restore')}</span>
+      </button>
+      <input ref={fileInputRef} type="file" accept="application/json,.json" className="hidden" onChange={restoreBackup} />
+    </div>
   );
 };
