@@ -19,7 +19,9 @@ Destination: `velouraa12-design/Qabs-123` (Private; confirmed).
 - Commit: `5e7811d9ef3d69b7800f242bee07127337cbe76c`
 - README copied under `legacy-imports/private/YELLOWSTORL12__QABS-UNIFIED/main/README.md`.
 - The default branch contains only README.md.
-- 103 branch pointers are recorded in `PRIVATE_BRANCH_INVENTORY.json`; their contents and Git history are not yet copied.
+- 103 branch pointers are recorded in `PRIVATE_BRANCH_INVENTORY.json`. A 53-file snapshot of `apps/qabs-platform/` from branch `integration/worker-foundation-on-latest` (commit `227fd4080a523f88076c56b1926a01db3b4f13a8`) has now been copied under `branches/integration-worker-foundation-on-latest/apps/qabs-platform/`.
+- This snapshot is a development baseline only: it still uses Express/local JSON and mock state; Cloudflare D1/R2 integration and full E2E/tenant-isolation verification remain incomplete.
+- The other 102 branch contents and full Git history are not copied.
 
 ## Safety and remaining work
 
