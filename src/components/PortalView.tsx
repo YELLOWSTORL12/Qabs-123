@@ -313,8 +313,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
               >
                 {currentStore.approvalStatus === 'approved_published'
                   ? isAr
-                    ? 'معتمد ومنشور رسمياً'
-                    : 'Approved & Published'
+                    ? 'موافقة تجريبية — غير منشور'
+                    : 'Demo approved — not published'
                   : currentStore.approvalStatus === 'pending_review'
                   ? isAr
                     ? 'قيد مراجعة إدارة قبس'
@@ -2105,12 +2105,12 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   </div>
 
                   <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                    <div className="text-xs text-slate-500 font-bold">{isAr ? 'أرقام EIN الصادرة' : 'Issued EINs'}</div>
+                    <div className="text-xs text-slate-500 font-bold">{isAr ? 'أرقام EIN المسجلة في بيانات العرض' : 'EIN values in demo data'}</div>
                     <div className="text-2xl font-black text-[#004457] dark:text-white font-mono mt-1">
                       {companies.filter(c => c.ein).length}
                     </div>
                     <div className="text-[11px] text-teal-600 font-bold mt-1">
-                      {isAr ? 'خطاب CP575 معتمد' : 'CP575 Certified'}
+                      {isAr ? 'لا يوجد تحقق من خطاب IRS' : 'IRS letter not verified'}
                     </div>
                   </div>
 
@@ -2118,10 +2118,10 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                     <div className="text-xs text-slate-500 font-bold">{isAr ? 'الامتثال السنوي' : 'Compliance Calendar'}</div>
                     <div className="text-sm font-black text-emerald-600 mt-2 flex items-center gap-1">
                       <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                      <span>{isAr ? 'ساري ومنتظم' : 'Good Standing'}</span>
+                      <span>{isAr ? 'غير متحقق' : 'Not verified'}</span>
                     </div>
                     <div className="text-[11px] text-slate-500 mt-1">
-                      {isAr ? 'الوكيل المسجل نشط' : 'Agent Active'}
+                      {isAr ? 'حالة الوكيل غير متحققة' : 'Agent status not verified'}
                     </div>
                   </div>
                 </div>
@@ -2270,7 +2270,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                         <div className="flex items-center justify-between">
                           <h4 className="text-xs font-black text-[#004457] dark:text-white uppercase tracking-wider flex items-center gap-1.5">
                             <FileCheck className="w-4 h-4 text-[#00A896]" />
-                            <span>{isAr ? 'خزينة الوثائق القانونية والشهادات الرسمية' : 'Official Legal Documents Vault'}</span>
+                            <span>{isAr ? 'نماذج ووثائق تجريبية — ليست شهادات رسمية' : 'Demo document samples — not official certificates'}</span>
                           </h4>
                           <span className="text-[11px] text-slate-400">
                             {comp.documents.length} {isAr ? 'وثائق معتمدة' : 'Documents'}
@@ -2288,7 +2288,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                                   {doc.name}
                                 </div>
                                 <div className="text-[10px] text-slate-400 mt-0.5 font-mono">
-                                  {doc.date} • {doc.status === 'ready' ? (isAr ? 'معتمد رسمي' : 'Certified') : (isAr ? 'قيد التوليد' : 'Generating')}
+                                  {doc.date} • {isAr ? 'نموذج تجريبي — غير معتمد' : 'Demo sample — not certified'}
                                 </div>
                               </div>
 
@@ -2320,11 +2320,11 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                           <span className="text-slate-500 font-bold">{isAr ? 'الربط المالي والتجاري:' : 'Linked Services:'}</span>
                           <span className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold flex items-center gap-1">
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Mercury / Wise Active</span>
+                            <span>{isAr ? 'Mercury / Wise — غير مربوط' : 'Mercury / Wise — not connected'}</span>
                           </span>
                           <span className="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 font-bold flex items-center gap-1">
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Stripe Ready</span>
+                            <span>{isAr ? 'Stripe — غير مربوط' : 'Stripe — not connected'}</span>
                           </span>
                         </div>
 
@@ -2381,7 +2381,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                     <ShieldCheck className="w-8 h-8" />
                   </div>
                   <div className="text-xs uppercase font-extrabold tracking-widest text-[#00A896]">
-                    Official Certified Corporate Document
+                    DEMO DOCUMENT PREVIEW — NOT OFFICIAL
                   </div>
                   <h3 className="text-xl sm:text-2xl font-black text-[#003445] dark:text-white">
                     {viewingDoc.docName}
