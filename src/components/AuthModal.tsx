@@ -41,16 +41,12 @@ export const AuthModal: React.FC = () => {
   const handleRecoverSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) return;
-    setResetSent(true);
+    setResetSent(false);
     showToast(
       isAr
-        ? `تم إرسال رابط استعادة كلمة المرور إلى ${email}`
-        : `Password recovery link dispatched to ${email}`
+        ? 'استعادة كلمة المرور غير متاحة في الوضع التجريبي؛ لم يتم إرسال أي بريد.'
+        : 'Password recovery is unavailable in demo mode. No email was sent.'
     );
-    setTimeout(() => {
-      setResetSent(false);
-      setAuthMode('login');
-    }, 2500);
   };
 
   return (
@@ -77,7 +73,7 @@ export const AuthModal: React.FC = () => {
                   : 'Recover Password'}
               </h2>
               <p className="text-[11px] text-slate-400">
-                {isAr ? 'نظام المصادقة والصلاحيات الآمن (RBAC)' : 'Secure Role-Based Authentication'}
+                {isAr ? 'وضع تجريبي محلي — لا توجد مصادقة خلفية' : 'Local demo mode — no backend authentication'}
               </p>
             </div>
           </div>
@@ -173,7 +169,7 @@ export const AuthModal: React.FC = () => {
               {/* Role selection */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  {isAr ? 'اختر مستوى الصلاحيات للدخول (RBAC Role)' : 'Select Permission Role to Login'}
+                  {isAr ? 'اختر دور العرض التجريبي (ليس صلاحية فعلية)' : 'Select a demo preview role'}
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   <button
@@ -339,8 +335,8 @@ export const AuthModal: React.FC = () => {
             <form onSubmit={handleRecoverSubmit} className="space-y-4">
               <p className="text-xs text-slate-300 leading-relaxed">
                 {isAr
-                  ? 'أدخل بريدك الإلكتروني المسجل وسنرسل لك رابطاً مشفراً لإعادة تعيين كلمة المرور فوراً.'
-                  : 'Enter your registered email address and we will dispatch a secure password reset token.'}
+                  ? 'هذه واجهة تجريبية فقط. استعادة كلمة المرور تتطلب إعداد خدمة مصادقة فعلية.'
+                  : 'Demo mode only. Password recovery requires a configured authentication service.'}
               </p>
 
               <div>
