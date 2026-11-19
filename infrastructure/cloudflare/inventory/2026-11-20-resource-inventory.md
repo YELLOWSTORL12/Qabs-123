@@ -114,3 +114,27 @@ The `lingering-disk-d349` Worker settings endpoint exists, but its script endpoi
 - The earlier `num_tables=0` metadata values were misleading: the read-only schema query returned table/index/trigger definitions for most databases. Do not use that metadata field to decide a database is empty.
 - Current custom domains and routes were re-read and saved in `domains-routes.json`. `preview.qabs1.store` currently targets Worker `qabs-123-preview-c31cc600`, not the Pages project directly.
 - Worker source capture status is documented in `../workers/INDEX.md`; 318 module files were captured, four potential-secret modules withheld, and `lingering-disk-d349` returned a zero-byte script body.
+
+
+## Worker routes and custom domains — read-only snapshot
+
+Zone: `qabs1.store` (active).
+
+| Route pattern | Worker |
+|---|---|
+| portal.qabs1.store/studio* | qabs-digital-portal-staging |
+| portal.qabs1.store/studio/formation* | qabs-company-formation-page |
+| portal.qabs1.store/reference-store* | qabs-reference-public |
+| staging.qabs1.store/* | qabs-isolated-staging-worker-staging |
+| staging.qabs1.store/recovered-formation/* | qabs-recovered-formation-staging-20261110 |
+| staging.qabs1.store/recovered-dashboard/* | qabs-recovered-dashboard-staging-20261110 |
+| staging.qabs1.store/recovered-commerce/* | qabs-recovered-commerce-staging-20261110 |
+| portal.qabs1.store/ | qabs-portal-home-20261111 |
+
+Custom Worker domains:
+- `portal.qabs1.store` → `qabs-stores` (enabled, production environment).
+- `test.qabs1.store` → `qabs-commerce-tenant-isolation-preview-20261107` (enabled).
+- `preview.qabs1.store` → `qabs-123-preview-c31cc600` (enabled).
+
+The current `preview.qabs1.store` hostname is a Worker custom domain, not the `qabs-phase1-preview.pages.dev` Pages project. Do not repoint it until the consolidated Pages app is tested and a rollback plan exists.
+
