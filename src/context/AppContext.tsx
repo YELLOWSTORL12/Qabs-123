@@ -347,6 +347,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newComp: CompanyFormation = {
       ...comp,
       id: `comp_${Date.now()}`,
+      ownerId: user.id,
       filingDate: new Date().toISOString().split('T')[0],
       status: 'under_review',
       renewalDueDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
