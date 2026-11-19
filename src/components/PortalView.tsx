@@ -108,6 +108,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   const visibleStores = user.role === 'merchant'
     ? stores.filter(store => store.ownerId === user.id || store.ownerEmail?.toLowerCase() === user.email.toLowerCase())
     : stores;
+  const visibleCompanies = user.role === 'merchant' ? visibleCompanies.filter(company => company.ownerId === user.id) : companies;
   const currentStore = visibleStores.find(s => s.id === activeStoreId) || visibleStores[0];
   const storeProducts = products.filter(p => p.storeId === currentStore?.id);
   const storeOrders = orders.filter(o => o.storeId === currentStore?.id);
@@ -195,7 +196,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     { id: 'apps', labelAr: 'التطبيقات', labelEn: 'Apps', descAr: 'تكاملات وإضافات', icon: Puzzle },
     { id: 'analytics', labelAr: 'التحليلات', labelEn: 'Analytics', descAr: 'المبيعات والأداء', icon: BarChart3 },
     { id: 'settings', labelAr: 'الإعدادات', labelEn: 'Settings', descAr: 'بيانات المتجر والصلاحيات', icon: Settings },
-    { id: 'company_formation', labelAr: 'تأسيس الشركات', labelEn: 'Company Formation', descAr: 'تأسيس الكيانات وإدارة الملفات والوثائق', icon: Building2, badge: companies.length }
+    { id: 'company_formation', labelAr: 'تأسيس الشركات', labelEn: 'Company Formation', descAr: 'تأسيس الكيانات وإدارة الملفات والوثائق', icon: Building2, badge: visibleCompanies.length }
   ];
 
   const handleInlineCreateStore = (e: React.FormEvent) => {
@@ -2109,7 +2110,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                     <div className="text-xs text-slate-500 font-bold">{isAr ? 'إجمالي الكيانات' : 'Total Entities'}</div>
                     <div className="text-2xl font-black text-[#004457] dark:text-white font-mono mt-1">
-                      {companies.length}
+                      {visibleCompanies.length}
                     </div>
                     <div className="text-[11px] text-teal-600 font-bold mt-1">
                       {isAr ? 'أمريكية وبريطانية' : 'US & UK Entities'}
@@ -2119,7 +2120,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                     <div className="text-xs text-slate-500 font-bold">{isAr ? 'حالة تجريبية' : 'Demo status'}</div>
                     <div className="text-2xl font-black text-emerald-600 font-mono mt-1">
-                      {companies.filter(c => c.status === 'approved').length}
+                      {visibleCompanies.filter(c => c.status === 'approved').length}
                     </div>
                     <div className="text-[11px] text-emerald-600 font-bold mt-1">
                       {isAr ? 'بيانات عرض فقط — غير متحقق' : 'Demo data — not verified'}
@@ -2129,7 +2130,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                     <div className="text-xs text-slate-500 font-bold">{isAr ? 'أرقام EIN المسجلة في بيانات العرض' : 'EIN values in demo data'}</div>
                     <div className="text-2xl font-black text-[#004457] dark:text-white font-mono mt-1">
-                      {companies.filter(c => c.ein).length}
+                      {visibleCompanies.filter(c => c.ein).length}
                     </div>
                     <div className="text-[11px] text-teal-600 font-bold mt-1">
                       {isAr ? 'لا يوجد تحقق من خطاب IRS' : 'IRS letter not verified'}
@@ -2158,7 +2159,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                     }`}
                   >
-                    {isAr ? 'جميع الشركات' : 'All Companies'} ({companies.length})
+                    {isAr ? 'جميع الشركات' : 'All Companies'} ({visibleCompanies.length})
                   </button>
                   <button
                     onClick={() => setCompanyFilter('approved')}
@@ -2168,7 +2169,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                     }`}
                   >
-                    {isAr ? 'الموافقات التجريبية' : 'Demo approvals'} ({companies.filter(c => c.status === 'approved').length})
+                    {isAr ? 'الموافقات التجريبية' : 'Demo approvals'} ({visibleCompanies.filter(c => c.status === 'approved').length})
                   </button>
                   <button
                     onClick={() => setCompanyFilter('in_progress')}
@@ -2178,14 +2179,14 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                     }`}
                   >
-                    {isAr ? 'قيد الإيداع والمراجعة' : 'In Progress'} ({companies.filter(c => c.status !== 'approved').length})
+                    {isAr ? 'قيد الإيداع والمراجعة' : 'In Progress'} ({visibleCompanies.filter(c => c.status !== 'approved').length})
                   </button>
                 </div>
               </div>
 
               {/* Companies List Cards */}
               <div className="space-y-5">
-                {companies
+                {visibleCompanies
                   .filter(comp => {
                     if (companyFilter === 'approved') return comp.status === 'approved';
                     if (companyFilter === 'in_progress') return comp.status !== 'approved';
@@ -2368,7 +2369,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                     </div>
                   ))}
 
-                {companies.length === 0 && (
+                {visibleCompanies.length === 0 && (
                   <div className="p-12 text-center bg-white dark:bg-[#071D2B] rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
                     <Building2 className="w-12 h-12 text-slate-300 mx-auto" />
                     <p className="text-sm font-bold text-slate-600 dark:text-slate-400">
