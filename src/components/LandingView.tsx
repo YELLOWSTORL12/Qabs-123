@@ -249,35 +249,35 @@ export const LandingView: React.FC<LandingViewProps> = ({
           {/* Quick Quantitative Trust Metrics */}
           <div className="mt-12 pt-8 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-6 text-center">
             <div>
-              <div className="text-2xl sm:text-3xl font-black text-[#004457] dark:text-[#E5C158] font-mono">
-                +1,450
+              <div className="text-lg sm:text-xl font-black text-[#004457] dark:text-[#E5C158]">
+                {isAr ? 'حسب الطلب' : 'Per request'}
               </div>
               <div className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-1">
-                {isAr ? 'شركة تم تأسيسها رسمياً' : 'Companies Incorporated'}
+                {isAr ? 'التأسيس بعد مراجعة الأهلية' : 'Formation after eligibility review'}
               </div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-black text-[#00A896] font-mono">
-                100%
+              <div className="text-lg sm:text-xl font-black text-[#00A896]">
+                {isAr ? 'دون ضمان' : 'No guarantee'}
               </div>
               <div className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-1">
-                {isAr ? 'نسبة نجاح استخراج EIN' : 'EIN Issuance Success'}
+                {isAr ? 'قرارات EIN والبوابات لدى الجهات' : 'EIN and gateway decisions are external'}
               </div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-black text-[#004457] dark:text-[#E5C158] font-mono">
-                48h
+              <div className="text-lg sm:text-xl font-black text-[#004457] dark:text-[#E5C158]">
+                {isAr ? 'تختلف المدة' : 'Variable timing'}
               </div>
               <div className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-1">
-                {isAr ? 'متوسط سرعة الإيداع لدى الولاية' : 'Avg State Filing Speed'}
+                {isAr ? 'بحسب الولاية والجهة المختصة' : 'Depends on state and agency'}
               </div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-black text-[#00A896] font-mono">
-                $0
+              <div className="text-lg sm:text-xl font-black text-[#00A896]">
+                {isAr ? 'حسب الحالة' : 'Case-specific'}
               </div>
               <div className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-1">
-                {isAr ? 'ضريبة دخل في وايومنغ' : 'State Tax in Wyoming'}
+                {isAr ? 'الضرائب والرسوم حسب الاختصاص والنشاط' : 'Taxes and fees depend on jurisdiction and activity'}
               </div>
             </div>
           </div>
