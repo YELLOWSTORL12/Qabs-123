@@ -1283,13 +1283,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast(language === 'ar' ? 'تم فتح مساحة العمل التجريبية؛ لا توجد مصادقة أو جلسة خادم.' : 'Demo workspace opened; no server authentication or session exists.');
   };
 
-  const register = (name: string, email: string, companyName: string, role: UserRole) => {
+  const register = (name: string, email: string, companyName: string, _role: UserRole) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (name.trim().length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      showToast(language === 'ar' ? 'أدخل اسماً وبريداً إلكترونياً صالحين.' : 'Enter a valid name and email address.');
+      return;
+    }
     setUser({
       id: `usr_${Date.now()}`,
-      name,
-      email,
+      name: name.trim(),
+      email: normalizedEmail,
       role: 'merchant',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
+      avatar: '',
       companyName,
       credits: 200
     });
