@@ -175,8 +175,8 @@ export const StoreBuilderView: React.FC<StoreBuilderViewProps> = ({ onOpenStoreM
               >
                 {currentStore.approvalStatus === 'approved_published'
                   ? isAr
-                    ? 'معتمد ومنشور'
-                    : 'Published'
+                    ? 'موافقة تجريبية — غير منشور'
+                    : 'Demo approved — not published'
                   : isAr
                   ? 'غير منشور حتى موافقة قبس'
                   : 'Pending QABS Approval'}
@@ -508,7 +508,7 @@ export const StoreBuilderView: React.FC<StoreBuilderViewProps> = ({ onOpenStoreM
                     type: 'custom',
                     contentAr: newPageContent || newPageTitle,
                     contentEn: newPageContent || newPageTitle,
-                    published: true
+                    published: false
                   });
                   setNewPageTitle('');
                   setNewPageContent('');
