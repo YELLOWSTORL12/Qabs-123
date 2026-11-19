@@ -105,3 +105,12 @@ The Pages `/source` read endpoint returned HTTP 405 for all five projects during
 ## Empty Worker response
 
 The `lingering-disk-d349` Worker settings endpoint exists, but its script endpoint returned an empty body in this pass. Its source was not captured; do not infer that it is safe to delete.
+
+
+## Updated capture addendum — 2026-11-20
+
+- The R2 endpoint returned six buckets: `qabs-d1-backups-private`, `qabs-formation-private-staging`, `qabs-isolated-staging-artifacts-20261110`, `qabs-recovered-commerce-artifacts-20261110`, `qabs-recovered-dashboard-artifacts-20261110`, and `qabs-stores-images`. Bucket contents were not exported.
+- Read-only `sqlite_master` inspection confirmed schema objects in 14 of the 15 D1 databases; `home-` returned no schema objects. All 15 schema-only snapshots are stored under `../d1/live-schema-snapshots/`. No rows were exported.
+- The earlier `num_tables=0` metadata values were misleading: the read-only schema query returned table/index/trigger definitions for most databases. Do not use that metadata field to decide a database is empty.
+- Current custom domains and routes were re-read and saved in `domains-routes.json`. `preview.qabs1.store` currently targets Worker `qabs-123-preview-c31cc600`, not the Pages project directly.
+- Worker source capture status is documented in `../workers/INDEX.md`; 318 module files were captured, four potential-secret modules withheld, and `lingering-disk-d349` returned a zero-byte script body.
