@@ -865,7 +865,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // --- ORDERS ---
   const addOrder = (orderData: Omit<StoreOrder, 'id' | 'orderNumber' | 'date'>) => {
-    if (!canAccessStore(orderData.storeId) || !Number.isFinite(orderData.total) || orderData.total < 0 ||
+    if (!canAccessStore(orderData.storeId) || orderData.status === 'paid' || !Number.isFinite(orderData.total) || orderData.total < 0 ||
         !Number.isInteger(orderData.itemsCount) || orderData.itemsCount < 1 ||
         (orderData.taxAmount !== undefined && (!Number.isFinite(orderData.taxAmount) || orderData.taxAmount < 0)) ||
         (orderData.shippingAmount !== undefined && (!Number.isFinite(orderData.shippingAmount) || orderData.shippingAmount < 0)) ||
@@ -908,6 +908,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(language === 'ar'
         ? 'سجل طلب استرداد منفصلاً؛ تغيير الحالة لا ينفذ تحويل أموال.'
         : 'Create a refund request separately; changing status does not move money.');
+      return;
+    }
+    if (status === 'paid') {
+      showToast(language === 'ar'
+        ? 'لا يمكن تأكيد الدفع في الوضع المحلي؛ استخدم حالة قيد المعالجة حتى يتم الربط والتحقق.'
+        : 'Payment cannot be confirmed in local demo mode; keep the order processing until a live provider verifies it.');
       return;
     }
     const revenueDelta = (status === 'paid' ? existing.total : 0) - (existing.status === 'paid' ? existing.total : 0);
