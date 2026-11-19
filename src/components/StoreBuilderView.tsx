@@ -196,7 +196,7 @@ export const StoreBuilderView: React.FC<StoreBuilderViewProps> = ({ onOpenStoreM
         <div className="flex flex-wrap items-center gap-2">
           {/* Switch Store */}
           <select
-            value={activeStoreId}
+            value={currentStore.id}
             onChange={e => setActiveStoreId(e.target.value)}
             className="bg-slate-900 border border-cyan-900 rounded-xl px-3 py-2 text-xs font-bold text-white cursor-pointer"
           >
