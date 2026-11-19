@@ -575,7 +575,7 @@ export const INITIAL_ORDERS: StoreOrder[] = [
     taxAmount: 88,
     shippingAmount: 0,
     currency: 'SAR',
-    status: 'paid',
+    status: 'processing',
     createdAt: '2026-03-09 14:22',
     paymentGateway: 'Stripe',
     shippingCarrier: 'DHL Express',
@@ -611,7 +611,7 @@ export const INITIAL_ORDERS: StoreOrder[] = [
     taxAmount: 36,
     shippingAmount: 0,
     currency: 'AED',
-    status: 'paid',
+    status: 'processing',
     createdAt: '2026-03-08 19:40',
     paymentGateway: 'Tap',
     shippingCarrier: 'Aramex',
@@ -962,7 +962,7 @@ export const INITIAL_BANKING: BankingAccount[] = [
     routingNumber: 'Not configured',
     currency: 'USD',
     balance: 0,
-    status: 'verified',
+    status: 'pending_verification',
     linkedCompany: 'QABS GLOBAL COMMERCE LLC'
   }
 ];
@@ -1202,7 +1202,7 @@ export const INITIAL_INVOICES = [
     date: '2026-02-20',
     amount: 39,
     currency: 'USD',
-    status: 'paid' as const,
+    status: 'pending' as const,
     descriptionAr: 'اشتراك باقة النمو للمتاجر — متجر عود الأندلس (store_02)',
     descriptionEn: 'Growth Store Plan — Andalus Oud (store_02)',
     clientName: 'عود الأندلس والعطور الملكية (store_02)'
