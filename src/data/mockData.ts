@@ -18,13 +18,13 @@ import {
 } from '../types/index.ts';
 
 export const INITIAL_USER: UserProfile = {
-  id: 'usr_qabs_99',
-  name: 'عبدالله السعدي',
-  email: 'founder@qabs1.store',
-  role: 'super_admin',
-  avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
-  companyName: 'Qabs Global Ventures LLC',
-  credits: 4850
+  id: 'usr_merchant_01',
+  name: 'محمد الخالدي',
+  email: 'khalidi@lux-qabs.com',
+  role: 'merchant',
+  avatar: '',
+  companyName: 'QABS Elite Lux',
+  credits: 0
 };
 
 export const DEFAULT_STORE_SECTIONS: StoreSectionBlock[] = [
