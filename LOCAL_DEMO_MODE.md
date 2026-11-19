@@ -21,7 +21,7 @@ QABS currently includes a browser-only demonstration workspace. It is not a prod
 ## Demo identity and tenant scope
 
 - Login and registration are preview selectors only; the interface does not ask for, store, or verify passwords.
-- Merchant views filter stores and company records by the current demo profile. This is a user-interface convenience, not an authorization boundary.
+- Non-admin views filter stores to records owned by or explicitly assigned to the current demo profile, and company records to their owner. This is a user-interface convenience, not an authorization boundary.
 - Browser state can be inspected or modified by anyone with access to the device and developer tools. Do not store real customer, legal, financial, or confidential records.
 - Production multi-tenant isolation, roles, and staff permissions require authenticated server-side authorization and database policies.
 
