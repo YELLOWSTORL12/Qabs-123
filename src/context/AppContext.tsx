@@ -149,8 +149,14 @@ const readLocalWorkspace = (): LocalWorkspaceData => {
 };
 
 const readLocalValue = <T,>(saved: LocalWorkspaceData, key: string, fallback: T): T => {
+  if (saved.schemaVersion !== 1) return fallback;
   const value = saved[key];
-  return value === undefined ? fallback : (value as T);
+  if (value === undefined || value === null) return fallback;
+  if (Array.isArray(fallback)) return (Array.isArray(value) ? value : fallback) as T;
+  if (typeof fallback === 'object') {
+    return (typeof value === 'object' && !Array.isArray(value) ? value : fallback) as T;
+  }
+  return (typeof value === typeof fallback ? value : fallback) as T;
 };
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -830,15 +836,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const triggerSystemBackup = (targetLabel?: string) => {
     appendAudit(
-      `نسخ احتياطي مشفر لبيانات المتاجر والمنتجات والطلبات (${targetLabel || 'جميع متاجر قبس'})`,
-      `Encrypted multi-tenant snapshot backup completed (${targetLabel || 'All QABS Stores'})`,
-      targetLabel || 'QABS-Cloud-Vault',
-      'success'
+      `تم تسجيل طلب نسخة احتياطية محلية تجريبية (${targetLabel || 'مساحة العمل'})`,
+      `Logged a local demo backup request (${targetLabel || 'workspace'})`,
+      targetLabel || 'browser-local',
+      'info'
     );
     showToast(
       language === 'ar'
-        ? 'تم إنشاء نسخة احتياطية مشفرة كاملة وحفظها في سجل العمليات!'
-        : 'Full encrypted backup snapshot created and logged!'
+        ? 'هذا سجل تجريبي فقط؛ لتنزيل البيانات استخدم زر النسخة الاحتياطية المحلية.'
+        : 'Demo log only. Use the local backup button to download your data.'
     );
   };
 
@@ -846,8 +852,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newAccount: BankingAccount = {
       ...bank,
       id: `bnk_${Date.now()}`,
-      balance: 1000,
-      status: 'verified'
+      balance: 0,
+      status: 'pending_verification'
     };
     setBanking(prev => [newAccount, ...prev]);
   };
@@ -926,7 +932,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       currency: 'USD',
       reasonAr,
       reasonEn,
-      status: 'processed',
+      status: 'requested',
       date: new Date().toISOString().split('T')[0],
       customerName: user.name
     };
@@ -935,8 +941,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     showToast(
       language === 'ar'
-        ? `تم تنفيذ استرجاع الطلب ${orderNumber} بقيمة $${amount}`
-        : `Processed refund of $${amount} for order ${orderNumber}`
+        ? `تم تسجيل طلب استرجاع للطلب ${orderNumber} بقيمة ${amount} دون تنفيذ تحويل مالي`
+        : `Refund request recorded for order ${orderNumber}; no money was moved`
     );
   };
 
