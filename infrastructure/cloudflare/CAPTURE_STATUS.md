@@ -1,77 +1,65 @@
 # Cloudflare Source Capture Status — 2026-11-20
 
-All actions recorded here are read-only Cloudflare capture or GitHub commits to the private migration branch. No live Cloudflare resource was changed.
+This document reflects the latest read-only Cloudflare inventory and the source/configuration capture committed to the private migration branch. No Cloudflare runtime resources were changed.
 
-## Worker source captured
-22 of 23 inventoried Worker scripts have source files captured under:
-`infrastructure/cloudflare/workers/<worker-name>/`
+## Worker source capture
+- Cloudflare Worker scripts inventoried: **23**.
+- Workers with retrievable source bundles: **22**.
+- Source modules committed: **318**.
+- Source bundles are preserved under `infrastructure/cloudflare/workers/<worker-name>/`.
+- `lingering-disk-d349` returned a zero-byte script body, so no source could be captured.
+- Four files were withheld by a conservative inline-secret scan for manual review:
+  - `qabs-commerce-reference-preview/settings-api.mjs`
+  - `qabs-recovered-dashboard-staging-20261110/dashboard/settings-api.mjs`
+  - `qabs-services-preview/settings-api.mjs`
+  - `qabs-stores-acceptance-preview/settings-api.mjs`
+- The scan checks common key/token patterns only. It is not a guarantee that all sensitive data is absent; run GitHub secret scanning and manual review.
+- Raw snapshots include preview, recovered, acceptance, and historical variants. They are not yet reconciled into a single deployable application.
 
-- Captured Worker folders: 22
-- Captured source files: 306
-- Missing/empty source endpoint: `lingering-disk-d349` (script GET returned an empty body; settings were readable)
-- Captures are raw module snapshots, not yet proven to build or run together as one application.
-- Some folders are historical, reference, preview, recovered, or acceptance variants and must not all be combined blindly.
-- Common private-key/token patterns were scanned before capture. This pattern scan is not a guarantee; run GitHub secret scanning and manual review before merging.
-
-## Worker settings
-Compatibility dates and binding names/types were recorded in:
-`infrastructure/cloudflare/inventory/2026-11-20-resource-inventory.md`
-
-The inventory intentionally excludes all secret values. It records service dependencies, D1 identifiers, R2 bucket names, and binding names only.
-
-## Pages inventory
-Five Pages projects were observed:
-- qabs-phase1-preview — connected to `velouraa12-design/Qabs-123`; `npm run build`, output `dist`, production deployments disabled.
-- qabs-workspace-reference-preview
-- qabs-123-demo
-- qabs-services-complete
-- qabs-cloudflare-api
-
-Only qabs-phase1-preview is explicitly linked to the canonical GitHub repository. The other four Pages projects' source extraction endpoint returned HTTP 405; their deployment artifacts have not been recovered. Their domains/projects must be preserved until reviewed.
+## Worker settings and Pages inventory
+- Sanitized compatibility dates, binding names/types, service bindings, D1 IDs, R2 bucket names, and non-secret configuration metadata are captured under `infrastructure/cloudflare/inventory/`.
+- Pages projects inventoried: **5**. Only `qabs-phase1-preview` is explicitly connected to `velouraa12-design/Qabs-123`; it uses `npm run build`, output `dist`, and production deployments are disabled.
+- The other four Pages projects remain in Cloudflare and must be reviewed for active traffic, source and custom-domain dependencies before retirement.
+- Current custom domains and eight Worker routes are recorded in `inventory/domains-routes.json`.
+- `preview.qabs1.store` currently points to Worker `qabs-123-preview-c31cc600`, not directly to the Pages project.
+- `portal.qabs1.store` points to `qabs-stores`; `test.qabs1.store` points to `qabs-commerce-tenant-isolation-preview-20261107`.
 
 ## D1 schema capture
-Table DDL only (no rows/customer data) is captured for seven databases:
-- qabs-stores-db — 58 tables, split into four SQL files.
-- qabs-auth-staging-20261115 — 18 tables.
-- qabs-forms-db — 3 tables.
-- qabs-partnerships-preview-db-20261113 — 8 tables.
-- qabs-reference-public-db — 9 tables.
-- qabs-digital-portal-staging-db — 45 tables, split into three SQL files.
-- qabs-stores-acceptance-preview — 37 tables, split into two SQL files.
+- D1 databases inventoried: **15**.
+- Schema-only SQL snapshots captured: **15 of 15** under `infrastructure/cloudflare/d1/live-schema-snapshots/`.
+- Snapshots include table, index, and trigger DDL returned by `sqlite_master`; no table rows or customer data were exported.
+- The snapshot set is approximately 270 KB of SQL.
+- `home-` returned no user schema objects. Other databases returned table/index/trigger definitions.
+- The Cloudflare database-list `num_tables` metadata was misleading (zero in some cases); read-only `sqlite_master` queries showed real schemas. Do not infer a database is empty from `num_tables`.
 
-Schema files live under `infrastructure/cloudflare/d1/`. These captures contain table definitions from sqlite_master only. Index definitions, triggers, views, and migration ordering have not yet been captured. Live database data has not been exported.
+## R2 and KV
+- R2 buckets inventoried: **6**. Bucket names are recorded in `inventory/data-resources.json`; no object keys or object bodies were exported.
+- KV namespaces inventoried: **3**. Names and IDs are recorded; no KV values or keyspace exports were copied.
+- Live R2 and KV contents remain in Cloudflare.
 
-## Remaining D1 schema captures
-- qabs-recovered-commerce-staging-20261110 — 58 tables; DDL exactly matches qabs-stores-db.
-- qabs-recovered-dashboard-staging-20261110 — 45 tables; DDL exactly matches qabs-digital-portal-staging-db.
-- qabs-commerce-tenant-isolation-preview-20261107 — 58 tables; DDL exactly matches qabs-stores-db.
-- home- — 0 user tables reported by sqlite_master.
+## Current resource totals
+| Resource | Count |
+|---|---:|
+| Pages projects | 5 |
+| Worker scripts | 23 |
+| D1 databases | 15 |
+| R2 buckets | 6 |
+| KV namespaces | 3 |
+| Custom domains | 3 |
+| Worker routes | 8 |
 
-The matching DDL databases are documented as schema-equivalent to the captured canonical SQL rather than duplicating the same DDL. Their live data remains separate and has not been migrated.
+## Remaining work
+1. Manually review and safely redact the four withheld Worker modules.
+2. Reconcile duplicate/recovered/preview versions and identify the authoritative implementation for each feature.
+3. Compare the 15 live schema snapshots with existing versioned migration files; produce a canonical migration chain and test it in isolated D1.
+4. Extract and review the four Pages projects not connected to the canonical GitHub repo; their Pages source endpoint did not return an export in the prior inspection.
+5. Port compatible HTTP endpoints into the single Pages Functions app; retain required Workers temporarily through explicit service bindings until tests prove they can be retired.
+6. Add build, unit, integration, auth, forms, tenant-isolation, and preview smoke tests for the unified application.
+7. Validate the preview hostname cutover and rollback plan before changing any route or custom domain.
+8. Retire old Pages projects/Workers only after dependency and data checks, rollback readiness, and explicit approval.
 
-## Additional D1 schema captures completed
-- qabs-isolated-staging-db-20261110 — 18 tables.
-- qabs-backup-restore-synthetic-20261107 — 2 tables.
-- qabs-commerce-reference-preview-db — 47 tables, split into three SQL files.
-- qabs-services-preview — 39 tables, split into two SQL files.
-
-The API's `num_tables` summary was misleading for these databases; schema was queried read-only from sqlite_master. Do not delete or assume empty any D1 database based on summary counts.
-
-## R2 / KV
-- Six R2 buckets were inventoried by name; no objects or private backups were copied.
-- Three KV namespaces were inventoried by name and ID; no KV values were copied.
-- R2 object listings, lifecycle/CORS settings, and KV consumer/key schemas remain to be documented.
-
-## Not yet captured
-- Worker routes, custom domains, complete service-binding dependency graph, and deployment settings in versioned manifests.
-- Pages deployment artifact recovery for the four projects not linked to GitHub.
-- D1 indexes/triggers/views and migration ordering for all databases.
-- Remaining D1 schemas listed above.
-- R2 object metadata and configuration; no private object content should be committed.
-- A unified Pages application has not been built, tested, or deployed yet.
-
-## Safety / status
-- No Cloudflare Workers, Pages projects, D1 databases, KV namespaces, R2 buckets, routes, domains, or DNS records were modified or deleted.
+## Safety and deployment state
+- No Cloudflare Workers, Pages projects, D1 databases, KV namespaces, R2 buckets, routes, custom domains, DNS records, or secrets were changed or deleted.
 - No production deployment or routing cutover occurred.
 - No customer data, live D1 rows, KV values, R2 object bodies, or secret values were copied.
-- Do not retire any resource until its source, bindings, consumers, data-retention requirements, replacement, acceptance tests, and rollback are verified.
+- Preserve every existing runtime resource until its source, consumers, bindings, scheduled triggers, data-retention requirements, replacement, acceptance tests, and rollback are verified.
