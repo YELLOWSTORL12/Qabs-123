@@ -47,6 +47,7 @@ import {
   INITIAL_STORE_TEMPLATES,
   DEFAULT_STORE_SECTIONS
 } from '../data/mockData.ts';
+import { stagingApiEnabled, stagingPlatformApi, stagingCommerceApi, StagingApiError, StagingRequest } from '../services/qabsStagingApi.ts';
 
 interface AppContextType {
   language: Language;
@@ -58,13 +59,13 @@ interface AppContextType {
   user: UserProfile;
   switchRole: (role: UserRole) => void;
   companies: CompanyFormation[];
-  addCompany: (comp: Omit<CompanyFormation, 'id' | 'filingDate' | 'status' | 'documents'>) => void;
+  addCompany: (comp: Omit<CompanyFormation, 'id' | 'filingDate' | 'status' | 'documents'>) => void | Promise<void>;
   updateCompanyStatus: (id: string, status: CompanyFormation['status']) => void;
   // QABS Stores Multi-Tenant Core
   stores: StoreInstance[];
   activeStoreId: string;
   setActiveStoreId: (id: string) => void;
-  addStore: (store: Omit<StoreInstance, 'id' | 'productsCount' | 'ordersCount' | 'totalRevenue' | 'createdAt'>) => void;
+  addStore: (store: Omit<StoreInstance, 'id' | 'productsCount' | 'ordersCount' | 'totalRevenue' | 'createdAt'>) => void | Promise<void>;
   updateStoreTheme: (id: string, theme: StoreInstance['theme'], customDomain?: string) => void;
   updateStoreDetails: (id: string, updates: Partial<StoreInstance>) => void;
   submitStoreForApproval: (storeId: string) => void;
@@ -107,7 +108,7 @@ interface AppContextType {
   banking: BankingAccount[];
   addBankAccount: (bank: Omit<BankingAccount, 'id' | 'balance' | 'status'>) => void;
   tickets: SupportTicket[];
-  addTicket: (t: Omit<SupportTicket, 'id' | 'ticketNumber' | 'createdAt' | 'updatedAt' | 'status'>) => void;
+  addTicket: (t: Omit<SupportTicket, 'id' | 'ticketNumber' | 'createdAt' | 'updatedAt' | 'status'>) => void | Promise<void>;
   resolveTicket: (id: string) => void;
   staff: StaffMember[];
   addStaff: (s: Omit<StaffMember, 'id' | 'lastActive' | 'status'>) => void;
@@ -129,6 +130,10 @@ interface AppContextType {
   logout: () => void;
   toastMessage: string | null;
   showToast: (msg: string) => void;
+  platformRequests: StagingRequest[];
+  platformRequestsLoading: boolean;
+  platformError: string | null;
+  refreshPlatformRequests: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -161,6 +166,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [staff, setStaff] = useState<StaffMember[]>(INITIAL_STAFF);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>(INITIAL_AUDIT_LOGS);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [platformRequests, setPlatformRequests] = useState<StagingRequest[]>([]);
+  const [platformRequestsLoading, setPlatformRequestsLoading] = useState(false);
+  const [platformError, setPlatformError] = useState<string | null>(null);
 
   // Subscription & Billing states
   const [subscription, setSubscription] = useState<UserSubscription>(INITIAL_USER_SUBSCRIPTION);
@@ -202,6 +210,59 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }, 3500);
   };
 
+  const refreshPlatformRequests = async () => {
+    if (!stagingApiEnabled || user.id === 'guest') return;
+    setPlatformRequestsLoading(true);
+    setPlatformError(null);
+    try {
+      const result = await stagingPlatformApi.listRequests();
+      setPlatformRequests(result.requests);
+    } catch (error) {
+      const code = error instanceof StagingApiError ? error.code : 'STAGING_API_ERROR';
+      setPlatformError(code);
+    } finally {
+      setPlatformRequestsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void refreshPlatformRequests();
+  }, [user.id]);
+
+  // In staging, the server is the source of truth for stores. Never fall back to mock stores.
+  useEffect(() => {
+    if (!stagingApiEnabled || user.id === 'guest') return;
+    let cancelled = false;
+    void stagingCommerceApi.listStores().then(({ stores: remoteStores }) => {
+      if (cancelled) return;
+      const mapped: StoreInstance[] = remoteStores.map(remote => ({
+        id: remote.id,
+        name: remote.name,
+        subdomain: remote.slug,
+        currency: 'SAR',
+        theme: 'gold_executive',
+        productsCount: 0,
+        ordersCount: 0,
+        totalRevenue: 0,
+        status: remote.status === 'active' ? 'active' : 'draft',
+        approvalStatus: 'draft',
+        paymentConnected: false,
+        paymentApprovalStatus: 'unconfigured',
+        gatewayType: 'Tap',
+        createdAt: remote.createdAt
+      }));
+      setStores(mapped);
+      setActiveStoreId(mapped[0]?.id || '');
+    }).catch(error => {
+      if (cancelled) return;
+      setStores([]);
+      setActiveStoreId('');
+      const code = error instanceof StagingApiError ? error.code : 'STAGING_API_ERROR';
+      setPlatformError(code);
+    });
+    return () => { cancelled = true; };
+  }, [user.id]);
+
   const appendAudit = (actionAr: string, actionEn: string, target: string, status: AuditLogItem['status'] = 'success') => {
     setAuditLogs(prev => [
       {
@@ -237,7 +298,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
-  const addCompany = (comp: Omit<CompanyFormation, 'id' | 'filingDate' | 'status' | 'documents'>) => {
+  const addCompany = async (comp: Omit<CompanyFormation, 'id' | 'filingDate' | 'status' | 'documents'>) => {
+    if (stagingApiEnabled) {
+      try {
+        await stagingPlatformApi.createRequest(`formation.${comp.entityType}`, `formation-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, { company: comp });
+        await refreshPlatformRequests();
+      } catch (error) {
+        const code = error instanceof StagingApiError ? error.code : 'STAGING_API_ERROR';
+        showToast(language === 'ar' ? `تعذر حفظ طلب التأسيس على الخادم (${code})` : `Could not save formation request (${code})`);
+        return;
+      }
+    }
     const newComp: CompanyFormation = {
       ...comp,
       id: `comp_${Date.now()}`,
@@ -254,10 +325,47 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // --- QABS STORES MULTI-TENANT ACTIONS ---
-  const addStore = (
+  const addStore = async (
     storeData: Omit<StoreInstance, 'id' | 'productsCount' | 'ordersCount' | 'totalRevenue' | 'createdAt'>
   ) => {
-    const newStoreId = `store_${Date.now()}`;
+    let persistedStoreId: string | null = null;
+    let persistedCreatedAt: string | null = null;
+    if (stagingApiEnabled) {
+      try {
+        const slug = (storeData.subdomain || storeData.name)
+          .toLowerCase()
+          .replace(/\.qabs1\.store$/, '')
+          .replace(/[^a-z0-9-]/g, '-')
+          .replace(/-+/g, '-')
+          .replace(/^-|-$/g, '');
+        const created = await stagingCommerceApi.createStore(storeData.name.trim(), slug || `store-${Date.now()}`);
+        persistedStoreId = created.store.id;
+        persistedCreatedAt = created.store.createdAt;
+        const { stores: remoteStores } = await stagingCommerceApi.listStores();
+        setStores(remoteStores.map(remote => ({
+          id: remote.id,
+          name: remote.name,
+          subdomain: remote.slug,
+          currency: 'SAR',
+          theme: 'gold_executive',
+          productsCount: 0,
+          ordersCount: 0,
+          totalRevenue: 0,
+          status: remote.status === 'active' ? 'active' : 'draft',
+          approvalStatus: 'draft',
+          paymentConnected: false,
+          paymentApprovalStatus: 'unconfigured',
+          gatewayType: 'Tap',
+          createdAt: remote.createdAt
+        })));
+        await refreshPlatformRequests();
+      } catch (error) {
+        const code = error instanceof StagingApiError ? error.code : 'STAGING_API_ERROR';
+        showToast(language === 'ar' ? `تعذر حفظ المتجر على الخادم (${code})` : `Could not save store (${code})`);
+        return;
+      }
+    }
+    const newStoreId = persistedStoreId || `store_${Date.now()}`;
     const today = new Date().toISOString().split('T')[0];
     const newStore: StoreInstance = {
       ...storeData,
@@ -272,7 +380,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       productsCount: 0,
       ordersCount: 0,
       totalRevenue: 0,
-      createdAt: today,
+      createdAt: persistedCreatedAt || today,
       status: 'draft',
       approvalStatus: 'draft',
       paymentConnected: false,
@@ -300,7 +408,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ]
     };
 
-    setStores(prev => [newStore, ...prev]);
+    if (!stagingApiEnabled) setStores(prev => [newStore, ...prev]);
     setActiveStoreId(newStore.id);
 
     // Seed default isolated pages for the new store
@@ -795,7 +903,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setBanking(prev => [newAccount, ...prev]);
   };
 
-  const addTicket = (t: Omit<SupportTicket, 'id' | 'ticketNumber' | 'createdAt' | 'updatedAt' | 'status'>) => {
+  const addTicket = async (t: Omit<SupportTicket, 'id' | 'ticketNumber' | 'createdAt' | 'updatedAt' | 'status'>) => {
+    if (stagingApiEnabled) {
+      try {
+        await stagingPlatformApi.createRequest('support', `support-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, { ticket: t });
+        await refreshPlatformRequests();
+      } catch (error) {
+        const code = error instanceof StagingApiError ? error.code : 'STAGING_API_ERROR';
+        showToast(language === 'ar' ? `تعذر حفظ تذكرة الدعم على الخادم (${code})` : `Could not save support ticket (${code})`);
+        return;
+      }
+    }
     const newTicket: SupportTicket = {
       ...t,
       id: `tkt_${Date.now()}`,
@@ -1008,7 +1126,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         register,
         logout,
         toastMessage,
-        showToast
+        showToast,
+        platformRequests,
+        platformRequestsLoading,
+        platformError,
+        refreshPlatformRequests
       }}
     >
       {children}
