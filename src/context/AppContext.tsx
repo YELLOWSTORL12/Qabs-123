@@ -502,7 +502,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       `${statusLabelAr}: ${targetStore?.name || storeId}`,
       `Store review decision (${decision}): ${targetStore?.name || storeId}`,
       targetStore?.subdomain || storeId,
-      decision === 'approved_published' ? 'success' : 'warning'
+      decision === 'approved_published' ? 'info' : 'warning'
     );
 
     showToast(
@@ -541,23 +541,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const approveStorePayment = (storeId: string, approved: boolean) => {
     const targetStore = stores.find(s => s.id === storeId);
+    // A local demo cannot verify provider credentials or activate a real payment gateway.
     setStores(prev =>
       prev.map(s =>
         s.id === storeId
           ? {
               ...s,
-              paymentConnected: approved,
-              paymentApprovalStatus: approved ? 'approved_active' : 'unconfigured'
+              paymentConnected: false,
+              paymentApprovalStatus: approved ? 'pending_admin_approval' : 'unconfigured'
             }
           : s
       )
     );
     appendAudit(
       approved
-        ? `اعتماد وتفعيل بوابة الدفع (${targetStore?.gatewayType}) للمتجر ${targetStore?.name}`
+        ? `تسجيل موافقة تجريبية على طلب بوابة الدفع (${targetStore?.gatewayType}) دون تفعيل فعلي للمتجر ${targetStore?.name}`
         : `إيقاف/رفض تفعيل بوابة الدفع للمتجر ${targetStore?.name}`,
       approved
-        ? `Approved & activated payment gateway (${targetStore?.gatewayType}) for ${targetStore?.name}`
+        ? `Demo approval recorded for ${targetStore?.gatewayType}; real gateway remains disconnected for ${targetStore?.name}`
         : `Rejected payment gateway for ${targetStore?.name}`,
       targetStore?.subdomain || storeId,
       approved ? 'success' : 'warning'
@@ -565,10 +566,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast(
       language === 'ar'
         ? approved
-          ? 'تم اعتماد وتفعيل بوابة الدفع للمتجر بنجاح!'
+          ? 'تم تسجيل الموافقة التجريبية فقط؛ بوابة الدفع غير مفعّلة فعلياً.'
           : 'تم رفض طلب بوابة الدفع'
         : approved
-        ? 'Payment gateway approved and activated!'
+        ? 'Demo approval recorded only; no real payment gateway was activated.'
         : 'Payment gateway request rejected'
     );
   };
@@ -601,17 +602,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const verifyStoreDomain = (storeId: string) => {
     const targetStore = stores.find(s => s.id === storeId);
-    setStores(prev => prev.map(s => (s.id === storeId ? { ...s, domainVerified: true } : s)));
+    // DNS and certificate provisioning require an external provider; never simulate success locally.
     appendAudit(
-      `تأكيد فحص CNAME وتفعيل شهادة SSL للنطاق ${targetStore?.customDomain}`,
-      `Verified DNS & provisioned SSL for ${targetStore?.customDomain}`,
+      `تعذر التحقق الفعلي من DNS للنطاق ${targetStore?.customDomain} في الوضع المحلي`,
+      `DNS verification was not performed for ${targetStore?.customDomain}; local demo only`,
       targetStore?.customDomain || storeId,
-      'success'
+      'warning'
     );
     showToast(
       language === 'ar'
-        ? 'تم التحقق من النطاق وتفعيل شهادة SSL بنجاح!'
-        : 'Custom domain verified and SSL activated!'
+        ? 'لم يتم التحقق من DNS أو تفعيل SSL؛ يلزم فحص فعلي لدى مزود النطاق.'
+        : 'DNS was not verified and SSL was not provisioned; provider-side verification is required.'
     );
   };
 
@@ -909,7 +910,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: `inv_${Date.now()}`,
       invoiceNumber: `INV-QBS-${Math.floor(1000 + Math.random() * 9000)}`,
       date: new Date().toISOString().split('T')[0],
-      amount: newPrice * (cycle === 'annual' ? 12 : 1),
+      amount: newPrice,
       currency: 'USD',
       status: 'paid',
       descriptionAr: `اشتراك متاجر قبس — ${targetPlan.nameAr} (${cycle === 'annual' ? 'سنوي' : 'شهري'})`,
@@ -938,7 +939,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       customerName: user.name
     };
     setRefunds(prev => [newRefund, ...prev]);
-    setOrders(prev => prev.map(o => (o.orderNumber === orderNumber ? { ...o, status: 'refunded' } : o)));
+    
 
     showToast(
       language === 'ar'
@@ -952,7 +953,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast(
       language === 'ar'
         ? `تم شحن رصيد حساب المتجر بمبلغ +$${amount}`
-        : `Recharged store account balance by +$${amount}`
+        : `Added +${amount} demo credits; no payment was collected`
     );
   };
 
