@@ -192,3 +192,12 @@ The payment contract branch was subsequently archived from `agent/payment-status
 Archived eight unique source/test files from `YELLOWSTORL12/QABS-UNIFIED/agent/commerce-script-bounded-read-20261110`: three local path/static-asset adapter modules, four staging tests, and one manual intercepted browser probe. All eight destination Git blob SHAs match source blob SHAs. Destination directory: `legacy-imports/private/QABS-UNIFIED/branches/agent-commerce-script-bounded-read-20261110/`. Destination commit: `40d22866cd4d0a3674ccb8400e6f0cff166ddf71`.
 
 The modules are explicitly local building blocks, not a complete deployment wrapper. Navigation, cookies, authentication, provider flows, and hosted isolation require separate review. The optional integration test uses synthetic in-memory SQLite, not Cloudflare D1. The manual browser probe requires Playwright and a separately reviewed local Worker; it intercepts browser traffic and is not production evidence. Common credential patterns were scanned; none were flagged. No tests were run during transfer, no restore script executed, no Cloudflare resources changed, and no deployment occurred.
+
+
+## Additional verified import — commerce prefix adapter
+
+Archived eight unique source/test files from `YELLOWSTORL12/QABS-UNIFIED/agent/commerce-script-bounded-read-20261110`: three local adapter modules, four staging tests, and one manual intercepted browser probe. All eight destination blob SHAs match source. Destination directory: `legacy-imports/private/QABS-UNIFIED/branches/agent-commerce-script-bounded-read-20261110/`. Commit: `40d22866cd4d0a3674ccb8400e6f0cff166ddf71`. These are local building blocks, not a complete deployment wrapper. Hosted auth, cookies, navigation, provider flows, and tenant isolation require separate review. No tests were run and no deployment occurred.
+
+## Additional verified import — UUIDv4 document metadata delta
+
+Compared `agent/document-metadata-contract-20261109` with `agent/document-metadata-uuidv4-fix-20261109`; the latter is one commit ahead and changes exactly two files. Archived the UUIDv4 document-ID validator and corresponding API test delta (2 files; both destination blob SHAs match source) under `legacy-imports/private/QABS-UNIFIED/branches/agent-document-metadata-uuidv4-fix-20261109/`. Commit: `0a49df3e305ec36a8da90359f0d3705ef170fd7f`. This is a local contract delta only; injected loaders and lack of durable file storage remain.
