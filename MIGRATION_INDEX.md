@@ -22,7 +22,7 @@ The exact non-default branch pointers for these four repositories are recorded i
 - `YELLOWSTORL12/QABS-UNIFIED`: copied the `main` README only; its default branch contained no application source files.
 - Exact private branch names and commit SHAs are recorded in `legacy-imports/private/PRIVATE_BRANCH_INVENTORY.json` (103 branches for QABS-UNIFIED and 7 for qabs-unified-dashboard-template).
 
-Private non-default branch contents and Git histories have **not** been copied. They require branch-by-branch secret review and a controlled import. Do not treat the inventory as a content backup.
+Private non-default branch contents and Git histories have **not** been copied wholesale. Selected reviewed files from several branches have been archived under `legacy-imports/private/QABS-UNIFIED/branches/`; each import is documented in `legacy-imports/BRANCH_MIGRATION_INVENTORY_2026-11-20.md`. This is a selective file snapshot, not a complete branch or Git-history backup. Remaining branches still require branch-by-branch review.
 
 ## Cloudflare source capture
 
@@ -38,7 +38,7 @@ The `infrastructure/cloudflare/workers/` directory contains captured Worker sour
 
 ## Remaining work and deletion gate
 
-1. Review/import private non-default branch contents and decide whether full Git histories are required.
+1. Continue reviewing/importing remaining private non-default branch contents and decide whether full Git histories are required.
 2. Finish an evidence-based security and integration review before selecting one deployable runtime architecture.
 3. Confirm the Pages preview is acceptable, then separately approve any custom-domain route cutover.
 4. Verify data backup and restoration before any runtime retirement.

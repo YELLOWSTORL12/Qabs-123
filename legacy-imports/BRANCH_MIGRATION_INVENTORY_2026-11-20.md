@@ -174,3 +174,14 @@ Archived eight reviewed files from `YELLOWSTORL12/QABS-UNIFIED/agent/document-me
 The source reports are explicit that production release is blocked: tenant isolation is not proven, staging-to-production service binding concerns were identified in the historical snapshot, and most application E2E areas are NOT TESTED. The document metadata route is a local contract with injected principal/metadata loaders; it is not evidence of a deployed or durable file/document service. These files were archived only; no route was connected, no tests were run, no migrations or bindings changed, and no deployment occurred.
 
 Firecrawl follow-up search for public QABS/GitHub artifacts returned unrelated search results, so it yielded no additional verified source repository or files. Private repository and branch inventory remains based on GitHub.
+
+
+## Additional verified import — service request lifecycle and storage boundaries
+
+Archived 10 reviewed files from `YELLOWSTORL12/QABS-UNIFIED/agent/service-request-lifecycle-e2e-20261109` (62 commits ahead of main): upload-intent implementation and route, in-memory storage boundary, provider-neutral storage contract, four local test files, and two threat-model/contract documents. All 10 destination blob SHAs match their source blob SHAs. Destination commit: `5c627725ee47ad289ef40efb2bb6806b4136a0c9`. Source commit: `45763cd1bfa3e4942e2adfad9b8211fdf7fe5662`.
+
+These files are archived under `legacy-imports/private/QABS-UNIFIED/branches/agent-service-request-lifecycle-e2e-20261109/`; they are not wired into the root application. The storage adapter is explicitly in-memory and the provider contract is local-only. No durable R2/D1 storage, production tenant isolation, or deployed upload service is established. Common credential patterns were scanned and none were flagged. No tests were run, no migrations applied, and no Cloudflare resources changed.
+
+## Payment contract transfer status correction
+
+The payment contract branch was subsequently archived from `agent/payment-status-transitions-20261109` under `legacy-imports/private/QABS-UNIFIED/branches/agent/payment-status-transitions-20261109/` (11 commits ahead). Its local synthetic payment contract, tests and documentation are present in the destination. This corrects the earlier note that payment files were not transferred. The source explicitly marks all provider integrations NOT TESTED / NOT AVAILABLE in the inspected branch; only a fake in-memory sandbox provider exists. No live payments, credentials, provider accounts, or checkout changes were made.
