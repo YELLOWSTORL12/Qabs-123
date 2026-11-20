@@ -259,3 +259,12 @@ Four files from `YELLOWSTORL12/QABS-UNIFIED/agent/service-request-cas-docs-20261
 ## Additional verified import — latest audit redaction/accessor delta
 
 Archived two files from `YELLOWSTORL12/QABS-UNIFIED/agent/audit-redaction-accessors-20261110`: `source/audit/local-contract.mjs` and `tests/audit/durable-audit-contract.test.mjs`. Both destination blob SHAs match source. Destination folder: `legacy-imports/private/QABS-UNIFIED/branches/agent-audit-redaction-accessors-20261110/`. Commit: `3948151755bc10af2bf42b4c1a72ad42e78e3670`. This branch is the latest of the overlapping audit-redaction variants reviewed; earlier variants were not duplicated. The implementation is an in-memory fixture only and does not provide durable D1/R2 audit storage. No tests were run and no deployment or Cloudflare change occurred.
+
+
+## Additional verified import — latest audit redaction/accessor delta
+
+Archived two files from `YELLOWSTORL12/QABS-UNIFIED/agent/audit-redaction-accessors-20261110`: audit implementation and tests. Both destination blob SHAs match source. Destination: `legacy-imports/private/QABS-UNIFIED/branches/agent-audit-redaction-accessors-20261110/`. Commit: `3948151755bc10af2bf42b4c1a72ad42e78e3670`. This is the latest reviewed overlapping audit-redaction variant; it remains an in-memory fixture, not durable audit storage. No tests or deployment occurred.
+
+## Additional verified import — synthetic role migration rehearsal
+
+Archived three files from `YELLOWSTORL12/QABS-UNIFIED/agent/local-contract-ci-audit-20261109`: role compatibility rehearsal, local runner, and node:test suite. All three destination blob SHAs match source. Destination: `legacy-imports/private/QABS-UNIFIED/branches/agent-local-contract-ci-audit-20261109/`. Commit: `666067410bd17a07089b8cd7a1b07e3c52b174d0`. The rehearsal is synthetic and explicitly non-executable against SQLite/D1/production; no migration or external writes occurred. Tests were not run during transfer.
