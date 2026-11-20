@@ -254,3 +254,8 @@ Ten files from `YELLOWSTORL12/QABS-UNIFIED/agent/local-browser-journey-20261110`
 ## Additional verified import — service request CAS and document link
 
 Four files from `YELLOWSTORL12/QABS-UNIFIED/agent/service-request-cas-docs-20261109`: local service-request/document-link service, per-isolate CAS/idempotency coordinator, synthetic E2E test, and local contract note. All four destination blob SHAs match source. Destination: `legacy-imports/private/QABS-UNIFIED/branches/agent-service-request-cas-docs-20261109/`. Commit: `cb75ee7ca0d4139e8888fb9993cfa99bd327511d`. Coordinator is in-memory only; document-link service requires injected principals/providers and is not production-wired; E2E test uses synthetic in-memory SQLite. No tests run, no D1/R2 changes, no migration or deployment.
+
+
+## Additional verified import — latest audit redaction/accessor delta
+
+Archived two files from `YELLOWSTORL12/QABS-UNIFIED/agent/audit-redaction-accessors-20261110`: `source/audit/local-contract.mjs` and `tests/audit/durable-audit-contract.test.mjs`. Both destination blob SHAs match source. Destination folder: `legacy-imports/private/QABS-UNIFIED/branches/agent-audit-redaction-accessors-20261110/`. Commit: `3948151755bc10af2bf42b4c1a72ad42e78e3670`. This branch is the latest of the overlapping audit-redaction variants reviewed; earlier variants were not duplicated. The implementation is an in-memory fixture only and does not provide durable D1/R2 audit storage. No tests were run and no deployment or Cloudflare change occurred.
