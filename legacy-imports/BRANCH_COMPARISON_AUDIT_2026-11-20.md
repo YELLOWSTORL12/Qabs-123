@@ -22,7 +22,7 @@ All 118 non-default refs were compared against their respective source `main`:
 - QABS-UNIFIED: all 102 non-default refs compared; all are ahead of its README-only main snapshot. The comparisons show widely varying change sets (from a few files to over 200 files). Several branches are broad platform snapshots, not small isolated patches.
 - qabs-unified-dashboard-template: 6 non-default refs compared; all ahead. Archive/theme branches include large asset sets and require separate archive/security review.
 - -Qabs1.store-: its audit branch is 1 commit behind main, with 0 commits ahead and 0 changed files in the comparison; no unique branch delta to import.
-- QABS-: 7 non-default refs compared: 3 ahead-only, 3 diverged, and 1 large ahead-only snapshot. Diverged branches must not be auto-merged.
+- QABS-: 7 non-default refs compared: 4 ahead-only (one large snapshot), and 3 diverged. Diverged branches must not be auto-merged.
 - -qwer: 2 non-default refs compared; both diverged from main, including a security branch with substantial deletions. Requires file-level review.
 - Qabs and Qabs1.store each have only main; no non-default branches to compare.
 
