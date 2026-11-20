@@ -8,7 +8,7 @@ import { AppProvider, useApp } from './context/AppContext.tsx';
 import { CustomizerProvider } from './context/CustomizerContext.tsx';
 import { Header } from './components/Header.tsx';
 import { PreviewStatusBanner } from './components/PreviewStatusBanner.tsx';
-import { LandingView } from './components/LandingView.tsx';
+import { QabsLanding } from './components/QabsLanding.tsx';
 import { PortalView } from './components/PortalView.tsx';
 import { StoreBuilderView } from './components/StoreBuilderView.tsx';
 import { BillingSubscriptionView } from './components/BillingSubscriptionView.tsx';
@@ -60,7 +60,7 @@ const MainLayout: React.FC = () => {
       {/* Main View Router */}
       <main className="flex-1">
         {mode === 'landing' && (
-          <LandingView
+          <QabsLanding
             onOpenFormationModal={handleOpenFormationWithState}
             onOpenStoreModal={() => setStoreModalOpen(true)}
             onOpenAIModal={() => setAiModalOpen(true)}
