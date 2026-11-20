@@ -8,7 +8,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readSyntheticProduct, PolicyError } from '../experiments/tenant-isolation/policy.mjs';
+import { readSyntheticProduct, PolicyError } from './policy.mjs';
 
 const records = [
   { id: 'a-product', tenantId: 'tenant-a', name: 'A' },
