@@ -24,7 +24,7 @@ import { LocalBackupButton } from './components/LocalBackupButton.tsx';
 import { CheckCircle } from 'lucide-react';
 
 const MainLayout: React.FC = () => {
-  const { mode, toastMessage } = useApp();
+  const { mode, toastMessage, language, workspaceStorageBlocked } = useApp();
 
   const [formationModalOpen, setFormationModalOpen] = useState(false);
   const [selectedStateCode, setSelectedStateCode] = useState<string>('WY');
@@ -56,6 +56,13 @@ const MainLayout: React.FC = () => {
 
       {/* Visible, truthful release state for the showcase and dashboard */}
       <PreviewStatusBanner />
+      {workspaceStorageBlocked && (
+        <div role="alert" className="bg-amber-100 text-amber-950 px-4 py-3 text-sm font-bold">
+          {language === 'ar'
+            ? 'تعذّر حفظ البيانات المحلية بأمان أو تغيّرت في تبويب آخر. توقّف الحفظ والاستعادة لحماية النسخة الأصلية. لا تمسح بيانات المتصفح؛ التغييرات الحالية غير محفوظة.'
+            : 'Local data could not be saved safely or changed in another tab. Saving and restore are paused to protect the original. Do not clear browser data; current changes are not saved.'}
+        </div>
+      )}
 
       {/* Main View Router */}
       <main className="flex-1">
