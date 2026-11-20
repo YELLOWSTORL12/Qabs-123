@@ -107,3 +107,14 @@ Reviewed `YELLOWSTORL12/QABS-UNIFIED` branch `fix/auth-signup-idempotency-harden
 Source commit: branch tip for `fix/auth-signup-idempotency-hardening`. Destination commit: `de5d0294b72ed82eab24b00bf12438aa3ff98012`.
 
 The Worker configuration file was not imported because it contains a concrete D1 database identifier and environment routing details; this snapshot must not be treated as a deployment instruction. The source branch itself describes an isolated staging auth entrypoint and allowlist, not the full application API. The migration adds an idempotency key and unique tenant-scoped index but has not been applied to any database. No code was merged into the active app and no external resources were changed.
+
+
+## Additional security regression evidence snapshot
+
+Reviewed `YELLOWSTORL12/QABS-UNIFIED` branch `security/phase2-script-threat-regressions` (14 commits ahead of main). Imported six text files documenting synthetic tenant-boundary tests, a security remediation review, and independent-review requirements into:
+
+`legacy-imports/private/QABS-UNIFIED/branches/security-phase2-script-threat-regressions/`
+
+Destination commit: `b342525d461da0c0d1d7bf0b913d00cbdebf09af`.
+
+Important: the branch explicitly labels its supplied master script as intentionally vulnerable and blocked. That executable script and local-result JSON were deliberately excluded; they were not run. Imported test files are synthetic experiments and not production authorization code. The report calls for independent human review and says local green tests do not constitute remediation. No database, Worker, production resource, or customer data was touched.
