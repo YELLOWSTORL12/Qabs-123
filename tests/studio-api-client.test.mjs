@@ -46,7 +46,7 @@ test('refuses to run on the static preview origin with a different cookie bounda
     locationLike: { hostname: 'preview.qabs1.store' },
     fetchImpl: async () => { called = true; return json(200, { ok: true }); }
   });
-  await assert.rejects(api.me(), /must run on portal\\.qabs1\\.store\\/studio/);
+  await assert.rejects(api.me(), error => error.message.includes('portal.qabs1.store/studio'));
   assert.equal(called, false);
 });
 
