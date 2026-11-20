@@ -85,3 +85,14 @@ Destination commits:
 The files were copied as a clearly isolated historical branch snapshot, not merged into the active app. Basic secret-pattern screening found no credential-like matches in the imported set. No customer records or runtime secrets were copied. The separate auth test file was held back for a closer review because its synthetic password fixtures matched a broad secret heuristic. Migration files remain proposals; do not apply them to any D1 database without review and separate approval. This import does not prove production authentication, email delivery, or tenant isolation.
 
 The source branch and repository remain intact. Source commit history is not preserved by this file snapshot.
+
+
+## Additional source snapshot — dashboard archive audit
+
+Reviewed `velouraa12-design/qabs-unified-dashboard-template` branch `audit/archive-recovery` (source SHA `a2caa291603232fb7ab642abb17625a806641f89`) against main. It is 24 commits ahead and contains archive-restoration, tenant-boundary, isolated-preview documentation and associated tests. Seven text files were copied to:
+
+`legacy-imports/private/qabs-unified-dashboard-template/branches/audit-archive-recovery/`
+
+Destination commit: `397b885bba7bffe2027df3355c6ab657ad59112d`.
+
+The GitHub Actions workflow file was deliberately not copied because broad credential-pattern screening flagged its contents and it is not required for preserving the review findings. The imported test files refer to commerce modules not included in this seven-file snapshot; they are preserved as historical test sources, not claimed runnable in the destination. The branch's large Shopify theme asset snapshot and encoded binary assets remain unreviewed and are not promoted or deployed. No Shopify theme, checkout, production Worker, DNS, or customer data was changed.
