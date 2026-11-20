@@ -268,3 +268,12 @@ Archived two files from `YELLOWSTORL12/QABS-UNIFIED/agent/audit-redaction-access
 ## Additional verified import — synthetic role migration rehearsal
 
 Archived three files from `YELLOWSTORL12/QABS-UNIFIED/agent/local-contract-ci-audit-20261109`: role compatibility rehearsal, local runner, and node:test suite. All three destination blob SHAs match source. Destination: `legacy-imports/private/QABS-UNIFIED/branches/agent-local-contract-ci-audit-20261109/`. Commit: `666067410bd17a07089b8cd7a1b07e3c52b174d0`. The rehearsal is synthetic and explicitly non-executable against SQLite/D1/production; no migration or external writes occurred. Tests were not run during transfer.
+
+
+## Additional verified import — synthetic role migration rehearsal
+
+Archived three files from `YELLOWSTORL12/QABS-UNIFIED/agent/local-contract-ci-audit-20261109`: rehearsal module, local runner, and tests. All three destination blob SHAs match source. Destination: `legacy-imports/private/QABS-UNIFIED/branches/agent-local-contract-ci-audit-20261109/`. Commit: `666067410bd17a07089b8cd7a1b07e3c52b174d0`. The rehearsal is synthetic and non-executable against SQLite/D1/production; no migration or external writes occurred.
+
+## Additional verified import — tenant permissions and role contract
+
+Archived three files from `YELLOWSTORL12/QABS-UNIFIED/agent/document-metadata-entropy-guard-20261109`: canonical tenant permission helpers and two role/authorization test suites. All three destination blob SHAs match source. Destination: `legacy-imports/private/QABS-UNIFIED/branches/agent-document-metadata-entropy-guard-20261109/`. Commit: `7aaae30c1509587c8118c64a5ddef712e5bca694`. The permission helpers rely on externally supplied principals/memberships and do not establish identity or production tenant isolation. No tests or deployment occurred.
