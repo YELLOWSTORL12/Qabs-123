@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import { inspectLocalWorkspace, isLocalSnapshotCurrent, writeLocalSnapshot } from '../utils/local-workspace-guard.mjs';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import {
   Language,
   AppMode,
@@ -119,6 +120,8 @@ interface AppContextType {
   refunds: RefundRecord[];
   issueRefund: (orderNumber: string, amount: number, reasonAr: string, reasonEn: string) => void;
   topUpCredits: (amount: number) => void;
+  workspaceStorageBlocked: boolean;
+  verifyLocalWorkspaceUnchanged: () => boolean;
   // Auth state & modals
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
@@ -151,19 +154,6 @@ const LOCAL_WORKSPACE_KEY = 'qabs_workspace_data_v1';
 
 type LocalWorkspaceData = Record<string, unknown>;
 
-const readLocalWorkspace = (): LocalWorkspaceData => {
-  try {
-    const raw = localStorage.getItem(LOCAL_WORKSPACE_KEY);
-    if (!raw) return {};
-    const parsed: unknown = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as LocalWorkspaceData)
-      : {};
-  } catch {
-    return {};
-  }
-};
-
 const readLocalValue = <T,>(saved: LocalWorkspaceData, key: string, fallback: T): T => {
   if (saved.schemaVersion !== 1) return fallback;
   const value = saved[key];
@@ -178,7 +168,22 @@ const readLocalValue = <T,>(saved: LocalWorkspaceData, key: string, fallback: T)
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const savedWorkspace = readLocalWorkspace();
+  const [workspaceStorage] = useState(() => {
+    try { return window.localStorage; } catch { return null; }
+  });
+  const [initialWorkspace] = useState(() => inspectLocalWorkspace(workspaceStorage, LOCAL_WORKSPACE_KEY));
+  const persistenceRef = useRef(initialWorkspace);
+  const [workspaceStorageBlocked, setWorkspaceStorageBlocked] = useState(!initialWorkspace.writable);
+  const savedWorkspace: LocalWorkspaceData = initialWorkspace.data;
+
+  const verifyLocalWorkspaceUnchanged = () => {
+    const current = isLocalSnapshotCurrent(workspaceStorage, LOCAL_WORKSPACE_KEY, persistenceRef.current);
+    if (!current) {
+      persistenceRef.current = { ...persistenceRef.current, writable: false };
+      setWorkspaceStorageBlocked(true);
+    }
+    return current;
+  };
   const savedOrders = readLocalValue(savedWorkspace, 'orders', INITIAL_ORDERS).map(order => ({
     ...order,
     // No local demo action can confirm a real charge or refund.
@@ -269,8 +274,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Persist demo workspace records on this device only. No credentials or bank-account details are stored.
   useEffect(() => {
-    try {
-      localStorage.setItem(LOCAL_WORKSPACE_KEY, JSON.stringify({
+    const updated = writeLocalSnapshot(workspaceStorage, LOCAL_WORKSPACE_KEY, persistenceRef.current, {
         schemaVersion: 1,
         companies,
         stores,
@@ -290,12 +294,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         invoices,
         commissions,
         refunds
-      }));
-    } catch {
-      showToast(language === 'ar'
-        ? 'تعذر حفظ بعض بيانات العرض محلياً؛ قد تكون مساحة التخزين ممتلئة.'
-        : 'Some demo data could not be saved locally; browser storage may be full.');
-    }
+      });
+    persistenceRef.current = updated;
+    if (!updated.writable) setWorkspaceStorageBlocked(true);
   }, [
     companies, stores, activeStoreId, products, orders, customers, discounts,
     shippingZones, storePages, storeApps, storeTemplates, tickets, staff,
@@ -1340,6 +1341,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   return (
     <AppContext.Provider
       value={{
+        workspaceStorageBlocked,
+        verifyLocalWorkspaceUnchanged,
         language,
         setLanguage,
         theme,
