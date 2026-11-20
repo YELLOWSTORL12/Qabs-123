@@ -1,7 +1,5 @@
-# Banking services specification archive
+# QABS banking services feature specification
 
-Source: YELLOWSTORL12/QABS-UNIFIED / agent/qabs-banking-services-20261109 / docs/QABS_BANKING_SERVICES_SPEC.md.
+Source: YELLOWSTORL12/QABS-UNIFIED / agent/qabs-banking-services-20261109
 
-The specification describes a banking/payment readiness and application-assistance workspace, explicitly not a bank, wallet, payment processor, or provider approval guarantee. It defines customer intake, status tracking, operations workflow, tenant-scoped API/data contracts, privacy limits, and release gates. It explicitly prohibits credential/card/OTP collection, live onboarding/money movement, automatic account activation, and enabling document uploads before secure private storage and scanning are ready. D1 migration, isolated staging, tenant-isolation tests, accessibility, backup/rollback, and separate release approval are required. One file archived; destination blob SHA matches source.
-
-Related staging worker/schema files were reviewed but not copied in this pass because they form a separate demo application and require deeper review for authentication, CSRF/origin controls, tenant scoping, and migration compatibility before inclusion. No deployment or DB changes occurred.
+Archived one reviewed feature specification. Destination blob SHA matches source. The document describes a customer readiness and service-request module, not a bank, wallet, payment processor, live provider integration, or guarantee of approval. It explicitly prohibits credential/card/OTP collection and live money movement, and lists D1, tenant-isolation, document-storage, and staging release gates. This is a specification only; no implementation, provider integration, database migration, or deployment occurred.
