@@ -118,3 +118,10 @@ Reviewed `YELLOWSTORL12/QABS-UNIFIED` branch `security/phase2-script-threat-regr
 Destination commit: `b342525d461da0c0d1d7bf0b913d00cbdebf09af`.
 
 Important: the branch explicitly labels its supplied master script as intentionally vulnerable and blocked. That executable script and local-result JSON were deliberately excluded; they were not run. Imported test files are synthetic experiments and not production authorization code. The report calls for independent human review and says local green tests do not constitute remediation. No database, Worker, production resource, or customer data was touched.
+
+
+## QABS integration-map source evidence snapshot
+
+Reviewed source branch `YELLOWSTORL12/QABS-UNIFIED/docs/qabs-integration-map-source-evidence` (3 commits ahead of main). Imported eight documentation/report files into `legacy-imports/private/QABS-UNIFIED/branches/docs-qabs-integration-map-source-evidence/`: `reports/PROJECT-INTEGRATION-MAP.md`, `reports/ARCHITECTURE-REPORT.md`, `reports/ENGINE-COMPARISON.md`, `reports/DEPLOYMENT-READINESS.md`, `reports/SECURITY-REPORT.md`, `reports/TENANT-ISOLATION-REPORT.md`, and `reports/TEST-RESULTS.md` (7 files; this inventory count is seven). Destination commits: `60d556323a66e989d0ff910d4b12657f3044debe`, `24c108c46f72b0f67d5399de89e7bbde1506804a`, `dda3ec4317d66afb5d6fc86dc972724334acf76d`.
+
+This was a documentation-only archival snapshot. The branch also contains a CI workflow, package manifests, scripts and a tenant policy/test; these executable/configuration files were not imported in this pass. No CI workflow was run and no security or tenant-isolation claim is promoted to production status.
