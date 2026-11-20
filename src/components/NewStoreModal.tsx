@@ -81,8 +81,8 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
               </h2>
               <p className="text-xs text-teal-100">
                 {isAr
-                  ? 'بيانات ومنتجات وطلبات معزولة بالكامل عن بقية المتاجر'
-                  : 'Complete multi-tenant isolation for products, orders & customers'}
+                  ? 'نموذج معاينة محلي فقط — لا ينشئ متجراً خادمياً أو عزلاً فعلياً للبيانات'
+                  : 'Local preview only — no server-side store or tenant isolation is created here'}
               </p>
             </div>
           </div>
@@ -141,7 +141,7 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              {isAr ? 'النطاق الفرعي لمتجرك (Subdomain)' : 'Store Subdomain'}
+              {isAr ? 'اقتراح نطاق فرعي (غير محجوز)' : 'Suggested Subdomain (Not Reserved)'}
             </label>
             <div className="flex items-center" dir="ltr">
               <span className="px-3 py-2.5 bg-slate-100 border border-r-0 border-slate-300 rounded-l-xl text-xs text-slate-500 font-mono">
@@ -246,7 +246,7 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              {isAr ? 'بوابة الدفع المفضلة (تُفعّل بعد مراجعة قبس)' : 'Preferred Payment Gateway (Requires Admin Approval)'}
+              {isAr ? 'بوابة الدفع المفضلة (اختيار تجريبي فقط — لا يتم الربط أو التفعيل)' : 'Preferred Gateway (Selection Only — Not Connected or Activated)'}
             </label>
             <select
               value={gatewayType}
@@ -266,8 +266,8 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
                 {isAr ? 'سياسة الأمان والحوكمة في متاجر قبس:' : 'QABS Stores Governance Policy:'}
               </span>{' '}
               {isAr
-                ? 'ينشأ المتجر في وضع (مسودة التجهيز) مع عزل كامل لمنتجاتك، ولا يتم نشره للعامة أو تفعيل بوابة الدفع إلا بعد مراجعة واعتماد لوحة إدارة قبس.'
-                : 'New stores start in Draft mode with isolated data. Public publishing and live payment gateways require QABS Central Admin approval.'}
+                ? 'هذا النموذج يحفظ بيانات تجريبية في المتصفح فقط. لا ينشئ متجراً على الخادم، ولا يحجز نطاقاً، ولا يربط بوابة دفع. إنشاء المتجر الفعلي وعزل بياناته يتطلبان استخدام البوابة الخلفية بعد تسجيل الدخول.'
+                : 'This local demo only saves browser-side sample data. It does not provision a server store, reserve a domain, or connect a payment gateway. Real store provisioning and tenant isolation require the authenticated portal backend.'}
             </div>
           </div>
 
@@ -285,7 +285,7 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
               className="px-6 py-2.5 text-xs font-black text-white bg-gradient-to-r from-[#004457] to-[#00A896] hover:opacity-95 rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-40 flex items-center gap-2"
             >
               <Globe className="w-4 h-4" />
-              {isAr ? 'إنشاء المتجر والبدء بالتصميم' : 'Create Store & Open Dashboard'}
+              {isAr ? 'حفظ مسودة تجريبية محلية' : 'Save Local Demo Draft'}
             </button>
           </div>
         </form>
