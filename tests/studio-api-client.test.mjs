@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createStudioApi, StudioApiError } from '../src/services/studioApi.mjs';
+const json = (status, payload) => ({ ok: status >= 200 && status < 300, status, headers: { get: () => 'application/json' }, json: async () => payload });
+test('uses same-origin cookie session without bearer tokens', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => { calls.push({url, options}); return json(200, {ok:true}); } });
+  await api.config(); await api.listStores();
+  assert.deepEqual(calls.map(x=>x.url), ['/studio/api/config','/studio/api/workspace-stores']);
+  assert.ok(calls.every(x=>x.options.credentials==='same-origin' && x.options.redirect==='error'));
+  assert.ok(calls.every(x=>!new Headers(x.options.headers).has('Authorization')));
+});
+test('fetches CSRF state before mutations', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({url, options});
+    return url.endsWith('/me') ? json(200,{csrfToken:'csrf-test-only'}) : json(201,{ok:true});
+  }});
+  await api.createStoreDraft({name:'Demo'});
+  assert.deepEqual(calls.map(x=>x.url), ['/studio/api/me','/studio/api/store-drafts']);
+  assert.equal(new Headers(calls[1].options.headers).get('X-CSRF-Token'),'csrf-test-only');
+});
+test('blocks mutation when CSRF bootstrap is unauthorized', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async url => { calls.push(url); return json(401,{error:'authentication_required'}); } });
+  await assert.rejects(api.createRequest({title:'blocked'}), e=>e instanceof StudioApiError && e.status===401);
+  assert.deepEqual(calls,['/studio/api/me']);
+});
+test('surfaces structured API errors', async () => {
+  const api = createStudioApi({ fetchImpl: async ()=>json(403,{message:'origin_rejected'}) });
+  await assert.rejects(api.listRequests(),e=>e instanceof StudioApiError && e.status===403 && e.message==='origin_rejected');
+});
+
+test('login and registration do not require an existing CSRF session', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => { calls.push({url, options}); return json(200,{ok:true}); } });
+  await api.login({email:'demo@example.test',password:'not-a-real-password'});
+  await api.register({email:'new@example.test',password:'not-a-real-password'});
+  assert.deepEqual(calls.map(x=>x.url), ['/studio/api/auth/login','/studio/api/auth/register']);
+  assert.ok(calls.every(x=>!new Headers(x.options.headers).has('X-CSRF-Token')));
+});
