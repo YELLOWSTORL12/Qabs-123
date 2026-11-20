@@ -39,3 +39,28 @@ after 401, and clears CSRF state after login/register/logout transitions.
 Do not connect this client to the static Pages preview. First verify the
 portal same-origin route and cookie boundary, then run authenticated
 two-account/two-store ownership tests on isolated acceptance data.
+
+## Portal route reconciliation — 2026-11-20
+
+The live portal-origin Worker source was inspected separately from the
+acceptance-preview Worker. It exposes `GET /api/requests`,
+`POST /api/requests`, `GET /api/admin/requests`, and
+`GET/POST /api/store-drafts` (with owner scoping in the SQL queries).
+The portal Worker conditionally dispatches `/api/workspace-stores` and
+`/api/workspace-store-options` through `workspaceStoresRoute` when
+`WORKSPACE_STORES_ENABLED=true`. The handler requires an authenticated user
+and a valid `workspace_id`, checks active workspace membership, and returns
+owner/member-scoped project stores with pagination and counts. The client
+therefore exposes `projectWorkspaces`, `listStoreOptions`, and a required-
+workspace-ID `workspaceStores` method, while retaining the separate
+`listStoreDrafts` endpoint for unlinked editor drafts. The live unauthenticated
+401 does not prove that the feature flag is enabled or that an authenticated
+workspace request succeeds; verify those with an authorized test account.
+
+The portal config currently reports registration, email verification,
+password recovery, email-code login and Google sign-in enabled. This is a
+configuration observation only; no account was created, no login attempted,
+and no email sent. `/studio/api/me` correctly returns 401 without a session.
+The registration path must remain subject to server feature flags and
+email-verification flow. This still does not prove authenticated tenant or
+store ownership behavior.
