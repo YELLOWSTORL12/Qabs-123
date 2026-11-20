@@ -8,6 +8,7 @@ import {
   consumeAuthRateLimit
 } from './auth.mjs';
 import { platformRoute } from './platform.mjs';
+import { isSameOriginRequest } from './security.mjs';
 import { commerceRoute } from './commerce.mjs';
 import { partnershipsRoute } from './partnerships.mjs';
 import {
@@ -42,10 +43,7 @@ function escapeHtml(value) {
   return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('\"', '&quot;').replaceAll("'", '&#39;');
 }
 
-function isSameOrigin(request) {
-  const origin = request.headers.get('origin');
-  return Boolean(origin) && origin === new URL(request.url).origin;
-}
+const isSameOrigin = isSameOriginRequest;
 
 async function readJson(request) {
   try {

@@ -1,4 +1,5 @@
 import { currentUser } from './auth.mjs';
+import { isSameOriginRequest } from './security.mjs';
 import { ensureSchema, tenantFor } from './platform.mjs';
 
 const SCHEMA = [
@@ -28,11 +29,7 @@ function clean(value, max, required = false) {
   if (result.length > max || (required && !result)) return null;
   return result;
 }
-function sameOrigin(request) {
-  if (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS') return true;
-  const origin = request.headers.get('origin');
-  return Boolean(origin) && origin === new URL(request.url).origin;
-}
+export const sameOrigin = isSameOriginRequest;
 async function readBody(request) {
   try {
     const value = await request.json();

@@ -1,4 +1,5 @@
 import { currentUser } from './auth.mjs';
+import { isSameOriginRequest } from './security.mjs';
 
 const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS staging_tenants (id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL)",
@@ -30,11 +31,7 @@ function id(prefix) {
 function now() { return new Date().toISOString(); }
 function text(value, max) { return typeof value === 'string' && value.trim().length > 0 && value.length <= max ? value.trim() : null; }
 function validAttempt(value) { return typeof value === 'string' && /^[A-Za-z0-9._:-]{8,120}$/.test(value); }
-export function sameOrigin(request) {
-  if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return true;
-  const origin = request.headers.get('origin');
-  return Boolean(origin) && origin === new URL(request.url).origin;
-}
+export const sameOrigin = isSameOriginRequest;
 async function body(request) { try { const value = await request.json(); return value && typeof value === 'object' && !Array.isArray(value) ? value : null; } catch { return null; } }
 export async function ensureSchema(db) { for (const statement of SCHEMA) await db.prepare(statement).run(); }
 export async function audit(db, tenantId, actorId, action, resourceType, resourceId, metadata = {}) {
