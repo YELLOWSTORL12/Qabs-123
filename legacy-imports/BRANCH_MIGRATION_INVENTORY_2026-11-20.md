@@ -215,3 +215,10 @@ These remain archival snapshots. Customer portal demo/mock behavior requires rev
 Archived twelve files from `YELLOWSTORL12/QABS-UNIFIED/agent/document-metadata-uuidv4-fix-20261109`: isolated staging worker, banking module, SQL schema, README, document metadata route, role/session and worker tests, tenant permission/policy/service-request tests, synthetic policy experiment, and tenant-isolation report. All 12 destination blob SHAs match source. Destination commit: `1959094f310642932ba7b28b4fa5dc1c8cdf133e`.
 
 These are archival reference materials, not production-ready services. The tenant-isolation report explicitly says isolation is NOT PROVEN; the policy experiment is synthetic; SQL has not been applied; worker/schema require separate security, dependency, authorization, and D1 review. No tests were run and no deployment occurred.
+
+
+## Additional verified import — recovered QABS source bundle
+
+Archived 37 files from `YELLOWSTORL12/QABS-UNIFIED/agent/service-request-lifecycle-e2e-20261109`: 30 verbatim Base64 archive chunks, source README, restore script, and five recovered validation tests. Every destination blob SHA matches source. Destination commit: `b9b2acef54b0ba7094bd7ff12633fa47a92234dd`.
+
+The source README pins ZIP SHA-256 `32cff0259acdd30ede5c8ce4f4d916e9c3e3fe924c3d20cc4f2c1885510bd79d` and attributes the bundle to `qabs-unified-dashboard-template` commit `eaca3945d45695efe5cf00d7dc19ea3b1de5f3d7`. Bundle remains encoded; restore script inspected but not executed; recovered tests not run. It is not yet verified as production-ready or independently proven historical source.
