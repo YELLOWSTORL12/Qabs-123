@@ -13,20 +13,20 @@ interface QabsLandingProps {
 }
 
 const moneyServices = [
-  { no: '01', title: 'تأسيس الشركات', icon: Building2, action: 'formation' },
-  { no: '02', title: 'البطاقات والحسابات البنكية', icon: WalletCards, action: 'portal' },
-  { no: '03', title: 'العملات الرقمية', icon: Bitcoin, action: 'portal' },
-  { no: '04', title: 'بوابات الدفع', icon: CreditCard, action: 'portal' }
+  { no: '01', title: 'تأسيس الشركات', icon: Building2, action: 'formation', image: 'https://images.unsplash.com/photo-1450101499163-c8848c66ca85?auto=format&fit=crop&w=900&q=85' },
+  { no: '02', title: 'البطاقات والحسابات البنكية', icon: WalletCards, action: 'portal', image: 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=900&q=85' },
+  { no: '03', title: 'العملات الرقمية', icon: Bitcoin, action: 'portal', image: 'https://images.unsplash.com/photo-1621761191319-c6fb62004040?auto=format&fit=crop&w=900&q=85' },
+  { no: '04', title: 'بوابات الدفع', icon: CreditCard, action: 'portal', image: 'https://images.unsplash.com/photo-1556740738-b6a63e27c4df?auto=format&fit=crop&w=900&q=85' }
 ];
 
 const otherServices = [
-  { no: '01', title: 'الامتثال والتجديدات', icon: FileCheck2, action: 'portal' },
-  { no: '02', title: 'المتاجر الإلكترونية', icon: Store, action: 'store' },
-  { no: '03', title: 'الهوية التجارية', icon: Palette, action: 'portal' },
-  { no: '04', title: 'التصميم والتطوير', icon: Code2, action: 'studio' },
-  { no: '05', title: 'التسويق الرقمي', icon: Megaphone, action: 'portal' },
-  { no: '06', title: 'الاستشارات', icon: BriefcaseBusiness, action: 'portal' },
-  { no: '07', title: 'الحلول الرقمية', icon: Layers3, action: 'portal' }
+  { no: '01', title: 'الامتثال والتجديدات', icon: FileCheck2, action: 'portal', image: 'https://images.unsplash.com/photo-1450101499163-c8848c66ca85?auto=format&fit=crop&w=900&q=85' },
+  { no: '02', title: 'المتاجر الإلكترونية', icon: Store, action: 'store', image: 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=900&q=85' },
+  { no: '03', title: 'الهوية التجارية', icon: Palette, action: 'portal', image: 'https://images.unsplash.com/photo-1558655146-d09347e92766?auto=format&fit=crop&w=900&q=85' },
+  { no: '04', title: 'التصميم والتطوير', icon: Code2, action: 'studio', image: 'https://images.unsplash.com/photo-1461749280684-dccba630e2f6?auto=format&fit=crop&w=900&q=85' },
+  { no: '05', title: 'التسويق الرقمي', icon: Megaphone, action: 'portal', image: 'https://images.unsplash.com/photo- digital-marketing?auto=format&fit=crop&w=900&q=85' },
+  { no: '06', title: 'الاستشارات', icon: BriefcaseBusiness, action: 'portal', image: 'https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=900&q=85' },
+  { no: '07', title: 'الحلول الرقمية', icon: Layers3, action: 'portal', image: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=900&q=85' }
 ];
 
 export const QabsLanding: React.FC<QabsLandingProps> = ({
@@ -119,8 +119,12 @@ export const QabsLanding: React.FC<QabsLandingProps> = ({
             const Icon = service.icon;
             return (
               <button key={service.no} onClick={() => go(service.action)} className="group flex min-h-52 flex-col items-start rounded-2xl border border-[#DCE9E6] bg-white p-6 text-right shadow-[0_4px_18px_rgba(7,61,67,.035)] transition hover:-translate-y-1 hover:border-[#20B6A5]/60 hover:shadow-[0_14px_34px_rgba(7,61,67,.09)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#20B6A5]">
-                <span className="mb-8 grid h-14 w-14 place-items-center rounded-2xl bg-[#E9F7F4] text-[#087C75] transition group-hover:bg-[#20B6A5] group-hover:text-[#073D43]"><Icon className="h-6 w-6" /></span>
-                <span className="mt-auto text-lg font-extrabold text-[#073D43]">{service.title}</span>
+                <span className="relative mb-5 block h-36 w-full overflow-hidden rounded-xl bg-[#E9F7F4]">
+                  <img src={service.image} alt={service.title} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                  <span className="absolute inset-0 bg-gradient-to-t from-[#052F34]/65 via-transparent to-transparent" />
+                  <span className="absolute bottom-3 right-3 grid h-10 w-10 place-items-center rounded-xl bg-white/90 text-[#087C75]"><Icon className="h-5 w-5" /></span>
+                </span>
+                <span className="text-lg font-extrabold text-[#073D43]">{service.title}</span>
                 <span className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-[#15998D]">استكشف الخدمة <ArrowLeft className="h-4 w-4 transition group-hover:-translate-x-1" /></span>
               </button>
             );
@@ -167,7 +171,11 @@ export const QabsLanding: React.FC<QabsLandingProps> = ({
             const Icon = service.icon;
             return (
               <button key={service.no} onClick={() => go(service.action)} className="group flex min-h-28 items-center gap-5 rounded-2xl border border-[#DCE9E6] bg-white p-5 text-right shadow-[0_4px_18px_rgba(7,61,67,.035)] transition duration-200 hover:-translate-y-1 hover:border-[#20B6A5]/60 hover:shadow-[0_14px_34px_rgba(7,61,67,.09)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#20B6A5]">
-                <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#E9F7F4] text-[#087C75] transition group-hover:bg-[#20B6A5] group-hover:text-[#073D43]"><Icon className="h-6 w-6" /></span>
+                <span className="relative h-20 w-24 shrink-0 overflow-hidden rounded-xl bg-[#E9F7F4]">
+                  <img src={service.image} alt={service.title} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                  <span className="absolute inset-0 bg-[#073D43]/10" />
+                  <span className="absolute bottom-1 right-1 grid h-7 w-7 place-items-center rounded-lg bg-white/90 text-[#087C75]"><Icon className="h-4 w-4" /></span>
+                </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-base font-extrabold text-[#073D43]">{service.title}</span>
                 </span>
