@@ -53,7 +53,7 @@ export const TemplateHubView: React.FC = () => {
     { name: 'qabs-customer-dashboard', descAr: 'بوابة العميل والتاجر، متابعة الشركات، والأرصدة', descEn: 'Client merchant portal, formation tracker & credits ledger' },
     { name: 'qabs-store-builder', descAr: 'محرك إنشاء وتخصيص المتاجر، الكتالوج، وإدارة المخزون', descEn: 'Standalone storefront designer, catalog CRUD & stock tracking' },
     { name: 'qabs-multi-store', descAr: 'بنية المتاجر المتعددة المعزولة مع دعم النطاقات الخاصة', descEn: 'Isolated multi-tenant eCommerce engine with custom domains' },
-    { name: 'qabs-formation', descAr: 'بوابة تأسيس الشركات الأمريكية (Wyoming/Delaware) والبريطانية (UK LTD)', descEn: 'Official state incorporation filings, Articles & EIN pipeline' },
+    { name: 'qabs-formation', descAr: 'بوابة تأسيس الشركات الأمريكية (Wyoming/Delaware)', descEn: 'Official state incorporation filings, Articles & EIN pipeline' },
     { name: 'qabs-compliance', descAr: 'متابعة التقارير السنوية للولاية، والوكيل المسجل والتجديدات', descEn: 'Annual state compliance calendar & franchise tax tracking' },
     { name: 'qabs-payments', descAr: 'تكاملات Stripe Connect و Tap Payments و Moyasar المعتمدة', descEn: 'Payment processor gateways, 3D-Secure & webhook handlers' },
     { name: 'qabs-billing', descAr: 'الاشتراكات الشهرية والسنوية، المحفظة مسبقة الدفع، الفواتير، والاسترداد', descEn: 'Recurring subscriptions, pre-paid wallet, invoices & refunds' },
@@ -289,7 +289,7 @@ CREATE TABLE store_instances (
 CREATE TABLE companies (
   id VARCHAR(64) PRIMARY KEY,
   company_name VARCHAR(255) NOT NULL,
-  jurisdiction VARCHAR(64) NOT NULL, -- 'US_WYOMING', 'US_DELAWARE', 'UK_LTD'
+  jurisdiction VARCHAR(64) NOT NULL, -- 'US_WYOMING', 'US_DELAWARE'
   ein VARCHAR(64),
   state_file_number VARCHAR(64),
   registered_agent VARCHAR(255),

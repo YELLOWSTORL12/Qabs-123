@@ -300,7 +300,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-          {/* Pillar 1: US & UK Company Formation */}
+          {/* Pillar 1: US Company Formation */}
           <div
             onClick={() => onOpenFormationModal('WY')}
             className="p-6 rounded-2xl bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 hover:border-[#00A896] shadow-sm hover:shadow-lg transition-all cursor-pointer flex flex-col justify-between space-y-4"
@@ -310,12 +310,12 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 <Building2 className="w-5 h-5 text-[#00A896]" />
               </div>
               <h3 className="text-base font-black text-[#003445] dark:text-white">
-                {isAr ? 'تأسيس الشركات الأمريكية والبريطانية' : 'US & UK Company Formation'}
+                {isAr ? 'تأسيس الشركات الأمريكية' : 'US Company Formation'}
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
                 {isAr
-                  ? 'مساعدة في طلبات تأسيس LLC أو C-Corp وفق الولاية والأهلية وتوفر الخدمة، وكذلك طلبات UK LTD.'
-                  : 'Assistance with LLC or C-Corp formation requests subject to state eligibility and service availability, plus UK LTD requests.'}
+                  ? 'مساعدة في طلبات تأسيس LLC أو C-Corp في الولايات المتحدة وفق الولاية والأهلية وتوفر الخدمة.'
+                  : 'Assistance with US LLC or C-Corp formation requests subject to state eligibility and service availability.'}
               </p>
             </div>
             <span className="text-xs font-black text-[#00A896] flex items-center gap-1">
@@ -726,8 +726,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
             </h2>
             <p className="text-xs sm:text-sm text-teal-100 leading-relaxed">
               {isAr
-                ? 'ابدأ اليوم بتأسيس شركتك الأمريكية أو البريطانية، واحصل على الرقم الضريبي EIN، وأدر متاجرك الإلكترونية من لوحة واحدة موحدة.'
-                : 'Form your US or UK company today, obtain IRS EIN, and run all your e-commerce stores from one unified portal.'}
+                ? 'ابدأ اليوم بتأسيس شركتك الأمريكية، واحصل على الرقم الضريبي EIN، وأدر متاجرك الإلكترونية من لوحة واحدة موحدة.'
+                : 'Form your US company, obtain IRS EIN, and run all your e-commerce stores from one unified portal.'}
             </p>
           </div>
 
