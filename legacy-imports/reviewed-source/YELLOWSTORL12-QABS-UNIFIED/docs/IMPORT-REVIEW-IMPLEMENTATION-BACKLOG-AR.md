@@ -3,8 +3,10 @@
 ## المصدر
 - Repository: `YELLOWSTORL12/QABS-UNIFIED`
 - Branch: `feat/worker-service-requests-api`
+- Source commit: `e1a63d4470f9a46c7137cb3a5b7667c2a1c061dd`
 - Source path: `docs/QABS_IMPLEMENTATION_BACKLOG_AR.md`
 - Source blob SHA: `dd7283ee502764e5a7cb95d72d7e19f7c1fab653`
+- تمت مطابقة بصمة الملف بين commit المصدر وفرع الاستيراد في 2026-11-20؛ التطابق لا يثبت حالة التنفيذ أو النشر.
 
 ## قرار الاستيراد
 حُفظ السجل كوثيقة تخطيط تاريخية تحت `legacy-imports/reviewed-source/`. لا يُعامل كحالة تقدم حية أو كقائمة مهام معتمدة حالياً.
