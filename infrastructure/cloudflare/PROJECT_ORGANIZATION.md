@@ -17,6 +17,7 @@ Status: organization baseline; no runtime cutover.
 | Cloudflare source captures | `infrastructure/cloudflare/workers/<worker-name>/` | Versioned Worker source snapshots |
 | Cloudflare capture evidence | `infrastructure/cloudflare/CAPTURE_STATUS.md` | Capture status and known gaps |
 | Migration governance | `infrastructure/cloudflare/MIGRATION_REGISTER.md` | Resource safety, migration gates and approvals |
+| Application architecture | `docs/architecture/APPLICATION_BASELINE_2026-11-20.md` | Verified root app structure, demo-state limits and integration sequence |
 | Worker comparison | `infrastructure/cloudflare/WORKER_RECONCILIATION_2026-11-20.md` | Per-Worker reconciliation results and next actions |
 | Tests | Existing test directories and CI workflows | Regression and contract validation |
 | Documentation | Root and domain-level Markdown | Setup, architecture, runbooks and decisions |
