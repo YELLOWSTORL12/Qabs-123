@@ -229,3 +229,12 @@ The source README pins ZIP SHA-256 `32cff0259acdd30ede5c8ce4f4d916e9c3e3fe924c3d
 Archived three files from `velouraa12-design/QABS-/chore/qabs-123-unified-completion`: isolated workspace preview workflow, autonomous progress/evidence log, and `AppContext.tsx`. All three destination blob SHAs match source. Destination commit: `dd01c32145a692ed651da5e193ffc59e5134c4b0`.
 
 The progress log identifies itself as evidence, not a completion certificate. AppContext is archived only and may contain mock/local state; workflow was not activated. No deployment occurred.
+
+
+## Additional verified import — accessor-safe audit contract
+
+Archived three files from `YELLOWSTORL12/QABS-UNIFIED/agent/audit-redaction-accessor-guard-20261109`: provider-neutral audit event implementation, accessor-safe/redaction tests, and local contract note. All three destination blob SHAs match source. Destination folder: `legacy-imports/private/QABS-UNIFIED/branches/agent-audit-redaction-accessor-guard-20261109/`. Destination commit: `7c672af281ec28e1ca16327742ffcaf3979449b0`. The code is an in-memory fixture only; no durable D1/R2 audit trail. Tests were not run during transfer.
+
+## Additional verified import — isolated staging and Shopify sync contracts
+
+Archived nine files from `YELLOWSTORL12/QABS-UNIFIED/agent/fix-staging-malformed-cookie-20261110`: isolated staging auth/entrypoint/manifest guard and tests, Shopify sync local contract/test, and two documentation files. All nine destination blob SHAs match source. Destination folder: `legacy-imports/private/QABS-UNIFIED/branches/agent-fix-staging-malformed-cookie-20261110/`. Destination commit: `4606fdef346cb3bfc9a7215c3eff70b106613867`. The Wrangler manifest was excluded because it contains environment-specific D1/R2 identifiers and bindings. Shopify sync is synthetic/in-memory; auth code is archived only. No tests were run, no Cloudflare resources changed, and no deployment occurred.
