@@ -20,8 +20,8 @@ export const AIChatModal: React.FC<AIChatModalProps> = ({ isOpen, onClose }) => 
     {
       role: 'assistant',
       text: isAr
-        ? 'مرحباً بك في مستشار قبس الذكي (QABS AI Studio). يمكنني مساعدتك في صياغة قرارات التأسيس للشركات الأمريكية، كتابة أوصاف تسويقية مقنعة لمنتجات متاجرك، وتجهيز خطط الامتثال الضريبي مع IRS و Companies House. كيف أخدمك اليوم؟'
-        : 'Welcome to QABS AI Studio. I can help generate US/UK corporate resolutions, write persuasive high-conversion product copy, structure tax compliance memos, or draft marketing ad hooks. How can I assist your business today?'
+        ? 'مرحباً بك في مستشار قبس الذكي (QABS AI Studio). يمكنني مساعدتك في صياغة قرارات التأسيس للشركات الأمريكية، كتابة أوصاف تسويقية مقنعة لمنتجات متاجرك، وتجهيز قوائم الامتثال الضريبي الأمريكية مع IRS. كيف أخدمك اليوم؟'
+        : 'Welcome to QABS AI Studio. I can help generate US company resolutions, write persuasive high-conversion product copy, structure US tax compliance memos, or draft marketing ad hooks. How can I assist your business today?'
     }
   ]);
 
