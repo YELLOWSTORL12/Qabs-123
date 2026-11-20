@@ -208,3 +208,10 @@ Compared `agent/document-metadata-contract-20261109` with `agent/document-metada
 Archived seven additional files from `YELLOWSTORL12/QABS-UNIFIED/agent/document-metadata-uuidv4-fix-20261109`: customer portal HTML/CSS/JS, local audit contract, service-request service and route, and session contract. All seven destination blob SHAs match source. Destination directory: `legacy-imports/private/QABS-UNIFIED/branches/agent-document-metadata-uuidv4-fix-20261109/`. Destination commit: `615996b2d498470283bd2c6d43891f9b48036c18`.
 
 These remain archival snapshots. Customer portal demo/mock behavior requires review before production use. Service request and audit modules depend on injected principals/local adapters and do not prove production authentication, durable audit storage, or tenant isolation. No tests were run and nothing was deployed.
+
+
+## Additional verified import — staging journey and tenant-boundary reference
+
+Archived twelve files from `YELLOWSTORL12/QABS-UNIFIED/agent/document-metadata-uuidv4-fix-20261109`: isolated staging worker, banking module, SQL schema, README, document metadata route, role/session and worker tests, tenant permission/policy/service-request tests, synthetic policy experiment, and tenant-isolation report. All 12 destination blob SHAs match source. Destination commit: `1959094f310642932ba7b28b4fa5dc1c8cdf133e`.
+
+These are archival reference materials, not production-ready services. The tenant-isolation report explicitly says isolation is NOT PROVEN; the policy experiment is synthetic; SQL has not been applied; worker/schema require separate security, dependency, authorization, and D1 review. No tests were run and no deployment occurred.
