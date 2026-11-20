@@ -238,3 +238,16 @@ Archived three files from `YELLOWSTORL12/QABS-UNIFIED/agent/audit-redaction-acce
 ## Additional verified import — isolated staging and Shopify sync contracts
 
 Archived nine files from `YELLOWSTORL12/QABS-UNIFIED/agent/fix-staging-malformed-cookie-20261110`: isolated staging auth/entrypoint/manifest guard and tests, Shopify sync local contract/test, and two documentation files. All nine destination blob SHAs match source. Destination folder: `legacy-imports/private/QABS-UNIFIED/branches/agent-fix-staging-malformed-cookie-20261110/`. Destination commit: `4606fdef346cb3bfc9a7215c3eff70b106613867`. The Wrangler manifest was excluded because it contains environment-specific D1/R2 identifiers and bindings. Shopify sync is synthetic/in-memory; auth code is archived only. No tests were run, no Cloudflare resources changed, and no deployment occurred.
+
+
+## Additional verified import — accessor-safe audit contract
+
+Three files from `YELLOWSTORL12/QABS-UNIFIED/agent/audit-redaction-accessor-guard-20261109`: audit event local contract, accessor-safe/redaction tests, and local design note. All three destination blob SHAs match source. Destination: `legacy-imports/private/QABS-UNIFIED/branches/agent-audit-redaction-accessor-guard-20261109/`. Commit: `7c672af281ec28e1ca16327742ffcaf3979449b0`. In-memory fixture only; no durable D1/R2 audit trail. Tests not run during transfer.
+
+## Additional verified import — isolated staging and Shopify sync contracts
+
+Nine files from `YELLOWSTORL12/QABS-UNIFIED/agent/fix-staging-malformed-cookie-20261110`: isolated staging auth/entrypoint/manifest guard and tests, Shopify sync local contract/test, and two documentation files. All nine destination blob SHAs match source. Destination: `legacy-imports/private/QABS-UNIFIED/branches/agent-fix-staging-malformed-cookie-20261110/`. Commit: `4606fdef346cb3bfc9a7215c3eff70b106613867`. Wrangler manifest excluded due to environment-specific D1/R2 identifiers and bindings. Shopify sync is synthetic/in-memory; auth code archived only. No tests run, no Cloudflare changes, no Shopify API calls, no deployment.
+
+## Additional verified import — CAS, role compatibility and local browser rehearsal
+
+Ten files from `YELLOWSTORL12/QABS-UNIFIED/agent/local-browser-journey-20261110`: metadata-only fake conditional-storage contract and tests; non-executable tenant-role migration/schema compatibility notes and fixtures; local-only browser rehearsal documentation and test. All ten destination blob SHAs match source. Destination: `legacy-imports/private/QABS-UNIFIED/branches/agent-local-browser-journey-20261110/`. Commit: `266282f166971de6fca49e41d55a2543f8e72825`. CAS provider is fake/in-memory, role migration fixture is non-executable, and browser test is loopback-only with synthetic data. No tests run during transfer and no D1 migration/deployment occurred.
