@@ -5,9 +5,10 @@ const API_PREFIX = '/studio/api';
 export class StudioApiError extends Error {
   constructor(message, status, payload) { super(message); this.name = 'StudioApiError'; this.status = status; this.payload = payload; }
 }
-export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX } = {}) {
+export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, locationLike = typeof window !== 'undefined' ? window.location : null, allowedHosts = ['portal.qabs1.store', 'localhost', '127.0.0.1'] } = {}) {
   let csrfToken = null;
   async function request(path, { method = 'GET', body, headers = {} } = {}) {
+    if (locationLike?.hostname && !allowedHosts.includes(locationLike.hostname)) { throw new Error('Studio API client must run on portal.qabs1.store/studio; cross-origin preview sessions are not supported'); }
     const upperMethod = method.toUpperCase();
     const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(upperMethod);
     const preSessionAuth = path === '/auth/login' || path === '/auth/register';
@@ -25,6 +26,7 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX } = {
     });
     const contentType = response.headers?.get?.('content-type') || '';
     const payload = contentType.includes('application/json') ? await response.json() : null;
+    if (response.status === 401) csrfToken = null;
     if (!response.ok) {
       throw new StudioApiError(payload?.message || payload?.error || `Studio API request failed (${response.status})`, response.status, payload);
     }
@@ -38,9 +40,9 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX } = {
   return Object.freeze({
     config: () => request('/config'),
     me,
-    login: credentials => request('/auth/login', { method: 'POST', body: credentials }),
-    register: details => request('/auth/register', { method: 'POST', body: details }),
-    logout: () => request('/auth/logout', { method: 'POST', body: {} }),
+    login: credentials => { csrfToken = null; return request('/auth/login', { method: 'POST', body: credentials }); },
+    register: details => { csrfToken = null; return request('/auth/register', { method: 'POST', body: details }); },
+    logout: async () => { const result = await request('/auth/logout', { method: 'POST', body: {} }); csrfToken = null; return result; },
     listRequests: () => request('/requests'),
     listStores: () => request('/workspace-stores'),
     listStoreOptions: () => request('/workspace-store-options'),
