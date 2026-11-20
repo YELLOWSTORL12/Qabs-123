@@ -44,8 +44,7 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     register: details => { csrfToken = null; return request('/auth/register', { method: 'POST', body: details }); },
     logout: async () => { const result = await request('/auth/logout', { method: 'POST', body: {} }); csrfToken = null; return result; },
     listRequests: () => request('/requests'),
-    listStores: () => request('/workspace-stores'),
-    listStoreOptions: () => request('/workspace-store-options'),
+    listStoreDrafts: () => request('/store-drafts'),
     createRequest: details => request('/requests', { method: 'POST', body: details }),
     createStoreDraft: details => request('/store-drafts', { method: 'POST', body: details }),
   });
