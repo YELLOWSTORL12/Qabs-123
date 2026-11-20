@@ -201,3 +201,10 @@ Archived eight unique source/test files from `YELLOWSTORL12/QABS-UNIFIED/agent/c
 ## Additional verified import — UUIDv4 document metadata delta
 
 Compared `agent/document-metadata-contract-20261109` with `agent/document-metadata-uuidv4-fix-20261109`; the latter is one commit ahead and changes exactly two files. Archived the UUIDv4 document-ID validator and corresponding API test delta (2 files; both destination blob SHAs match source) under `legacy-imports/private/QABS-UNIFIED/branches/agent-document-metadata-uuidv4-fix-20261109/`. Commit: `0a49df3e305ec36a8da90359f0d3705ef170fd7f`. This is a local contract delta only; injected loaders and lack of durable file storage remain.
+
+
+## Additional verified import — document metadata branch supporting modules
+
+Archived seven additional files from `YELLOWSTORL12/QABS-UNIFIED/agent/document-metadata-uuidv4-fix-20261109`: customer portal HTML/CSS/JS, local audit contract, service-request service and route, and session contract. All seven destination blob SHAs match source. Destination directory: `legacy-imports/private/QABS-UNIFIED/branches/agent-document-metadata-uuidv4-fix-20261109/`. Destination commit: `615996b2d498470283bd2c6d43891f9b48036c18`.
+
+These remain archival snapshots. Customer portal demo/mock behavior requires review before production use. Service request and audit modules depend on injected principals/local adapters and do not prove production authentication, durable audit storage, or tenant isolation. No tests were run and nothing was deployed.
