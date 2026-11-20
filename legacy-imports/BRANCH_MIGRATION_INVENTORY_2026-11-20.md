@@ -185,3 +185,10 @@ These files are archived under `legacy-imports/private/QABS-UNIFIED/branches/age
 ## Payment contract transfer status correction
 
 The payment contract branch was subsequently archived from `agent/payment-status-transitions-20261109` under `legacy-imports/private/QABS-UNIFIED/branches/agent/payment-status-transitions-20261109/` (11 commits ahead). Its local synthetic payment contract, tests and documentation are present in the destination. This corrects the earlier note that payment files were not transferred. The source explicitly marks all provider integrations NOT TESTED / NOT AVAILABLE in the inspected branch; only a fake in-memory sandbox provider exists. No live payments, credentials, provider accounts, or checkout changes were made.
+
+
+## Additional verified import — bounded commerce prefix adapter
+
+Archived eight unique source/test files from `YELLOWSTORL12/QABS-UNIFIED/agent/commerce-script-bounded-read-20261110`: three local path/static-asset adapter modules, four staging tests, and one manual intercepted browser probe. All eight destination Git blob SHAs match source blob SHAs. Destination directory: `legacy-imports/private/QABS-UNIFIED/branches/agent-commerce-script-bounded-read-20261110/`. Destination commit: `40d22866cd4d0a3674ccb8400e6f0cff166ddf71`.
+
+The modules are explicitly local building blocks, not a complete deployment wrapper. Navigation, cookies, authentication, provider flows, and hosted isolation require separate review. The optional integration test uses synthetic in-memory SQLite, not Cloudflare D1. The manual browser probe requires Playwright and a separately reviewed local Worker; it intercepts browser traffic and is not production evidence. Common credential patterns were scanned; none were flagged. No tests were run during transfer, no restore script executed, no Cloudflare resources changed, and no deployment occurred.
