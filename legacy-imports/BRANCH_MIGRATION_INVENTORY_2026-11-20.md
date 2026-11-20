@@ -245,3 +245,10 @@ Archived nine files from `YELLOWSTORL12/QABS-UNIFIED/agent/fix-staging-malformed
 Compared five audit hardening branches. Selected `agent/audit-redaction-accessor-guard-20261109` because it captures own property descriptors once and validates data descriptors without invoking caller getters. Archived `source/audit/local-contract.mjs` and `tests/audit/durable-audit-contract.test.mjs` (2 files; both destination blob SHAs match source) under `legacy-imports/private/QABS-UNIFIED/branches/agent-audit-redaction-accessor-guard-20261109/`. Commit: `61ed113ce05316394c6e08efff9a29ca4e4b622f`.
 
 Other audit branch variants were not separately copied because they overlap and are weaker/older alternatives; source branches remain untouched. The implementation is still an in-memory fixture, not durable D1/outbox audit storage or production tenant isolation. No tests were executed and no deployment occurred.
+
+
+## Additional verified import — banking and payment services specification
+
+Archived `docs/QABS_BANKING_SERVICES_SPEC.md` from `YELLOWSTORL12/QABS-UNIFIED/agent/qabs-banking-services-20261109` (1 file; destination blob SHA matches source) under `legacy-imports/private/QABS-UNIFIED/branches/agent-qabs-banking-services-20261109/`. Commit: `47592e564c385b0b53a4fe043d5c658f8e3df331`.
+
+The spec defines a readiness/application-assistance service, not a bank or payment processor. It prohibits credential/card/OTP collection, live onboarding/money movement, and enabling document uploads before secure storage/scanning. D1, tenant-isolation, staging, backup/rollback, and release gates remain requirements. Related demo worker/schema were not copied pending deeper security and migration review.
