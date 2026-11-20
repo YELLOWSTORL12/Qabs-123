@@ -12,18 +12,21 @@ interface QabsLandingProps {
   onOpenAIModal?: () => void;
 }
 
-const services = [
+const moneyServices = [
   { no: '01', title: 'تأسيس الشركات', icon: Building2, action: 'formation' },
-  { no: '02', title: 'الامتثال والتجديدات', icon: FileCheck2, action: 'portal' },
-  { no: '03', title: 'المتاجر الإلكترونية', icon: Store, action: 'store' },
-  { no: '04', title: 'حلول الدفع', icon: CreditCard, action: 'portal' },
-  { no: '05', title: 'الحسابات والبطاقات البنكية', icon: WalletCards, action: 'portal' },
-  { no: '06', title: 'العملات الرقمية', icon: Bitcoin, action: 'portal' },
-  { no: '07', title: 'الهوية التجارية', icon: Palette, action: 'portal' },
-  { no: '08', title: 'التصميم والتطوير', icon: Code2, action: 'studio' },
-  { no: '09', title: 'التسويق الرقمي', icon: Megaphone, action: 'portal' },
-  { no: '10', title: 'الاستشارات', icon: BriefcaseBusiness, action: 'portal' },
-  { no: '11', title: 'الحلول الرقمية', icon: Layers3, action: 'portal' }
+  { no: '02', title: 'البطاقات والحسابات البنكية', icon: WalletCards, action: 'portal' },
+  { no: '03', title: 'العملات الرقمية', icon: Bitcoin, action: 'portal' },
+  { no: '04', title: 'بوابات الدفع', icon: CreditCard, action: 'portal' }
+];
+
+const otherServices = [
+  { no: '01', title: 'الامتثال والتجديدات', icon: FileCheck2, action: 'portal' },
+  { no: '02', title: 'المتاجر الإلكترونية', icon: Store, action: 'store' },
+  { no: '03', title: 'الهوية التجارية', icon: Palette, action: 'portal' },
+  { no: '04', title: 'التصميم والتطوير', icon: Code2, action: 'studio' },
+  { no: '05', title: 'التسويق الرقمي', icon: Megaphone, action: 'portal' },
+  { no: '06', title: 'الاستشارات', icon: BriefcaseBusiness, action: 'portal' },
+  { no: '07', title: 'الحلول الرقمية', icon: Layers3, action: 'portal' }
 ];
 
 export const QabsLanding: React.FC<QabsLandingProps> = ({
@@ -103,22 +106,69 @@ export const QabsLanding: React.FC<QabsLandingProps> = ({
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24">
-        <div className="mb-10 flex items-end justify-between gap-4">
-          <div>
-            <div className="mb-3 text-xs font-black tracking-[.18em] text-[#11998D]">خدمات قبس</div>
-            <h2 className="text-3xl font-black tracking-tight sm:text-4xl">من الفكرة إلى التشغيل</h2>
+      <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:py-20">
+        <div className="mb-8 max-w-3xl">
+          <div className="mb-3 text-xs font-black tracking-[.18em] text-[#11998D]">المال والأعمال</div>
+          <h2 className="text-3xl font-black tracking-tight sm:text-4xl">حلولك المالية والتجارية في مكان واحد</h2>
+          <p className="mt-4 text-base leading-8 text-[#52716D] sm:text-lg">
+            نساعدك على تأسيس أعمالك، والوصول إلى حلول الحسابات والبطاقات وبوابات الدفع والعملات الرقمية، وفق متطلبات كل جهة وشروط الأهلية.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {moneyServices.map((service) => {
+            const Icon = service.icon;
+            return (
+              <button key={service.no} onClick={() => go(service.action)} className="group flex min-h-52 flex-col items-start rounded-2xl border border-[#DCE9E6] bg-white p-6 text-right shadow-[0_4px_18px_rgba(7,61,67,.035)] transition hover:-translate-y-1 hover:border-[#20B6A5]/60 hover:shadow-[0_14px_34px_rgba(7,61,67,.09)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#20B6A5]">
+                <span className="mb-8 grid h-14 w-14 place-items-center rounded-2xl bg-[#E9F7F4] text-[#087C75] transition group-hover:bg-[#20B6A5] group-hover:text-[#073D43]"><Icon className="h-6 w-6" /></span>
+                <span className="mt-auto text-lg font-extrabold text-[#073D43]">{service.title}</span>
+                <span className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-[#15998D]">استكشف الخدمة <ArrowLeft className="h-4 w-4 transition group-hover:-translate-x-1" /></span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="bg-[#073D43] py-16 text-white sm:py-20">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+          <div className="mb-9 flex items-end justify-between gap-4">
+            <div>
+              <div className="mb-3 text-xs font-black tracking-[.18em] text-[#42C9B6]">اختيارات قبس</div>
+              <h2 className="text-3xl font-black sm:text-4xl">العروض</h2>
+            </div>
+            <button onClick={() => setMode('portal')} className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-4 py-3 text-xs font-bold text-white transition hover:border-[#42C9B6] hover:text-[#42C9B6]">كل العروض <ArrowLeft className="h-4 w-4" /></button>
           </div>
-          <span className="hidden rounded-full border border-[#0B7775]/15 px-4 py-2 text-xs font-bold text-[#0B7775] sm:inline-flex">11 خدمة</span>
+          <div className="grid gap-4 md:grid-cols-3">
+            {[
+              { title: 'تأسيس الأعمال', desc: 'حلول بدء النشاط وتجهيز متطلبات التأسيس', icon: Building2 },
+              { title: 'إطلاق المتاجر', desc: 'حلول إنشاء المتجر وتجهيزه للانطلاق', icon: Store },
+              { title: 'حلول الدفع والحسابات', desc: 'خيارات مساعدة مالية وتجارية بحسب الأهلية', icon: WalletCards }
+            ].map((offer) => {
+              const Icon = offer.icon;
+              return (
+                <button key={offer.title} onClick={() => setMode('portal')} className="group rounded-2xl border border-white/15 bg-white/[.06] p-6 text-right transition hover:-translate-y-1 hover:border-[#42C9B6]/60 hover:bg-white/[.1]">
+                  <Icon className="mb-8 h-7 w-7 text-[#42C9B6]" />
+                  <h3 className="text-xl font-extrabold">{offer.title}</h3>
+                  <p className="mt-2 text-sm leading-7 text-white/65">{offer.desc}</p>
+                  <span className="mt-6 inline-flex items-center gap-2 text-xs font-bold text-[#42C9B6]">اكتشف العرض <ArrowLeft className="h-4 w-4 transition group-hover:-translate-x-1" /></span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:py-20">
+        <div className="mb-9">
+          <div className="mb-3 text-xs font-black tracking-[.18em] text-[#11998D]">خدمات إضافية</div>
+          <h2 className="text-3xl font-black tracking-tight sm:text-4xl">مساحة أوسع لنمو أعمالك</h2>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {services.map((service) => {
+          {otherServices.map((service) => {
             const Icon = service.icon;
             return (
               <button key={service.no} onClick={() => go(service.action)} className="group flex min-h-28 items-center gap-5 rounded-2xl border border-[#DCE9E6] bg-white p-5 text-right shadow-[0_4px_18px_rgba(7,61,67,.035)] transition duration-200 hover:-translate-y-1 hover:border-[#20B6A5]/60 hover:shadow-[0_14px_34px_rgba(7,61,67,.09)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#20B6A5]">
                 <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#E9F7F4] text-[#087C75] transition group-hover:bg-[#20B6A5] group-hover:text-[#073D43]"><Icon className="h-6 w-6" /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="mb-1 block text-[11px] font-black text-[#15998D]">{service.no}</span>
                   <span className="block text-base font-extrabold text-[#073D43]">{service.title}</span>
                 </span>
                 <ArrowLeft className="h-4 w-4 shrink-0 text-[#8AA9A5] transition group-hover:-translate-x-1 group-hover:text-[#087C75]" />
