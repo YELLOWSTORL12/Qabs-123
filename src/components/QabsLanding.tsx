@@ -24,7 +24,7 @@ const otherServices = [
   { no: '02', title: 'المتاجر الإلكترونية', icon: Store, action: 'store', image: 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=900&q=85' },
   { no: '03', title: 'الهوية التجارية', icon: Palette, action: 'portal', image: 'https://images.unsplash.com/photo-1558655146-d09347e92766?auto=format&fit=crop&w=900&q=85' },
   { no: '04', title: 'التصميم والتطوير', icon: Code2, action: 'studio', image: 'https://images.unsplash.com/photo-1461749280684-dccba630e2f6?auto=format&fit=crop&w=900&q=85' },
-  { no: '05', title: 'التسويق الرقمي', icon: Megaphone, action: 'portal', image: 'https://images.unsplash.com/photo- digital-marketing?auto=format&fit=crop&w=900&q=85' },
+  { no: '05', title: 'التسويق الرقمي', icon: Megaphone, action: 'portal', image: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=900&q=85' },
   { no: '06', title: 'الاستشارات', icon: BriefcaseBusiness, action: 'portal', image: 'https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=900&q=85' },
   { no: '07', title: 'الحلول الرقمية', icon: Layers3, action: 'portal', image: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=900&q=85' }
 ];
