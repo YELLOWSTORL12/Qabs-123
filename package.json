@@ -11,8 +11,9 @@
     "lint": "tsc --noEmit",
     "test:e2e:staging": "node scripts/staging-e2e.mjs",
     "test:credits": "node --test tests/credits.test.mjs",
-    "test:backend": "node --test tests/staging-isolation.integration.test.mjs tests/staging-workerd.integration.test.mjs tests/partnerships.integration.test.mjs",
-    "test:preview-config": "node --test tests/preview-config.test.mjs"
+    "test:backend": "node --test tests/origin-guard.test.mjs tests/staging-isolation.integration.test.mjs tests/staging-workerd.integration.test.mjs tests/partnerships.integration.test.mjs",
+    "test:preview-config": "node --test tests/preview-config.test.mjs",
+    "test:origin-guard": "node --test tests/origin-guard.test.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
