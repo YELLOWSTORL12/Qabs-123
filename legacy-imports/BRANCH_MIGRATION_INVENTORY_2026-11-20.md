@@ -63,3 +63,25 @@ Compared 11 named non-default branches against `main`. The comparison results sh
 ### Action taken / next
 
 This was a read-and-compare review only. No branch was merged and no application code was promoted. Next, compare the feature/staging/integration snapshots against one another, inspect the actual Worker auth and migration diffs, then select and copy only verified non-sensitive files into a clearly named branch snapshot. Preserve source branch refs until the full 103-branch triage, file/hash verification, and source-repository sign-off are complete.
+
+
+## Safe snapshot import completed — 2026-11-20
+
+Imported 12 reviewed, non-sensitive source files from `YELLOWSTORL12/QABS-UNIFIED`, branch `integration/worker-foundation-on-latest`, source commit `227fd4080a523f88076c56b1926a01db3b4f13a8`, into:
+
+`legacy-imports/private/QABS-UNIFIED/branches/integration-worker-foundation-latest/`
+
+Files imported:
+- Worker auth/API implementation and server-side authorization helper.
+- D1 schema and migrations 0001–0006 (proposals only; not applied remotely).
+- Tenant/store and authorization test suites.
+- Frontend Worker auth client and email-verification/password-reset page.
+
+Destination commits:
+- `409df33520f85114c202fa79b9c8c7bdc4524510` — Worker implementation + initial migrations.
+- `47fdeff29d8dfaeb903999a06c8d948a5c73bc00` — remaining migrations + authorization/isolation tests.
+- `550ae327cc19879380a281f87fb56be302b16a41` — frontend auth client/pages.
+
+The files were copied as a clearly isolated historical branch snapshot, not merged into the active app. Basic secret-pattern screening found no credential-like matches in the imported set. No customer records or runtime secrets were copied. The separate auth test file was held back for a closer review because its synthetic password fixtures matched a broad secret heuristic. Migration files remain proposals; do not apply them to any D1 database without review and separate approval. This import does not prove production authentication, email delivery, or tenant isolation.
+
+The source branch and repository remain intact. Source commit history is not preserved by this file snapshot.
