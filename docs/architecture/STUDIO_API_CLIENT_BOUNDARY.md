@@ -46,10 +46,16 @@ The live portal-origin Worker source was inspected separately from the
 acceptance-preview Worker. It exposes `GET /api/requests`,
 `POST /api/requests`, `GET /api/admin/requests`, and
 `GET/POST /api/store-drafts` (with owner scoping in the SQL queries).
-The inspected portal Worker does not expose `/api/workspace-stores` or
-`/api/workspace-store-options`. The browser client therefore now uses
-`/studio/api/store-drafts` for draft listing and does not advertise the
-acceptance-only workspace-store routes as portal endpoints.
+The portal Worker conditionally dispatches `/api/workspace-stores` and
+`/api/workspace-store-options` through `workspaceStoresRoute` when
+`WORKSPACE_STORES_ENABLED=true`. The handler requires an authenticated user
+and a valid `workspace_id`, checks active workspace membership, and returns
+owner/member-scoped project stores with pagination and counts. The client
+therefore exposes `projectWorkspaces`, `listStoreOptions`, and a required-
+workspace-ID `workspaceStores` method, while retaining the separate
+`listStoreDrafts` endpoint for unlinked editor drafts. The live unauthenticated
+401 does not prove that the feature flag is enabled or that an authenticated
+workspace request succeeds; verify those with an authorized test account.
 
 The portal config currently reports registration, email verification,
 password recovery, email-code login and Google sign-in enabled. This is a
