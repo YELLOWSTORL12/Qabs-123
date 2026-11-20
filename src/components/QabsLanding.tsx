@@ -1,4 +1,5 @@
 import React from 'react';
+import { useApp } from '../context/AppContext.tsx';
 import {
   ArrowUpLeft, ArrowLeft, Building2, FileCheck2, Store, CreditCard,
   Palette, Code2, Megaphone, BriefcaseBusiness, Sparkles, Globe2,
@@ -28,10 +29,12 @@ export const QabsLanding: React.FC<QabsLandingProps> = ({
   onOpenStoreModal,
   onOpenAIModal
 }) => {
+  const { setMode } = useApp();
   const go = (action: string) => {
     if (action === 'formation') onOpenFormationModal('WY');
     else if (action === 'store') onOpenStoreModal();
-    else window.dispatchEvent(new CustomEvent('qabs:navigate', { detail: action }));
+    else if (action === 'studio') setMode('store_builder');
+    else setMode('portal');
   };
 
   return (
