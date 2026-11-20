@@ -1,7 +1,7 @@
 import React from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import {
-  ArrowUpLeft, ArrowLeft, Building2, FileCheck2, Store, CreditCard,
+  ArrowUpLeft, ArrowLeft, Building2, FileCheck2, Store, CreditCard, Bitcoin, WalletCards,
   Palette, Code2, Megaphone, BriefcaseBusiness, Sparkles, Globe2,
   ShieldCheck, Layers3
 } from 'lucide-react';
@@ -16,12 +16,14 @@ const services = [
   { no: '01', title: 'تأسيس الشركات', icon: Building2, action: 'formation' },
   { no: '02', title: 'الامتثال والتجديدات', icon: FileCheck2, action: 'portal' },
   { no: '03', title: 'المتاجر الإلكترونية', icon: Store, action: 'store' },
-  { no: '04', title: 'حلول الدفع والأعمال', icon: CreditCard, action: 'portal' },
-  { no: '05', title: 'الهوية التجارية', icon: Palette, action: 'portal' },
-  { no: '06', title: 'التصميم والتطوير', icon: Code2, action: 'studio' },
-  { no: '07', title: 'التسويق الرقمي', icon: Megaphone, action: 'portal' },
-  { no: '08', title: 'الاستشارات', icon: BriefcaseBusiness, action: 'portal' },
-  { no: '09', title: 'الحلول الرقمية', icon: Layers3, action: 'portal' }
+  { no: '04', title: 'حلول الدفع', icon: CreditCard, action: 'portal' },
+  { no: '05', title: 'الحسابات والبطاقات البنكية', icon: WalletCards, action: 'portal' },
+  { no: '06', title: 'العملات الرقمية', icon: Bitcoin, action: 'portal' },
+  { no: '07', title: 'الهوية التجارية', icon: Palette, action: 'portal' },
+  { no: '08', title: 'التصميم والتطوير', icon: Code2, action: 'studio' },
+  { no: '09', title: 'التسويق الرقمي', icon: Megaphone, action: 'portal' },
+  { no: '10', title: 'الاستشارات', icon: BriefcaseBusiness, action: 'portal' },
+  { no: '11', title: 'الحلول الرقمية', icon: Layers3, action: 'portal' }
 ];
 
 export const QabsLanding: React.FC<QabsLandingProps> = ({
@@ -107,7 +109,7 @@ export const QabsLanding: React.FC<QabsLandingProps> = ({
             <div className="mb-3 text-xs font-black tracking-[.18em] text-[#11998D]">خدمات قبس</div>
             <h2 className="text-3xl font-black tracking-tight sm:text-4xl">من الفكرة إلى التشغيل</h2>
           </div>
-          <span className="hidden rounded-full border border-[#0B7775]/15 px-4 py-2 text-xs font-bold text-[#0B7775] sm:inline-flex">09 خدمات</span>
+          <span className="hidden rounded-full border border-[#0B7775]/15 px-4 py-2 text-xs font-bold text-[#0B7775] sm:inline-flex">11 خدمة</span>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {services.map((service) => {
