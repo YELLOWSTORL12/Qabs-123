@@ -9,7 +9,8 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX } = {
   let csrfToken = null;
   async function request(path, { method = 'GET', body, headers = {} } = {}) {
     const upperMethod = method.toUpperCase();
-    const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(upperMethod);\n    const preSessionAuth = path === '/auth/login' || path === '/auth/register';
+    const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(upperMethod);
+    const preSessionAuth = path === '/auth/login' || path === '/auth/register';
     const requestHeaders = new Headers({ Accept: 'application/json', ...headers });
     if (body !== undefined) requestHeaders.set('Content-Type', 'application/json');
     if (mutating && !preSessionAuth) {
