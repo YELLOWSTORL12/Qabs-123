@@ -12,3 +12,6 @@
 - No D1/R2, Worker, Pages, DNS, Shopify, payment, email sender, or production settings were changed.
 - Security review is incomplete. In particular, service-request authorization, platform-admin visibility, tenant selection assumptions, token-consumption atomicity, and production integration require independent review.
 - Do not deploy or wire this snapshot into application paths based on this archival import.
+
+- The source README also mentions React recovery pages and a typed frontend client, but those UI files were not included in this nine-file import; those README statements are not verified by this PR.
+- The worker request handler grants several platform roles unfiltered access to all service requests; role-to-permission scope needs explicit policy review before any runtime integration.
