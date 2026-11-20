@@ -1,3 +1,0 @@
-# Security boundaries
-
-No production deploy, payment activation, DNS/routes/bindings, customer-data migration/deletion, Shopify changes, paid resources, or customer messages without specific separate approval. Do not store credentials, backup codes, `.env` files, customer data, or production exports in Git. Synthetic tests are not evidence of production authorization, tenant isolation, recovery, or security. Any critical/high unresolved vulnerability or unproven isolation blocks release acceptance. Authentication, upload security, CSRF, XSS, SSRF, rate limiting and audit logging are not implemented by this foundation.
