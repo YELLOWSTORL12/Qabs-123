@@ -277,3 +277,8 @@ Archived three files from `YELLOWSTORL12/QABS-UNIFIED/agent/local-contract-ci-au
 ## Additional verified import — tenant permissions and role contract
 
 Archived three files from `YELLOWSTORL12/QABS-UNIFIED/agent/document-metadata-entropy-guard-20261109`: canonical tenant permission helpers and two role/authorization test suites. All three destination blob SHAs match source. Destination: `legacy-imports/private/QABS-UNIFIED/branches/agent-document-metadata-entropy-guard-20261109/`. Commit: `7aaae30c1509587c8118c64a5ddef712e5bca694`. The permission helpers rely on externally supplied principals/memberships and do not establish identity or production tenant isolation. No tests or deployment occurred.
+
+
+## Additional verified import — QABS banking services specification
+
+Archived `docs/QABS_BANKING_SERVICES_SPEC.md` from `YELLOWSTORL12/QABS-UNIFIED/agent/qabs-banking-services-20261109`. Destination blob SHA matches source. Destination: `legacy-imports/private/QABS-UNIFIED/branches/agent-qabs-banking-services-20261109/`. Commit: `f84b4d83808c96d5d6ce5071344a39506e370d8f`. This is a specification only; it prohibits credential/OTP/card-data collection and live money movement, and requires D1, tenant-isolation, private-document-storage, and staging gates. No implementation or deployment occurred.
