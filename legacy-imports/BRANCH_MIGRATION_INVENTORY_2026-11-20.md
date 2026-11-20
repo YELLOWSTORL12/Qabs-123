@@ -247,8 +247,10 @@ Compared five audit hardening branches. Selected `agent/audit-redaction-accessor
 Other audit branch variants were not separately copied because they overlap and are weaker/older alternatives; source branches remain untouched. The implementation is still an in-memory fixture, not durable D1/outbox audit storage or production tenant isolation. No tests were executed and no deployment occurred.
 
 
-## Additional verified import — banking and payment services specification
+## Additional verified import — CAS, role compatibility and browser rehearsal
 
-Archived `docs/QABS_BANKING_SERVICES_SPEC.md` from `YELLOWSTORL12/QABS-UNIFIED/agent/qabs-banking-services-20261109` (1 file; destination blob SHA matches source) under `legacy-imports/private/QABS-UNIFIED/branches/agent-qabs-banking-services-20261109/`. Commit: `47592e564c385b0b53a4fe043d5c658f8e3df331`.
+Ten files from `YELLOWSTORL12/QABS-UNIFIED/agent/local-browser-journey-20261110`: metadata-only fake conditional-storage contract and tests; non-executable tenant-role migration/schema compatibility notes and fixtures; local-only browser rehearsal docs/test. All ten destination blob SHAs match source. Destination: `legacy-imports/private/QABS-UNIFIED/branches/agent-local-browser-journey-20261110/`. Commit: `266282f166971de6fca49e41d55a2543f8e72825`. CAS is fake/in-memory; migration fixture non-executable; browser test loopback-only with synthetic data. No tests run and no D1 migration/deployment occurred.
 
-The spec defines a readiness/application-assistance service, not a bank or payment processor. It prohibits credential/card/OTP collection, live onboarding/money movement, and enabling document uploads before secure storage/scanning. D1, tenant-isolation, staging, backup/rollback, and release gates remain requirements. Related demo worker/schema were not copied pending deeper security and migration review.
+## Additional verified import — service request CAS and document link
+
+Four files from `YELLOWSTORL12/QABS-UNIFIED/agent/service-request-cas-docs-20261109`: local service-request/document-link service, per-isolate CAS/idempotency coordinator, synthetic E2E test, and local contract note. All four destination blob SHAs match source. Destination: `legacy-imports/private/QABS-UNIFIED/branches/agent-service-request-cas-docs-20261109/`. Commit: `cb75ee7ca0d4139e8888fb9993cfa99bd327511d`. Coordinator is in-memory only; document-link service requires injected principals/providers and is not production-wired; E2E test uses synthetic in-memory SQLite. No tests run, no D1/R2 changes, no migration or deployment.
