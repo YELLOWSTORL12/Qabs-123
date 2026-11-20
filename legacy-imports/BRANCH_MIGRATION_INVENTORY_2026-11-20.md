@@ -125,3 +125,13 @@ Important: the branch explicitly labels its supplied master script as intentiona
 Reviewed source branch `YELLOWSTORL12/QABS-UNIFIED/docs/qabs-integration-map-source-evidence` (3 commits ahead of main). Imported eight documentation/report files into `legacy-imports/private/QABS-UNIFIED/branches/docs-qabs-integration-map-source-evidence/`: `reports/PROJECT-INTEGRATION-MAP.md`, `reports/ARCHITECTURE-REPORT.md`, `reports/ENGINE-COMPARISON.md`, `reports/DEPLOYMENT-READINESS.md`, `reports/SECURITY-REPORT.md`, `reports/TENANT-ISOLATION-REPORT.md`, and `reports/TEST-RESULTS.md` (7 files; this inventory count is seven). Destination commits: `60d556323a66e989d0ff910d4b12657f3044debe`, `24c108c46f72b0f67d5399de89e7bbde1506804a`, `dda3ec4317d66afb5d6fc86dc972724334acf76d`.
 
 This was a documentation-only archival snapshot. The branch also contains a CI workflow, package manifests, scripts and a tenant policy/test; these executable/configuration files were not imported in this pass. No CI workflow was run and no security or tenant-isolation claim is promoted to production status.
+
+
+## Additional security experiment reports archived
+
+Three branch-specific text reports were imported from `YELLOWSTORL12/QABS-UNIFIED`:
+- `security/auth-hash-concurrency`: `reports/AUTH-CONCURRENCY-REPORT.md` — documents a local four-in-flight scrypt cap and its denial-of-service/threadpool limitations.
+- `security/local-login-attempt-limits`: `experiments/isolated-auth-files/LOGIN-THROTTLE-EXPERIMENT.md` — describes a volatile in-memory limiter and its distributed/proxy limitations.
+- `security/api-private-file-isolation`: `experiments/api-private-files/README.md` — documents a synthetic file API experiment and explicitly demonstrates that a compromised hosting process can still read other tenants' file bytes.
+
+All three are archived under `legacy-imports/private/QABS-UNIFIED/branches/` with branch-specific directories. Destination commit: `370d31a835ec84a6528f450ecdd7744fd30a738f`. Reports only; executable experiments, workflows and local result fixtures were not imported or run. None of these experiments is approved for production authentication or storage isolation.
