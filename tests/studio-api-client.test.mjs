@@ -6,7 +6,7 @@ test('uses same-origin cookie session without bearer tokens', async () => {
   const calls = [];
   const api = createStudioApi({ fetchImpl: async (url, options) => { calls.push({url, options}); return json(200, {ok:true}); } });
   await api.config(); await api.listStores();
-  assert.deepEqual(calls.map(x=>x.url), ['/studio/api/config','/studio/api/workspace-stores']);
+  assert.deepEqual(calls.map(x=>x.url), ['/studio/api/config','/studio/api/store-drafts']);
   assert.ok(calls.every(x=>x.options.credentials==='same-origin' && x.options.redirect==='error'));
   assert.ok(calls.every(x=>!new Headers(x.options.headers).has('Authorization')));
 });
