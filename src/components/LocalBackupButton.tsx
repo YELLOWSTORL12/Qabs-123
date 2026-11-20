@@ -9,6 +9,8 @@ import { useApp } from '../context/AppContext.tsx';
 export const LocalBackupButton: React.FC = () => {
   const {
     language,
+    workspaceStorageBlocked,
+    verifyLocalWorkspaceUnchanged,
     activeStoreId,
     companies,
     stores,
@@ -34,6 +36,7 @@ export const LocalBackupButton: React.FC = () => {
   const [isRestoring, setIsRestoring] = useState(false);
 
   const exportBackup = () => {
+    if (!verifyLocalWorkspaceUnchanged()) return false;
     const backup = {
       format: 'qabs-local-workspace-backup',
       schemaVersion: 1,
@@ -76,6 +79,7 @@ export const LocalBackupButton: React.FC = () => {
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
   };
 
   const restoreBackup = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -115,8 +119,10 @@ export const LocalBackupButton: React.FC = () => {
         : 'The current browser workspace will be backed up first, then replaced by this file and the page reloaded. Continue?');
       if (!accepted) return;
 
+      // A stale tab must not replace another tab's or an unreadable workspace.
+      if (!verifyLocalWorkspaceUnchanged()) throw new Error('workspace_changed');
       // Preserve the current in-memory workspace as a downloadable file before replacing local data.
-      exportBackup();
+      if (!exportBackup()) throw new Error('workspace_changed');
       // Copy only the supported schema keys; never import arbitrary or sensitive fields.
       const nextState = {
         schemaVersion: 1,
@@ -154,6 +160,7 @@ export const LocalBackupButton: React.FC = () => {
     <div className="fixed bottom-5 left-5 z-40 flex items-center gap-2">
       <button
         type="button"
+        disabled={workspaceStorageBlocked}
         onClick={exportBackup}
         title={isAr ? 'تنزيل نسخة احتياطية محلية' : 'Download a local backup'}
         aria-label={isAr ? 'تنزيل نسخة احتياطية محلية لبيانات مساحة العمل' : 'Download local workspace backup'}
@@ -166,7 +173,7 @@ export const LocalBackupButton: React.FC = () => {
       <button
         type="button"
         onClick={() => fileInputRef.current?.click()}
-        disabled={isRestoring}
+        disabled={isRestoring || workspaceStorageBlocked}
         title={isAr ? 'استعادة نسخة محلية' : 'Restore a local backup'}
         className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-[#03131D] px-3.5 py-2.5 text-xs font-bold text-emerald-300 shadow-xl transition hover:border-emerald-400 disabled:opacity-60"
       >
