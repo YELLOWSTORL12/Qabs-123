@@ -1,5 +1,8 @@
-# UUIDv4 document ID correction snapshot
+# Archived document metadata branch source files
 
-Source: YELLOWSTORL12/QABS-UNIFIED / agent/document-metadata-uuidv4-fix-20261109. This branch differs from agent/document-metadata-contract-20261109 by two files. The UUIDv4-specific document ID validator and corresponding contract API tests are archived here. Both destination blob SHAs match source blob SHAs.
+Source repository: YELLOWSTORL12/QABS-UNIFIED
+Source branch: agent/document-metadata-uuidv4-fix-20261109
 
-This is an archival delta only. The route still relies on injected principal and metadata loaders and does not provide durable file storage or production authorization. No tests or migrations were run and no deployment occurred.
+Seven reviewed source files are archived in this directory: customer portal HTML/CSS/JS, local audit contract, service request service and route, and session contract. All seven destination blob SHAs match source. Common credential patterns were scanned and none were flagged.
+
+These files are archival snapshots only. The portal must be reviewed for demo/mock behavior before any production use. The service-request and audit modules depend on injected principals and local adapters; they do not independently establish production authentication, durable audit storage, or tenant isolation. No tests were run and nothing was deployed.
