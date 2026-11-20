@@ -44,6 +44,17 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     register: details => { csrfToken = null; return request('/auth/register', { method: 'POST', body: details }); },
     logout: async () => { const result = await request('/auth/logout', { method: 'POST', body: {} }); csrfToken = null; return result; },
     listRequests: () => request('/requests'),
+    projectWorkspaces: () => request('/project-workspaces'),
+    listStoreOptions: () => request('/workspace-store-options'),
+    workspaceStores: (workspaceId, filters = {}) => {
+      if (!workspaceId) throw new Error('workspace_id_required');
+      const params = new URLSearchParams({ workspace_id: workspaceId });
+      for (const key of ['status', 'lifecycle', 'kind', 'q', 'offset']) {
+        const value = filters[key];
+        if (value !== undefined && value !== '') params.set(key, String(value));
+      }
+      return request(`/workspace-stores?${params.toString()}`);
+    },
     listStoreDrafts: () => request('/store-drafts'),
     createRequest: details => request('/requests', { method: 'POST', body: details }),
     createStoreDraft: details => request('/store-drafts', { method: 'POST', body: details }),
