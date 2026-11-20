@@ -165,3 +165,12 @@ Important: this Cloudflare document is dated 2026-11-10 and is historical eviden
 Archived seven reviewed files from three branches, preserving them as source snapshots rather than activating them: (1) subscription admin contract implementation and its tenant/role/status-transition test from `agent/subscription-admin-contract-20261109`; (2) provider-neutral Shopify sync contract documentation, HMAC/idempotency contract module, and local test from `agent/shopify-sync-contract-20261109`; and (3) commerce tenant-isolation and security boundary documents from `agent/commerce-prefix-routing-20261110`. All seven destination blob SHAs exactly match source blob SHAs. Destination commit: `8f3951efb007f37f89d3520f9548cb2efb26f3fe`.
 
 These are local contracts only. Subscription code is a pure transition/projection contract, not a connected subscription database or billing integration. Shopify code uses an in-memory test store and injected local test key; it does not connect to Shopify, verify a live provider secret, persist events durably, or sync products/orders. The commerce docs explicitly state production auth and full tenant isolation are not implemented. No tests were run in this transfer, no provider credentials were used, no Shopify or payment changes were made, and nothing was deployed.
+
+
+## Document metadata and release-gate evidence archive
+
+Archived eight reviewed files from `YELLOWSTORL12/QABS-UNIFIED/agent/document-metadata-entropy-guard-20261109`: environment isolation/security, security audit baseline, tenant-isolation report, test matrix, document metadata index/route, and the permissions contract dependency. All eight destination blob SHAs match their source blob SHAs. Destination commit: `25fe6446602c4128f59862103cd1cde3747f97f5`.
+
+The source reports are explicit that production release is blocked: tenant isolation is not proven, staging-to-production service binding concerns were identified in the historical snapshot, and most application E2E areas are NOT TESTED. The document metadata route is a local contract with injected principal/metadata loaders; it is not evidence of a deployed or durable file/document service. These files were archived only; no route was connected, no tests were run, no migrations or bindings changed, and no deployment occurred.
+
+Firecrawl follow-up search for public QABS/GitHub artifacts returned unrelated search results, so it yielded no additional verified source repository or files. Private repository and branch inventory remains based on GitHub.
