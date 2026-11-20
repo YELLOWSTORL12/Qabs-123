@@ -282,3 +282,10 @@ Archived three files from `YELLOWSTORL12/QABS-UNIFIED/agent/document-metadata-en
 ## Additional verified import — QABS banking services specification
 
 Archived `docs/QABS_BANKING_SERVICES_SPEC.md` from `YELLOWSTORL12/QABS-UNIFIED/agent/qabs-banking-services-20261109`. Destination blob SHA matches source. Destination: `legacy-imports/private/QABS-UNIFIED/branches/agent-qabs-banking-services-20261109/`. Commit: `f84b4d83808c96d5d6ce5071344a39506e370d8f`. This is a specification only; it prohibits credential/OTP/card-data collection and live money movement, and requires D1, tenant-isolation, private-document-storage, and staging gates. No implementation or deployment occurred.
+
+
+## Additional verified import — provider-neutral payment ecosystem contract
+
+Compared `YELLOWSTORL12/QABS-UNIFIED/agent/payment-ecosystem-contracts-20261109` against `main` (9 commits ahead; 61 changed paths, including recovered archive chunks and workflows). Archived only three focused, reviewed text files: `docs/payment-ecosystem-local-contract.md`, `packages/payment-contract/index.mjs`, and `tests/payment/payment-contract.test.mjs`. Destination: `legacy-imports/private/QABS-UNIFIED/branches/agent-payment-ecosystem-contracts-20261109/`. Source blob SHAs: `c4f0b909c82cd04f28f82af49d84ae966357671b`, `3a91978b39478ec44f4d9bacd1c1133b86f778fc`, `22e13066a46fe0bf8502292584d8f0ea23c03174`; destination blob SHAs were checked after import and match. Destination commits: `efe8128c7ef46eda7d829c3ab4051bc800435eed`, `9d3378d43ed6b711f9d9ab601c83170b2527ce76`, `5e52740890d219a685ba0c83828ea02ea8233605`.
+
+This is a provider-neutral local contract plus synthetic fake provider and local tests only. The source contract explicitly marks all real provider account states NOT TESTED and integrations NOT AVAILABLE in the inspected branch. In-memory idempotency is not durable; fake webhooks/refunds do not contact providers or move money. Workflows, package metadata, recovered archive chunks, and other files were not imported. No tests were run during transfer, no secrets or payment data were copied, no checkout/provider settings changed, and no deployment occurred.
