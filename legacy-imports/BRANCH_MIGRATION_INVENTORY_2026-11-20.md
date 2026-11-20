@@ -135,3 +135,10 @@ Three branch-specific text reports were imported from `YELLOWSTORL12/QABS-UNIFIE
 - `security/api-private-file-isolation`: `experiments/api-private-files/README.md` — documents a synthetic file API experiment and explicitly demonstrates that a compromised hosting process can still read other tenants' file bytes.
 
 All three are archived under `legacy-imports/private/QABS-UNIFIED/branches/` with branch-specific directories. Destination commit: `370d31a835ec84a6528f450ecdd7744fd30a738f`. Reports only; executable experiments, workflows and local result fixtures were not imported or run. None of these experiments is approved for production authentication or storage isolation.
+
+
+## Banking and isolated customer-journey branch snapshot
+
+Source: `YELLOWSTORL12/QABS-UNIFIED/agent/qabs-banking-services-20261109` (19 commits ahead of main). Ten reviewed files were archived under `legacy-imports/private/QABS-UNIFIED/branches/agent-qabs-banking-services-20261109/`: banking services specification; customer portal HTML/JS/CSS; isolated staging journey README, Worker and D1 schema; service-request module; worker test; and tenant-isolation service-request test. All ten destination Git blob SHAs matched their source blob SHAs. Destination commits: `08a843245b7312abe9c255cc331b60dc80c95628`, `73d54d35e734806e842ea67f660153f9d41a0185`, `e674a4804d65f0e149f72074bb2e8c4baab8e4fe`, `5ebe21fb21ee18d3ef9e6a9323463f1e4d7c219e`.
+
+This is an archival import only, not an active integration. The branch documentation explicitly says the customer journey is synthetic/staging-only, excludes billing/payments/Shopify/email/file uploads, and requires a dedicated isolated D1 database. Do not attach it to production Workers or apply its schema to an existing database. The banking specification prohibits collecting credentials/card data/OTPs and requires a separate security/release gate. No migrations were applied, no Worker was deployed, and no tests were run in this transfer.
