@@ -39,10 +39,20 @@ All 118 non-default refs were compared against their respective source `main`:
 
 - Branch refs inventoried: 125 / 125.
 - Non-default refs compared to their own main: 118 / 118.
-- Source content imported in this audit: 0.
-- Source histories preserved in Qabs-123: 0 new histories; comparisons do not transfer Git object graphs.
+- Source content imported after the comparison pass: 4 reviewed documentation files from `YELLOWSTORL12/QABS-UNIFIED` branch `agent/rc-blocker-runbook-20261109`.
+- Source histories preserved in Qabs-123: 0 new histories; the four files are content snapshots and do not transfer Git object graphs.
 - Source repositories/branches deleted: 0.
 - Production, Shopify, Cloudflare, DNS, checkout, and payment resources changed: 0.
+
+## Completed safe snapshot batch
+
+Copied and verified these four non-sensitive documentation files under `legacy-imports/private/YELLOWSTORL12__QABS-UNIFIED/branches/agent-rc-blocker-runbook-20261109/docs/`:
+- `admin-rbac-local-review.md`
+- `rc-blocker-runbook-local.md`
+- `rc-gate-audit-53-74-final-local.md`
+- `subscription-admin-rc-gate-matrix-local.md`
+
+The two accompanying `.mjs` tests were not copied because they import source-only runtime modules not included in this snapshot. The documents explicitly describe local-only evidence and keep RC blocked; they are archived as reference material, not promoted as product behavior. All four destination files were fetched back from `main` and byte lengths matched the source fetches.
 
 ## Next safe phase
 
