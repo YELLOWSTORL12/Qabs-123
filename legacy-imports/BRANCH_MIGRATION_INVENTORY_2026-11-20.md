@@ -31,3 +31,35 @@ Scope: branch metadata inventory only. No source refs were deleted, rewritten, o
 3. Recover and inspect the dashboard template archive before importing extracted contents.
 4. Verify target blob hashes and update the migration manifest.
 5. Only then evaluate source-repository deletion, using the user's prior explicit approval and confirming that no unique recoverable content remains.
+
+
+## Priority review update — QABS-UNIFIED (2026-11-20)
+
+Compared 11 named non-default branches against `main`. The comparison results show that these refs are ahead of main and mostly consist of additional files; they are not fast-forward merges into the central repository. No source branch has been deleted or rewritten.
+
+| Branch | Ahead | Files changed | Initial classification |
+|---|---:|---:|---|
+| `security/api-postgres-rls-integration` | 12 | 65 | Security experiments, tests, reports; local-only evidence |
+| `security/api-private-file-isolation` | 13 | 68 | Adds private-file experiment and local results; inspect before use |
+| `security/auth-hash-concurrency` | 9 | 53 | Auth/session experiment and concurrency report |
+| `security/local-login-attempt-limits` | 10 | 57 | Login throttle experiment and workflow |
+| `security/remove-seeded-portal-tokens-20261115` | 198 | 227 | Broad snapshot; requires full manifest/diff review, not a simple security patch |
+| `security/rls-pooling-isolation-tests` | 11 | 62 | RLS/pooling experiments and tests |
+| `integration/merge-seven-repositories` | 95 | 204 | Large source aggregation snapshot |
+| `integration/worker-foundation-on-latest` | 150 | 226 | Large app + Worker foundation snapshot |
+| `feat/qabs-platform-foundation-20261114` | 93 | 213 | Unified UI + Worker API + D1 migrations and Arabic implementation backlog |
+| `feat/qabs-complete-workspace-rebuild` | 5 | 73 | Workspace/security test additions |
+| `staging/qabs-unified-preview-20261114` | 93 | 213 | Same-sized staging snapshot; must compare against feature branch before selecting |
+
+### Findings that affect migration safety
+
+- The security branch README explicitly classifies this repository as a non-production engineering foundation. Its tests use synthetic identities/in-memory SQLite and do not prove production authentication, database or file isolation.
+- The security remediation report says PostgreSQL RLS results were local-only (58/58), with no staging/production verification; independent review and protected main were still blockers.
+- The `feat/qabs-platform-foundation-20261114` README reports that archive restoration and CI passed at that branch's recorded time, but also says the apps remained separate, the UI used some local/mock data, the Express/JSON backend was temporary, and D1/R2 were not connected.
+- Its Worker API README describes a limited auth foundation and explicitly requires a dedicated isolated staging D1, verified mail configuration, and a same-origin proxy. The listed migrations were not applied to remote D1; email verification delivery was not configured; auth integration was opt-in and default-disabled.
+- The Arabic implementation backlog still marks major identity, tenant isolation, service workflows, multi-store commerce, subscriptions, AI billing and release acceptance as TODO/BLOCKED. Therefore these branches must not be represented as a production-ready platform.
+- No customer data, password hashes, session tokens, secrets, private keys, access logs, or unreviewed archives were copied in this review pass.
+
+### Action taken / next
+
+This was a read-and-compare review only. No branch was merged and no application code was promoted. Next, compare the feature/staging/integration snapshots against one another, inspect the actual Worker auth and migration diffs, then select and copy only verified non-sensitive files into a clearly named branch snapshot. Preserve source branch refs until the full 103-branch triage, file/hash verification, and source-repository sign-off are complete.
