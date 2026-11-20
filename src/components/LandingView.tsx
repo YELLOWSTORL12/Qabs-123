@@ -536,23 +536,6 @@ export const LandingView: React.FC<LandingViewProps> = ({
                   </button>
                 </td>
               </tr>
-              <tr className="hover:bg-teal-50/40 dark:hover:bg-slate-800/40 transition-colors">
-                <td className="p-4 font-black text-[#004457] dark:text-white">
-                  {isAr ? 'بريطانيا (UK LTD)' : 'United Kingdom (LTD)'}
-                </td>
-                <td className="p-4 text-slate-700 dark:text-slate-300 font-bold">ضريبة الشركات البريطانية</td>
-                <td className="p-4 font-bold text-slate-800 dark:text-slate-200">سجل Companies House الرسمي</td>
-                <td className="p-4 font-mono">£13 تقرير تأكيد سنوي</td>
-                <td className="p-4 text-slate-600 dark:text-slate-400">التجارة مع بريطانيا وأوروبا وبوابات الدفع بالجنيه الإسترليني</td>
-                <td className="p-4 text-center">
-                  <button
-                    onClick={() => onOpenFormationModal('UK')}
-                    className="px-3 py-1.5 rounded-lg bg-[#004457] hover:bg-[#003342] text-white font-bold text-[11px] cursor-pointer"
-                  >
-                    {isAr ? 'تأسيس في بريطانيا' : 'Form UK LTD'}
-                  </button>
-                </td>
-              </tr>
             </tbody>
           </table>
         </div>
