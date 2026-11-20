@@ -2081,7 +2081,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                         {isAr ? 'الخدمات الرقمية وحوكمة الشركات' : 'Corporate Governance'}
                       </span>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5C158]/20 text-[#004457] dark:text-[#E5C158]">
-                        US & UK Portfolios
+                        US Company Portfolio
                       </span>
                     </div>
                     <h2 className="text-xl font-black text-[#004457] dark:text-white mt-1">
@@ -2089,8 +2089,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5">
                       {isAr
-                        ? 'متابعة ملفات تأسيس الشركات الأمريكية والبريطانية، أرقام EIN الفيدرالية، والوكيل المسجل وخزينة الوثائق'
-                        : 'Track US & UK company filings, IRS EIN letters, registered agent records & document vault'}
+                        ? 'متابعة ملفات تأسيس الشركات الأمريكية، أرقام EIN الفيدرالية، والوكيل المسجل وخزينة الوثائق'
+                        : 'Track US company filings, IRS EIN letters, registered agent records & document vault'}
                     </p>
                   </div>
 
@@ -2113,7 +2113,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                       {visibleCompanies.length}
                     </div>
                     <div className="text-[11px] text-teal-600 font-bold mt-1">
-                      {isAr ? 'أمريكية وبريطانية' : 'US & UK Entities'}
+                      {isAr ? 'أمريكية' : 'US Entities'}
                     </div>
                   </div>
 
@@ -2410,7 +2410,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                     {viewingDoc.docName}
                   </h3>
                   <div className="text-xs text-slate-500 font-mono">
-                    Jurisdiction: {viewingDoc.jurisdiction || 'US / UK Registry'}
+                    Jurisdiction: {viewingDoc.jurisdiction || 'US Registry'}
                   </div>
                 </div>
 
