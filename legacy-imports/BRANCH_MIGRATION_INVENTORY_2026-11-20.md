@@ -118,34 +118,3 @@ Reviewed `YELLOWSTORL12/QABS-UNIFIED` branch `security/phase2-script-threat-regr
 Destination commit: `b342525d461da0c0d1d7bf0b913d00cbdebf09af`.
 
 Important: the branch explicitly labels its supplied master script as intentionally vulnerable and blocked. That executable script and local-result JSON were deliberately excluded; they were not run. Imported test files are synthetic experiments and not production authorization code. The report calls for independent human review and says local green tests do not constitute remediation. No database, Worker, production resource, or customer data was touched.
-
-
-## Medusa dependency and global-admin boundary experiment snapshot
-
-Reviewed source branch `YELLOWSTORL12/QABS-UNIFIED` / `security/medusa-dependency-audit-gate` (5 commits ahead of main). Three reviewed documentation files were imported into:
-
-`legacy-imports/private/QABS-UNIFIED/branches/security-medusa-dependency-audit-gate/`
-
-Files: `experiments/medusa-adapter/README.md`, `experiments/medusa-adapter/DEPENDENCY-SECURITY-REPORT.md`, and `experiments/medusa-adapter/GLOBAL-ADMIN-BOUNDARY.md`.
-
-Destination commits: `d9c2a8c8d9fb2e6b170dae4f6c8423269e3e3a20`, `8f41576a859aefac96e5d33f89ddfca117f0eb9b`, and `8a783cb40e3e4b802f059c4bf1d4916d257ede34`.
-
-The source reports 14 affected package entries in a dated local npm audit (5 low, 9 moderate), and records that two global Medusa administrators could each see both synthetic draft products. This is not proof of a Medusa vulnerability, nor merchant-role testing. The tenant-facing catalog entrypoint remains a deny-by-default stub; no tenant isolation, production integration, or engine selection is established. Only the three review documents were imported; experiment code, workflows, local result fixtures, and dependency manifests were not imported in this batch. No dependencies were installed, no scripts were run, and no production, Shopify, Cloudflare, DNS, payment, or customer data was touched.
-
-
-## PostgreSQL RLS and independent-review evidence snapshot
-
-Reviewed source branch `YELLOWSTORL12/QABS-UNIFIED/security/postgres-rls-review` (9 commits ahead of main). Imported four documentation files under `legacy-imports/private/QABS-UNIFIED/branches/security-postgres-rls-review/`: `reports/DATABASE-ISOLATION-REPORT.md`, `reports/SECURITY-REMEDIATION-REPORT.md`, `reports/INDEPENDENT-REVIEW-REQUIREMENTS.md`, and `experiments/postgres-rls/README.md`.
-
-Destination commits: `46048043d143e621a6e6204a080819d14d55b0dd`, `a2c60a12311e14f15f09e0a99d2bb3329083a1ab`, `3b16572d0644669198803a59406a19b2a4867d40`, and `3bc932c2bd068699107e693f98cd20e68f497f0e`.
-
-The source reports 58/58 local synthetic PostgreSQL RLS checks passing across five resource tables. It explicitly says this does not establish API integration, pooling/proxy identity, production staging, file-byte isolation, superuser protection, or secure credential routing. The old SQLite/file experiment remains unresolved; independent human review and protected main were still blockers. Only documentation was imported; executable RLS harness, local results, dependencies and workflows were not imported or run. No database, production service, customer data or cloud resource was changed.
-
-
-## Tenant collision and connection-pooling evidence snapshot
-
-Reviewed source branch `YELLOWSTORL12/QABS-UNIFIED/security/synthetic-collision-regression-20261107` (13 commits ahead of main). Imported two text reports under `legacy-imports/private/QABS-UNIFIED/branches/security-synthetic-collision-regression/`: `experiments/api-postgres-rls/COLLISION-REGRESSION.md` and `reports/POOLING-ISOLATION-REPORT.md`.
-
-Destination commits: `6549be8bc155bc36e8672b3318794e33f8cd3b80` and `539c8637c1280373a5ee43423a202373098efae2`.
-
-Source evidence reports 34/34 synthetic product-collision checks and 81 local PostgreSQL checks passing. The pooling report explicitly states that session-scoped mutable settings can persist across pooled connection checkouts; it does not solve cross-tenant pool routing, credential selection/revocation, transaction pooling, real API integration, file-byte protection, or production deployment. Only the two review documents were imported; executable harnesses and local result JSON were not run or imported. No production database, Cloudflare, Shopify, payment, DNS, or customer data was touched.

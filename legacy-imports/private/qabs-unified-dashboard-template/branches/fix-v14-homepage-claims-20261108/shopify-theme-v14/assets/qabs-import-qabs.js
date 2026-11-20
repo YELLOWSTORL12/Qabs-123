@@ -1,1 +1,0 @@
-document.addEventListener('DOMContentLoaded',()=>{const b=document.querySelector('[data-mobile-toggle]');const m=document.querySelector('[data-mobile-menu]');if(b&&m)b.addEventListener('click',()=>m.classList.toggle('is-open'));});
