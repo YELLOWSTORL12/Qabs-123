@@ -26,3 +26,16 @@ registration are pre-session routes and therefore do not perform a CSRF
 bootstrap; authenticated mutations, including logout, obtain the CSRF token
 from /me first. These observations do not establish successful authenticated
 login, registration, ownership isolation, or mutation behavior.
+
+## Origin boundary
+
+The public `preview.qabs1.store` host is not an authenticated Studio origin.
+The deployed Studio session cookie is `SameSite=Strict` and belongs to the
+portal origin. A successful unauthenticated `/config` response from the
+static preview does not mean browser requests from that origin can carry the
+portal session. The client now refuses browser execution on hosts other than
+`portal.qabs1.store` (plus local development hosts), clears stale CSRF state
+after 401, and clears CSRF state after login/register/logout transitions.
+Do not connect this client to the static Pages preview. First verify the
+portal same-origin route and cookie boundary, then run authenticated
+two-account/two-store ownership tests on isolated acceptance data.

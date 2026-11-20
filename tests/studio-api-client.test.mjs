@@ -39,3 +39,25 @@ test('login and registration do not require an existing CSRF session', async () 
   assert.deepEqual(calls.map(x=>x.url), ['/studio/api/auth/login','/studio/api/auth/register']);
   assert.ok(calls.every(x=>!new Headers(x.options.headers).has('X-CSRF-Token')));
 });
+
+test('refuses to run on the static preview origin with a different cookie boundary', async () => {
+  let called = false;
+  const api = createStudioApi({
+    locationLike: { hostname: 'preview.qabs1.store' },
+    fetchImpl: async () => { called = true; return json(200, { ok: true }); }
+  });
+  await assert.rejects(api.me(), error => error.message.includes('portal.qabs1.store/studio'));
+  assert.equal(called, false);
+});
+
+test('clears stale CSRF state after an unauthorized response', async () => {
+  let meCount = 0;
+  const api = createStudioApi({ fetchImpl: async (url) => {
+    if (url.endsWith('/me')) { meCount++; return json(200, { csrf: 'csrf-test' }); }
+    if (url.endsWith('/requests')) return json(401, { error: 'authentication_required' });
+    return json(200, { ok: true });
+  }});
+  await assert.rejects(api.createRequest({ title: 'one' }), e => e.status === 401);
+  await assert.rejects(api.createRequest({ title: 'two' }), e => e.status === 401);
+  assert.equal(meCount, 2);
+});
