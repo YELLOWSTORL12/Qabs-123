@@ -3,8 +3,10 @@
 ## المصدر
 - Repository: `YELLOWSTORL12/QABS-UNIFIED`
 - Branch: `review/qabs-core-auth-integration-20261114`
+- Source commit: `49366b58fb0ca297afacac416af0cd3c173e24ac`
 - Source path: `docs/QABS_AUTH_INTEGRATION_REVIEW_AR.md`
 - Source blob SHA: `848778b0c095bc15b6af1bbdeda159d95062b0f6`
+- تمت مطابقة بصمة الملف بين commit المصدر وفرع الاستيراد في 2026-11-20؛ التطابق لا يثبت صحة الوظيفة أو حالة النشر.
 
 ## قرار الاستيراد
 تم حفظ الوثيقة العربية كمادة مرجعية تاريخية تحت `legacy-imports/reviewed-source/` فقط. لا تمثل حالة Qabs-123 الحالية ولا تعني اعتماد أي فرع أو PR من المصدر.
