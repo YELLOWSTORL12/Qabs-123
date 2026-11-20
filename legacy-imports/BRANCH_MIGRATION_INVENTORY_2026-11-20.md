@@ -96,3 +96,14 @@ Reviewed `velouraa12-design/qabs-unified-dashboard-template` branch `audit/archi
 Destination commit: `397b885bba7bffe2027df3355c6ab657ad59112d`.
 
 The GitHub Actions workflow file was deliberately not copied because broad credential-pattern screening flagged its contents and it is not required for preserving the review findings. The imported test files refer to commerce modules not included in this seven-file snapshot; they are preserved as historical test sources, not claimed runnable in the destination. The branch's large Shopify theme asset snapshot and encoded binary assets remain unreviewed and are not promoted or deployed. No Shopify theme, checkout, production Worker, DNS, or customer data was changed.
+
+
+## Additional auth / request-idempotency snapshot
+
+Reviewed `YELLOWSTORL12/QABS-UNIFIED` branch `fix/auth-signup-idempotency-hardening` against `feat/auth-staging-db-foundation-20261115`. The comparison exposed focused changes in Worker auth, request idempotency, request tests, and the auth-only entrypoint. Six non-sensitive text files were imported under:
+
+`legacy-imports/private/QABS-UNIFIED/branches/fix-auth-signup-idempotency-hardening/`
+
+Source commit: branch tip for `fix/auth-signup-idempotency-hardening`. Destination commit: `de5d0294b72ed82eab24b00bf12438aa3ff98012`.
+
+The Worker configuration file was not imported because it contains a concrete D1 database identifier and environment routing details; this snapshot must not be treated as a deployment instruction. The source branch itself describes an isolated staging auth entrypoint and allowlist, not the full application API. The migration adds an idempotency key and unique tenant-scoped index but has not been applied to any database. No code was merged into the active app and no external resources were changed.
