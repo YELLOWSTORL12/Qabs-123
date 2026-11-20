@@ -2,6 +2,7 @@
 
 Source repository: `YELLOWSTORL12/QABS-UNIFIED`
 Source branch: `agent/service-request-cas-docs-20261109`
+Verified source commit: `7f57846a266e316521d7ae78f1dcf4f22c05edb9`
 Source base: `main`
 Destination: `velouraa12-design/Qabs-123`
 Destination branch: `review/import-service-storage-contract-docs-20261120`
@@ -18,14 +19,15 @@ Destination branch: `review/import-service-storage-contract-docs-20261120`
 
 ## Review and limitations
 
+- The five source blob SHAs above were checked against the source commit and destination branch on 2026-11-20; all five matched. This verifies file identity, not functional correctness or deployment.
 - These five documents were absent from the destination tree by exact basename at import time.
 - They are preserved as review-only source evidence under `legacy-imports/reviewed-source`; no runtime integration is performed.
 - The service-request CAS and storage documents explicitly describe local/in-memory or synthetic contracts, not durable provider guarantees.
 - They do not authorize D1/R2/Cloudflare bindings, schema migrations, uploads, public URLs, production wiring, or deployment.
 - The test matrix explicitly marks most application tests as NOT TESTED or BLOCKED; it is not proof of release readiness.
-- `QABS_SOURCE_OF_TRUTH.md` was intentionally not copied because the destination already contains that exact basename at the repository root and in two archive locations.
+- `QABS_SOURCE_OF_TRUTH.md` was intentionally not copied because the destination already contains that exact basename at the repository root and in two archive locations. A name match alone does not prove identical content.
 - Source repository and source branch were not modified. No existing destination file was replaced or deleted.
 
 ## Validation boundary
 
-This import is archival documentation only. No tests were run because no executable source or test code was imported.
+This import is archival documentation only; no executable source or test code was imported. Current destination CI status must be checked separately on the final PR commit.
