@@ -55,3 +55,10 @@ The source files are archival snapshots. They have not all been independently bu
 
 ## Important distinction
 A single GitHub repository and one Pages frontend do not automatically replace Workers, D1, KV, R2, service bindings, auth, email, or payment integrations. Consolidate application code where feasible, but retain required runtime services until their responsibilities have been safely absorbed and tested.
+
+
+## Reconciliation checkpoint — 2026-11-20
+
+The 23-Worker source comparison has been recorded in `WORKER_RECONCILIATION_2026-11-20.md`. The comparison reports 15 file-level matches, 2 partial captures, 3 Workers without dedicated folders identified, 2 incomplete comparisons, and 1 unreadable Worker. The three missing-folder findings are not proof of missing source; search the full repository and branch history before capturing or moving code.
+
+This checkpoint was committed on an isolated organization branch. It does not change Cloudflare resources, deployment settings, DNS, routes, databases, buckets, or secrets.
