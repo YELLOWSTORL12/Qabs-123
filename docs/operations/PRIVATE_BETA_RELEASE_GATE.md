@@ -1,6 +1,7 @@
 # QABS Private Beta Release Gate
 
 **Status: NOT APPROVED FOR INVITING EVALUATORS YET**  
+**Access instruction:** no evaluator access, invitations, or announcement is to be initiated until the owner personally notifies the evaluators and gives a separate explicit go-ahead.  
 **Target:** a limited, invitation-only evaluation with the owner and explicitly selected trusted evaluators.  
 **Scope:** readiness controls and acceptance evidence only. This document does not authorize production deployment, DNS changes, payment activation, database migrations, or deletion of existing data.
 
@@ -40,9 +41,12 @@ The following are known from repository review and must remain visible to evalua
 - Resolve the known mismatch where project metadata may advertise editor edit access while store-content writes require draft ownership. Do not broaden permissions until the policy is explicit and tested.
 
 ### C. File and document safety — BLOCKER
-- Service-request attachments are currently stored as Base64 content in D1 without application-layer encryption, and download responses return that content in JSON.
-- The reviewed service attachment flow validates selected file types/signatures but has no malware scanning.
+- Service-request attachments are accepted by `POST /api/services/requests/:id/files` (up to 256 KiB each and 20 per request) and stored as Base64 text in the D1 `qs_files.content` field without application-layer encryption.
+- `GET /api/services/requests/:id/files/:fileId` returns the Base64 content in a JSON response. The request is access-checked first, but the response is not a separately streamed, quarantined, scanned download.
+- The service attachment flow checks an allowlisted MIME value and basic PDF/PNG/JPEG signatures (plus UTF-8/control characters for text), but has no malware scanning. Signature checks do not make a file safe.
+- The admin documents listing returns attachment metadata; it does not establish that the file contents have been scanned.
 - Formation documents are encrypted in R2, but the reviewed flow does not establish malware scanning.
+- **Required before real uploads:** define a versioned encrypted-at-rest envelope and key-rotation plan, migrate existing content with backup/verification, move uploads through quarantine and an actual malware-scanning integration, and only release clean files through authorization-checked download responses. Do not assume a scanner exists until an integration and passing test evidence are present.
 - Before accepting any real documents, design and test quarantine, malware scanning, application-layer encryption for service attachments, strict download authorization, safe content disposition, retention/deletion rules, and compatibility for existing records.
 - Until this is completed, evaluators must not upload sensitive or real personal documents.
 
