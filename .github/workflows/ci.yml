@@ -31,11 +31,16 @@ jobs:
     - name: Build Application Bundle
       run: npm run build
 
-    - name: Security & Secret Scan
+    - name: Basic secret pattern check (src only)
       run: |
-        echo "Running zero-leak secrets audit..."
-        if grep -rn "sk_live_" src/ || grep -rn "AKIA[0-9A-Z]" src/; then
-          echo "ERROR: Discovered live secret in codebase!"
+        echo "Checking src/ for two basic secret patterns..."
+        status=0
+        grep -rqE -- 'sk_live_|AKIA[0-9A-Z]' src/ || status=$?
+        if [ "$status" -eq 0 ]; then
+          echo "ERROR: Possible secret pattern found in src/ (contents not printed)."
           exit 1
+        elif [ "$status" -ne 1 ]; then
+          echo "ERROR: Basic pattern scan could not complete."
+          exit "$status"
         fi
-        echo "Security check passed: 100% clean."
+        echo "Basic src/ pattern check passed; this is not a full security audit."
