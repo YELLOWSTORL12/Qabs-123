@@ -1268,14 +1268,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
-  const applyServerUser = (profile: { id: string; email: string; role?: string }) => {
+  const applyServerUser = (profile: { id: string; email: string; role?: string }, displayName = '', companyName = '') => {
     const normalizedEmail = String(profile.email || '').trim().toLowerCase();
     setUser({
       id: profile.id,
-      name: normalizedEmail.split('@')[0] || 'QABS User',
+      name: displayName.trim() || normalizedEmail.split('@')[0] || 'QABS User',
       email: normalizedEmail,
       role: profile.role === 'admin' ? 'super_admin' : 'merchant',
       avatar: '',
+      ...(companyName.trim() ? { companyName: companyName.trim() } : {}),
       credits: 0
     });
   };
@@ -1319,11 +1320,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await studioApi.register({ email: normalizedEmail, password });
       const profile = await studioApi.me();
       if (!profile?.id || !profile?.email) throw new Error('registered_profile_unavailable');
-      applyServerUser(profile);
+      applyServerUser(profile, name, companyName);
       setAuthModalOpen(false);
       showToast(language === 'ar'
-        ? 'تم إنشاء الحساب والتحقق من الجلسة. اسم النشاط: ' + (companyName.trim() || 'غير محدد')
-        : 'Account created and session verified. Business name: ' + (companyName.trim() || 'not provided'));
+        ? 'تم إنشاء الحساب والتحقق من الجلسة.'
+        : 'Account created and session verified.');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'registration_failed';
       showToast(language === 'ar' ? `تعذر إنشاء الحساب: ${message}` : `Account creation failed: ${message}`);
