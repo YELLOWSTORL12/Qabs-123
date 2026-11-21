@@ -1,5 +1,8 @@
 import { inspectLocalWorkspace, isLocalSnapshotCurrent, writeLocalSnapshot } from '../utils/local-workspace-guard.mjs';
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { createStudioApi } from '../services/studioApi.mjs';
+
+const studioApi = createStudioApi();
 import {
   Language,
   AppMode,
@@ -127,9 +130,9 @@ interface AppContextType {
   setAuthModalOpen: (open: boolean) => void;
   authMode: 'login' | 'register' | 'recover';
   setAuthMode: (mode: 'login' | 'register' | 'recover') => void;
-  login: (email: string, role: UserRole) => void;
-  register: (name: string, email: string, companyName: string, role: UserRole) => void;
-  logout: () => void;
+  login: (email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, companyName: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
   toastMessage: string | null;
   showToast: (msg: string) => void;
 }
@@ -1279,54 +1282,82 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
-  const login = (email: string, role: UserRole) => {
-    const normalizedEmail = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      showToast(language === 'ar' ? 'أدخل بريداً إلكترونياً صالحاً.' : 'Enter a valid email address.');
-      return;
-    }
-    if (role === 'super_admin' && normalizedEmail !== 'founder@qabs1.store') {
-      showToast(language === 'ar'
-        ? 'معاينة المدير التجريبية مخصصة للبريد founder@qabs1.store فقط. هذه ليست مصادقة فعلية.'
-        : 'The demo-admin preview is reserved for founder@qabs1.store. This is not real authentication.');
-      return;
-    }
-    setUser(prev => ({
-      ...prev,
-      id: role === 'super_admin' ? 'usr_qabs_admin_demo' : role === 'merchant' && normalizedEmail === 'khalidi@lux-qabs.com' ? 'usr_merchant_01' : 'usr_demo_' + Date.now(),
-      email: normalizedEmail,
-      role,
-      name:
-        role === 'super_admin'
-          ? 'عبدالله السعدي (إدارة قبس التجريبية)'
-          : role === 'merchant'
-          ? 'مالك متجر قبس (عرض تجريبي)'
-          : 'فريق قبس (عرض تجريبي)'
-    }));
-    setAuthModalOpen(false);
-    showToast(language === 'ar' ? 'تم فتح مساحة العمل التجريبية؛ لا توجد مصادقة أو جلسة خادم.' : 'Demo workspace opened; no server authentication or session exists.');
-  };
-
-  const register = (name: string, email: string, companyName: string, _role: UserRole) => {
-    const normalizedEmail = email.trim().toLowerCase();
-    if (name.trim().length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      showToast(language === 'ar' ? 'أدخل اسماً وبريداً إلكترونياً صالحين.' : 'Enter a valid name and email address.');
-      return;
-    }
+  const applyServerUser = (profile: { id: string; email: string; role?: string }) => {
+    const normalizedEmail = String(profile.email || '').trim().toLowerCase();
     setUser({
-      id: `usr_${Date.now()}`,
-      name: name.trim(),
+      id: profile.id,
+      name: normalizedEmail.split('@')[0] || 'QABS User',
       email: normalizedEmail,
-      role: 'merchant',
+      role: profile.role === 'admin' ? 'super_admin' : 'merchant',
       avatar: '',
-      companyName,
-      credits: 200
+      credits: 0
     });
-    setAuthModalOpen(false);
-    showToast(language === 'ar' ? 'تم إنشاء ملف حساب تجريبي محلياً فقط؛ لا يوجد حساب مصادقة فعلي.' : 'Local demo profile created; no authenticated account was provisioned.');
   };
 
-  const logout = () => {
+  useEffect(() => {
+    let active = true;
+    studioApi.me().then(profile => {
+      if (active && profile?.id && profile?.email) applyServerUser(profile);
+    }).catch(() => {
+      // An unauthenticated visitor remains a guest; no demo identity is created.
+    });
+    return () => { active = false; };
+  }, []);
+
+  const switchRole = (_newRole: UserRole) => {
+    showToast(language === 'ar'
+      ? 'لا يمكن تبديل الصلاحيات من الواجهة؛ تُحدد الصلاحيات من الخادم.'
+      : 'Roles cannot be switched in the UI; permissions are assigned by the server.');
+  };
+
+  const login = async (email: string, password: string) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail) || !password) {
+      showToast(language === 'ar' ? 'أدخل البريد الإلكتروني وكلمة المرور.' : 'Enter your email and password.');
+      return;
+    }
+    try {
+      await studioApi.login({ email: normalizedEmail, password });
+      const profile = await studioApi.me();
+      if (!profile?.id || !profile?.email) throw new Error('authenticated_profile_unavailable');
+      applyServerUser(profile);
+      setAuthModalOpen(false);
+      showToast(language === 'ar' ? 'تم تسجيل الدخول والتحقق من الجلسة.' : 'Signed in; server session verified.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'authentication_failed';
+      showToast(language === 'ar' ? `تعذر تسجيل الدخول: ${message}` : `Sign-in failed: ${message}`);
+    }
+  };
+
+  const register = async (name: string, email: string, companyName: string, password: string) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (name.trim().length < 2 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail) || password.length < 12) {
+      showToast(language === 'ar' ? 'أدخل اسماً وبريداً صالحاً وكلمة مرور من 12 حرفاً على الأقل.' : 'Enter a valid name, email, and a password of at least 12 characters.');
+      return;
+    }
+    try {
+      await studioApi.register({ email: normalizedEmail, password });
+      const profile = await studioApi.me();
+      if (!profile?.id || !profile?.email) throw new Error('registered_profile_unavailable');
+      applyServerUser(profile);
+      setAuthModalOpen(false);
+      showToast(language === 'ar'
+        ? 'تم إنشاء الحساب والتحقق من الجلسة. اسم النشاط: ' + (companyName.trim() || 'غير محدد')
+        : 'Account created and session verified. Business name: ' + (companyName.trim() || 'not provided'));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'registration_failed';
+      showToast(language === 'ar' ? `تعذر إنشاء الحساب: ${message}` : `Account creation failed: ${message}`);
+    }
+  };
+
+  const logout = async () => {
+    try {
+      await studioApi.logout();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'logout_failed';
+      showToast(language === 'ar' ? `تعذر تأكيد الخروج من الخادم: ${message}` : `Server sign-out could not be confirmed: ${message}`);
+      return;
+    }
     setUser({
       id: 'guest',
       name: 'زائر متاجر قبس',
@@ -1335,7 +1366,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       avatar: '',
       credits: 0
     });
-    showToast(language === 'ar' ? 'تم تسجيل الخروج' : 'Logged out');
+    showToast(language === 'ar' ? 'تم تسجيل الخروج من الجلسة الخادمية.' : 'Server session signed out.');
   };
 
   return (
