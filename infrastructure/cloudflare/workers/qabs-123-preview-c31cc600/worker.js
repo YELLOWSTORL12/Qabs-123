@@ -98,7 +98,13 @@ export default {
   headers.set("referrer-policy", "strict-origin-when-cross-origin");
   headers.set("cache-control", "no-store");
   let response = new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers });
-  if (request.method === "GET" && (headers.get("content-type") || "").includes("text/html")) response = new HTMLRewriter().on("head", { element(element) { element.append(LOGIN_BRIDGE, { html: true }); } }).transform(response);
+  if (request.method === "GET" && (headers.get("content-type") || "").includes("text/html")) response = new HTMLRewriter()
+   .on("head", { element(element) { element.append(LOGIN_BRIDGE, { html: true }); } })
+   .on("script", { element(element) {
+    const src = element.getAttribute("src");
+    if (src && /\/assets\/.*\.js(?:\?.*)?$/.test(src)) element.setAttribute("src", src + (src.includes("?") ? "&" : "?") + "qabs-auth=52");
+   } })
+   .transform(response);
   return response;
  }
 };
