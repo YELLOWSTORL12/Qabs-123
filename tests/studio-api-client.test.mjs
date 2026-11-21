@@ -107,3 +107,30 @@ test('server authentication bootstraps the same-origin profile after login', asy
   assert.ok(calls.every(call => call.options.credentials === 'same-origin'));
   assert.ok(calls.every(call => !new Headers(call.options.headers).has('Authorization')));
 });
+
+test('exposes non-store formation and service workflows through the same-origin API', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith('/me')) return json(200, { csrfToken: 'csrf-services' });
+    return json(200, { ok: true });
+  }});
+  await api.listServiceCatalog();
+  await api.listFormationDocuments('formation-123');
+  await api.submitFormationSelection({ jurisdiction: 'US_WYOMING', entity_type: 'LLC' });
+  await api.listAdminRequests({ status: 'pending', q: 'formation' });
+  await api.updateRequestStatus('req/123', { status: 'under_review' });
+  assert.deepEqual(calls.map(call => call.url), [
+    '/studio/api/services/catalog',
+    '/studio/api/formation-documents?formation_id=formation-123',
+    '/studio/api/me',
+    '/studio/api/formation-selections',
+    '/studio/api/admin/requests?status=pending&q=formation',
+    '/studio/api/me',
+    '/studio/api/admin/requests/req%2F123'
+  ]);
+  for (const call of calls.filter(call => !call.url.endsWith('/me') && call.options.method !== 'GET')) {
+    assert.equal(new Headers(call.options.headers).get('X-CSRF-Token'), 'csrf-services');
+    assert.equal(call.options.credentials, 'same-origin');
+  }
+});
