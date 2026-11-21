@@ -1,0 +1,19 @@
+name = "qabs-isolated-staging-worker-staging"
+main = "entrypoint.mjs"
+compatibility_date = "2026-11-12"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "qabs-isolated-staging-db-20261110"
+database_id = "bee3d2a1-def7-4e71-857e-3c21e42f809d"
+
+[[r2_buckets]]
+binding = "ARTIFACTS"
+bucket_name = "qabs-isolated-staging-artifacts-20261110"
+
+[vars]
+QABS_STAGING_ENV = "staging"
+QABS_STAGING_D1_UUID = "bee3d2a1-def7-4e71-857e-3c21e42f809d"
+QABS_STAGING_D1_NAME = "qabs-isolated-staging-db-20261110"
+QABS_STAGING_R2_BUCKET = "qabs-isolated-staging-artifacts-20261110"
