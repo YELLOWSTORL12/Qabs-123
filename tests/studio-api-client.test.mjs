@@ -126,7 +126,6 @@ test('exposes non-store formation and service workflows through the same-origin 
     '/studio/api/me',
     '/studio/api/formation-selections',
     '/studio/api/admin/requests',
-    '/studio/api/me',
     '/studio/api/requests/123e4567-e89b-12d3-a456-426614174001/status'
   ]);
   for (const call of calls.filter(call => !call.url.endsWith('/me') && call.options.method !== 'GET')) {
