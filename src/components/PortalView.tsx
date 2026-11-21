@@ -456,7 +456,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
             <div className="px-3 py-2 text-[11px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 mb-1">
               {isAr ? 'أقسام لوحة العميل (16 قسماً)' : 'Client Store Sections (16)'}
             </div>
-            {sidebarItems.map((item, index) => {\n              const groups: Record<number, string> = { 0: isAr ? 'إدارة المتجر' : 'Store management', 7: isAr ? 'المبيعات والطلبات' : 'Sales & orders', 10: isAr ? 'التشغيل والتكاملات' : 'Operations & integrations', 15: isAr ? 'الحساب والخدمات' : 'Account & services' };
+            {sidebarItems.map((item, index) => {
+              const groups: Record<number, string> = { 0: isAr ? 'إدارة المتجر' : 'Store management', 7: isAr ? 'المبيعات والطلبات' : 'Sales & orders', 10: isAr ? 'التشغيل والتكاملات' : 'Operations & integrations', 15: isAr ? 'الحساب والخدمات' : 'Account & services' };
               const Icon = item.icon;
               const isActive = activeTab === item.id;
               return (
