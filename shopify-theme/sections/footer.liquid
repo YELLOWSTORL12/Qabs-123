@@ -1,0 +1,6 @@
+<footer class="q-footer"><div class="page-width q-footer__grid">
+  <div><a class="q-logo q-logo--footer" href="{{ routes.root_url }}"><span class="q-logo__mark">ق</span><span class="q-logo__name">قبس<span> QABS</span></span></a><p>{{ section.settings.about }}</p></div>
+  <div><h3>{{ section.settings.links_title }}</h3>{% for link in section.settings.menu.links %}<a href="{{ link.url }}">{{ link.title }}</a>{% endfor %}</div>
+  <div><h3>{{ section.settings.contact_title }}</h3><a href="mailto:{{ shop.email }}">{{ shop.email }}</a></div>
+</div><div class="q-footer__bottom page-width">© {{ 'now' | date: '%Y' }} {{ shop.name }}. All rights reserved.</div></footer>
+{% schema %}{"name":"QABS footer","settings":[{"type":"textarea","id":"about","label":"About","default":"قبس — حلول أعمال رقمية تساعدك على الانطلاق والنمو."},{"type":"text","id":"links_title","label":"Links heading","default":"روابط مهمة"},{"type":"link_list","id":"menu","label":"Footer menu","default":"footer"},{"type":"text","id":"contact_title","label":"Contact heading","default":"تواصل معنا"}]}{% endschema %}
