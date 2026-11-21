@@ -29,7 +29,6 @@ import {
   StoreSectionBlock
 } from '../types/index.ts';
 import {
-  INITIAL_USER,
   INITIAL_COMPANIES,
   INITIAL_STORES,
   INITIAL_PRODUCTS,
@@ -226,7 +225,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [mode, setMode] = useState<AppMode>('landing');
-  const [user, setUser] = useState<UserProfile>(INITIAL_USER);
+  const [user, setUser] = useState<UserProfile>({
+    id: 'guest',
+    name: 'زائر متاجر قبس',
+    email: 'guest@qabs1.store',
+    role: 'merchant',
+    avatar: '',
+    credits: 0
+  });
   const [companies, setCompanies] = useState<CompanyFormation[]>(readLocalValue(savedWorkspace, 'companies', INITIAL_COMPANIES));
   const [stores, setStores] = useState<StoreInstance[]>(savedStores);
   const [activeStoreId, setActiveStoreId] = useState<string>(() => {
