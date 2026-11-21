@@ -27,7 +27,7 @@ async function portalApi(request, env) {
  const url = new URL(request.url);
  if (url.pathname === "/api/health") {
   const target = new URL(request.url);
-  target.pathname = "/health";
+  target.pathname = "/studio/health";
   return env.DIRECT_API.fetch(new Request(target.toString(), request));
  }
  if (url.pathname === "/api/auth/session") {
