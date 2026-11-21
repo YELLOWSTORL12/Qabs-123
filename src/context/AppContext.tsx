@@ -222,7 +222,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return safeStorageGet('qabs_theme_v2') === 'dark' ? 'dark' : 'light';
   });
 
-  const [mode, setMode] = useState<AppMode>('landing');
+  const [mode, setMode] = useState<AppMode>(() => window.location.hash.startsWith('#/workspace/') ? 'portal' : 'landing');
   const [user, setUser] = useState<UserProfile>(INITIAL_USER);
   const [companies, setCompanies] = useState<CompanyFormation[]>(readLocalValue(savedWorkspace, 'companies', INITIAL_COMPANIES));
   const [stores, setStores] = useState<StoreInstance[]>(savedStores);
