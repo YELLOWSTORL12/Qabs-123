@@ -23,6 +23,9 @@ const LOGIN_BRIDGE = `<script id="qabs-portal-login-bridge">
 })();
 </script>`;
 
+const LOGIN_GATE_OLD = "let F=M?.registration===!0&&M?.emailVerification===!0&&M?.passwordRecovery===!0,ue=t===`connected`&&F&&!le";
+const LOGIN_GATE_NEW = "let F=M?.registration===!0&&M?.emailVerification===!0&&M?.passwordRecovery===!0,ue=t===`connected`&&(!le&&(s===`login`||F))";
+
 async function portalApi(request, env) {
  const url = new URL(request.url);
  if (url.pathname === "/api/health") return Response.json({ status: "ok", environment: "production-limited", worker: "qabs-digital-portal-staging", api: "configured", payments: false }, { headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
@@ -76,6 +79,13 @@ export default {
   const target = new URL(url.pathname + url.search, FRONTEND_ORIGIN);
   const upstream = await fetch(new Request(target.toString(), request));
   const headers = new Headers(upstream.headers);
+  if (request.method === "GET" && (headers.get("content-type") || "").includes("javascript")) {
+   const source = await upstream.text();
+   const patched = source.includes(LOGIN_GATE_OLD) ? source.replace(LOGIN_GATE_OLD, LOGIN_GATE_NEW) : source;
+   headers.delete("content-length");
+   headers.set("x-qabs-login-gate", patched === source ? "unchanged" : "login-enabled");
+   return new Response(patched, { status: upstream.status, statusText: upstream.statusText, headers });
+  }
   headers.set("x-qabs-preview-source", "qabs-workspace-reference-preview");
   headers.set("x-content-type-options", "nosniff");
   headers.set("referrer-policy", "strict-origin-when-cross-origin");
