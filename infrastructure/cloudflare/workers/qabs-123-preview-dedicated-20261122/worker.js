@@ -121,6 +121,22 @@ export default {
   // Studio is the canonical authentication entry point. Keep the existing
   // public preview available elsewhere, but route auth and Studio assets to
   // the real Studio worker instead of the legacy preview modal.
+  // Keep the native stores UI and its commerce session/API on the qabs-stores service.
+  // The iframe uses the same origin; route its requests by path and Referer so
+  // the Studio account API remains on its existing upstream.
+  const referer = request.headers.get("Referer") || "";
+  const fromStoresUi = /\/stores-v2(?:\/|$)/.test(new URL(referer || "https://invalid.local").pathname);
+  const fromCommerceLogin = /[?&]portal=commerce(?:&|$)/.test(referer);
+  if (url.pathname === "/stores-v2/full") return Response.redirect(new URL("/stores-v2/my-stores", request.url), 302);
+  if (url.pathname === "/api/stores" || url.pathname.startsWith("/api/stores/")) {
+    return env.STORES.fetch(new Request(request));
+  }
+  if ((url.pathname === "/api/me" || url.pathname.startsWith("/api/auth/")) && (fromStoresUi || fromCommerceLogin)) {
+    return env.STORES.fetch(new Request(request));
+  }
+  if (url.pathname === "/login" && url.searchParams.get("portal") === "commerce") {
+    return env.STORES.fetch(new Request(request));
+  }
   // Route the preview's Studio and workspace requests through the native
   // qabs-stores gateway. It owns the session bridge, D1/R2 bindings, and
   // the native /stores-v2 UI. Keep the legacy public site and public API
