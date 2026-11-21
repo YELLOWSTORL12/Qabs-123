@@ -40,13 +40,29 @@ test('login and registration do not require an existing CSRF session', async () 
   assert.ok(calls.every(x=>!new Headers(x.options.headers).has('X-CSRF-Token')));
 });
 
-test('refuses to run on the static preview origin with a different cookie boundary', async () => {
+test('allows the configured same-origin QABS preview host', async () => {
   let called = false;
   const api = createStudioApi({
     locationLike: { hostname: 'preview.qabs1.store' },
+    fetchImpl: async (url, options) => {
+      called = true;
+      assert.equal(url, '/studio/api/me');
+      assert.equal(options.credentials, 'same-origin');
+      return json(200, { id: 'preview-user', email: 'preview@example.test', csrf: 'csrf-preview' });
+    }
+  });
+  const profile = await api.me();
+  assert.equal(profile.id, 'preview-user');
+  assert.equal(called, true);
+});
+
+test('blocks unapproved cross-origin hosts before making a request', async () => {
+  let called = false;
+  const api = createStudioApi({
+    locationLike: { hostname: 'untrusted.example.test' },
     fetchImpl: async () => { called = true; return json(200, { ok: true }); }
   });
-  await assert.rejects(api.me(), error => error.message.includes('portal.qabs1.store/studio'));
+  await assert.rejects(api.me(), error => error.message.includes('approved same-origin'));
   assert.equal(called, false);
 });
 
