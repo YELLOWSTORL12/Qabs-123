@@ -33,7 +33,10 @@ async function portalApi(request, env) {
   const target = new URL(request.url);
   target.pathname = "/api/me";
   const upstream = await env.API.fetch(new Request(target.toString(), request));
-  if (!upstream.ok) return upstream;
+  if (!upstream.ok) {
+   if (upstream.status === 401) return Response.json({ authenticated: false, user: null, csrfToken: null }, { status: 200, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+   return upstream;
+  }
   const data = await upstream.json();
   const headers = new Headers(upstream.headers);
   headers.delete("content-length");
