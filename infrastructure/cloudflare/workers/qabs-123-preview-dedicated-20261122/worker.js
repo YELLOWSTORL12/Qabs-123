@@ -27,14 +27,23 @@ const LOGIN_GATE_OLD = "let F=M?.registration===!0&&M?.emailVerification===!0&&M
 const LOGIN_GATE_NEW = "let F=M?.registration===!0&&M?.emailVerification===!0&&M?.passwordRecovery===!0,ue=t===`connected`&&(!le&&(s===`login`||F))";
 const STORES_NAV_PATCH = `
 ;(()=> {
- document.documentElement.dataset.qabsStoresNavGuard = "v3";
+ document.documentElement.dataset.qabsStoresNavGuard = "v4";
+ const legacyViews = new Map([
+  ["/projects", "projects"],
+  ["/stores", "stores"],
+  ["/formation", "formation"]
+ ]);
  document.addEventListener("click", async function(event) {
-  const button = event.target && event.target.closest ? event.target.closest('[data-view="stores"]') : null;
+  const link = event.target && event.target.closest ? event.target.closest("#consoleNav a[href^='#/']") : null;
+  if (!link) return;
+  const href = link.getAttribute("href") || "";
+  const path = href.split("?")[0].slice(1);
+  const view = legacyViews.get(path);
+  if (!view) return;
+  const button = document.querySelector('[data-view="' + view + '"]');
   if (!button) return;
   event.preventDefault();
-  event.stopPropagation();
-  if (event.stopImmediatePropagation) event.stopImmediatePropagation();
-  button.dataset.qabsNavHandled = "true";
+  link.dataset.qabsNavHandled = "true";
   try {
    const response = await fetch("/workspace/api/me", {credentials:"same-origin",headers:{Accept:"application/json"}});
    if (!response.ok) {
@@ -46,11 +55,8 @@ const STORES_NAV_PATCH = `
     window.location.assign("/login?portal=workspace");
     return;
    }
-   if (window.location.hash === "#/stores") {
-    if (typeof routeFromHash === "function") routeFromHash();
-   } else {
-    window.location.hash = "#/stores";
-   }
+   if (window.location.hash !== href) window.location.hash = href;
+   button.click();
   } catch (_) {
    window.location.assign("/login?portal=workspace");
   }
