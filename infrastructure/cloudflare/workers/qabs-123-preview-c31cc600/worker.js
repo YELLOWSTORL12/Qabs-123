@@ -100,6 +100,15 @@ export default {
      headers: responseHeaders
     });
    }
+   const workspaceLogin = url.pathname === "/login" && url.searchParams.get("portal") === "workspace";
+   if (workspaceLogin) {
+    // Workspace login must use the canonical Studio auth surface; do not
+    // reopen the legacy portal login when a workspace hash is requested.
+    const target = new URL(request.url);
+    target.pathname = "/studio";
+    target.search = "";
+    return env.STORES.fetch(new Request(target.toString(), request));
+   }
    const studioPath = url.pathname === "/login" ? "/workspace/login" : url.pathname === "/dashboard" ? "/workspace/dashboard" : url.pathname;
    if (url.pathname === "/login" || url.pathname === "/signup" || url.pathname === "/dashboard" || url.pathname === "/studio" || url.pathname === "/workspace" || url.pathname.startsWith("/studio/") || url.pathname.startsWith("/workspace/")) {
     const target = new URL(request.url);
