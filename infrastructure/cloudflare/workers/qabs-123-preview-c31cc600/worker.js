@@ -76,8 +76,8 @@ export default {
   // public preview available elsewhere, but route auth and Studio assets to
   // the real Studio worker instead of the legacy preview modal.
   if (request.method === "GET" || request.method === "HEAD") {
-   const studioPath = url.pathname === "/login" ? "/workspace/login" : url.pathname;
-   if (url.pathname === "/login" || url.pathname === "/signup" || url.pathname === "/dashboard" || url.pathname === "/workspace" || url.pathname.startsWith("/studio/") || url.pathname.startsWith("/workspace/")) {
+   const studioPath = url.pathname === "/login" ? "/workspace/login" : url.pathname === "/dashboard" ? "/workspace/dashboard" : url.pathname === "/studio" ? "/workspace" : url.pathname;
+   if (url.pathname === "/login" || url.pathname === "/signup" || url.pathname === "/dashboard" || url.pathname === "/studio" || url.pathname === "/workspace" || url.pathname.startsWith("/studio/") || url.pathname.startsWith("/workspace/")) {
     const target = new URL(request.url);
     target.pathname = studioPath;
     return env.DIRECT_API.fetch(new Request(target.toString(), request));
