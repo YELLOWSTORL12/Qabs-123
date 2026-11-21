@@ -84,7 +84,19 @@ export default {
     // addressed through the service binding. Fetch the already-routed public
     // /workspace entry instead, then return its HTML at the canonical URL.
     // This preserves /studio#/home without exposing the legacy path.
-    return fetch(new Request(target.toString(), request));
+    const headers = new Headers(request.headers);
+    headers.delete("host");
+    headers.delete("content-length");
+    const upstream = await fetch(target.toString(), {
+     method: "GET",
+     headers,
+     redirect: "follow"
+    });
+    return new Response(upstream.body, {
+     status: upstream.status,
+     statusText: upstream.statusText,
+     headers: upstream.headers
+    });
    }
    const studioPath = url.pathname === "/login" ? "/workspace/login" : url.pathname === "/dashboard" ? "/workspace/dashboard" : url.pathname;
    if (url.pathname === "/login" || url.pathname === "/signup" || url.pathname === "/dashboard" || url.pathname === "/studio" || url.pathname === "/workspace" || url.pathname.startsWith("/studio/") || url.pathname.startsWith("/workspace/")) {
