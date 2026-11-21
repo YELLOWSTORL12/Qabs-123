@@ -30,3 +30,21 @@ Keep `portal.qabs1.store/studio#/home` as the single customer workspace target. 
 - No DNS, Shopify theme/checkout, live payment, payout, customer email, or production Worker changes.
 - No public claim that registration, email verification, password recovery, store creation, or service submission is operational until the corresponding live flow is tested.
 - UK company formation remains excluded from the public offering as previously requested.
+
+
+## Source recovery update — 2026-11-21 22:55 +03:00
+
+The earlier source-ref blocker is resolved. The deployment branch and commit were found in the separate public source repository, not in `YELLOWSTORL12/Qabs-123`:
+
+- Source repository: `velouraa12-design/QABS-` (public; default branch `main`).
+- Source branch: `autonomous/qabs-baseline-audit-20261118` (confirmed present).
+- Exact Pages deployment commit: `8922f00d6fa4e8b086a5552d4f332f145a97ccab` (confirmed resolvable in that repository).
+- The same branch currently resolves to commit `4f9c6c632393d3b7711c33dd09c9da8fcdb25acb`; its latest inspected change clears stale inventory movements when no product is selected.
+- The recovered source contains a Vite/React application, an Express candidate server entry (`server.ts`), and separate `qabsApi.ts` and `qabsStudioApi.ts` clients. The Studio client explicitly states that its `__Host-qdp_session`/CSRF contract is not interchangeable with the Express `qabs_session` contract.
+- Therefore source recovery is PASS, but it does not authorize copying the Express backend into the portal Worker, connecting the two session systems, or replacing the deployed preview. The exact deployment source is recoverable; runtime/API authority still needs route-by-route validation.
+
+## Current independent integration work
+- Draft PR #108 in `YELLOWSTORL12/Qabs-123` wires workspace login/session bootstrap to the existing same-origin Studio API. Its latest associated GitHub Actions run `44941676738` completed with conclusion `success`.
+- PR #108 remains draft. The successful CI run is not authenticated browser E2E, not tenant-isolation evidence, and not approval to merge or deploy.
+- Draft PR #105 separately changes the stores home route to the native workspace UI; it remains open and requires browser/staging acceptance tests.
+- No merge, production deployment, DNS change, Worker mutation, payment activation, customer-data write, or deletion was performed during this continuation.
