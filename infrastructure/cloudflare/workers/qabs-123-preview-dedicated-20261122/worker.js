@@ -190,7 +190,11 @@ export default {
     return new Response(body, {status: upstream.status, statusText: upstream.statusText, headers});
   }
   if (url.pathname === "/stores-v2/full") return Response.redirect(new URL("/stores-v2/my-stores", request.url), 302);
-  if ((url.pathname === "/login" && url.searchParams.get("portal") === "commerce") || ["/signup", "/forgot-password", "/account"].includes(url.pathname)) {
+  const workspaceAuthEntry = url.searchParams.get("portal") === "workspace" &&
+    ["/login", "/signup", "/forgot-password"].includes(url.pathname);
+  if (!workspaceAuthEntry &&
+      ((url.pathname === "/login" && url.searchParams.get("portal") === "commerce") ||
+       ["/signup", "/forgot-password", "/account"].includes(url.pathname))) {
     const upstream = await env.STORES.fetch(new Request(request));
     const type = upstream.headers.get("content-type") || "";
     if (type.includes("text/html")) {
@@ -241,11 +245,13 @@ export default {
   }
   if (request.method === "GET" || request.method === "HEAD") {
     const workspaceLogin = url.pathname === "/login" && url.searchParams.get("portal") === "workspace";
-    if (workspaceLogin) {
+    if (workspaceLogin || workspaceAuthEntry) {
       const target = new URL(request.url);
+      // Workspace auth is a single native screen with login, registration and
+      // password-recovery modes. Never send these links into commerce auth.
       target.pathname = "/workspace";
       target.search = "";
-      return env.DIRECT_API.fetch(new Request(target.toString(), request));
+      return previewWorkspaceResponse(await env.DIRECT_API.fetch(new Request(target.toString(), request)));
     }
     const studioPath = url.pathname === "/login" ? "/workspace/login" : url.pathname === "/dashboard" ? "/workspace/dashboard" : url.pathname === "/signup" ? "/workspace/signup" : url.pathname;
     if (url.pathname === "/login" || url.pathname === "/signup" || url.pathname === "/dashboard") {
