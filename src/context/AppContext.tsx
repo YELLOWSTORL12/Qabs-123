@@ -1286,7 +1286,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const login = async (email: string, password: string) => {
     const normalizedEmail = email.trim().toLowerCase();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail) || !password) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || !password) {
       showToast(language === 'ar' ? 'أدخل البريد الإلكتروني وكلمة المرور.' : 'Enter your email and password.');
       return;
     }
@@ -1305,7 +1305,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const register = async (name: string, email: string, companyName: string, password: string) => {
     const normalizedEmail = email.trim().toLowerCase();
-    if (name.trim().length < 2 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail) || password.length < 12) {
+    if (name.trim().length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || password.length < 12) {
       showToast(language === 'ar' ? 'أدخل اسماً وبريداً صالحاً وكلمة مرور من 12 حرفاً على الأقل.' : 'Enter a valid name, email, and a password of at least 12 characters.');
       return;
     }
