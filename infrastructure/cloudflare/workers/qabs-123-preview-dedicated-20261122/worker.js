@@ -25,6 +25,26 @@ const LOGIN_BRIDGE = `<script id="qabs-portal-login-bridge">
 
 const LOGIN_GATE_OLD = "let F=M?.registration===!0&&M?.emailVerification===!0&&M?.passwordRecovery===!0,ue=t===`connected`&&F&&!le";
 const LOGIN_GATE_NEW = "let F=M?.registration===!0&&M?.emailVerification===!0&&M?.passwordRecovery===!0,ue=t===`connected`&&(!le&&(s===`login`||F))";
+const STORES_NAV_PATCH = `
+;(()=> {
+ document.addEventListener("click", function(event) {
+  const button = event.target && event.target.closest ? event.target.closest('[data-view="stores"]') : null;
+  if (!button) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+  if (!currentUser) {
+   window.location.assign("/login?portal=workspace");
+   return;
+  }
+  if (window.location.hash === "#/stores") {
+   if (typeof routeFromHash === "function") routeFromHash();
+  } else {
+   window.location.hash = "#/stores";
+  }
+ }, true);
+})();
+`;
 const DASHBOARD_REORDER = `
 ;(()=>{
  const order=["home","formation","stores","projects","templates","builder","cloud","integrations","domains","credits","notifications","settings","admin"];
@@ -105,6 +125,18 @@ export default {
   // qabs-stores gateway. It owns the session bridge, D1/R2 bindings, and
   // the native /stores-v2 UI. Keep the legacy public site and public API
   // on their existing upstreams.
+  if (request.method === "GET" && url.pathname === "/workspace/app.js") {
+    const upstream = await env.STORES.fetch(new Request(request));
+    const headers = new Headers(upstream.headers);
+    const type = headers.get("content-type") || "";
+    if (!upstream.ok || !type.includes("javascript")) return upstream;
+    const code = await upstream.text();
+    headers.delete("content-length");
+    headers.delete("etag");
+    headers.set("cache-control", "no-store");
+    headers.set("x-qabs-preview-navigation", "stores-click-guard-v1");
+    return new Response(code + STORES_NAV_PATCH, {status: upstream.status, statusText: upstream.statusText, headers});
+  }
   if (url.pathname === "/studio" || url.pathname.startsWith("/studio/") ||
       url.pathname === "/workspace" || url.pathname.startsWith("/workspace/") ||
       url.pathname === "/stores-v2" || url.pathname.startsWith("/stores-v2/")) {
