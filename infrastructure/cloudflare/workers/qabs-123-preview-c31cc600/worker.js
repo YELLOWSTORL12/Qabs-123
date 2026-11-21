@@ -1,5 +1,72 @@
 const FRONTEND_ORIGIN = "https://a4825d11.qabs-workspace-reference-preview.pages.dev";
 const PARTNERSHIPS_ORIGIN = "https://qabs-partnerships-preview-20261113.qabs1store.workers.dev";
+const LOGIN_BRIDGE = `<script id="qabs-portal-login-bridge">
+(function(){
+ if(window.__QABS_PORTAL_LOGIN_BRIDGE__) return;
+ window.__QABS_PORTAL_LOGIN_BRIDGE__ = true;
+ var destination = "https://portal.qabs1.store/login?portal=workspace#/home";
+ function isPortalLogin(el){
+  if(!el || !el.closest) return false;
+  var control=el.closest('button,a,[role="button"]');
+  if(!control) return false;
+  var label=((control.getAttribute('aria-label')||'')+' '+(control.getAttribute('title')||'')+' '+(control.innerText||control.textContent||'')).replace(/\s+/g,' ').trim();
+  if(/المالك|owner|super.?admin/i.test(label)) return false;
+  return /تسجيل الدخول|حسابي|مساحة العمل|sign in|log in|my account|workspace/i.test(label);
+ }
+ document.addEventListener('click',function(event){
+  if(!isPortalLogin(event.target)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if(event.stopImmediatePropagation) event.stopImmediatePropagation();
+  window.location.assign(destination);
+ },true);
+})();
+</script>`;
+
+async function portalApi(request, env) {
+ const url = new URL(request.url);
+ if (url.pathname === "/api/health") {
+  const target = new URL(request.url);
+  target.pathname = "/health";
+  return env.DIRECT_API.fetch(new Request(target.toString(), request));
+ }
+ if (url.pathname === "/api/auth/session") {
+  const target = new URL(request.url);
+  target.pathname = "/api/me";
+  const upstream = await env.API.fetch(new Request(target.toString(), request));
+  if (!upstream.ok) return upstream;
+  const data = await upstream.json();
+  const headers = new Headers(upstream.headers);
+  headers.delete("content-length");
+  headers.set("content-type", "application/json; charset=utf-8");
+  return new Response(JSON.stringify({
+   authenticated: true,
+   user: { id: data.id, email: data.email, role: data.role, emailVerified: data.emailVerified },
+   csrfToken: data.csrf
+  }), { status: upstream.status, headers });
+ }
+ const aliases = {
+  "/api/auth/forgot-password": "/api/auth/password/forgot",
+  "/api/auth/reset-password": "/api/auth/password/reset"
+ };
+ const targetPath = aliases[url.pathname];
+ if (targetPath) {
+  const target = new URL(request.url);
+  target.pathname = targetPath;
+  const headers = new Headers(request.headers);
+  let body;
+  if (request.method !== "GET" && request.method !== "HEAD") {
+   const payload = await request.clone().json().catch(() => ({}));
+   body = JSON.stringify(url.pathname === "/api/auth/reset-password"
+    ? { token: payload.token, password: payload.newPassword }
+    : payload);
+   headers.set("content-type", "application/json");
+  }
+  return env.API.fetch(new Request(target.toString(), { method: request.method, headers, body }));
+ }
+ return env.API.fetch(request);
+}
+
 export default {
  async fetch(request, env) {
   const url = new URL(request.url);
@@ -8,12 +75,8 @@ export default {
    target.search = url.search;
    return Response.redirect(target.toString(), 302);
   }
-  if (url.pathname.startsWith("/api/") || url.pathname === "/health" || url.pathname === "/diagnostic") {
-   return env.API.fetch(request);
-  }
-  if (request.method !== "GET" && request.method !== "HEAD") {
-   return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD", "x-content-type-options": "nosniff" } });
-  }
+  if (url.pathname.startsWith("/api/") || url.pathname === "/health" || url.pathname === "/diagnostic") return portalApi(request, env);
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD", "x-content-type-options": "nosniff" } });
   const target = new URL(url.pathname + url.search, FRONTEND_ORIGIN);
   const upstream = await fetch(new Request(target.toString(), request));
   const headers = new Headers(upstream.headers);
@@ -21,6 +84,8 @@ export default {
   headers.set("x-content-type-options", "nosniff");
   headers.set("referrer-policy", "strict-origin-when-cross-origin");
   headers.set("cache-control", "no-store");
-  return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers });
+  let response = new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers });
+  if (request.method === "GET" && (headers.get("content-type") || "").includes("text/html")) response = new HTMLRewriter().on("head", { element(element) { element.append(LOGIN_BRIDGE, { html: true }); } }).transform(response);
+  return response;
  }
 };
