@@ -18,3 +18,8 @@ environment = "production"
 binding = "STORES"
 service = "qabs-stores"
 environment = "production"
+
+[[services]]
+binding = "COMMERCE"
+service = "qabs-commerce-tenant-isolation-preview-20261107"
+environment = "production"
