@@ -115,6 +115,17 @@ async function portalApi(request, env) {
  return env.API.fetch(request);
 }
 
+function previewWorkspaceResponse(response) {
+  const headers = new Headers(response.headers);
+  const policy = headers.get("content-security-policy");
+  // The workspace UI sets element.style values at runtime. Permit style attributes
+  // in preview only while keeping script-src and style-src (style blocks) strict.
+  if (policy && !/style-src-attr\s/i.test(policy)) {
+    headers.set("content-security-policy", policy + "; style-src-attr 'unsafe-inline'");
+  }
+  return new Response(response.body, {status: response.status, statusText: response.statusText, headers});
+}
+
 export default {
  async fetch(request, env) {
   const url = new URL(request.url);
@@ -211,7 +222,7 @@ export default {
       url.pathname === "/workspace" || url.pathname.startsWith("/workspace/")) {
     const target = new URL(request.url);
     target.pathname = target.pathname.replace(/^\/studio(?=\/|$)/, "/workspace");
-    return env.DIRECT_API.fetch(new Request(target.toString(), request));
+    return previewWorkspaceResponse(await env.DIRECT_API.fetch(new Request(target.toString(), request)));
   }
   if (url.pathname === "/stores-v2" || url.pathname.startsWith("/stores-v2/")) {
     return env.STORES.fetch(new Request(request));
