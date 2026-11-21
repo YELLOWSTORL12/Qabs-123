@@ -61,3 +61,21 @@ test('clears stale CSRF state after an unauthorized response', async () => {
   await assert.rejects(api.createRequest({ title: 'two' }), e => e.status === 401);
   assert.equal(meCount, 2);
 });
+
+
+test('server authentication bootstraps the same-origin profile after login', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith('/auth/login')) return json(200, { ok: true });
+    if (url.endsWith('/me')) return json(200, { id: 'user-123', email: 'owner@example.test', role: 'client', csrf: 'csrf-after-login' });
+    return json(200, { ok: true });
+  }});
+  await api.login({ email: 'owner@example.test', password: 'not-a-real-password' });
+  const profile = await api.me();
+  assert.equal(profile.id, 'user-123');
+  assert.equal(profile.email, 'owner@example.test');
+  assert.deepEqual(calls.map(call => call.url), ['/studio/api/auth/login', '/studio/api/me']);
+  assert.ok(calls.every(call => call.options.credentials === 'same-origin'));
+  assert.ok(calls.every(call => !new Headers(call.options.headers).has('Authorization')));
+});
