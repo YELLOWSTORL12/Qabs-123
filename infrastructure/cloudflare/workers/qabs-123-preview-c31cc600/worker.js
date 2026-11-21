@@ -87,16 +87,10 @@ export default {
     const headers = new Headers(request.headers);
     headers.delete("host");
     headers.delete("content-length");
-    const upstream = await fetch(target.toString(), {
+    return env.DIRECT_API.fetch(new Request(target.toString(), {
      method: "GET",
-     headers,
-     redirect: "follow"
-    });
-    return new Response(upstream.body, {
-     status: upstream.status,
-     statusText: upstream.statusText,
-     headers: upstream.headers
-    });
+     headers
+    }));
    }
    const studioPath = url.pathname === "/login" ? "/workspace/login" : url.pathname === "/dashboard" ? "/workspace/dashboard" : url.pathname;
    if (url.pathname === "/login" || url.pathname === "/signup" || url.pathname === "/dashboard" || url.pathname === "/studio" || url.pathname === "/workspace" || url.pathname.startsWith("/studio/") || url.pathname.startsWith("/workspace/")) {
