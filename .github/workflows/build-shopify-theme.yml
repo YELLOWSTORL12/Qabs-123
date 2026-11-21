@@ -1,0 +1,32 @@
+name: Validate and package QABS Shopify theme
+
+on:
+  push:
+    branches:
+      - shopify-theme/qabs-premium
+    paths:
+      - "shopify-theme/**"
+      - ".github/workflows/build-shopify-theme.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+      - name: Install Theme Check
+        run: gem install theme-check
+      - name: Check theme
+        run: theme-check shopify-theme
+      - name: Package uploadable theme ZIP
+        run: |
+          cd shopify-theme
+          zip -r ../QABS-Premium-Shopify-Theme.zip . -x "*.DS_Store"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QABS-Premium-Shopify-Theme
+          path: QABS-Premium-Shopify-Theme.zip
+          if-no-files-found: error
