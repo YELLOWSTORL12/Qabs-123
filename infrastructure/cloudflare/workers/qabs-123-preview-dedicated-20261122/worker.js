@@ -1,0 +1,162 @@
+const FRONTEND_ORIGIN = "https://a4825d11.qabs-workspace-reference-preview.pages.dev";
+const PARTNERSHIPS_ORIGIN = "https://qabs-partnerships-preview-20261113.qabs1store.workers.dev";
+const LOGIN_BRIDGE = `<script id="qabs-portal-login-bridge">
+(function(){
+ if(window.__QABS_PORTAL_LOGIN_BRIDGE__) return;
+ window.__QABS_PORTAL_LOGIN_BRIDGE__ = true;
+ var destination = "https://portal.qabs1.store/login?portal=workspace#/stores";
+ function isPortalLogin(el){
+  if(!el || !el.closest) return false;
+  var control=el.closest('button,a,[role="button"]');
+  if(!control) return false;
+  var label=((control.getAttribute('aria-label')||'')+' '+(control.getAttribute('title')||'')+' '+(control.innerText||control.textContent||'')).replace(/\s+/g,' ').trim();
+  if(/المالك|owner|super.?admin/i.test(label)) return false;
+  return /تسجيل الدخول|حسابي|مساحة العمل|sign in|log in|my account|workspace/i.test(label);
+ }
+ document.addEventListener('click',function(event){
+  if(!isPortalLogin(event.target)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if(event.stopImmediatePropagation) event.stopImmediatePropagation();
+  window.location.assign(destination);
+ },true);
+})();
+</script>`;
+
+const LOGIN_GATE_OLD = "let F=M?.registration===!0&&M?.emailVerification===!0&&M?.passwordRecovery===!0,ue=t===`connected`&&F&&!le";
+const LOGIN_GATE_NEW = "let F=M?.registration===!0&&M?.emailVerification===!0&&M?.passwordRecovery===!0,ue=t===`connected`&&(!le&&(s===`login`||F))";
+const DASHBOARD_REORDER = `
+;(()=>{
+ const order=["home","formation","stores","projects","templates","builder","cloud","integrations","domains","credits","notifications","settings","admin"];
+ const rank=new Map(order.map((key,index)=>[key,index]));
+ const apply=()=>{
+  const nav=document.querySelector("#mainSidebar .nav");
+  if(!nav)return false;
+  const groups=[];let group=null;
+  for(const node of Array.from(nav.children)){
+   if(node.matches&&node.matches("button[data-view]")){group={key:node.dataset.view,nodes:[]};groups.push(group)}
+   if(!group){groups.push({key:"home",nodes:[node]})}else group.nodes.push(node);
+  }
+  groups.sort((a,b)=>(rank.get(a.key)??999)-(rank.get(b.key)??999));
+  for(const item of groups)for(const node of item.nodes)nav.append(node);
+  const home=document.querySelector("#home");
+  if(home){
+   for(const selector of [".welcome",".stats",".columns",".hero"]){const block=home.querySelector(":scope > "+selector);if(block)home.append(block)}
+   home.dataset.qabsHomeReordered="summary-first-v1";
+  }
+  nav.dataset.qabsReordered="studio-priority-v2";
+  return true;
+ };
+ if(!apply()){const root=document.querySelector("#mainSidebar");if(root){const observer=new MutationObserver(()=>{if(apply())observer.disconnect()});observer.observe(root,{childList:true,subtree:true})}}
+ window.addEventListener("hashchange",apply);
+})();
+`;
+
+async function portalApi(request, env) {
+ const url = new URL(request.url);
+ if (url.pathname === "/api/health") return Response.json({ status: "ok", environment: "production-limited", worker: "qabs-digital-portal-staging", api: "configured", payments: false }, { headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+ if (url.pathname === "/api/auth/session") {
+  const target = new URL(request.url);
+  target.pathname = "/api/me";
+  const upstream = await env.API.fetch(new Request(target.toString(), request));
+  if (!upstream.ok) {
+   if (upstream.status === 401) return Response.json({ authenticated: false, user: null, csrfToken: null }, { status: 200, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+   return upstream;
+  }
+  const data = await upstream.json();
+  const headers = new Headers(upstream.headers);
+  headers.delete("content-length");
+  headers.set("content-type", "application/json; charset=utf-8");
+  return new Response(JSON.stringify({ authenticated: true, user: { id: data.id, email: data.email, role: data.role, emailVerified: data.emailVerified }, csrfToken: data.csrf }), { status: upstream.status, headers });
+ }
+ if (url.pathname === "/api/workspace/bootstrap") {
+  const target = new URL(request.url);
+  target.pathname = "/api/me";
+  const upstream = await env.API.fetch(new Request(target.toString(), request));
+  if (!upstream.ok) return upstream;
+  const data = await upstream.json();
+  const empty = { documents: [], products: [], orders: [], stores: [], companies: [], serviceRequests: [], categories: [], teamMembers: [], customers: [], discounts: [], shippingZones: [], storePages: [], backups: [], subscription: null, subscriptionHistory: [], invoices: [], creditLedger: [], notifications: [], tickets: [], auditLogs: [] };
+  return Response.json({ ...empty, user: { id: data.id, name: data.email, email: data.email, role: data.role, emailVerified: data.emailVerified } }, { headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+ }
+ const aliases = { "/api/auth/forgot-password": "/api/auth/password/forgot", "/api/auth/reset-password": "/api/auth/password/reset" };
+ const targetPath = aliases[url.pathname];
+ if (targetPath) {
+  const target = new URL(request.url);
+  target.pathname = targetPath;
+  const headers = new Headers(request.headers);
+  let body;
+  if (request.method !== "GET" && request.method !== "HEAD") {
+   const payload = await request.clone().json().catch(() => ({}));
+   body = JSON.stringify(url.pathname === "/api/auth/reset-password" ? { token: payload.token, password: payload.newPassword } : payload);
+   headers.set("content-type", "application/json");
+  }
+  return env.API.fetch(new Request(target.toString(), { method: request.method, headers, body }));
+ }
+ return env.API.fetch(request);
+}
+
+export default {
+ async fetch(request, env) {
+  const url = new URL(request.url);
+  // Studio is the canonical authentication entry point. Keep the existing
+  // public preview available elsewhere, but route auth and Studio assets to
+  // the real Studio worker instead of the legacy preview modal.
+  // Route the preview's Studio and workspace requests through the native
+  // qabs-stores gateway. It owns the session bridge, D1/R2 bindings, and
+  // the native /stores-v2 UI. Keep the legacy public site and public API
+  // on their existing upstreams.
+  if (url.pathname === "/studio" || url.pathname.startsWith("/studio/") ||
+      url.pathname === "/workspace" || url.pathname.startsWith("/workspace/")) {
+    return env.STORES.fetch(new Request(request));
+  }
+  if (request.method === "GET" || request.method === "HEAD") {
+    const workspaceLogin = url.pathname === "/login" && url.searchParams.get("portal") === "workspace";
+    if (workspaceLogin) {
+      const target = new URL(request.url);
+      target.pathname = "/studio";
+      target.search = "";
+      return env.STORES.fetch(new Request(target.toString(), request));
+    }
+    const studioPath = url.pathname === "/login" ? "/workspace/login" : url.pathname === "/dashboard" ? "/workspace/dashboard" : url.pathname === "/signup" ? "/workspace/signup" : url.pathname;
+    if (url.pathname === "/login" || url.pathname === "/signup" || url.pathname === "/dashboard") {
+      const target = new URL(request.url);
+      target.pathname = studioPath;
+      return env.DIRECT_API.fetch(new Request(target.toString(), request));
+    }
+  }
+  if (url.pathname === "/partnerships" || url.pathname.startsWith("/partnerships/")) {
+   const target = new URL(url.pathname === "/partnerships" ? "/" : url.pathname, PARTNERSHIPS_ORIGIN);
+   target.search = url.search;
+   return Response.redirect(target.toString(), 302);
+  }
+  if (url.pathname.startsWith("/api/") || url.pathname === "/health" || url.pathname === "/diagnostic") return portalApi(request, env);
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD", "x-content-type-options": "nosniff" } });
+  const target = new URL(url.pathname + url.search, FRONTEND_ORIGIN);
+  const upstream = await fetch(new Request(target.toString(), request));
+  const headers = new Headers(upstream.headers);
+  if (request.method === "GET" && (headers.get("content-type") || "").includes("javascript")) {
+   const source = await upstream.text();
+   const patched = source.includes(LOGIN_GATE_OLD) ? source.replace(LOGIN_GATE_OLD, LOGIN_GATE_NEW) : source;
+   headers.delete("content-length");
+   headers.delete("etag");
+   headers.set("cache-control", "no-store");
+   headers.set("x-qabs-preview-source", "qabs-workspace-reference-preview");
+   headers.set("x-content-type-options", "nosniff");
+   headers.set("x-qabs-login-gate", patched === source ? "unchanged" : "login-enabled");
+   return new Response(patched, { status: upstream.status, statusText: upstream.statusText, headers });
+  }
+  headers.set("x-qabs-preview-source", "qabs-workspace-reference-preview");
+  headers.set("x-content-type-options", "nosniff");
+  headers.set("referrer-policy", "strict-origin-when-cross-origin");
+  headers.set("cache-control", "no-store");
+  let response = new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers });
+  if (request.method === "GET" && (headers.get("content-type") || "").includes("text/html")) response = new HTMLRewriter()
+   .on("head", { element(element) { element.append(LOGIN_BRIDGE, { html: true }); } })
+   .on("script", { element(element) {
+    const src = element.getAttribute("src");
+    if (src && /\/assets\/.*\.js(?:\?.*)?$/.test(src)) element.setAttribute("src", src + (src.includes("?") ? "&" : "?") + "qabs-auth=52");
+   } })
+   .transform(response);
+  return response;
+ }
+};
