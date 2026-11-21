@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import { X, Lock, Mail, User, Building, ShieldCheck, CheckCircle2 } from 'lucide-react';
-import { UserRole } from '../types/index.ts';
 
 export const AuthModal: React.FC = () => {
   const {
@@ -20,7 +19,7 @@ export const AuthModal: React.FC = () => {
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [companyName, setCompanyName] = useState('');
-  const [selectedRole, setSelectedRole] = useState<UserRole>('merchant');
+  const [password, setPassword] = useState('');
   const [resetSent, setResetSent] = useState(false);
 
   if (!authModalOpen) return null;
@@ -28,13 +27,13 @@ export const AuthModal: React.FC = () => {
   const handleLoginSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) return;
-    login(email, selectedRole);
+    login(email, password);
   };
 
   const handleRegisterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !name) return;
-    register(name, email, companyName || 'QABS Merchant LLC', 'merchant');
+    register(name, email, companyName || 'QABS Merchant LLC', password);
   };
 
   const handleRecoverSubmit = (e: React.FormEvent) => {
@@ -72,7 +71,7 @@ export const AuthModal: React.FC = () => {
                   : 'Recover Password'}
               </h2>
               <p className="text-[11px] text-slate-400">
-                {isAr ? 'وضع تجريبي محلي — لا توجد مصادقة خلفية' : 'Local demo mode — no backend authentication'}
+                {isAr ? 'مصادقة آمنة عبر جلسة الخادم' : 'Secure server-side session authentication'}
               </p>
             </div>
           </div>
@@ -138,83 +137,23 @@ export const AuthModal: React.FC = () => {
                   />
                 </div>
               </div>
-
-              {/* Role selection */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  {isAr ? 'اختر دور العرض التجريبي (ليس صلاحية فعلية)' : 'Select a demo preview role'}
+                  {isAr ? 'كلمة المرور' : 'Password'}
                 </label>
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedRole('super_admin')}
-                    className={`p-2 rounded-lg border text-center transition-all cursor-pointer ${
-                      selectedRole === 'super_admin'
-                        ? 'border-[#D4AF37] bg-[#D4AF37]/15 text-[#D4AF37] font-bold'
-                        : 'border-slate-800 bg-[#051724] text-slate-400'
-                    }`}
-                  >
-                    <div className="text-[11px]">Super Admin</div>
-                    <div className="text-[9px] text-slate-500">{isAr ? 'إدارة كاملة' : 'Full access'}</div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedRole('merchant')}
-                    className={`p-2 rounded-lg border text-center transition-all cursor-pointer ${
-                      selectedRole === 'merchant'
-                        ? 'border-[#00A389] bg-[#00A389]/15 text-[#00A389] font-bold'
-                        : 'border-slate-800 bg-[#051724] text-slate-400'
-                    }`}
-                  >
-                    <div className="text-[11px]">Merchant</div>
-                    <div className="text-[9px] text-slate-500">{isAr ? 'تاجر / عميل' : 'Customer'}</div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedRole('compliance_officer')}
-                    className={`p-2 rounded-lg border text-center transition-all cursor-pointer ${
-                      selectedRole === 'compliance_officer'
-                        ? 'border-cyan-400 bg-cyan-950/30 text-cyan-300 font-bold'
-                        : 'border-slate-800 bg-[#051724] text-slate-400'
-                    }`}
-                  >
-                    <div className="text-[11px]">Officer</div>
-                    <div className="text-[9px] text-slate-500">{isAr ? 'امتثال وقانون' : 'Compliance'}</div>
-                  </button>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                  <input
+                    type="password"
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    className="w-full bg-[#051724] border border-cyan-950 rounded-lg pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-[#D4AF37]"
+                  />
                 </div>
               </div>
 
-              {/* Fast Demo Logins */}
-              <div className="p-2.5 rounded-lg bg-[#051724] border border-cyan-950/60 text-[11px] space-y-1.5">
-                <span className="text-slate-400 font-semibold block">
-                  {isAr ? 'دخول تجريبي سريع بنقرة واحدة:' : 'Instant Demo Login Presets:'}
-                </span>
-                <p className="text-[10px] text-amber-300">{isAr ? 'لا تستخدم كلمة مرور حقيقية؛ هذه الواجهة لا تطلب كلمة مرور ولا تتحقق من الهوية.' : 'Do not enter a real password. This demo does not request passwords or authenticate identities.'}</p>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail('founder@qabs1.store');
-                      setSelectedRole('super_admin');
-                      login('founder@qabs1.store', 'super_admin');
-                    }}
-                    className="flex-1 py-1 bg-slate-800 hover:bg-slate-700 text-[#D4AF37] font-semibold rounded text-[10px] cursor-pointer"
-                  >
-                    Super Admin
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail('khalidi@lux-qabs.com');
-                      setSelectedRole('merchant');
-                      login('khalidi@lux-qabs.com', 'merchant');
-                    }}
-                    className="flex-1 py-1 bg-slate-800 hover:bg-slate-700 text-[#00A389] font-semibold rounded text-[10px] cursor-pointer"
-                  >
-                    Merchant / Customer
-                  </button>
-                </div>
-              </div>
 
               <button
                 type="submit"
@@ -276,6 +215,24 @@ export const AuthModal: React.FC = () => {
                   />
                 </div>
               </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  {isAr ? 'كلمة المرور (12 حرفاً على الأقل)' : 'Password (at least 12 characters)'}
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                  <input
+                    type="password"
+                    required
+                    minLength={12}
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    className="w-full bg-[#051724] border border-cyan-950 rounded-lg pl-9 pr-3 py-2 text-xs text-white"
+                  />
+                </div>
+              </div>
+
 
               <button
                 type="submit"
