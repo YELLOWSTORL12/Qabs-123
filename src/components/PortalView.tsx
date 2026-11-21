@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import {
   LayoutDashboard,
@@ -101,7 +101,36 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   } = useApp();
 
   const isAr = language === 'ar';
-  const [activeTab, setActiveTab] = useState<ClientTab>('overview');
+  const tabSlugs: Record<ClientTab, string> = {
+    overview: 'overview', my_stores: 'stores', create_store: 'create-store', store_design: 'design',
+    pages: 'pages', products: 'products', inventory: 'inventory', orders: 'orders',
+    customers: 'customers', discounts: 'discounts', payments: 'payments', shipping: 'shipping',
+    domains: 'domains', apps: 'apps', analytics: 'analytics', settings: 'settings', company_formation: 'formation'
+  };
+  const slugTabs = Object.fromEntries(Object.entries(tabSlugs).map(([tab, slug]) => [slug, tab])) as Record<string, ClientTab>;
+  const tabFromLocation = (): ClientTab => {
+    const match = window.location.hash.match(/^#\\/workspace\\/([^?]+)/);
+    return (match && slugTabs[match[1]]) || 'overview';
+  };
+  const [activeTab, setActiveTab] = useState<ClientTab>(tabFromLocation);
+  const navigateToTab = (tab: ClientTab) => {
+    setActiveTab(tab);
+    const nextHash = `#/workspace/${tabSlugs[tab]}`;
+    if (window.location.hash !== nextHash) window.history.pushState({ qabsWorkspace: tab }, '', nextHash);
+  };
+
+  useEffect(() => {
+    const syncTab = () => setActiveTab(tabFromLocation());
+    window.addEventListener('popstate', syncTab);
+    window.addEventListener('hashchange', syncTab);
+    if (!window.location.hash.startsWith('#/workspace/')) {
+      window.history.replaceState({ qabsWorkspace: 'overview' }, '', '#/workspace/overview');
+    }
+    return () => {
+      window.removeEventListener('popstate', syncTab);
+      window.removeEventListener('hashchange', syncTab);
+    };
+  }, []);
 
   // UI-level demo scoping: non-admin profiles see only owned or explicitly assigned stores.
   // This is not a security boundary; production tenant isolation requires server authorization.
@@ -236,7 +265,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     });
     setNewStoreName('');
     setNewStoreSubdomain('');
-    setActiveTab('overview');
+    navigateToTab('overview');
   };
 
   const handleAddProductSubmit = (e: React.FormEvent) => {
@@ -427,13 +456,14 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
             <div className="px-3 py-2 text-[11px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 mb-1">
               {isAr ? 'أقسام لوحة العميل (16 قسماً)' : 'Client Store Sections (16)'}
             </div>
-            {sidebarItems.map(item => {
+            {sidebarItems.map((item, index) => {\n              const groups: Record<number, string> = { 0: isAr ? 'إدارة المتجر' : 'Store management', 7: isAr ? 'المبيعات والطلبات' : 'Sales & orders', 10: isAr ? 'التشغيل والتكاملات' : 'Operations & integrations', 15: isAr ? 'الحساب والخدمات' : 'Account & services' };
               const Icon = item.icon;
               const isActive = activeTab === item.id;
               return (
+                <React.Fragment key={item.id}>
+                {groups[index] && <div className="qabs-sidebar-group">{groups[index]}</div>}
                 <button
-                  key={item.id}
-                  onClick={() => setActiveTab(item.id)}
+                  onClick={() => navigateToTab(item.id)}
                   className={`w-full text-right px-3 py-2.5 rounded-xl flex items-center justify-between transition-all cursor-pointer ${
                     isActive
                       ? 'bg-[#004457] text-white font-bold shadow-sm'
@@ -463,6 +493,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                     </span>
                   )}
                 </button>
+                </React.Fragment>
               );
             })}
           </div>
@@ -568,7 +599,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   ].map(st => (
                     <div
                       key={st.step}
-                      onClick={() => setActiveTab(st.tab)}
+                      onClick={() => navigateToTab(st.tab)}
                       className={`p-3.5 rounded-xl border flex items-center gap-3 cursor-pointer transition-all ${
                         st.done
                           ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900'
@@ -594,7 +625,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                       {isAr ? 'أحدث طلبات هذا المتجر' : 'Recent Store Orders'}
                     </h4>
                     <button
-                      onClick={() => setActiveTab('orders')}
+                      onClick={() => navigateToTab('orders')}
                       className="text-xs font-bold text-[#00A896] cursor-pointer"
                     >
                       {isAr ? 'عرض الكل' : 'View All'}
@@ -637,7 +668,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                       {isAr ? 'منتجات المتجر المعزولة' : 'Isolated Store Products'}
                     </h4>
                     <button
-                      onClick={() => setActiveTab('products')}
+                      onClick={() => navigateToTab('products')}
                       className="text-xs font-bold text-[#00A896] cursor-pointer"
                     >
                       {isAr ? '+ إضافة منتج' : '+ Add Product'}
@@ -695,7 +726,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   </p>
                 </div>
                 <button
-                  onClick={() => setActiveTab('create_store')}
+                  onClick={() => navigateToTab('create_store')}
                   className="px-4 py-2.5 rounded-xl bg-[#004457] text-white text-xs font-black hover:bg-[#003342] cursor-pointer flex items-center gap-1.5 self-start"
                 >
                   <Plus className="w-4 h-4" />
@@ -2353,7 +2384,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
                         <div className="flex items-center gap-2">
                           <button
-                            onClick={() => setActiveTab('my_stores')}
+                            onClick={() => navigateToTab('my_stores')}
                             className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs cursor-pointer hover:bg-slate-200"
                           >
                             {isAr ? 'ربط بمتجر إلكتروني' : 'Link to Store'}
