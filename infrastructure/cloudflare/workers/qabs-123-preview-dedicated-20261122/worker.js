@@ -129,6 +129,23 @@ async function portalApi(request, env) {
  return env.API.fetch(new Request(target.toString(), request));
 }
 
+async function previewStudioFetch(request, env, targetPath) {
+  const incomingOrigin = request.headers.get("Origin");
+  if (!["GET", "HEAD"].includes(request.method) && incomingOrigin !== "https://preview.qabs1.store") {
+    return new Response("Origin rejected", {status: 403, headers: {"cache-control":"no-store"}});
+  }
+  const target = new URL(request.url);
+  target.protocol = "https:";
+  target.hostname = "portal.qabs1.store";
+  target.port = "";
+  if (targetPath) target.pathname = targetPath;
+  else target.pathname = target.pathname.replace(/^\/studio(?=\/|$)/, "/workspace");
+  const baseRequest = new Request(target.toString(), request);
+  const headers = new Headers(baseRequest.headers);
+  if (!["GET", "HEAD"].includes(request.method)) headers.set("Origin", "https://portal.qabs1.store");
+  return env.DIRECT_API.fetch(new Request(baseRequest, {headers}));
+}
+
 function previewWorkspaceResponse(response) {
   const headers = new Headers(response.headers);
   const policy = headers.get("content-security-policy");
@@ -219,7 +236,7 @@ export default {
   if (request.method === "GET" && (url.pathname === "/workspace/app.js" || url.pathname === "/studio/app.js")) {
     const target = new URL(request.url);
     target.pathname = target.pathname.replace(/^\/studio(?=\/|$)/, "/workspace");
-    const upstream = await env.DIRECT_API.fetch(new Request(target.toString(), request));
+    const upstream = await previewStudioFetch(request, env, target.pathname);
     const headers = new Headers(upstream.headers);
     const type = headers.get("content-type") || "";
     if (!upstream.ok || !type.includes("javascript")) return upstream;
@@ -240,7 +257,7 @@ export default {
       url.pathname === "/workspace" || url.pathname.startsWith("/workspace/")) {
     const target = new URL(request.url);
     target.pathname = target.pathname.replace(/^\/studio(?=\/|$)/, "/workspace");
-    return previewWorkspaceResponse(await env.DIRECT_API.fetch(new Request(target.toString(), request)));
+    return previewWorkspaceResponse(await previewStudioFetch(request, env, target.pathname));
   }
   if (url.pathname === "/stores-v2" || url.pathname.startsWith("/stores-v2/")) {
     return env.STORES.fetch(new Request(request));
@@ -253,13 +270,13 @@ export default {
       // password-recovery modes. Never send these links into commerce auth.
       target.pathname = "/workspace";
       target.search = "";
-      return previewWorkspaceResponse(await env.DIRECT_API.fetch(new Request(target.toString(), request)));
+      return previewWorkspaceResponse(await previewStudioFetch(request, env, target.pathname));
     }
     const studioPath = url.pathname === "/login" ? "/workspace/login" : url.pathname === "/dashboard" ? "/workspace/dashboard" : url.pathname === "/signup" ? "/workspace/signup" : url.pathname;
     if (url.pathname === "/login" || url.pathname === "/signup" || url.pathname === "/dashboard") {
       const target = new URL(request.url);
       target.pathname = studioPath;
-      return env.DIRECT_API.fetch(new Request(target.toString(), request));
+      return previewStudioFetch(request, env, target.pathname);
     }
   }
   if (url.pathname === "/partnerships" || url.pathname.startsWith("/partnerships/")) {
