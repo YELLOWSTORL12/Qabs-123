@@ -151,9 +151,17 @@ export default {
     }
     return upstream;
   }
+  if (url.pathname === "/stores-v2/app.mjs") {
+    const upstream = await env.STORES.fetch(new Request(request));
+    let body = await upstream.text();
+    body = body.replace("[['basic','Basic'],['growth','Growth'],['partner','Partner']]", "[['synthetic-basic','خطة تجريبية — Synthetic Basic']]");
+    const headers = new Headers(upstream.headers);
+    headers.delete("content-length"); headers.delete("etag"); headers.set("cache-control", "no-store");
+    return new Response(body, {status: upstream.status, statusText: upstream.statusText, headers});
+  }
   if (url.pathname === "/stores-v2/store-api.mjs") {
     const upstream = await env.STORES.fetch(new Request(request));
-    const body = (await upstream.text()).replace(/(['"\x60])\/api\//g, "$1/commerce/api/");
+    const body = (await upstream.text()).replace(/([\'"\\x60])\\/api\\//g, "$1/commerce/api/").replace("[\'basic\',\'growth\',\'partner\'].includes(input.plan_id)", "[\'synthetic-basic\'].includes(input.plan_id)");
     const headers = new Headers(upstream.headers);
     headers.delete("content-length"); headers.delete("etag"); headers.set("cache-control", "no-store");
     return new Response(body, {status: upstream.status, statusText: upstream.statusText, headers});
