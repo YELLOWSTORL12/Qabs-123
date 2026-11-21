@@ -128,6 +128,7 @@ export default {
   const fromStoresUi = /\/stores-v2(?:\/|$)/.test(new URL(referer || "https://invalid.local").pathname);
   const fromCommerceLogin = /[?&]portal=commerce(?:&|$)/.test(referer);
   if (url.pathname === "/stores-v2/full") return Response.redirect(new URL("/stores-v2/my-stores", request.url), 302);
+  if (fromCommerceLogin) return env.STORES.fetch(new Request(request));
   if (url.pathname === "/api/stores" || url.pathname.startsWith("/api/stores/")) {
     return env.STORES.fetch(new Request(request));
   }
