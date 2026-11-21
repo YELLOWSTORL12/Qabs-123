@@ -116,6 +116,17 @@ export default {
     return env.DIRECT_API.fetch(new Request(target.toString(), request));
    }
   }
+  // The Studio bundle is served with /workspace as its API base path.
+  // Forward those API calls for every method; the previous read-only gate
+  // returned 405 for login, registration, and all authenticated mutations.
+  if (url.pathname === "/workspace/api" || url.pathname.startsWith("/workspace/api/")) {
+   return env.DIRECT_API.fetch(new Request(request));
+  }
+  if (url.pathname === "/studio/api" || url.pathname.startsWith("/studio/api/")) {
+   const target = new URL(request.url);
+   target.pathname = "/workspace" + url.pathname.slice("/studio".length);
+   return env.DIRECT_API.fetch(new Request(target.toString(), request));
+  }
   if (url.pathname === "/partnerships" || url.pathname.startsWith("/partnerships/")) {
    const target = new URL(url.pathname === "/partnerships" ? "/" : url.pathname, PARTNERSHIPS_ORIGIN);
    target.search = url.search;
