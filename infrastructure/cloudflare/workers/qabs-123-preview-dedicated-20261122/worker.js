@@ -27,20 +27,32 @@ const LOGIN_GATE_OLD = "let F=M?.registration===!0&&M?.emailVerification===!0&&M
 const LOGIN_GATE_NEW = "let F=M?.registration===!0&&M?.emailVerification===!0&&M?.passwordRecovery===!0,ue=t===`connected`&&(!le&&(s===`login`||F))";
 const STORES_NAV_PATCH = `
 ;(()=> {
- document.addEventListener("click", function(event) {
+ document.documentElement.dataset.qabsStoresNavGuard = "v3";
+ document.addEventListener("click", async function(event) {
   const button = event.target && event.target.closest ? event.target.closest('[data-view="stores"]') : null;
   if (!button) return;
   event.preventDefault();
   event.stopPropagation();
   if (event.stopImmediatePropagation) event.stopImmediatePropagation();
-  if (!currentUser) {
+  button.dataset.qabsNavHandled = "true";
+  try {
+   const response = await fetch("/workspace/api/me", {credentials:"same-origin",headers:{Accept:"application/json"}});
+   if (!response.ok) {
+    window.location.assign("/login?portal=workspace");
+    return;
+   }
+   const user = await response.json();
+   if (!user || !user.id) {
+    window.location.assign("/login?portal=workspace");
+    return;
+   }
+   if (window.location.hash === "#/stores") {
+    if (typeof routeFromHash === "function") routeFromHash();
+   } else {
+    window.location.hash = "#/stores";
+   }
+  } catch (_) {
    window.location.assign("/login?portal=workspace");
-   return;
-  }
-  if (window.location.hash === "#/stores") {
-   if (typeof routeFromHash === "function") routeFromHash();
-  } else {
-   window.location.hash = "#/stores";
   }
  }, true);
 })();
