@@ -142,7 +142,9 @@ async function previewStudioFetch(request, env, targetPath, useUnifiedApi = fals
   else target.pathname = target.pathname.replace(/^\/studio(?=\/|$)/, "/workspace");
   const baseRequest = new Request(target.toString(), request);
   const headers = new Headers(baseRequest.headers);
-  if (!["GET", "HEAD"].includes(request.method)) headers.set("Origin", "https://portal.qabs1.store");
+  if (!["GET", "HEAD"].includes(request.method)) {
+    headers.set("Origin", useUnifiedApi ? "https://portal.qabs1.store" : "https://preview.qabs1.store");
+  }
   const outbound = new Request(baseRequest, {headers, redirect: "manual"});
   return useUnifiedApi ? fetch(outbound) : env.DIRECT_API.fetch(outbound);
 }
@@ -233,7 +235,9 @@ export default {
   // on their existing upstreams.
   if (/^\/(?:studio|workspace)\/api\//.test(url.pathname)) {
     const apiPath = url.pathname.replace(/^\/workspace(?=\/|$)/, "/studio");
-    return previewWorkspaceResponse(await previewStudioFetch(request, env, apiPath, true));
+    // Keep preview account/API writes on the isolated recovered-dashboard D1.
+    // Never proxy preview workspace API traffic through the portal's production API.
+    return previewWorkspaceResponse(await previewStudioFetch(request, env, apiPath, false));
   }
   if (request.method === "GET" && (url.pathname === "/workspace/app.js" || url.pathname === "/studio/app.js")) {
     const target = new URL(request.url);
