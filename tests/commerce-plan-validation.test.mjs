@@ -7,4 +7,5 @@ const source = await readFile(new URL('../infrastructure/cloudflare/workers/qabs
 test('store creation validates plan ids against approved database plans', () => {
   assert.ok(source.includes("SELECT id FROM qs_plans WHERE id=? AND status=" + "\\'approved\\'"));
   assert.equal(source.includes("!['basic','growth','partner'].includes(b.plan_id)"), false);
+  assert.ok(source.includes("if(!selectedPlan)err('invalid_plan')"));
 });
