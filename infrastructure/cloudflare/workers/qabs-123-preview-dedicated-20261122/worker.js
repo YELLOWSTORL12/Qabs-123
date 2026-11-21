@@ -106,7 +106,8 @@ export default {
   // the native /stores-v2 UI. Keep the legacy public site and public API
   // on their existing upstreams.
   if (url.pathname === "/studio" || url.pathname.startsWith("/studio/") ||
-      url.pathname === "/workspace" || url.pathname.startsWith("/workspace/")) {
+      url.pathname === "/workspace" || url.pathname.startsWith("/workspace/") ||
+      url.pathname === "/stores-v2" || url.pathname.startsWith("/stores-v2/")) {
     return env.STORES.fetch(new Request(request));
   }
   if (request.method === "GET" || request.method === "HEAD") {
