@@ -142,8 +142,8 @@ export default {
      response = new HTMLRewriter()
       .on("script", { element(element) {
        const src = element.getAttribute("src");
-       if (src === "/workspace/app.js") {
-        element.setAttribute("src", "/workspace/app.js?qabs-dashboard=studio-priority-v3");
+       if (src === "/workspace/app.js" || src === "/studio/app.js") {
+        element.setAttribute("src", src + "?qabs-dashboard=studio-priority-v3");
        }
       }})
       .transform(response);
