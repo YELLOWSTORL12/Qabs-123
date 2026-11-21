@@ -39,7 +39,12 @@ const DASHBOARD_REORDER = `
   }
   groups.sort((a,b)=>(rank.get(a.key)??999)-(rank.get(b.key)??999));
   for(const item of groups)for(const node of item.nodes)nav.append(node);
-  nav.dataset.qabsReordered="studio-priority-v1";
+  const home=document.querySelector("#home");
+  if(home){
+   for(const selector of [".welcome",".stats",".columns",".hero"]){const block=home.querySelector(":scope > "+selector);if(block)home.append(block)}
+   home.dataset.qabsHomeReordered="summary-first-v1";
+  }
+  nav.dataset.qabsReordered="studio-priority-v2";
   return true;
  };
  if(!apply()){const root=document.querySelector("#mainSidebar");if(root){const observer=new MutationObserver(()=>{if(apply())observer.disconnect()});observer.observe(root,{childList:true,subtree:true})}}
@@ -106,7 +111,7 @@ export default {
     headers.delete("content-length");
     headers.delete("etag");
     headers.set("cache-control", "no-store");
-    headers.set("x-qabs-dashboard-order", "studio-priority-v1");
+    headers.set("x-qabs-dashboard-order", "studio-priority-v2");
     return new Response(source + DASHBOARD_REORDER, {status: upstream.status, statusText: upstream.statusText, headers});
    }
    if (url.pathname === "/studio") {
