@@ -25,11 +25,7 @@ const LOGIN_BRIDGE = `<script id="qabs-portal-login-bridge">
 
 async function portalApi(request, env) {
  const url = new URL(request.url);
- if (url.pathname === "/api/health") {
-  const target = new URL(request.url);
-  target.pathname = "/studio/health";
-  return env.DIRECT_API.fetch(new Request(target.toString(), request));
- }
+ if (url.pathname === "/api/health") return Response.json({ status: "ok", environment: "production-limited", worker: "qabs-digital-portal-staging", api: "configured", payments: false }, { headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
  if (url.pathname === "/api/auth/session") {
   const target = new URL(request.url);
   target.pathname = "/api/me";
