@@ -154,14 +154,16 @@ export default {
     return new Response(body, {status: upstream.status, statusText: upstream.statusText, headers});
   }
   if (url.pathname === "/stores-v2/full") return Response.redirect(new URL("/stores-v2/my-stores", request.url), 302);
-  if (url.pathname === "/login" && url.searchParams.get("portal") === "commerce") {
+  if ((url.pathname === "/login" && url.searchParams.get("portal") === "commerce") || ["/signup", "/forgot-password", "/account"].includes(url.pathname)) {
     const upstream = await env.STORES.fetch(new Request(request));
     const type = upstream.headers.get("content-type") || "";
     if (type.includes("text/html")) {
       let body = await upstream.text();
       body = body.replaceAll('"/app.js', '"/commerce/app.js').replaceAll("'/app.js", "'/commerce/app.js")
                  .replaceAll('"/app.css', '"/commerce/app.css').replaceAll("'/app.css", "'/commerce/app.css")
-                 .replaceAll('"/assets/', '"/commerce/assets/').replaceAll("'/assets/", "'/commerce/assets/");
+                 .replaceAll('"/assets/', '"/commerce/assets/').replaceAll("'/assets/", "'/commerce/assets/")
+                 .replaceAll('href="/login"', 'href="/login?portal=commerce"')
+                 .replaceAll("href='/login'", "href='/login?portal=commerce'");
       const headers = new Headers(upstream.headers);
       headers.delete("content-length"); headers.delete("etag"); headers.set("cache-control", "no-store");
       return new Response(body, {status: upstream.status, statusText: upstream.statusText, headers});
