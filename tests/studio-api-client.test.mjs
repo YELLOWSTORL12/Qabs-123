@@ -56,6 +56,18 @@ test('allows the configured same-origin QABS preview host', async () => {
   assert.equal(called, true);
 });
 
+test('blocks all authentication and data mutations on the production-limited preview backend', async () => {
+  const calls = [];
+  const api = createStudioApi({
+    locationLike: { hostname: 'preview.qabs1.store' },
+    fetchImpl: async (url) => { calls.push(url); return json(200, { ok: true }); }
+  });
+  await assert.rejects(api.login({ email: 'demo@example.test', password: 'not-a-real-password' }), error => error.message.includes('read-only'));
+  await assert.rejects(api.register({ email: 'new@example.test', password: 'not-a-real-password' }), error => error.message.includes('read-only'));
+  await assert.rejects(api.createStoreDraft({ name: 'blocked' }), error => error.message.includes('read-only'));
+  assert.deepEqual(calls, []);
+});
+
 test('blocks unapproved cross-origin hosts before making a request', async () => {
   let called = false;
   const api = createStudioApi({
