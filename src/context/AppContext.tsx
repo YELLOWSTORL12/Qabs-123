@@ -346,30 +346,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return isOwner || isAssignedStaff;
   };
 
-  const switchRole = (newRole: UserRole) => {
-    // Only the explicitly selected local demo-admin profile can switch preview perspectives.
-    // This is still not authentication or a production authorization mechanism.
-    if (user.role !== 'super_admin') {
-      showToast(language === 'ar' ? 'تبديل أدوار العرض متاح لملف المدير التجريبي فقط.' : 'Only the demo-admin profile can switch preview roles.');
-      return;
-    }
-    setUser(prev => ({
-      ...prev,
-      role: newRole,
-      name:
-        newRole === 'super_admin'
-          ? 'عبدالله السعدي (إدارة قبس المركزية)'
-          : newRole === 'merchant'
-          ? 'محمد الخالدي (مالك متجر قبس)'
-          : newRole === 'compliance_officer'
-          ? 'سارة المنصوري (مراجعة واعتماد المتاجر)'
-          : 'كريم عادل (دعم المتاجر)'
-    }));
-    showToast(
-      language === 'ar'
-        ? `تم تبديل منظور العرض التجريبي إلى: ${newRole}`
-        : `Demo preview perspective switched to: ${newRole}`
-    );
+  const switchRole = (_newRole: UserRole) => {
+    showToast(language === 'ar'
+      ? 'لا يمكن تبديل الصلاحيات من الواجهة؛ تُحدد الصلاحيات من الخادم.'
+      : 'Roles cannot be switched in the UI; permissions are assigned by the server.');
   };
 
   const addCompany = (comp: Omit<CompanyFormation, 'id' | 'filingDate' | 'status' | 'documents'>) => {
@@ -1303,12 +1283,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     return () => { active = false; };
   }, []);
-
-  const switchRole = (_newRole: UserRole) => {
-    showToast(language === 'ar'
-      ? 'لا يمكن تبديل الصلاحيات من الواجهة؛ تُحدد الصلاحيات من الخادم.'
-      : 'Roles cannot be switched in the UI; permissions are assigned by the server.');
-  };
 
   const login = async (email: string, password: string) => {
     const normalizedEmail = email.trim().toLowerCase();
