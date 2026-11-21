@@ -233,8 +233,8 @@ export default {
   // qabs-stores gateway. It owns the session bridge, D1/R2 bindings, and
   // the native /stores-v2 UI. Keep the legacy public site and public API
   // on their existing upstreams.
-  if (/^\\/(?:studio|workspace)\\/api\\//.test(url.pathname)) {
-    const apiPath = url.pathname.replace(/^\\/workspace(?=\\/|$)/, "/studio");
+  if (/^\/(?:studio|workspace)\/api\//.test(url.pathname)) {
+    const apiPath = url.pathname.replace(/^\/workspace(?=\/|$)/, "/studio");
     return previewWorkspaceResponse(await previewStudioFetch(request, env, apiPath, true));
   }
   if (request.method === "GET" && (url.pathname === "/workspace/app.js" || url.pathname === "/studio/app.js")) {
