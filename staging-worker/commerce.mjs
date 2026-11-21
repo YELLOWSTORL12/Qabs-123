@@ -1,4 +1,5 @@
 import { currentUser } from './auth.mjs';
+import { isSameOriginRequest } from './security.mjs';
 import { audit, ensureSchema, tenantFor } from './platform.mjs';
 import { CREDIT_SCHEMA, consumeCredits } from './credits.mjs';
 
@@ -36,11 +37,7 @@ function id(prefix) {
 }
 function now() { return new Date().toISOString(); }
 function text(value, max) { return typeof value === 'string' && value.trim() && value.length <= max ? value.trim() : null; }
-export function sameOrigin(request) {
-  if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return true;
-  const origin = request.headers.get('origin');
-  return Boolean(origin) && origin === new URL(request.url).origin;
-}
+export const sameOrigin = isSameOriginRequest;
 async function body(request) { try { const value = await request.json(); return value && typeof value === 'object' && !Array.isArray(value) ? value : null; } catch { return null; } }
 async function ensureCommerceSchema(db) { for (const statement of SCHEMA) await db.prepare(statement).run(); }
 function roleFor(user, membership) { return ADMIN_ROLES.has(user.role) ? user.role : (membership?.role || user.role); }
