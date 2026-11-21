@@ -97,7 +97,7 @@ export default {
   // public preview available elsewhere, but route auth and Studio assets to
   // the real Studio worker instead of the legacy preview modal.
   if (request.method === "GET" || request.method === "HEAD") {
-   if (url.pathname === "/studio/app.js") {
+   if (url.pathname === "/studio/app.js" || url.pathname === "/workspace/app.js") {
     const upstream = await env.STORES.fetch(new Request(request));
     const headers = new Headers(upstream.headers);
     const type = headers.get("content-type") || "";
