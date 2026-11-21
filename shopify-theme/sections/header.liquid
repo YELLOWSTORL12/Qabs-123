@@ -1,0 +1,8 @@
+{% if settings.show_announcement and settings.announcement_text != blank %}<div class="announcement">{% if settings.announcement_link != blank %}<a href="{{ settings.announcement_link }}">{% endif %}{{ settings.announcement_text | escape }}{% if settings.announcement_link != blank %}</a>{% endif %}</div>{% endif %}
+<header class="site-header"><div class="container header-inner">
+  <a class="brand" href="{{ routes.root_url }}">{% if settings.logo != blank %}{{ settings.logo | image_url: width: 520 | image_tag: widths: '160,240,320,520', width: settings.logo_width, alt: shop.name }}{% else %}<span>قَبَس</span><small>QABS DIGITAL</small>{% endif %}</a>
+  <button class="menu-toggle" aria-expanded="false" aria-controls="MainNav" data-menu-toggle>☰ <span class="visually-hidden">Menu</span></button>
+  <nav id="MainNav" class="main-nav" data-menu>{% for link in section.settings.menu.links %}<a href="{{ link.url }}"{% if link.active %} aria-current="page"{% endif %}>{{ link.title }}</a>{% endfor %}</nav>
+  <div class="header-actions"><a href="{{ routes.search_url }}" aria-label="Search">⌕</a><a href="{{ routes.account_url }}">{{ 'customer.account.title' | t }}</a><a class="cart-link" href="{{ routes.cart_url }}">{{ 'sections.header.cart' | t }} <span>{{ cart.item_count }}</span></a></div>
+</div></header>
+{% schema %}{"name":"Header","settings":[{"type":"link_list","id":"menu","label":"Menu","default":"main-menu"}]}{% endschema %}
