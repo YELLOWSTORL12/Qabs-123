@@ -11,7 +11,7 @@ export async function workspaceGateway(req,env){
  if(isLogin&&!['GET','HEAD'].includes(req.method))return new Response(null,{status:405,headers:migrationHeaders});
  let studioNeedsLogin=false;
  if(isWorkspace&&['/workspace','/workspace/','/workspace/dashboard','/workspace/login','/workspace/signup'].includes(gatewayPath)&&['GET','HEAD'].includes(req.method)){
-  const check=new URL('/workspace/api/me',origin);const session=await env.STUDIO.fetch(new Request(check,{headers:req.headers,method:'GET'}));
+  const check=new URL('/api/me',origin);const session=await env.STUDIO.fetch(new Request(check,{headers:req.headers,method:'GET'}));
   if(session.status===401){if(!isStudio)return redirect('/login?portal=workspace');studioNeedsLogin=true;}
   if(!session.ok)return new Response('Session verification unavailable',{status:503,headers:migrationHeaders});
  }
