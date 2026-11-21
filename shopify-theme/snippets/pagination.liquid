@@ -1,0 +1,1 @@
+{% if paginate.pages > 1 %}<nav class="pagination" role="navigation" aria-label="Pagination">{% if paginate.previous %}<a href="{{ paginate.previous.url }}">السابق</a>{% endif %}<span>{{ paginate.current_page }} / {{ paginate.pages }}</span>{% if paginate.next %}<a href="{{ paginate.next.url }}">التالي</a>{% endif %}</nav>{% endif %}
