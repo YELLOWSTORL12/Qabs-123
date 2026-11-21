@@ -132,11 +132,23 @@ export default {
     const responseHeaders = new Headers(upstream.headers);
     responseHeaders.set("x-qabs-studio-route", "canonical-special");
     responseHeaders.delete("content-length");
-    return new Response(upstream.body, {
+    responseHeaders.set("cache-control", "no-store");
+    let response = new Response(upstream.body, {
      status: upstream.status,
      statusText: upstream.statusText,
      headers: responseHeaders
     });
+    if (request.method === "GET" && (responseHeaders.get("content-type") || "").includes("text/html")) {
+     response = new HTMLRewriter()
+      .on("script", { element(element) {
+       const src = element.getAttribute("src");
+       if (src === "/workspace/app.js") {
+        element.setAttribute("src", "/workspace/app.js?qabs-dashboard=studio-priority-v3");
+       }
+      }})
+      .transform(response);
+    }
+    return response;
    }
    const workspaceLogin = url.pathname === "/login" && url.searchParams.get("portal") === "workspace";
    if (workspaceLogin) {
