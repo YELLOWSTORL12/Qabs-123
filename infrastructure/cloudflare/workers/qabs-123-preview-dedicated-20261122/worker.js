@@ -120,7 +120,7 @@ function previewWorkspaceResponse(response) {
   const policy = headers.get("content-security-policy");
   // The workspace UI sets element.style values at runtime. Permit style attributes
   // in preview only while keeping script-src and style-src (style blocks) strict.
-  if (policy && !/style-src-attr\\s/i.test(policy)) {
+  if (policy && !/style-src-attr\s/i.test(policy)) {
     headers.set("content-security-policy", policy + "; style-src-attr 'unsafe-inline'");
   }
   return new Response(response.body, {status: response.status, statusText: response.statusText, headers});
