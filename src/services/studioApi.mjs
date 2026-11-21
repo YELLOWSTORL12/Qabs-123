@@ -62,6 +62,20 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     },
     listStoreDrafts: () => request('/store-drafts'),
     createRequest: details => request('/requests', { method: 'POST', body: details }),
+    listFormationDocuments: (formationId) => {
+      const params = new URLSearchParams();
+      if (formationId) params.set('request', formationId);
+      return request(`/formation-documents${params.size ? `?${params.toString()}` : ''}`);
+    },
+    submitFormationSelection: details => request('/formation-selections', { method: 'POST', body: details }),
+    listServiceCatalog: () => request('/services/catalog'),
+    // The deployed worker exposes an unfiltered admin queue and status transitions
+    // on the owner-scoped request resource; do not advertise unsupported filters/routes.
+    listAdminRequests: () => request('/admin/requests'),
+    updateRequestStatus: (requestId, details) => {
+      if (!requestId) throw new Error('request_id_required');
+      return request(`/requests/${encodeURIComponent(requestId)}/status`, { method: 'POST', body: details });
+    },
     createStoreDraft: details => request('/store-drafts', { method: 'POST', body: details }),
   });
 }

@@ -107,3 +107,29 @@ test('server authentication bootstraps the same-origin profile after login', asy
   assert.ok(calls.every(call => call.options.credentials === 'same-origin'));
   assert.ok(calls.every(call => !new Headers(call.options.headers).has('Authorization')));
 });
+
+test('exposes non-store formation and service workflows through the same-origin API', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith('/me')) return json(200, { csrfToken: 'csrf-services' });
+    return json(200, { ok: true });
+  }});
+  await api.listServiceCatalog();
+  await api.listFormationDocuments('formation-123');
+  await api.submitFormationSelection({ attempt_id: '123e4567-e89b-12d3-a456-426614174000', entity: 'LLC', state: 'WY', company_name: 'Example LLC', activity: 'Software services', package: 'starter', addons: [] });
+  await api.listAdminRequests({ status: 'pending', q: 'formation' });
+  await api.updateRequestStatus('123e4567-e89b-12d3-a456-426614174001', { revision: 1, status: 'needs_information' });
+  assert.deepEqual(calls.map(call => call.url), [
+    '/studio/api/services/catalog',
+    '/studio/api/formation-documents?request=formation-123',
+    '/studio/api/me',
+    '/studio/api/formation-selections',
+    '/studio/api/admin/requests',
+    '/studio/api/requests/123e4567-e89b-12d3-a456-426614174001/status'
+  ]);
+  for (const call of calls.filter(call => !call.url.endsWith('/me') && call.options.method !== 'GET')) {
+    assert.equal(new Headers(call.options.headers).get('X-CSRF-Token'), 'csrf-services');
+    assert.equal(call.options.credentials, 'same-origin');
+  }
+});
