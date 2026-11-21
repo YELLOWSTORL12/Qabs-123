@@ -86,10 +86,10 @@ const DASHBOARD_REORDER = `
 
 async function portalApi(request, env) {
  const url = new URL(request.url);
- if (url.pathname === "/api/health") return Response.json({ status: "ok", environment: "production-limited", worker: "qabs-digital-portal-staging", api: "configured", payments: false }, { headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+ if (url.pathname === "/api/health") return Response.json({ status: "ok", environment: "isolated-preview", worker: "qabs-recovered-dashboard-staging-20261110", api: "isolated", payments: false }, { headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
  if (url.pathname === "/api/auth/session") {
   const target = new URL(request.url);
-  target.pathname = "/api/me";
+  target.pathname = "/workspace/api/me";
   const upstream = await env.API.fetch(new Request(target.toString(), request));
   if (!upstream.ok) {
    if (upstream.status === 401) return Response.json({ authenticated: false, user: null, csrfToken: null }, { status: 200, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
@@ -103,7 +103,7 @@ async function portalApi(request, env) {
  }
  if (url.pathname === "/api/workspace/bootstrap") {
   const target = new URL(request.url);
-  target.pathname = "/api/me";
+  target.pathname = "/workspace/api/me";
   const upstream = await env.API.fetch(new Request(target.toString(), request));
   if (!upstream.ok) return upstream;
   const data = await upstream.json();
@@ -114,7 +114,7 @@ async function portalApi(request, env) {
  const targetPath = aliases[url.pathname];
  if (targetPath) {
   const target = new URL(request.url);
-  target.pathname = targetPath;
+  target.pathname = "/workspace" + targetPath;
   const headers = new Headers(request.headers);
   let body;
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -124,7 +124,9 @@ async function portalApi(request, env) {
   }
   return env.API.fetch(new Request(target.toString(), { method: request.method, headers, body }));
  }
- return env.API.fetch(request);
+ const target = new URL(request.url);
+ target.pathname = "/workspace" + url.pathname;
+ return env.API.fetch(new Request(target.toString(), request));
 }
 
 function previewWorkspaceResponse(response) {
