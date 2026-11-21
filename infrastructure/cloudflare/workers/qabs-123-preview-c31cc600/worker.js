@@ -87,10 +87,18 @@ export default {
     const headers = new Headers(request.headers);
     headers.delete("host");
     headers.delete("content-length");
-    return env.DIRECT_API.fetch(new Request(target.toString(), {
+    const upstream = await env.DIRECT_API.fetch(new Request(target.toString(), {
      method: "GET",
      headers
     }));
+    const responseHeaders = new Headers(upstream.headers);
+    responseHeaders.set("x-qabs-studio-route", "canonical-special");
+    responseHeaders.delete("content-length");
+    return new Response(upstream.body, {
+     status: upstream.status,
+     statusText: upstream.statusText,
+     headers: responseHeaders
+    });
    }
    const studioPath = url.pathname === "/login" ? "/workspace/login" : url.pathname === "/dashboard" ? "/workspace/dashboard" : url.pathname;
    if (url.pathname === "/login" || url.pathname === "/signup" || url.pathname === "/dashboard" || url.pathname === "/studio" || url.pathname === "/workspace" || url.pathname.startsWith("/studio/") || url.pathname.startsWith("/workspace/")) {
