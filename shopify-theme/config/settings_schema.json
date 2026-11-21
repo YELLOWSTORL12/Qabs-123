@@ -1,5 +1,6 @@
 [
   {"name":"QABS — Brand","settings":[
+    {"type":"image_picker","id":"logo","label":"Store logo"},
     {"type":"color","id":"color_navy","label":"Navy","default":"#071B2B"},
     {"type":"color","id":"color_gold","label":"Gold","default":"#D4AF37"},
     {"type":"color","id":"color_cream","label":"Background","default":"#F7F5F0"},
