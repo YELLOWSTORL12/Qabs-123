@@ -35,16 +35,18 @@ async function portalApi(request, env) {
   const headers = new Headers(upstream.headers);
   headers.delete("content-length");
   headers.set("content-type", "application/json; charset=utf-8");
-  return new Response(JSON.stringify({
-   authenticated: true,
-   user: { id: data.id, email: data.email, role: data.role, emailVerified: data.emailVerified },
-   csrfToken: data.csrf
-  }), { status: upstream.status, headers });
+  return new Response(JSON.stringify({ authenticated: true, user: { id: data.id, email: data.email, role: data.role, emailVerified: data.emailVerified }, csrfToken: data.csrf }), { status: upstream.status, headers });
  }
- const aliases = {
-  "/api/auth/forgot-password": "/api/auth/password/forgot",
-  "/api/auth/reset-password": "/api/auth/password/reset"
- };
+ if (url.pathname === "/api/workspace/bootstrap") {
+  const target = new URL(request.url);
+  target.pathname = "/api/me";
+  const upstream = await env.API.fetch(new Request(target.toString(), request));
+  if (!upstream.ok) return upstream;
+  const data = await upstream.json();
+  const empty = { documents: [], products: [], orders: [], stores: [], companies: [], serviceRequests: [], categories: [], teamMembers: [], customers: [], discounts: [], shippingZones: [], storePages: [], backups: [], subscription: null, subscriptionHistory: [], invoices: [], creditLedger: [], notifications: [], tickets: [], auditLogs: [] };
+  return Response.json({ ...empty, user: { id: data.id, name: data.email, email: data.email, role: data.role, emailVerified: data.emailVerified } }, { headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+ }
+ const aliases = { "/api/auth/forgot-password": "/api/auth/password/forgot", "/api/auth/reset-password": "/api/auth/password/reset" };
  const targetPath = aliases[url.pathname];
  if (targetPath) {
   const target = new URL(request.url);
@@ -53,9 +55,7 @@ async function portalApi(request, env) {
   let body;
   if (request.method !== "GET" && request.method !== "HEAD") {
    const payload = await request.clone().json().catch(() => ({}));
-   body = JSON.stringify(url.pathname === "/api/auth/reset-password"
-    ? { token: payload.token, password: payload.newPassword }
-    : payload);
+   body = JSON.stringify(url.pathname === "/api/auth/reset-password" ? { token: payload.token, password: payload.newPassword } : payload);
    headers.set("content-type", "application/json");
   }
   return env.API.fetch(new Request(target.toString(), { method: request.method, headers, body }));
