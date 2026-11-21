@@ -172,12 +172,9 @@ export default {
   if (url.pathname.startsWith("/commerce/api/")) {
     const target = new URL(request.url);
     target.pathname = url.pathname.replace(/^\/commerce/, "");
-    const baseRequest = new Request(target.toString(), request);
-    const headers = new Headers(baseRequest.headers);
-    // The isolated commerce Worker accepts writes only from its own configured origin.
-    // The public preview Worker is the sole caller allowed to assert this origin.
-    headers.set("Origin", "https://qabs-commerce-tenant-isolation-preview-20261107.qabs1store.workers.dev");
-    return env.COMMERCE.fetch(new Request(baseRequest, {headers}));
+    // Preserve the browser's real Origin so the isolated commerce API can enforce
+    // same-origin CSRF checks against https://preview.qabs1.store.
+    return env.COMMERCE.fetch(new Request(target.toString(), request));
   }
   if (url.pathname === "/commerce/app.js" || url.pathname === "/commerce/app.css" || url.pathname.startsWith("/commerce/assets/")) {
     const target = new URL(request.url);
