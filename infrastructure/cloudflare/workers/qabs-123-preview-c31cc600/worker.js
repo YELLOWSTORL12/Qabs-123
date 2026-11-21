@@ -83,6 +83,10 @@ export default {
    const source = await upstream.text();
    const patched = source.includes(LOGIN_GATE_OLD) ? source.replace(LOGIN_GATE_OLD, LOGIN_GATE_NEW) : source;
    headers.delete("content-length");
+   headers.delete("etag");
+   headers.set("cache-control", "no-store");
+   headers.set("x-qabs-preview-source", "qabs-workspace-reference-preview");
+   headers.set("x-content-type-options", "nosniff");
    headers.set("x-qabs-login-gate", patched === source ? "unchanged" : "login-enabled");
    return new Response(patched, { status: upstream.status, statusText: upstream.statusText, headers });
   }
