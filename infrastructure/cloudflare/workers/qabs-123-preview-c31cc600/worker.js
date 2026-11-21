@@ -72,6 +72,17 @@ async function portalApi(request, env) {
 export default {
  async fetch(request, env) {
   const url = new URL(request.url);
+  // Studio is the canonical authentication entry point. Keep the existing
+  // public preview available elsewhere, but route auth and Studio assets to
+  // the real Studio worker instead of the legacy preview modal.
+  if (request.method === "GET" || request.method === "HEAD") {
+   const studioPath = url.pathname === "/login" ? "/workspace/login" : url.pathname;
+   if (url.pathname === "/login" || url.pathname === "/signup" || url.pathname === "/dashboard" || url.pathname.startsWith("/studio/") || url.pathname.startsWith("/workspace/")) {
+    const target = new URL(request.url);
+    target.pathname = studioPath;
+    return env.DIRECT_API.fetch(new Request(target.toString(), request));
+   }
+  }
   if (url.pathname === "/partnerships" || url.pathname.startsWith("/partnerships/")) {
    const target = new URL(url.pathname === "/partnerships" ? "/" : url.pathname, PARTNERSHIPS_ORIGIN);
    target.search = url.search;
