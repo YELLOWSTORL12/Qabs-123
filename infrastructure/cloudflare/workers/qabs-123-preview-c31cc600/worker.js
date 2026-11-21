@@ -25,6 +25,27 @@ const LOGIN_BRIDGE = `<script id="qabs-portal-login-bridge">
 
 const LOGIN_GATE_OLD = "let F=M?.registration===!0&&M?.emailVerification===!0&&M?.passwordRecovery===!0,ue=t===`connected`&&F&&!le";
 const LOGIN_GATE_NEW = "let F=M?.registration===!0&&M?.emailVerification===!0&&M?.passwordRecovery===!0,ue=t===`connected`&&(!le&&(s===`login`||F))";
+const DASHBOARD_REORDER = `
+;(()=>{
+ const order=["home","formation","stores","projects","templates","builder","cloud","integrations","domains","credits","notifications","settings","admin"];
+ const rank=new Map(order.map((key,index)=>[key,index]));
+ const apply=()=>{
+  const nav=document.querySelector("#mainSidebar .nav");
+  if(!nav)return false;
+  const groups=[];let group=null;
+  for(const node of Array.from(nav.children)){
+   if(node.matches&&node.matches("button[data-view]")){group={key:node.dataset.view,nodes:[]};groups.push(group)}
+   if(!group){groups.push({key:"home",nodes:[node]})}else group.nodes.push(node);
+  }
+  groups.sort((a,b)=>(rank.get(a.key)??999)-(rank.get(b.key)??999));
+  for(const item of groups)for(const node of item.nodes)nav.append(node);
+  nav.dataset.qabsReordered="studio-priority-v1";
+  return true;
+ };
+ if(!apply()){const root=document.querySelector("#mainSidebar");if(root){const observer=new MutationObserver(()=>{if(apply())observer.disconnect()});observer.observe(root,{childList:true,subtree:true})}}
+ window.addEventListener("hashchange",apply);
+})();
+`;
 
 async function portalApi(request, env) {
  const url = new URL(request.url);
@@ -76,6 +97,18 @@ export default {
   // public preview available elsewhere, but route auth and Studio assets to
   // the real Studio worker instead of the legacy preview modal.
   if (request.method === "GET" || request.method === "HEAD") {
+   if (url.pathname === "/studio/app.js") {
+    const upstream = await env.STORES.fetch(new Request(request));
+    const headers = new Headers(upstream.headers);
+    const type = headers.get("content-type") || "";
+    if (!upstream.ok || !type.includes("javascript")) return upstream;
+    const source = await upstream.text();
+    headers.delete("content-length");
+    headers.delete("etag");
+    headers.set("cache-control", "no-store");
+    headers.set("x-qabs-dashboard-order", "studio-priority-v1");
+    return new Response(source + DASHBOARD_REORDER, {status: upstream.status, statusText: upstream.statusText, headers});
+   }
    if (url.pathname === "/studio") {
     const target = new URL(request.url);
     target.pathname = "/workspace";
