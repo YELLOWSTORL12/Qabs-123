@@ -129,7 +129,7 @@ async function portalApi(request, env) {
  return env.API.fetch(new Request(target.toString(), request));
 }
 
-async function previewStudioFetch(request, env, targetPath) {
+async function previewStudioFetch(request, env, targetPath, useUnifiedApi = false) {
   const incomingOrigin = request.headers.get("Origin");
   if (!["GET", "HEAD"].includes(request.method) && incomingOrigin !== "https://preview.qabs1.store") {
     return new Response("Origin rejected", {status: 403, headers: {"cache-control":"no-store"}});
@@ -143,7 +143,7 @@ async function previewStudioFetch(request, env, targetPath) {
   const baseRequest = new Request(target.toString(), request);
   const headers = new Headers(baseRequest.headers);
   if (!["GET", "HEAD"].includes(request.method)) headers.set("Origin", "https://portal.qabs1.store");
-  return env.DIRECT_API.fetch(new Request(baseRequest, {headers}));
+  return (useUnifiedApi ? env.API : env.DIRECT_API).fetch(new Request(baseRequest, {headers}));
 }
 
 function previewWorkspaceResponse(response) {
@@ -233,6 +233,10 @@ export default {
   // qabs-stores gateway. It owns the session bridge, D1/R2 bindings, and
   // the native /stores-v2 UI. Keep the legacy public site and public API
   // on their existing upstreams.
+  if (/^\\/(?:studio|workspace)\\/api\\//.test(url.pathname)) {
+    const apiPath = url.pathname.replace(/^\\/workspace(?=\\/|$)/, "/studio");
+    return previewWorkspaceResponse(await previewStudioFetch(request, env, apiPath, true));
+  }
   if (request.method === "GET" && (url.pathname === "/workspace/app.js" || url.pathname === "/studio/app.js")) {
     const target = new URL(request.url);
     target.pathname = target.pathname.replace(/^\/studio(?=\/|$)/, "/workspace");
