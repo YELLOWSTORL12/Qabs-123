@@ -62,6 +62,25 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     },
     listStoreDrafts: () => request('/store-drafts'),
     createRequest: details => request('/requests', { method: 'POST', body: details }),
+    listFormationDocuments: (formationId) => {
+      const params = new URLSearchParams();
+      if (formationId) params.set('formation_id', formationId);
+      return request(`/formation-documents${params.size ? `?${params.toString()}` : ''}`);
+    },
+    submitFormationSelection: details => request('/formation-selections', { method: 'POST', body: details }),
+    listServiceCatalog: () => request('/services/catalog'),
+    listAdminRequests: filters => {
+      const params = new URLSearchParams();
+      for (const key of ['status', 'service', 'q', 'offset']) {
+        const value = filters?.[key];
+        if (value !== undefined && value !== '') params.set(key, String(value));
+      }
+      return request(`/admin/requests${params.size ? `?${params.toString()}` : ''}`);
+    },
+    updateRequestStatus: (requestId, details) => {
+      if (!requestId) throw new Error('request_id_required');
+      return request(`/admin/requests/${encodeURIComponent(requestId)}`, { method: 'PATCH', body: details });
+    },
     createStoreDraft: details => request('/store-drafts', { method: 'POST', body: details }),
   });
 }
