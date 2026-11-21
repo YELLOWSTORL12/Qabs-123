@@ -1,0 +1,12 @@
+{
+  "current": {
+    "color_navy": "#071A2B",
+    "color_gold": "#D6B66C",
+    "color_ink": "#172333",
+    "color_surface": "#F6F7F8",
+    "logo_width": 150,
+    "show_announcement": true,
+    "announcement_text": "حلول رقمية متكاملة لرواد الأعمال حول العالم"
+  },
+  "presets": {}
+}
