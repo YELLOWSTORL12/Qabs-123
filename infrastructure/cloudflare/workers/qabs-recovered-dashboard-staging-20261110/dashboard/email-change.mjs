@@ -1,4 +1,4 @@
-// ØªØºÙÙØ± Ø¨Ø±ÙØ¯ Ø§ÙØ­Ø³Ø§Ø¨ ÙÙØ³Ù ÙÙØ·Ø ÙØ§ Ø¯ÙØ¬ ÙÙØ­Ø³Ø§Ø¨Ø§Øª ÙÙØ§ ØªØ¹Ø¯ÙÙ ÙØ¨Ø±ÙØ¯ Ø§ÙÙØªØ§Ø¬Ø± Ø£Ù ØµÙØ§Ø­ÙØ§ØªÙØ§.
+// تغيير بريد الحساب نفسه فقط؛ لا دمج للحسابات ولا تعديل لبريد المتاجر أو صلاحياتها.
 import {securityReady,requireReauth} from './security.mjs';
 const fail=(m,status=400)=>{throw Object.assign(Error(m),{status})},now=()=>Math.floor(Date.now()/1000),enc=new TextEncoder();
 const hex=a=>Array.from(new Uint8Array(a),x=>x.toString(16).padStart(2,'0')).join(''),equal=(a,b)=>{if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0};
@@ -24,9 +24,9 @@ export async function emailChangeRoute(req,e,path,h){
   const credential=await q('SELECT password_hash FROM users WHERE id=?',u.id),id=crypto.randomUUID();let n;do{n=crypto.getRandomValues(new Uint32Array(1))[0]}while(n>=4200000000);const code=String(n%100000000).padStart(8,'0');
   await p('DELETE FROM account_email_changes WHERE id IN(SELECT id FROM account_email_changes WHERE expires_at<? LIMIT 100)',now()-86400).run();
   await p("INSERT INTO account_email_changes(id,user_id,session_hash,old_email,new_email,password_hash,mfa_version,proof_hash,created_at,expires_at,status) VALUES(?,?,?,?,?,?,?,?,?,?,'sending')",id,u.id,u.hash,u.email,mail,credential.password_hash,m?.version||0,await proof(e,id,u.id,mail,code),now(),now()+600).run();
-  // ÙØ¬Ø§Ø­ Ø¥Ø±Ø³Ø§Ù Ø§ÙØªÙØ¨ÙÙ ÙØ§ÙØ±ÙØ² Ø´Ø±Ø· ÙÙØªØ­ Ø§ÙØªØ­ÙÙØ ÙÙØ§ ÙØ¹ØªØ¨Ø± Ø§ÙØ­ÙØ¸ Ø§ÙÙØ­ÙÙ ÙØ¬Ø§Ø­ÙØ§.
-  const notified=await send(e,id+'-old',u.email,'Ø·ÙØ¨ ØªØºÙÙØ± Ø§ÙØ¨Ø±ÙØ¯ Ø§ÙØ£Ø³Ø§Ø³Ù â ÙØ¨Ø³',`Ø·ÙÙØ¨ ØªØºÙÙØ± Ø¨Ø±ÙØ¯ Ø­Ø³Ø§Ø¨ ÙØ¨Ø³ Ø¥ÙÙ ${mail}. ÙÙ ÙØªÙ Ø§ÙØªØºÙÙØ± Ø¨Ø¹Ø¯. ÙÙØ²Ù Ø±ÙØ² ÙÙØ¨Ø±ÙØ¯ Ø§ÙØ¬Ø¯ÙØ¯ ÙØªØ£ÙÙØ¯ Ø§ÙÙÙÙØ©. Ø¥Ø°Ø§ ÙÙ ØªØ·ÙØ¨ Ø°ÙÙØ ØºÙÙØ± ÙÙÙØ© Ø§ÙÙØ±ÙØ± ÙØ£ÙØºÙ Ø§ÙØ¬ÙØ³Ø§Øª ÙÙ Ø¨ÙØ§Ø¨Ø© ÙØ¨Ø³. Ø¨Ø±ÙØ¯ Ø­Ø³Ø§Ø¨ Ø§ÙÙØªØ§Ø¬Ø± ÙØµÙØ§Ø­ÙØ§ØªÙ ÙØ§ ÙØªØºÙØ±Ø§Ù Ø¨ÙØ°Ø§ Ø§ÙØ·ÙØ¨.`);
-  const delivered=notified&&await send(e,id+'-new',mail,'Ø±ÙØ² ØªØºÙÙØ± Ø¨Ø±ÙØ¯ ÙØ¨Ø³ | Qabs email change',`Ø±ÙØ² ØªØ£ÙÙØ¯ ØªØºÙÙØ± Ø¨Ø±ÙØ¯ Ø­Ø³Ø§Ø¨ ÙØ¨Ø³: ${code}\nØµØ§ÙØ­ ÙØ¹Ø´Ø± Ø¯ÙØ§Ø¦Ù ÙÙÙØ±Ø© ÙØ§Ø­Ø¯Ø©. Ø§Ø³ØªØ®Ø¯ÙÙ ÙÙØ· ÙÙ Ø¥Ø¹Ø¯Ø§Ø¯Ø§Øª Ø¨Ø±ÙØ¯ Ø­Ø³Ø§Ø¨Ù Ø¹ÙÙ portal.qabs1.store. ÙØ§ ØªØ´Ø§Ø±ÙÙ. Ø¥Ø°Ø§ ÙÙ ØªØ·ÙØ¨ ØªØºÙÙØ± Ø§ÙØ¨Ø±ÙØ¯ ØªØ¬Ø§ÙÙ Ø§ÙØ±Ø³Ø§ÙØ©.\nQabs email change code: ${code}. Expires in 10 minutes.`);
+  // نجاح إرسال التنبيه والرمز شرط لفتح التحقق، ولا نعتبر الحفظ المحلي نجاحًا.
+  const notified=await send(e,id+'-old',u.email,'طلب تغيير البريد الأساسي — قبس',`طُلب تغيير بريد حساب قبس إلى ${mail}. لم يتم التغيير بعد. يلزم رمز للبريد الجديد وتأكيد الهوية. إذا لم تطلب ذلك، غيّر كلمة المرور وألغِ الجلسات من بوابة قبس. بريد حساب المتاجر وصلاحياته لا يتغيران بهذا الطلب.`);
+  const delivered=notified&&await send(e,id+'-new',mail,'رمز تغيير بريد قبس | Qabs email change',`رمز تأكيد تغيير بريد حساب قبس: ${code}\nصالح لعشر دقائق ولمرة واحدة. استخدمه فقط في إعدادات بريد حسابك على portal.qabs1.store. لا تشاركه. إذا لم تطلب تغيير البريد تجاهل الرسالة.\nQabs email change code: ${code}. Expires in 10 minutes.`);
   if(!delivered){await p('DELETE FROM account_email_changes WHERE id=?',id).run();fail('email_delivery_unavailable',503)}
   await e.DB.batch([p('DELETE FROM account_email_changes WHERE user_id=? AND id<>? AND status<>?',u.id,id,'complete'),p("UPDATE account_email_changes SET status='sent' WHERE id=?",id)]);
   return json({accepted:true,challenge_id:id,email:mail,expiresIn:600,changed:false});
@@ -35,7 +35,7 @@ export async function emailChangeRoute(req,e,path,h){
  if(!/^[a-f0-9-]{36}$/.test(b.challenge_id||'')||!/^\d{8}$/.test(b.code||''))fail('invalid_or_expired_code',401);
  const row=await q("UPDATE account_email_changes SET attempts=attempts+1 WHERE id=? AND user_id=? AND session_hash=? AND status='sent' AND expires_at>? AND attempts<5 AND claim IS NULL RETURNING *",b.challenge_id,u.id,u.hash,now());
  if(!row||!equal(row.proof_hash,await proof(e,row.id,u.id,row.new_email,b.code)))fail('invalid_or_expired_code',401);
- // Ø§ÙØ§Ø¯Ø¹Ø§Ø¡ ÙØ§ÙØªØºÙÙØ± ÙØ¥ÙØºØ§Ø¡ Ø§ÙØ¬ÙØ³Ø§Øª ØªØªÙ ÙØ¹ÙØ§Ø ÙÙØ¹Ø§Ø¯ ÙØ­Øµ ÙÙÙØ© Ø§ÙÙØ±ÙØ± ÙMFA ÙØ§ÙØ¥ÙÙÙÙ Ø¯Ø§Ø®Ù Ø§ÙÙØ¹Ø§ÙÙØ©.
+ // الادعاء والتغيير وإلغاء الجلسات تتم معًا؛ يُعاد فحص كلمة المرور وMFA والإيميل داخل المعاملة.
  const claim=crypto.randomUUID(),guard=`EXISTS(SELECT 1 FROM users u JOIN sessions s ON s.user_id=u.id JOIN session_assurance a ON a.session_hash=s.hash WHERE u.id=account_email_changes.user_id AND u.email=account_email_changes.old_email AND u.password_hash=account_email_changes.password_hash AND s.hash=account_email_changes.session_hash AND s.expires_at>? AND a.user_id=u.id AND a.password_hash=u.password_hash AND a.reauth_until>? AND a.version=account_email_changes.mfa_version AND COALESCE((SELECT version FROM account_mfa WHERE user_id=u.id),0)=account_email_changes.mfa_version AND (u.role<>'admin' OR EXISTS(SELECT 1 FROM account_mfa WHERE user_id=u.id AND enabled=1)))`;
  const won='EXISTS(SELECT 1 FROM account_email_changes c WHERE c.id=? AND c.user_id=? AND c.claim=? AND c.status=\'complete\')',args=[row.id,u.id,claim];
  let out;try{out=await e.DB.batch([

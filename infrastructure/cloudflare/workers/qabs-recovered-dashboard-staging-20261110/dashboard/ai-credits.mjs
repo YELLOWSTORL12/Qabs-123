@@ -1,4 +1,4 @@
-// Ø±Ø¨Ø· ÙØ±ÙØ²Ù ÙØ£Ø¯ÙØ§Øª ÙØ¨Ø³Ø ÙØ§ ÙÙØ§ØªÙØ­ ÙÙ Ø§ÙÙØªØµÙØ­ ÙÙØ§ Ø¯ÙØ¹ Ø£Ù ÙØ´Ø± ØªÙÙØ§Ø¦Ù.
+// ربط مركزي لأدوات قبس؛ لا مفاتيح في المتصفح ولا دفع أو نشر تلقائي.
 export const MODEL='@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const TOTAL=10,DAILY=20,TOOLS=['description','seo','ads','reply'],enc=new TextEncoder();
 const live=env=>typeof env.AI?.run==='function';
@@ -42,7 +42,7 @@ export async function aiCreditsRoute(req,env,path,{user,json,fail,read,keys,rate
  if(!live(env))return json({error:'provider_not_configured',generation_enabled:false,charged:false},503);
  const b=keys(await read(req,7000),['attempt_id','tool','facts']);
  if(!uuid(b.attempt_id)||!TOOLS.includes(b.tool)||typeof b.facts!=='string'||b.facts.trim().length<5||b.facts.length>2400)fail('invalid_generation_request');
- if(/(?:sk-[a-zA-Z0-9_-]{12,}|AIza[a-zA-Z0-9_-]{12,}|(?:api[_ -]?key|password|ÙÙÙØ© Ø§ÙÙØ±ÙØ±)\s*[:=]\s*\S+)/i.test(b.facts))fail('secrets_not_allowed');
+ if(/(?:sk-[a-zA-Z0-9_-]{12,}|AIza[a-zA-Z0-9_-]{12,}|(?:api[_ -]?key|password|كلمة المرور)\s*[:=]\s*\S+)/i.test(b.facts))fail('secrets_not_allowed');
  const input=modelInput(b.tool,b.facts.trim());if(enc.encode(JSON.stringify(input)).length>7000)fail('facts_too_long');
  await rate(env,'ai-trial-generate:'+u.id,30);await recover(env,u.id);
  const ph=await hash(JSON.stringify([b.tool,b.facts.trim()])),prior=await one(env,'SELECT request_hash,status FROM qabs_ai_trial_operations WHERE owner_id=? AND attempt_id=?',u.id,b.attempt_id);
