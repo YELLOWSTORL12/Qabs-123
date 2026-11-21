@@ -1,0 +1,25 @@
+name = "qabs-123-preview-dedicated-20261122"
+main = "worker.js"
+compatibility_date = "2026-11-13"
+workers_dev = false
+usage_model = "standard"
+
+[[services]]
+binding = "API"
+service = "qabs-unified-workspace-staging-v2"
+environment = "production"
+
+[[services]]
+binding = "DIRECT_API"
+service = "qabs-digital-portal-staging"
+environment = "production"
+
+[[services]]
+binding = "STORES"
+service = "qabs-stores"
+environment = "production"
+
+[[services]]
+binding = "COMMERCE"
+service = "qabs-commerce-tenant-isolation-preview-20261107"
+environment = "production"
