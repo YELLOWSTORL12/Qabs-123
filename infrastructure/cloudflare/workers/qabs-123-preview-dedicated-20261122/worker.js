@@ -86,7 +86,7 @@ const DASHBOARD_REORDER = `
 
 async function portalApi(request, env) {
  const url = new URL(request.url);
- if (url.pathname === "/api/health") return Response.json({ status: "ok", environment: "production-limited", worker: "qabs-recovered-dashboard-staging-20261110", api: "isolated", payments: false }, { headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+ if (url.pathname === "/api/health") return Response.json({ status: "ok", environment: "isolated-preview", worker: "qabs-recovered-dashboard-staging-20261110", api: "isolated", payments: false }, { headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
  if (url.pathname === "/api/auth/session") {
   const target = new URL(request.url);
   target.pathname = "/workspace/api/me";
@@ -103,7 +103,7 @@ async function portalApi(request, env) {
  }
  if (url.pathname === "/api/workspace/bootstrap") {
   const target = new URL(request.url);
-  target.pathname = "/api/me";
+  target.pathname = "/workspace/api/me";
   const upstream = await env.API.fetch(new Request(target.toString(), request));
   if (!upstream.ok) return upstream;
   const data = await upstream.json();
