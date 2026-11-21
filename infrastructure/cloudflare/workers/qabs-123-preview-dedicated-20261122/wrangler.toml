@@ -6,12 +6,12 @@ usage_model = "standard"
 
 [[services]]
 binding = "API"
-service = "qabs-unified-workspace-staging-v2"
+service = "qabs-recovered-dashboard-staging-20261110"
 environment = "production"
 
 [[services]]
 binding = "DIRECT_API"
-service = "qabs-digital-portal-staging"
+service = "qabs-recovered-dashboard-staging-20261110"
 environment = "production"
 
 [[services]]
