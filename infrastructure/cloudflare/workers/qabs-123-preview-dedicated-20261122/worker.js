@@ -187,30 +187,42 @@ export default {
   // qabs-stores gateway. It owns the session bridge, D1/R2 bindings, and
   // the native /stores-v2 UI. Keep the legacy public site and public API
   // on their existing upstreams.
-  if (request.method === "GET" && url.pathname === "/workspace/app.js") {
-    const upstream = await env.STORES.fetch(new Request(request));
+  if (request.method === "GET" && (url.pathname === "/workspace/app.js" || url.pathname === "/studio/app.js")) {
+    const target = new URL(request.url);
+    target.pathname = target.pathname.replace(/^\/studio(?=\/|$)/, "/workspace");
+    const upstream = await env.DIRECT_API.fetch(new Request(target.toString(), request));
     const headers = new Headers(upstream.headers);
     const type = headers.get("content-type") || "";
     if (!upstream.ok || !type.includes("javascript")) return upstream;
-    const code = await upstream.text();
+    const code = (await upstream.text()).replaceAll("/studio", "/workspace");
     headers.delete("content-length");
     headers.delete("etag");
     headers.set("cache-control", "no-store");
-    headers.set("x-qabs-preview-navigation", "stores-click-guard-v1");
+    headers.set("x-qabs-preview-navigation", "stores-click-guard-v2");
     return new Response(code + STORES_NAV_PATCH, {status: upstream.status, statusText: upstream.statusText, headers});
   }
+  if (url.pathname === "/workspace/formation" || url.pathname.startsWith("/workspace/formation/") ||
+      url.pathname === "/studio/formation" || url.pathname.startsWith("/studio/formation/")) {
+    const target = new URL(request.url);
+    target.pathname = target.pathname.replace(/^\/studio(?=\/|$)/, "/workspace");
+    return env.STORES.fetch(new Request(target.toString(), request));
+  }
   if (url.pathname === "/studio" || url.pathname.startsWith("/studio/") ||
-      url.pathname === "/workspace" || url.pathname.startsWith("/workspace/") ||
-      url.pathname === "/stores-v2" || url.pathname.startsWith("/stores-v2/")) {
+      url.pathname === "/workspace" || url.pathname.startsWith("/workspace/")) {
+    const target = new URL(request.url);
+    target.pathname = target.pathname.replace(/^\/studio(?=\/|$)/, "/workspace");
+    return env.DIRECT_API.fetch(new Request(target.toString(), request));
+  }
+  if (url.pathname === "/stores-v2" || url.pathname.startsWith("/stores-v2/")) {
     return env.STORES.fetch(new Request(request));
   }
   if (request.method === "GET" || request.method === "HEAD") {
     const workspaceLogin = url.pathname === "/login" && url.searchParams.get("portal") === "workspace";
     if (workspaceLogin) {
       const target = new URL(request.url);
-      target.pathname = "/studio";
+      target.pathname = "/workspace";
       target.search = "";
-      return env.STORES.fetch(new Request(target.toString(), request));
+      return env.DIRECT_API.fetch(new Request(target.toString(), request));
     }
     const studioPath = url.pathname === "/login" ? "/workspace/login" : url.pathname === "/dashboard" ? "/workspace/dashboard" : url.pathname === "/signup" ? "/workspace/signup" : url.pathname;
     if (url.pathname === "/login" || url.pathname === "/signup" || url.pathname === "/dashboard") {
