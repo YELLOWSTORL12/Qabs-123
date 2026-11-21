@@ -79,7 +79,8 @@ export default {
    if (url.pathname === "/studio") {
     const target = new URL(request.url);
     target.pathname = "/workspace";
-    return fetch(new Request(target.toString(), request));
+    target.searchParams.set("studio", "1");
+    return env.DIRECT_API.fetch(new Request(target.toString(), request));
    }
    const studioPath = url.pathname === "/login" ? "/workspace/login" : url.pathname === "/dashboard" ? "/workspace/dashboard" : url.pathname;
    if (url.pathname === "/login" || url.pathname === "/signup" || url.pathname === "/dashboard" || url.pathname === "/studio" || url.pathname === "/workspace" || url.pathname.startsWith("/studio/") || url.pathname.startsWith("/workspace/")) {
