@@ -124,19 +124,49 @@ export default {
   // Keep the native stores UI and its commerce session/API on the qabs-stores service.
   // The iframe uses the same origin; route its requests by path and Referer so
   // the Studio account API remains on its existing upstream.
-  const referer = request.headers.get("Referer") || "";
-  const fromStoresUi = /\/stores-v2(?:\/|$)/.test(new URL(referer || "https://invalid.local").pathname);
-  const fromCommerceLogin = /[?&]portal=commerce(?:&|$)/.test(referer);
+  // Isolate commerce API/assets under /commerce so their session and API
+  // routing never collide with the Studio account API on the same hostname.
+  if (url.pathname.startsWith("/commerce/api/")) {
+    const target = new URL(request.url);
+    target.pathname = url.pathname.replace(/^\/commerce/, "");
+    return env.STORES.fetch(new Request(target.toString(), request));
+  }
+  if (url.pathname === "/commerce/app.js" || url.pathname === "/commerce/app.css" || url.pathname.startsWith("/commerce/assets/")) {
+    const target = new URL(request.url);
+    target.pathname = url.pathname.replace(/^\/commerce/, "");
+    const upstream = await env.STORES.fetch(new Request(target.toString(), request));
+    const type = upstream.headers.get("content-type") || "";
+    if (type.includes("javascript") || type.includes("text/css")) {
+      let body = await upstream.text();
+      if (type.includes("javascript")) body = body.replace(/(['"\x60])\/api\//g, "$1/commerce/api/");
+      else body = body.replace(/url\((['"]?)\/assets\//g, "url($1/commerce/assets/");
+      const headers = new Headers(upstream.headers);
+      headers.delete("content-length"); headers.delete("etag"); headers.set("cache-control", "no-store");
+      return new Response(body, {status: upstream.status, statusText: upstream.statusText, headers});
+    }
+    return upstream;
+  }
+  if (url.pathname === "/stores-v2/store-api.mjs") {
+    const upstream = await env.STORES.fetch(new Request(request));
+    const body = (await upstream.text()).replace(/(['"\x60])\/api\//g, "$1/commerce/api/");
+    const headers = new Headers(upstream.headers);
+    headers.delete("content-length"); headers.delete("etag"); headers.set("cache-control", "no-store");
+    return new Response(body, {status: upstream.status, statusText: upstream.statusText, headers});
+  }
   if (url.pathname === "/stores-v2/full") return Response.redirect(new URL("/stores-v2/my-stores", request.url), 302);
-  if (fromCommerceLogin) return env.STORES.fetch(new Request(request));
-  if (url.pathname === "/api/stores" || url.pathname.startsWith("/api/stores/")) {
-    return env.STORES.fetch(new Request(request));
-  }
-  if ((url.pathname === "/api/me" || url.pathname.startsWith("/api/auth/")) && (fromStoresUi || fromCommerceLogin)) {
-    return env.STORES.fetch(new Request(request));
-  }
   if (url.pathname === "/login" && url.searchParams.get("portal") === "commerce") {
-    return env.STORES.fetch(new Request(request));
+    const upstream = await env.STORES.fetch(new Request(request));
+    const type = upstream.headers.get("content-type") || "";
+    if (type.includes("text/html")) {
+      let body = await upstream.text();
+      body = body.replaceAll('"/app.js', '"/commerce/app.js').replaceAll("'/app.js", "'/commerce/app.js")
+                 .replaceAll('"/app.css', '"/commerce/app.css').replaceAll("'/app.css", "'/commerce/app.css")
+                 .replaceAll('"/assets/', '"/commerce/assets/').replaceAll("'/assets/", "'/commerce/assets/");
+      const headers = new Headers(upstream.headers);
+      headers.delete("content-length"); headers.delete("etag"); headers.set("cache-control", "no-store");
+      return new Response(body, {status: upstream.status, statusText: upstream.statusText, headers});
+    }
+    return upstream;
   }
   // Route the preview's Studio and workspace requests through the native
   // qabs-stores gateway. It owns the session bridge, D1/R2 bindings, and
