@@ -122,12 +122,12 @@ test('exposes non-store formation and service workflows through the same-origin 
   await api.updateRequestStatus('req/123', { status: 'under_review' });
   assert.deepEqual(calls.map(call => call.url), [
     '/studio/api/services/catalog',
-    '/studio/api/formation-documents?formation_id=formation-123',
+    '/studio/api/formation-documents?request=formation-123',
     '/studio/api/me',
     '/studio/api/formation-selections',
-    '/studio/api/admin/requests?status=pending&q=formation',
+    '/studio/api/admin/requests',
     '/studio/api/me',
-    '/studio/api/admin/requests/req%2F123'
+    '/studio/api/requests/req%2F123/status'
   ]);
   for (const call of calls.filter(call => !call.url.endsWith('/me') && call.options.method !== 'GET')) {
     assert.equal(new Headers(call.options.headers).get('X-CSRF-Token'), 'csrf-services');
