@@ -1,0 +1,16 @@
+[
+  {"name":"QABS — Brand","settings":[
+    {"type":"color","id":"color_navy","label":"Navy","default":"#071B2B"},
+    {"type":"color","id":"color_gold","label":"Gold","default":"#D4AF37"},
+    {"type":"color","id":"color_cream","label":"Background","default":"#F7F5F0"},
+    {"type":"text","id":"announcement_text","label":"Announcement bar text","default":"حلول رقمية تنمّي أعمالك"},
+    {"type":"url","id":"announcement_link","label":"Announcement link"}
+  ]},
+  {"name":"QABS — Homepage","settings":[
+    {"type":"text","id":"hero_eyebrow","label":"Hero eyebrow","default":"منصة قبس الرقمية"},
+    {"type":"text","id":"hero_title","label":"Hero title","default":"ابدأ تجارتك العالمية بثقة"},
+    {"type":"textarea","id":"hero_text","label":"Hero description","default":"حلول تأسيس الأعمال والتجارة الإلكترونية والخدمات الرقمية في مكان واحد."},
+    {"type":"text","id":"hero_button","label":"Primary button","default":"اكتشف خدماتنا"},
+    {"type":"url","id":"hero_button_link","label":"Primary button link"}
+  ]}
+]
