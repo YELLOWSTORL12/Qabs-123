@@ -117,9 +117,9 @@ test('exposes non-store formation and service workflows through the same-origin 
   }});
   await api.listServiceCatalog();
   await api.listFormationDocuments('formation-123');
-  await api.submitFormationSelection({ jurisdiction: 'US_WYOMING', entity_type: 'LLC' });
+  await api.submitFormationSelection({ attempt_id: '123e4567-e89b-12d3-a456-426614174000', entity: 'LLC', state: 'WY', company_name: 'Example LLC', activity: 'Software services', package: 'starter', addons: [] });
   await api.listAdminRequests({ status: 'pending', q: 'formation' });
-  await api.updateRequestStatus('req/123', { status: 'under_review' });
+  await api.updateRequestStatus('123e4567-e89b-12d3-a456-426614174001', { revision: 1, status: 'needs_information' });
   assert.deepEqual(calls.map(call => call.url), [
     '/studio/api/services/catalog',
     '/studio/api/formation-documents?request=formation-123',
@@ -127,7 +127,7 @@ test('exposes non-store formation and service workflows through the same-origin 
     '/studio/api/formation-selections',
     '/studio/api/admin/requests',
     '/studio/api/me',
-    '/studio/api/requests/req%2F123/status'
+    '/studio/api/requests/123e4567-e89b-12d3-a456-426614174001/status'
   ]);
   for (const call of calls.filter(call => !call.url.endsWith('/me') && call.options.method !== 'GET')) {
     assert.equal(new Headers(call.options.headers).get('X-CSRF-Token'), 'csrf-services');
