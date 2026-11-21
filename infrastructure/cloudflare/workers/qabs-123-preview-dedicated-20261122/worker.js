@@ -136,14 +136,15 @@ async function previewStudioFetch(request, env, targetPath, useUnifiedApi = fals
   }
   const target = new URL(request.url);
   target.protocol = "https:";
-  target.hostname = "portal.qabs1.store";
+  target.hostname = useUnifiedApi ? "qabs-unified-workspace-staging-v2.qabs1store.workers.dev" : "portal.qabs1.store";
   target.port = "";
   if (targetPath) target.pathname = targetPath;
   else target.pathname = target.pathname.replace(/^\/studio(?=\/|$)/, "/workspace");
   const baseRequest = new Request(target.toString(), request);
   const headers = new Headers(baseRequest.headers);
   if (!["GET", "HEAD"].includes(request.method)) headers.set("Origin", "https://portal.qabs1.store");
-  return (useUnifiedApi ? env.API : env.DIRECT_API).fetch(new Request(baseRequest, {headers}));
+  const outbound = new Request(baseRequest, {headers, redirect: "manual"});
+  return useUnifiedApi ? fetch(outbound) : env.DIRECT_API.fetch(outbound);
 }
 
 function previewWorkspaceResponse(response) {
