@@ -5,17 +5,18 @@ const migrationHeaders={'Cache-Control':'no-store','X-Content-Type-Options':'nos
 const redirect=to=>new Response(null,{status:302,headers:{...migrationHeaders,Location:to}});
 export async function workspaceGateway(req,env){
  const path=new URL(req.url).pathname;if(req.method==='GET'&&path==='/stores-v2/full')return new Response("<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>متاجر قبس التجريبية</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f7fafa}iframe{display:block;width:100%;height:100%;border:0}</style></head><body><iframe title=\"واجهة متاجر قبس التجريبية\" src=\"https://demo.qabs1.store/?preview=stores\" sandbox=\"allow-scripts allow-same-origin allow-forms\"></iframe></body></html>\n",{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"frame-ancestors 'self'",'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});if(req.method==='GET'&&(path==='/stores-v2'||path==='/stores-v2/'||/^\/stores-v2\/[a-z-]+$/.test(path)||Object.prototype.hasOwnProperty.call(storesV2Assets,path))){const asset=storesV2Assets[path];return new Response(asset??storesV2Html,{headers:{'Content-Type':asset===undefined?'text/html; charset=utf-8':'text/javascript; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"frame-ancestors 'self'"}})}
- const u=new URL(req.url),isWorkspace=u.pathname==='/workspace'||u.pathname.startsWith('/workspace/'),isLogin=u.pathname==='/login'&&u.searchParams.get('portal')!=='commerce';
+ const u=new URL(req.url),isStudio=u.pathname==='/studio'||u.pathname.startsWith('/studio/'),gatewayPath=isStudio?u.pathname.replace(/^\/studio(?=\/|$)/,'/workspace'):u.pathname,isWorkspace=u.pathname==='/workspace'||u.pathname.startsWith('/workspace/')||isStudio,isLogin=u.pathname==='/login'&&u.searchParams.get('portal')!=='commerce';
  if(!isWorkspace&&!isLogin)return null;
  if(!env.STUDIO?.fetch)return new Response('Workspace temporarily unavailable',{status:503,headers:migrationHeaders});
  if(isLogin&&!['GET','HEAD'].includes(req.method))return new Response(null,{status:405,headers:migrationHeaders});
- if(isWorkspace&&['/workspace','/workspace/','/workspace/dashboard','/workspace/login','/workspace/signup'].includes(u.pathname)&&['GET','HEAD'].includes(req.method)){
+ let studioNeedsLogin=false;
+ if(isWorkspace&&['/workspace','/workspace/','/workspace/dashboard','/workspace/login','/workspace/signup'].includes(gatewayPath)&&['GET','HEAD'].includes(req.method)){
   const check=new URL('/workspace/api/me',origin);const session=await env.STUDIO.fetch(new Request(check,{headers:req.headers,method:'GET'}));
-  if(session.status===401)return redirect('/login?portal=workspace');
+  if(session.status===401){if(!isStudio)return redirect('/login?portal=workspace');studioNeedsLogin=true;}
   if(!session.ok)return new Response('Session verification unavailable',{status:503,headers:migrationHeaders});
  }
- const upstream=new URL(req.url);if(isLogin){upstream.pathname='/workspace/login';upstream.search='';}
- const formation=/^\/workspace\/formation(?:[/.]|$)/.test(upstream.pathname);const fetcher=formation?env.FORMATION:env.STUDIO;if(!fetcher?.fetch)return new Response('Section temporarily unavailable',{status:503,headers:migrationHeaders});const res=await fetcher.fetch(new Request(upstream,req.method==='HEAD'?{method:'GET',headers:req.headers}:req)),h=new Headers(res.headers);h.set('Cache-Control','no-store');h.set('X-Qabs-Workspace','studio-relocated-v1');
+ const upstream=new URL(req.url);if(isStudio)upstream.pathname=studioNeedsLogin?'/workspace/login':u.pathname.replace(/^\/studio(?=\/|$)/,'/workspace');if(isLogin){upstream.pathname='/workspace/login';upstream.search='';}
+ const formation=/^\/workspace\/formation(?:[/.]|$)/.test(upstream.pathname);const fetcher=formation?env.FORMATION:env.STUDIO;if(!fetcher?.fetch)return new Response('Section temporarily unavailable',{status:503,headers:migrationHeaders});const forwardRequest=isStudio||req.method==='HEAD'?new Request(upstream,{method:'GET',headers:req.headers}):new Request(upstream,req);const res=await fetcher.fetch(forwardRequest),h=new Headers(res.headers);h.set('Cache-Control','no-store');h.set('X-Qabs-Workspace','studio-relocated-v1');
  const rewrite=v=>v.replaceAll('/studio','/workspace');
  const location=h.get('Location');if(location)h.set('Location',rewrite(location));
  const type=h.get('Content-Type')||'';
