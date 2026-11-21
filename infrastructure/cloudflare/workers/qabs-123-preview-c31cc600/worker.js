@@ -80,7 +80,11 @@ export default {
     const target = new URL(request.url);
     target.pathname = "/workspace";
     target.searchParams.set("studio", "1");
-    return env.DIRECT_API.fetch(new Request(target.toString(), request));
+    // The Studio service normalizes /studio to /workspace with a 302 when
+    // addressed through the service binding. Fetch the already-routed public
+    // /workspace entry instead, then return its HTML at the canonical URL.
+    // This preserves /studio#/home without exposing the legacy path.
+    return fetch(new Request(target.toString(), request));
    }
    const studioPath = url.pathname === "/login" ? "/workspace/login" : url.pathname === "/dashboard" ? "/workspace/dashboard" : url.pathname;
    if (url.pathname === "/login" || url.pathname === "/signup" || url.pathname === "/dashboard" || url.pathname === "/studio" || url.pathname === "/workspace" || url.pathname.startsWith("/studio/") || url.pathname.startsWith("/workspace/")) {
