@@ -19,6 +19,8 @@ jobs:
           ruby-version: "3.3"
       - name: Install Theme Check
         run: gem install theme-check
+      - name: Auto-fix formatting
+        run: theme-check --auto-correct shopify-theme
       - name: Check theme
         run: theme-check shopify-theme
       - name: Package uploadable theme ZIP
