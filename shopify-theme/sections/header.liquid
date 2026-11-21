@@ -1,0 +1,13 @@
+<header class="q-header">
+  {% if settings.announcement_text != blank %}<a class="q-announcement" href="{{ settings.announcement_link | default: routes.root_url }}">{{ settings.announcement_text }}</a>{% endif %}
+  <div class="q-header__inner page-width">
+    <a class="q-logo" href="{{ routes.root_url }}" aria-label="{{ shop.name }}">
+      {% if settings.logo != blank %}{{ settings.logo | image_url: width: 240 | image_tag: class: 'q-logo__image', alt: shop.name }}{% else %}<span class="q-logo__mark">ق</span><span class="q-logo__name">قبس<span> QABS</span></span>{% endif %}
+    </a>
+    <nav class="q-nav" aria-label="Main navigation">
+      {% for link in section.settings.menu.links %}<a href="{{ link.url }}">{{ link.title }}</a>{% endfor %}
+    </nav>
+    <div class="q-header__actions"><a href="{{ routes.search_url }}" aria-label="Search">⌕</a><a href="{{ routes.account_url }}" aria-label="Account">♙</a><a href="{{ routes.cart_url }}" aria-label="Cart">🛍 <span>{{ cart.item_count }}</span></a></div>
+  </div>
+</header>
+{% schema %}{"name":"QABS header","settings":[{"type":"link_list","id":"menu","label":"Menu","default":"main-menu"}]}{% endschema %}
