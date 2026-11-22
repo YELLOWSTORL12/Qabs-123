@@ -110,6 +110,17 @@ export default {
   // public preview available elsewhere, but route auth and Studio assets to
   // the real Studio worker instead of the legacy preview modal.
   if (request.method === "GET" || request.method === "HEAD") {
+   // Keep the legacy admin URL inside the authenticated Studio role gate.
+   if (url.pathname === "/admin" || url.pathname === "/admin/") {
+    const target = new URL("/studio", request.url);
+    target.hash = "/admin";
+    return Response.redirect(target.toString(), 302);
+   }
+   // The old standalone recovery screen is a retired preview; Studio owns recovery.
+   if (url.pathname === "/forgot-password") {
+    const target = new URL("/studio", request.url);
+    return Response.redirect(target.toString(), 302);
+   }
    if (url.pathname === "/studio/app.js" || url.pathname === "/workspace/app.js") {
     const upstream = await env.STORES.fetch(new Request(request));
     const headers = new Headers(upstream.headers);
