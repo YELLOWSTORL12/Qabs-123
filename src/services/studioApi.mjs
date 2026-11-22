@@ -1,6 +1,5 @@
-// Same-origin client for the QABS Studio preview API.
-// Intentionally not wired into AppContext until authenticated E2E and tenant-isolation
-// tests exist. It never stores or returns session tokens.
+// Same-origin API client for the QABS portal.
+// It never stores or returns session tokens; authentication remains in secure cookies.
 const API_PREFIX = '/studio/api';
 export class StudioApiError extends Error {
   constructor(message, status, payload) { super(message); this.name = 'StudioApiError'; this.status = status; this.payload = payload; }
@@ -11,11 +10,6 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     if (locationLike?.hostname && !allowedHosts.includes(locationLike.hostname)) { throw new Error('Studio API client is restricted to approved same-origin QABS hosts'); }
     const upperMethod = method.toUpperCase();
     const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(upperMethod);
-    // The preview API currently reports production-limited and is not backed by an isolated staging D1.
-    // Permit read-only status/config probes, but block sessions and every state-changing request.
-    if (locationLike?.hostname === 'preview.qabs1.store' && mutating) {
-      throw new Error('QABS preview is read-only until an isolated staging backend is connected');
-    }
     const preSessionAuth = ['/auth/login', '/auth/register', '/auth/password/forgot', '/auth/password/reset'].includes(path);
     const requestHeaders = new Headers({ Accept: 'application/json', ...headers });
     if (body !== undefined) requestHeaders.set('Content-Type', 'application/json');
