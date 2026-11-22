@@ -40,31 +40,42 @@ test('login and registration do not require an existing CSRF session', async () 
   assert.ok(calls.every(x=>!new Headers(x.options.headers).has('X-CSRF-Token')));
 });
 
-test('allows the configured same-origin QABS preview host', async () => {
+test('password recovery uses unauthenticated same-origin endpoints', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    return json(200, url.endsWith('/password/forgot') ? { accepted: true } : { ok: true });
+  }});
+  const result = await api.requestPasswordReset('owner@example.test');
+  assert.equal(result.accepted, true);
+  await api.resetPassword({ token: 'a'.repeat(64), password: 'a-strong-test-password' });
+  assert.deepEqual(calls.map(call => call.url), [
+    '/studio/api/auth/password/forgot',
+    '/studio/api/auth/password/reset'
+  ]);
+  assert.ok(calls.every(call => call.options.credentials === 'same-origin'));
+  assert.ok(calls.every(call => !new Headers(call.options.headers).has('X-CSRF-Token')));
+});
+
+test('rejects preview.qabs1.store because this client is portal-only', async () => {
   let called = false;
   const api = createStudioApi({
     locationLike: { hostname: 'preview.qabs1.store' },
-    fetchImpl: async (url, options) => {
-      called = true;
-      assert.equal(url, '/studio/api/me');
-      assert.equal(options.credentials, 'same-origin');
-      return json(200, { id: 'preview-user', email: 'preview@example.test', csrf: 'csrf-preview' });
-    }
+    fetchImpl: async () => { called = true; return json(200, { ok: true }); }
   });
-  const profile = await api.me();
-  assert.equal(profile.id, 'preview-user');
-  assert.equal(called, true);
+  await assert.rejects(api.me(), error => error.message.includes('approved same-origin'));
+  assert.equal(called, false);
 });
 
-test('blocks all authentication and data mutations on the production-limited preview backend', async () => {
+test('blocks authentication and data mutations outside the portal host', async () => {
   const calls = [];
   const api = createStudioApi({
     locationLike: { hostname: 'preview.qabs1.store' },
     fetchImpl: async (url) => { calls.push(url); return json(200, { ok: true }); }
   });
-  await assert.rejects(api.login({ email: 'demo@example.test', password: 'not-a-real-password' }), error => error.message.includes('read-only'));
-  await assert.rejects(api.register({ email: 'new@example.test', password: 'not-a-real-password' }), error => error.message.includes('read-only'));
-  await assert.rejects(api.createStoreDraft({ name: 'blocked' }), error => error.message.includes('read-only'));
+  await assert.rejects(api.login({ email: 'demo@example.test', password: 'not-a-real-password' }), error => error.message.includes('approved same-origin'));
+  await assert.rejects(api.register({ email: 'new@example.test', password: 'not-a-real-password' }), error => error.message.includes('approved same-origin'));
+  await assert.rejects(api.createStoreDraft({ name: 'blocked' }), error => error.message.includes('approved same-origin'));
   assert.deepEqual(calls, []);
 });
 
