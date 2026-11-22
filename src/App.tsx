@@ -22,10 +22,11 @@ import { ResetPasswordView } from './components/ResetPasswordView.tsx';
 import { ContentEditorModal } from './components/ContentEditorModal.tsx';
 import { Footer } from './components/Footer.tsx';
 import { LocalBackupButton } from './components/LocalBackupButton.tsx';
+import { requiresAuthenticatedWorkspace } from './utils/workspace-access.mjs';
 import { CheckCircle } from 'lucide-react';
 
 const MainLayout: React.FC = () => {
-  const { mode, toastMessage, language, workspaceStorageBlocked, setMode, setAuthModalOpen, setAuthMode } = useApp();
+  const { mode, toastMessage, language, workspaceStorageBlocked, authStatus, user, setMode, setAuthModalOpen, setAuthMode } = useApp();
   const readResetToken = () => {
     const prefix = '#/reset-password/';
     const value = window.location.hash.startsWith(prefix) ? window.location.hash.slice(prefix.length) : '';
@@ -51,6 +52,12 @@ const MainLayout: React.FC = () => {
     setAuthMode(authMode);
     setAuthModalOpen(true);
   }, [setMode, setAuthMode, setAuthModalOpen]);
+
+  useEffect(() => {
+    if (authStatus === 'unauthenticated' && requiresAuthenticatedWorkspace(mode)) {
+      setAuthModalOpen(true);
+    }
+  }, [authStatus, mode, setAuthModalOpen]);
 
   useEffect(() => {
     const syncResetRoute = () => setResetToken(readResetToken());
@@ -107,6 +114,19 @@ const MainLayout: React.FC = () => {
 
       {/* Main View Router */}
       <main className="flex-1">
+        {requiresAuthenticatedWorkspace(mode) && authStatus !== 'authenticated' ? (
+          <section className="mx-auto my-16 max-w-xl rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-live="polite">
+            <h1 className="mb-3 text-2xl font-bold">{authStatus === 'checking' ? (language === 'ar' ? 'جارٍ التحقق من جلسة الدخول…' : 'Checking your session…') : (language === 'ar' ? 'يلزم تسجيل الدخول' : 'Sign in required')}</h1>
+            <p className="mb-6 text-sm text-slate-600 dark:text-slate-300">{authStatus === 'checking' ? (language === 'ar' ? 'لن نعرض بيانات مساحة العمل قبل التحقق من الخادم.' : 'Workspace data stays hidden until the server verifies your session.') : (language === 'ar' ? 'سجّل الدخول بحسابك للوصول إلى مساحة العمل.' : 'Sign in with your account to access the workspace.')}</p>
+            {authStatus === 'unauthenticated' && <button type="button" onClick={() => { setAuthMode('login'); setAuthModalOpen(true); }} className="rounded-xl bg-[#0B2A43] px-6 py-3 font-bold text-white">{language === 'ar' ? 'تسجيل الدخول' : 'Sign in'}</button>}
+          </section>
+        ) : mode === 'admin' && user.role !== 'super_admin' ? (
+          <section className="mx-auto my-16 max-w-xl rounded-2xl border border-amber-300 bg-amber-50 p-8 text-center text-amber-950" role="alert">
+            <h1 className="text-2xl font-bold">{language === 'ar' ? 'غير مصرح' : 'Access denied'}</h1>
+            <p className="mt-2">{language === 'ar' ? 'هذا القسم مخصص لحسابات الإدارة المعتمدة.' : 'This area is restricted to authorized administrators.'}</p>
+          </section>
+        ) : (
+          <>
         {mode === 'landing' && (
           <LandingView
             onOpenFormationModal={handleOpenFormationWithState}
@@ -139,6 +159,7 @@ const MainLayout: React.FC = () => {
         {mode === 'template_hub' && (
           <TemplateHubView />
         )}
+          </>
       </main>
 
       {/* Footer */}
