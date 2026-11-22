@@ -19,7 +19,7 @@ test('customer portal does not expose the legacy second-session merchant app', (
   assert.equal(result.HTML.includes('/studio/merchant#/merchant/home'), false);
   assert.equal(result.HTML.includes('/studio/merchant#/merchant/settings/general'), false);
   assert.equal(result.HTML.includes('merchant-entry'), false);
-  assert.match(result.HTML, /href="#\\/stores"/);
+  assert.ok(result.HTML.includes('href="#/stores"'));
   assert.match(result.HTML, /id="customer-workspace"/);
   assert.equal(result.JS, undefined);
 });
@@ -29,5 +29,5 @@ test('integration preserves the original UI object and unrelated markup', () => 
   const result = integrateMerchant(input);
   assert.equal(result.JS, input.JS);
   assert.equal(result.CSS, input.CSS);
-  assert.match(result.HTML, /<main>safe<\\/main>/);
+  assert.ok(result.HTML.includes('<main>safe</main>'));
 });
