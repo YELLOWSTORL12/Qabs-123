@@ -36,7 +36,7 @@ const MainLayout: React.FC = () => {
   // Deep links must open the matching authentication screen; otherwise /login
   // renders the public showcase with a closed modal and appears non-functional.
   useEffect(() => {
-    const path = window.location.pathname.replace(/\\/+$/, '') || '/';
+    const path = window.location.pathname.replace(/\/+$/, '') || '/';
     const authRoutes: Record<string, 'login' | 'register' | 'recover'> = {
       '/login': 'login',
       '/signup': 'register',
