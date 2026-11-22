@@ -183,6 +183,12 @@ export default {
     }));
     return rewriteStudioDocument(upstream, "canonical-special");
    }
+   if (url.pathname === "/signup") {
+    return Response.redirect(new URL("/login?portal=workspace#/signup", request.url).toString(), 302);
+   }
+   if (url.pathname === "/admin") {
+    return Response.redirect(new URL("/login?portal=workspace#/admin", request.url).toString(), 302);
+   }
    const workspaceLogin = url.pathname === "/login" && url.searchParams.get("portal") === "workspace";
    if (workspaceLogin) {
     // Workspace login must use the canonical Studio auth surface; do not
