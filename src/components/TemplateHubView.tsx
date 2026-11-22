@@ -343,9 +343,6 @@ CREATE TABLE billing_invoices (
                 <div className="text-white">npx wrangler pages deploy dist --project-name qabs-platform</div>
               </div>
             </div>
-
-
-            </div>
           </div>
         )}
 
