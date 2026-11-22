@@ -16,7 +16,7 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     if (locationLike?.hostname === 'preview.qabs1.store' && mutating) {
       throw new Error('QABS preview is read-only until an isolated staging backend is connected');
     }
-    const preSessionAuth = path === '/auth/login' || path === '/auth/register';
+    const preSessionAuth = ['/auth/login', '/auth/register', '/auth/password/forgot', '/auth/password/reset'].includes(path);
     const requestHeaders = new Headers({ Accept: 'application/json', ...headers });
     if (body !== undefined) requestHeaders.set('Content-Type', 'application/json');
     if (mutating && !preSessionAuth) {
@@ -47,6 +47,8 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     me,
     login: credentials => { csrfToken = null; return request('/auth/login', { method: 'POST', body: credentials }); },
     register: details => { csrfToken = null; return request('/auth/register', { method: 'POST', body: details }); },
+    requestPasswordReset: email => request('/auth/password/forgot', { method: 'POST', body: { email } }),
+    resetPassword: ({ token, password }) => request('/auth/password/reset', { method: 'POST', body: { token, password } }),
     logout: async () => { const result = await request('/auth/logout', { method: 'POST', body: {} }); csrfToken = null; return result; },
     listRequests: () => request('/requests'),
     projectWorkspaces: () => request('/project-workspaces'),
