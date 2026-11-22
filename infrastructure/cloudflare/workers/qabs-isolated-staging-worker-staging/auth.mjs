@@ -18,6 +18,20 @@ CREATE TABLE IF NOT EXISTS staging_sessions (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_staging_sessions_expiry ON staging_sessions(expires_at);
+CREATE TABLE IF NOT EXISTS staging_user_role_grants (
+  grant_id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL CHECK(role IN ('customer', 'admin', 'super_admin', 'support_agent', 'compliance_officer')),
+  granted_by TEXT REFERENCES staging_users(id) ON DELETE RESTRICT,
+  granted_at TEXT NOT NULL,
+  revoked_by TEXT REFERENCES staging_users(id) ON DELETE RESTRICT,
+  revoked_at TEXT,
+  reason TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_staging_active_user_role
+  ON staging_user_role_grants(user_id, role) WHERE revoked_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_staging_role_grants_user
+  ON staging_user_role_grants(user_id, granted_at DESC);
 CREATE TABLE IF NOT EXISTS staging_auth_rate_limits (
   rate_key TEXT PRIMARY KEY,
   window_started_at INTEGER NOT NULL,
@@ -134,7 +148,7 @@ async function createSession(db, user) {
   const tokenHash = await sha256(token);
   const now = Math.floor(Date.now() / 1000);
   await db.prepare('INSERT INTO staging_sessions (token_hash, user_id, expires_at, created_at) VALUES (?1, ?2, ?3, ?4)').bind(tokenHash, user.id, now + SESSION_TTL_SECONDS, new Date().toISOString()).run();
-  return { status: 200, body: { ok: true, user: userView(user) }, cookie: sessionCookie(token) };
+  return { status: 200, body: { ok: true, user: await userView(db, user) }, cookie: sessionCookie(token) };
 }
 
 export async function currentUser(db, request) {
@@ -144,7 +158,7 @@ export async function currentUser(db, request) {
   const tokenHash = await sha256(token);
   const now = Math.floor(Date.now() / 1000);
   const row = await db.prepare('SELECT u.id, u.email, u.role FROM staging_sessions s JOIN staging_users u ON u.id = s.user_id WHERE s.token_hash = ?1 AND s.expires_at > ?2').bind(tokenHash, now).first();
-  return userView(row);
+  return await userView(db, row);
 }
 
 export async function logOut(db, request) {
