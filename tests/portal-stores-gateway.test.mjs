@@ -33,7 +33,7 @@ test('Studio document, scripts and APIs pass through the existing stores workspa
   assert.match(source, /studio-priority-v2/);
 
   const api = await portalWorker.fetch(new Request('https://portal.qabs1.store/studio/api/me'), env);
-  assert.equal((await api.json()).path, '/workspace/api/me');
+  assert.equal((await api.json()).path, '/studio/api/me');
 
   assert.deepEqual(calls.map(x => x.path), ['/workspace', '/studio/app.js', '/studio/api/me']);
 });
