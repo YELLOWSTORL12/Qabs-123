@@ -13,8 +13,8 @@ test('customer store linking UI and owner-verified API are loaded through the un
   const linkApi = await read('store-links.mjs');
   const worker = await read('worker.mjs');
 
-  assert.match(ui, /STORE_LINK_JS/);
-  assert.match(ui, /STORE_LINK_CSS/);
+  assert.ok(ui.includes('STORE_LINK_JS'));
+  assert.ok(ui.includes('STORE_LINK_CSS'));
   assert.ok(worker.includes('storeLinksRoute(req,env,path'));
   assert.equal(home.includes('/stores/legacy'), false);
   assert.ok(home.includes('function management(){\\n return;'));
@@ -22,27 +22,28 @@ test('customer store linking UI and owner-verified API are loaded through the un
   assert.ok(linkUi.includes('/api/store-workspace'));
   assert.ok(linkUi.includes('/login?portal=commerce'));
   assert.ok(linkUi.includes("'/stores-v2/'+k"));
-  assert.match(linkApi, /qs_session=/);
-  assert.match(linkApi, /store_not_owned/);
-  assert.match(linkApi, /explicit_confirmation_required/);
+  assert.ok(linkApi.includes('qs_session='));
+  assert.ok(linkApi.includes('store_not_owned'));
+  assert.ok(linkApi.includes('explicit_confirmation_required'));
   assert.ok(packed.includes("'/stores/all'"));
 });
 
 test('customer store workspace operations remain scoped to the unified Studio user and workspace membership', async () => {
   const api = await read('workspace-stores.mjs');
-  assert.match(api, /user\\(req,env\\)/);
-  assert.match(api, /project_memberships[\\s\\S]*?user_id=\\?/);
-  assert.match(api, /\\/api\\/workspace-stores/);
-  assert.match(api, /\\/api\\/workspace-store-options/);
-  assert.match(api, /operational_commerce_migrated:false/);
+  assert.ok(api.includes('user(req,env)'));
+  assert.ok(api.includes('project_memberships'));
+  assert.ok(api.includes('user_id=?'));
+  assert.ok(api.includes('/api/workspace-stores'));
+  assert.ok(api.includes('/api/workspace-store-options'));
+  assert.ok(api.includes('operational_commerce_migrated:false'));
   assert.equal(api.includes('qs_session'), false);
 });
 
 test('commerce linking requires explicit account ownership and never merges accounts automatically', async () => {
   const bridge = await read('store-links.mjs');
   const ui = await read('ui-templates.mjs');
-  assert.match(bridge, /qs_session=/);
-  assert.match(bridge, /automaticEmailMatching:false/);
-  assert.match(bridge, /explicit_confirmation_required/);
-  assert.match(ui, /STORE_LINK_JS/);
+  assert.ok(bridge.includes('qs_session='));
+  assert.ok(bridge.includes('automaticEmailMatching:false'));
+  assert.ok(bridge.includes('explicit_confirmation_required'));
+  assert.ok(ui.includes('STORE_LINK_JS'));
 });
