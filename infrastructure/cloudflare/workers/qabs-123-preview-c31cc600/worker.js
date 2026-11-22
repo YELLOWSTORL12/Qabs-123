@@ -191,6 +191,15 @@ export default {
     return rewriteStudioDocument(upstream, "studio-alias");
    }
   }
+  const commerceReferer = request.headers.get("referer");
+  if (commerceReferer && env.STORES?.fetch) {
+   try {
+    const source = new URL(commerceReferer);
+    if (source.origin === url.origin && ["/login", "/signup", "/forgot-password"].includes(source.pathname) && source.searchParams.get("portal") === "commerce") {
+     return env.STORES.fetch(request);
+    }
+   } catch {}
+  }
   const commerceIdentityRoutes = new Set(["/api/identity-link", "/api/identity-link/link", "/api/identity-link/unlink", "/api/auth/workspace-session"]);
   if (commerceIdentityRoutes.has(url.pathname)) {
    if (!env.STORES?.fetch) return Response.json({ error: "commerce_identity_unavailable" }, { status: 503, headers: { "cache-control": "no-store" } });
