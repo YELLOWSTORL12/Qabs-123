@@ -221,16 +221,21 @@ export default {
     const assetHeaders = new Headers(request.headers);
     assetHeaders.delete("host");
     assetHeaders.delete("content-length");
-    let upstream = await env.DIRECT_API.fetch(new Request(assetTarget.toString(), { method: "GET", headers: assetHeaders }));
+    let upstream;
+    try { upstream = await env.DIRECT_API.fetch(new Request(assetTarget.toString(), { method: "GET", headers: assetHeaders })); } catch { upstream = new Response(null, { status: 502 }); }
     if (!upstream.ok) {
-     const apiFallback = await env.API.fetch(new Request(assetTarget.toString(), { method: "GET", headers: assetHeaders }));
-     if (apiFallback.ok) upstream = apiFallback;
+     try {
+      const apiFallback = await env.API.fetch(new Request(assetTarget.toString(), { method: "GET", headers: assetHeaders }));
+      if (apiFallback.ok) upstream = apiFallback;
+     } catch {}
     }
     if (!upstream.ok) {
-     const publicAsset = new URL("https://qabs-stores.qabs1store.workers.dev/workspace/app.js");
-     publicAsset.search = assetTarget.search;
-     const publicFallback = await fetch(new Request(publicAsset.toString(), { method: "GET", headers: assetHeaders }));
-     if (publicFallback.ok) upstream = publicFallback;
+     try {
+      const publicAsset = new URL("https://qabs-stores.qabs1store.workers.dev/workspace/app.js");
+      publicAsset.search = assetTarget.search;
+      const publicFallback = await fetch(new Request(publicAsset.toString(), { method: "GET", headers: assetHeaders }));
+      if (publicFallback.ok) upstream = publicFallback;
+     } catch {}
     }
     const fallbackHeaders = new Headers(upstream.headers);
     fallbackHeaders.set("x-qabs-bundle-source", "commerce-public-fallback");
