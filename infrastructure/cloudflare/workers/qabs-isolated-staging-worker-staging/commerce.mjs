@@ -207,30 +207,8 @@ export async function commerceRoute(request, env, url) {
     }
 
     // Platform-wide role grants are separate from tenant staff memberships.
-    // Only an existing super_admin may grant/revoke privileged platform roles.
-    const roleGrantMatch = url.pathname.match(new RegExp('^' + base + '/admin/users/([^/]+)/roles
-      if (!isAdmin(user, membership)) return json({ error: 'FORBIDDEN' }, 403);
-      const result = await env.DB.prepare('SELECT m.user_id, u.email, m.role, m.created_at FROM staging_tenant_members m JOIN staging_users u ON u.id = m.user_id WHERE m.tenant_id = ?1 ORDER BY m.created_at ASC').bind(tenantId).all();
-      return json({ staff: result.results || [] });
-    }
-    if (url.pathname === base + '/staff' && request.method === 'POST') {
-      if (!isAdmin(user, membership)) return json({ error: 'FORBIDDEN' }, 403);
-      const input = await body(request); const email = text(input?.email, 254)?.toLowerCase(); const role = text(input?.role, 40);
-      if (!email || !role || !STAFF_ROLES.has(role)) return json({ error: 'INVALID_STAFF' }, 400);
-      const target = await env.DB.prepare('SELECT id, email FROM staging_users WHERE email = ?1').bind(email).first();
-      if (!target) return json({ error: 'USER_NOT_FOUND' }, 404);
-      const createdAt = now();
-      try { await env.DB.prepare('INSERT INTO staging_tenant_members (tenant_id, user_id, role, created_at) VALUES (?1, ?2, ?3, ?4)').bind(tenantId, target.id, role, createdAt).run(); }
-      catch (error) { if (String(error?.message || error).toLowerCase().includes('unique')) return json({ error: 'STAFF_ALREADY_ASSIGNED' }, 409); throw error; }
-      await audit(env.DB, tenantId, user.id, 'staff.assigned', 'user', target.id, { role });
-      return json({ staff: { userId: target.id, email: target.email, role, createdAt } }, 201);
-    }
-    return null;
-  } catch (error) {
-    return json({ error: 'COMMERCE_TEMPORARILY_UNAVAILABLE' }, 500);
-  }
-}
-));
+    // Only an existing super_admin may grant or revoke privileged platform roles.
+    const roleGrantMatch = url.pathname.match(new RegExp('^' + base + '/admin/users/([^/]+)/roles$'));
     if (roleGrantMatch && request.method === 'GET') {
       if (!hasPlatformRole(user, 'super_admin')) return json({ error: 'FORBIDDEN' }, 403);
       const targetId = decodePart(roleGrantMatch[1]);
@@ -249,7 +227,8 @@ export async function commerceRoute(request, env, url) {
       const role = text(input?.role, 40);
       const reason = text(input?.reason, 500);
       if (!['admin', 'super_admin', 'support_agent', 'compliance_officer'].includes(role) || !reason) return json({ error: 'INVALID_ROLE_GRANT' }, 400);
-      const grantId = id('rgr'); const timestamp = now();
+      const grantId = id('rgr');
+      const timestamp = now();
       try {
         await env.DB.batch([
           env.DB.prepare("INSERT INTO staging_user_role_grants (grant_id, user_id, role, granted_by, granted_at, revoked_by, revoked_at, reason) VALUES (?1, ?2, ?3, ?4, ?5, NULL, NULL, ?6)").bind(grantId, targetId, role, user.id, timestamp, reason),
@@ -275,7 +254,7 @@ export async function commerceRoute(request, env, url) {
       await env.DB.batch([
         env.DB.prepare("UPDATE staging_user_role_grants SET revoked_by = ?1, revoked_at = ?2, reason = ?3 WHERE grant_id = ?4 AND user_id = ?5 AND revoked_at IS NULL").bind(user.id, timestamp, reason, grantId, targetId),
         env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, NULL, ?2, 'platform.role.revoked', 'user', ?3, ?4, ?5)").bind(id('aud'), user.id, targetId, JSON.stringify({ role: existing.role, grantId, reason }), timestamp),
-        env.DB.prepare("DELETE FROM staging_sessions WHERE user_id = ?1").bind(targetId)
+        env.DB.prepare('DELETE FROM staging_sessions WHERE user_id = ?1').bind(targetId)
       ]);
       return json({ revoked: true, userId: targetId, role: existing.role, sessionsInvalidated: true });
     }
