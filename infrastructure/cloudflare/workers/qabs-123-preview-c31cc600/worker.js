@@ -37,6 +37,39 @@ async function enforceUnifiedSessionResponse(upstream) {
  });
  return upstream;
 }
+const RESET_ROUTE_BRIDGE = `<script id="qabs-reset-route-bridge">
+(function(){
+ var match=location.hash.match(/^#\/reset-password\/([a-f0-9]{64})$/);
+ if(!match)return;
+ var token=match[1]; window.__QABS_RESET_TOKEN__=token;
+ function show(){
+  var auth=document.getElementById('auth'), form=document.getElementById('recoveryForm'), submit=document.getElementById('recoverySubmit');
+  var email=document.getElementById('recoveryEmail'), password=document.getElementById('recoveryPassword'), field=document.getElementById('recoveryPasswordField');
+  if(!auth||!form||!submit||!password)return false;
+  document.querySelectorAll('.view').forEach(function(v){v.classList.toggle('hidden',v.id!=='auth')});
+  auth.classList.remove('hidden'); form.classList.remove('hidden');
+  var emailField=email&&email.parentElement; if(emailField)emailField.classList.add('hidden');
+  if(field)field.classList.remove('hidden'); password.required=true; password.value='';
+  var title=document.querySelector('[data-t="authTitle"]'); if(title)title.textContent=document.documentElement.lang==='en'?'Reset password':'استعادة كلمة المرور';
+  var note=document.querySelector('[data-t="authNote"]'); if(note)note.textContent=document.documentElement.lang==='en'?'Set a new password for the manager account.':'عيّن كلمة مرور جديدة لحساب المدير.';
+  submit.classList.remove('hidden'); submit.disabled=false;
+  form.onsubmit=async function(event){
+   event.preventDefault(); submit.disabled=true;
+   try{
+    var response=await fetch('/api/auth/password/reset',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,password:password.value})});
+    var data=await response.json().catch(function(){return {}});
+    if(!response.ok)throw Error(data.error||'reset_failed');
+    var feedback=document.getElementById('recoveryFeedback'); if(feedback)feedback.textContent=document.documentElement.lang==='en'?'Password changed. Return to sign in.':'تم تغيير كلمة المرور. ارجع لتسجيل الدخول.';
+    submit.classList.add('hidden'); password.value='';
+   }catch(error){var feedback=document.getElementById('recoveryFeedback');if(feedback)feedback.textContent=document.documentElement.lang==='en'?'The link is invalid or expired. Request a new link.':'الرابط غير صالح أو منتهي. اطلب رابطًا جديدًا.';submit.disabled=false}
+  };
+  return true;
+ }
+ var tries=0, timer=setInterval(function(){if(show()||++tries>100)clearInterval(timer)},100);
+ if(document.readyState!=='loading')show(); else document.addEventListener('DOMContentLoaded',show);
+})();
+</script>`;
+
 const LOGIN_BRIDGE = `<script id="qabs-portal-login-bridge">
 (function(){
  if(window.__QABS_PORTAL_LOGIN_BRIDGE__) return;
@@ -194,10 +227,13 @@ function rewriteStudioDocument(upstream, routeHeader) {
    .on("input", { element(element) {
     if (element.getAttribute("id") === "navSearch") element.setAttribute("role", "combobox");
    }})
+   .on("body", { element(element) {
+    element.append(RESET_ROUTE_BRIDGE, { html: true });
+   }})
    .on("script", { element(element) {
     const src = element.getAttribute("src");
     if (src === "/workspace/app.js" || src === "/studio/app.js") {
-     element.setAttribute("src", "/workspace/app.js?qabs-dashboard=studio-priority-v3");
+     element.setAttribute("src", "https://qabs-stores.qabs1store.workers.dev/workspace/app.js?qabs-dashboard=studio-priority-v3");
     }
    }})
    .transform(response);
@@ -213,26 +249,9 @@ export default {
   // the real Studio worker instead of the legacy preview modal.
   if (request.method === "GET" || request.method === "HEAD") {
    if (url.pathname === "/studio/app.js" || url.pathname === "/workspace/app.js") {
-    const publicAsset = new URL("https://qabs-stores.qabs1store.workers.dev/workspace/app.js");
-    publicAsset.search = url.search;
-    const assetHeaders = new Headers(request.headers);
-    assetHeaders.delete("host");
-    assetHeaders.delete("content-length");
-    let upstream;
-    try { upstream = await fetch(new Request(publicAsset.toString(), { method: "GET", headers: assetHeaders })); }
-    catch { return new Response("bundle_unavailable", { status: 502, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } }); }
-    if (!upstream.ok) return upstream;
-    const headers = new Headers(upstream.headers);
-    const type = headers.get("content-type") || "";
-    if (!type.includes("javascript")) return upstream;
-    const source = patchStudioApp(await upstream.text());
-    headers.delete("content-length");
-    headers.delete("etag");
-    headers.set("cache-control", "no-store");
-    headers.set("x-qabs-dashboard-order", "studio-priority-v2");
-    headers.set("x-qabs-bundle-source", "commerce-public-fallback");
-    headers.set("x-content-type-options", "nosniff");
-    return new Response(source + "\n" + DASHBOARD_REORDER, {status: upstream.status, statusText: upstream.statusText, headers});
+    const asset = new URL("https://qabs-stores.qabs1store.workers.dev/workspace/app.js");
+    asset.search = url.search;
+    return Response.redirect(asset.toString(), 302);
    }
    if (url.pathname === "/studio") {
     const target = new URL(request.url);
