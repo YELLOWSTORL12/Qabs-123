@@ -16,6 +16,7 @@ function setup(commerceStores) {
     link_revision: 1
   };
   const env = {
+    APP_ORIGIN: 'https://portal.qabs1.store',
     DB: {
       prepare() {
         return { bind() { return { all: async () => ({ results: [project] }) }; } };
