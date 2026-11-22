@@ -213,7 +213,10 @@ export default {
   // the real Studio worker instead of the legacy preview modal.
   if (request.method === "GET" || request.method === "HEAD") {
    if (url.pathname === "/studio/app.js" || url.pathname === "/workspace/app.js") {
-    const upstream = await env.STORES.fetch(new Request(request));
+    // The application bundle belongs to the unified portal API service.
+    // The commerce service may return 1101 for this route, which leaves browsers
+    // with a stale cached bundle and breaks hash routes such as password reset.
+    const upstream = await env.DIRECT_API.fetch(new Request(request));
     const headers = new Headers(upstream.headers);
     const type = headers.get("content-type") || "";
     if (!upstream.ok || !type.includes("javascript")) return upstream;
