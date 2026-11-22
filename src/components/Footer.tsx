@@ -5,7 +5,7 @@ import { QabsLogo } from './QabsLogo.tsx';
 import { Phone, Globe } from 'lucide-react';
 
 export const Footer: React.FC = () => {
-  const { language, setMode } = useApp();
+  const { language, setMode, user } = useApp();
   const { siteContent, setEditorOpen } = useCustomizer();
   const isAr = language === 'ar';
 
@@ -37,10 +37,12 @@ export const Footer: React.FC = () => {
             </div>
 
             <div className="space-y-2">
-              <span className="font-extrabold text-[#003445] dark:text-white block">{isAr ? 'الحوكمة والمطورين' : 'Governance'}</span>
+              {user.role === 'super_admin' && <>
+              <span className="font-extrabold text-[#003445] dark:text-white block">{isAr ? 'الحوكمة' : 'Governance'}</span>
               <button onClick={() => setMode('admin')} className="block hover:text-[#00A896] cursor-pointer">
-                {isAr ? 'لوحة Super Admin' : 'Super Admin'}
+                {isAr ? 'لوحة الإدارة' : 'Admin Workspace'}
               </button>
+              </>}
               <button onClick={() => setMode('billing')} className="block hover:text-[#00A896] cursor-pointer">
                 {isAr ? 'الاشتراكات والفوترة' : 'Billing & Plans'}
               </button>
