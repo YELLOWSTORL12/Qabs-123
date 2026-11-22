@@ -134,3 +134,21 @@ test('linked commerce session refreshes the embedded store workspace without a s
   assert.match(script, /qabs-identity-ready/);
   assert.match(script, /merchantWorkspace iframe/);
 });
+
+
+test('Studio landing accepts the dedicated QDP session without requiring a commerce session', async () => {
+  const calls = [];
+  const response = await workspaceGateway(new Request('https://portal.qabs1.store/studio', {
+    headers: { cookie: '__Host-qdp_session=studio-only' }
+  }), {
+    STUDIO: { async fetch(request) {
+      calls.push(new URL(request.url).pathname);
+      return new Response('<html><body>Studio home</body></html>', {
+        headers: { 'content-type': 'text/html; charset=utf-8' }
+      });
+    } }
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(calls, ['/workspace']);
+  assert.match(await response.text(), /Studio home/);
+});
