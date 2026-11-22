@@ -234,7 +234,7 @@ function rewriteStudioDocument(upstream, routeHeader) {
     const src = element.getAttribute("src");
     const srcPath = (src || "").split("?", 1)[0];
     if (srcPath === "/workspace/app.js" || srcPath === "/studio/app.js") {
-     element.setAttribute("src", "https://qabs-stores.qabs1store.workers.dev/workspace/app.js?qabs-dashboard=studio-priority-v3");
+     element.setAttribute("src", "/workspace/app.js?qabs-dashboard=studio-priority-v3");
     }
    }})
    .transform(response);
@@ -252,7 +252,23 @@ export default {
    if (url.pathname === "/studio/app.js" || url.pathname === "/workspace/app.js") {
     const asset = new URL("https://qabs-stores.qabs1store.workers.dev/workspace/app.js");
     asset.search = url.search;
-    return Response.redirect(asset.toString(), 302);
+    const upstream = await fetch(asset.toString(), { headers: { "accept": "application/javascript,text/javascript,*/*" } });
+    const headers = new Headers(upstream.headers);
+    headers.delete("content-length");
+    headers.delete("etag");
+    headers.set("cache-control", "no-store");
+    headers.set("content-type", "application/javascript; charset=utf-8");
+    let source = await upstream.text();
+    if (upstream.ok) {
+     source = source.replace(
+      'checks_en:["Define matching fields","Define discrepancy handling","Approve invoice format"],{root:"banking"',
+      'checks_en:["Define matching fields","Define discrepancy handling","Approve invoice format"]},{root:"banking"'
+     ).replace(
+      'checks_en:["Document official issuer terms","Match residence, entity and activity","Review compliance and fees","Confirm sandbox or secure referral flow","Never request card details or passwords inside Qabs"]}},{root:"integrations"',
+      'checks_en:["Document official issuer terms","Match residence, entity and activity","Review compliance and fees","Confirm sandbox or secure referral flow","Never request card details or passwords inside Qabs"]},{root:"integrations"'
+     );
+    }
+    return new Response(source, { status: upstream.status, statusText: upstream.statusText, headers });
    }
    if (url.pathname === "/studio") {
     const target = new URL(request.url);
