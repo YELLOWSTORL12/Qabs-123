@@ -42,10 +42,10 @@ function roleFor(user, membership) {
   return ['super_admin', 'admin', 'support_agent', 'compliance_officer'].find(role => roles.includes(role))
     || membership?.role || user.role;
 }
-function hasPlatformRole(user, role) {
+export function hasPlatformRole(user, role) {
   return (Array.isArray(user.roles) ? user.roles : [user.role]).includes(role);
 }
-function isAdmin(user, membership) {
+export function isAdmin(user, membership) {
   return (Array.isArray(user.roles) ? user.roles : [user.role]).some(role => ADMIN_ROLES.has(role))
     || ADMIN_ROLES.has(membership?.role);
 }
