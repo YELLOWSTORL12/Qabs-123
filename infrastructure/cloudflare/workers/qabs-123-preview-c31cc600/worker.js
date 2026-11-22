@@ -221,7 +221,11 @@ export default {
     const assetHeaders = new Headers(request.headers);
     assetHeaders.delete("host");
     assetHeaders.delete("content-length");
-    const upstream = await env.DIRECT_API.fetch(new Request(assetTarget.toString(), { method: "GET", headers: assetHeaders }));
+    let upstream = await env.DIRECT_API.fetch(new Request(assetTarget.toString(), { method: "GET", headers: assetHeaders }));
+    if (!upstream.ok) {
+     const apiFallback = await env.API.fetch(new Request(assetTarget.toString(), { method: "GET", headers: assetHeaders }));
+     if (apiFallback.ok) upstream = apiFallback;
+    }
     const headers = new Headers(upstream.headers);
     const type = headers.get("content-type") || "";
     if (!upstream.ok || !type.includes("javascript")) return upstream;
