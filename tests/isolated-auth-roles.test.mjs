@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AUTH_SCHEMA, normalizeEmail, validateCredentials } from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/auth.mjs';
+import { hasPlatformRole, isAdmin } from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/commerce.mjs';
 
 test('isolated identity schema stores auditable, revocable server-side role grants', () => {
   assert.match(AUTH_SCHEMA, /CREATE TABLE IF NOT EXISTS staging_user_role_grants/);
@@ -23,4 +24,11 @@ test('new account credentials are normalized and constrained', () => {
 
 test('role grant schema does not accept arbitrary role strings', () => {
   assert.match(AUTH_SCHEMA, /CHECK\(role IN \('customer', 'admin', 'super_admin', 'support_agent', 'compliance_officer'\)\)/);
+});
+
+test('platform role authorization accepts server-derived multi-role arrays', () => {
+  assert.equal(hasPlatformRole({ id: 'u1', role: 'customer', roles: ['customer', 'super_admin'] }, 'super_admin'), true);
+  assert.equal(hasPlatformRole({ id: 'u2', role: 'customer', roles: ['customer'] }, 'super_admin'), false);
+  assert.equal(isAdmin({ id: 'u3', role: 'customer', roles: ['customer', 'admin'] }, null), true);
+  assert.equal(isAdmin({ id: 'u4', role: 'customer', roles: ['customer'] }, { role: 'owner' }), false);
 });
