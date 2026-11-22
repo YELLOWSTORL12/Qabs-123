@@ -9,7 +9,6 @@ import {settingsRoute} from './settings-api.mjs';
 import {servicesRoute} from './services-api.mjs';
 import{consoleRoute}from'./console.mjs';
 import{workspaceStoresRoute}from'./workspace-stores.mjs';
-import {storeLinksRoute} from './store-links.mjs';
 import {projectsRoute,projectResourceGate} from './projects.mjs';
 import {merchantAssets} from './merchant-assets.mjs';
 import {formationDocuments,documentsReady} from './formation-documents.mjs';
@@ -61,7 +60,6 @@ const ownershipProof=await identityProofRoute(req,env,path,{user,json,fail,read,
 const aiCreditResult=await aiCreditsRoute(req,env,path,{user,json,fail,read,keys,rate});if(aiCreditResult)return aiCreditResult;
 if(env.CONSOLE_ENABLED==='true'){const result=await consoleRoute(req,env,path,{user,json});if(result)return result;}
 if(env.WORKSPACE_STORES_ENABLED==='true'){const result=await workspaceStoresRoute(req,env,path,{user,json,read,rate,getTemplates,projectsRoute});if(result)return result;}
-if(env.STORE_LINKS_ENABLED==='true'){const linked=await storeLinksRoute(req,env,path,{user,json,read,rate});if(linked)return linked}
 if(env.PROJECTS_ENABLED==='true'){const result=await projectsRoute(req,env,path,{user,json,read,rate,getTemplates});if(result)return result;await projectResourceGate(req,env,path,{user})}
 const storeContentResult=await storeContent(req,env,path,{user,fail,json,read,keys,rate});if(storeContentResult)return storeContentResult;
 const documentResult=await formationDocuments(req,env,path,{user,fail,json,rate,hash,clock});if(documentResult)return documentResult;

@@ -129,10 +129,15 @@ function rewriteStudioDocument(upstream, routeHeader) {
 export default {
  async fetch(request, env) {
   const url = new URL(request.url);
-  // Studio is the canonical authentication entry point. Keep the existing
-  // public preview available elsewhere, but route auth and Studio assets to
-  // the real Studio worker instead of the legacy preview modal.
+  // Studio is served through the stores workspace gateway. That gateway
+  // delegates auth and Studio APIs to the existing Studio Worker while
+  // attaching the same-session commerce workspace routes.
   if (request.method === "GET" || request.method === "HEAD") {
+   const commercePortalAuth = ["/login", "/signup", "/forgot-password"].includes(url.pathname) && url.searchParams.get("portal") === "commerce";
+   if (commercePortalAuth) {
+    if (!env.STORES?.fetch) return Response.json({ error: "commerce_identity_unavailable" }, { status: 503, headers: { "cache-control": "no-store" } });
+    return env.STORES.fetch(new Request(request));
+   }
    if (url.pathname === "/admin" || url.pathname === "/admin/") {
     return Response.redirect(url.origin + "/studio#/admin", 302);
    }
@@ -140,7 +145,7 @@ export default {
     return Response.redirect(url.origin + "/studio", 302);
    }
    if (url.pathname === "/studio/app.js" || url.pathname === "/workspace/app.js") {
-    const upstream = await env.DIRECT_API.fetch(new Request(request));
+    const upstream = await env.STORES.fetch(new Request(request));
     const headers = new Headers(upstream.headers);
     const type = headers.get("content-type") || "";
     if (!upstream.ok || !type.includes("javascript")) return upstream;
@@ -162,7 +167,7 @@ export default {
     const headers = new Headers(request.headers);
     headers.delete("host");
     headers.delete("content-length");
-    const upstream = await env.DIRECT_API.fetch(new Request(target.toString(), {
+    const upstream = await env.STORES.fetch(new Request(target.toString(), {
      method: "GET",
      headers
     }));
@@ -175,27 +180,45 @@ export default {
     const target = new URL(request.url);
     target.pathname = "/studio";
     target.search = "";
-    const upstream = await env.DIRECT_API.fetch(new Request(target.toString(), request));
+    const upstream = await env.STORES.fetch(new Request(target.toString(), request));
     return rewriteStudioDocument(upstream, "workspace-login");
    }
    const studioPath = url.pathname === "/login" ? "/workspace/login" : url.pathname === "/dashboard" ? "/workspace/dashboard" : url.pathname;
    if (url.pathname === "/login" || url.pathname === "/signup" || url.pathname === "/dashboard" || url.pathname === "/studio" || url.pathname === "/workspace" || url.pathname.startsWith("/studio/") || url.pathname.startsWith("/workspace/")) {
     const target = new URL(request.url);
     target.pathname = studioPath;
-    const upstream = await env.DIRECT_API.fetch(new Request(target.toString(), request));
+    const upstream = await env.STORES.fetch(new Request(target.toString(), request));
     return rewriteStudioDocument(upstream, "studio-alias");
    }
+  }
+  const commerceReferer = request.headers.get("referer");
+  if (commerceReferer && env.STORES?.fetch) {
+   try {
+    const source = new URL(commerceReferer);
+    if (source.origin === url.origin && (source.pathname.startsWith("/stores-v2/") || (["/login", "/signup", "/forgot-password"].includes(source.pathname) && source.searchParams.get("portal") === "commerce"))) {
+     return env.STORES.fetch(request);
+    }
+   } catch {}
+  }
+  const commerceIdentityRoutes = new Set(["/api/identity-link", "/api/identity-link/link", "/api/identity-link/unlink", "/api/auth/workspace-session"]);
+  if (url.pathname === "/stores-v2" || url.pathname.startsWith("/stores-v2/")) {
+   if (!env.STORES?.fetch) return new Response("Store workspace unavailable", { status: 503, headers: { "cache-control": "no-store" } });
+   return env.STORES.fetch(request);
+  }
+  if (commerceIdentityRoutes.has(url.pathname)) {
+   if (!env.STORES?.fetch) return Response.json({ error: "commerce_identity_unavailable" }, { status: 503, headers: { "cache-control": "no-store" } });
+   return env.STORES.fetch(request);
   }
   // The Studio bundle is served with /workspace as its API base path.
   // Forward those API calls for every method; the previous read-only gate
   // returned 405 for login, registration, and all authenticated mutations.
   if (url.pathname === "/workspace/api" || url.pathname.startsWith("/workspace/api/")) {
-   return env.DIRECT_API.fetch(new Request(request));
+   return env.STORES.fetch(new Request(request));
   }
   if (url.pathname === "/studio/api" || url.pathname.startsWith("/studio/api/")) {
    const target = new URL(request.url);
    target.pathname = "/workspace" + url.pathname.slice("/studio".length);
-   return env.DIRECT_API.fetch(new Request(target.toString(), request));
+   return env.STORES.fetch(new Request(target.toString(), request));
   }
   if (url.pathname === "/partnerships" || url.pathname.startsWith("/partnerships/")) {
    const target = new URL(url.pathname === "/partnerships" ? "/" : url.pathname, PARTNERSHIPS_ORIGIN);
