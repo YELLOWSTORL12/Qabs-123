@@ -59,7 +59,7 @@ test('workspace gateway renders the live stores list instead of the demo storefr
   });
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /\\/stores-v2\\/app\\.mjs/);
+  assert.ok(html.includes('/stores-v2/app.mjs'));
   assert.match(html, /متاجري/);
   assert.equal(html.includes('demo.qabs1.store'), false);
 });
