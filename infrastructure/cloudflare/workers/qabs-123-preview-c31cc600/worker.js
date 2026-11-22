@@ -133,6 +133,11 @@ export default {
   // public preview available elsewhere, but route auth and Studio assets to
   // the real Studio worker instead of the legacy preview modal.
   if (request.method === "GET" || request.method === "HEAD") {
+   const commercePortalAuth = ["/login", "/signup", "/forgot-password"].includes(url.pathname) && url.searchParams.get("portal") === "commerce";
+   if (commercePortalAuth) {
+    if (!env.STORES?.fetch) return Response.json({ error: "commerce_identity_unavailable" }, { status: 503, headers: { "cache-control": "no-store" } });
+    return env.STORES.fetch(new Request(request));
+   }
    if (url.pathname === "/admin" || url.pathname === "/admin/") {
     return Response.redirect(url.origin + "/studio#/admin", 302);
    }
@@ -185,6 +190,11 @@ export default {
     const upstream = await env.DIRECT_API.fetch(new Request(target.toString(), request));
     return rewriteStudioDocument(upstream, "studio-alias");
    }
+  }
+  const commerceIdentityRoutes = new Set(["/api/identity-link", "/api/identity-link/link", "/api/identity-link/unlink", "/api/auth/workspace-session"]);
+  if (commerceIdentityRoutes.has(url.pathname)) {
+   if (!env.STORES?.fetch) return Response.json({ error: "commerce_identity_unavailable" }, { status: 503, headers: { "cache-control": "no-store" } });
+   return env.STORES.fetch(request);
   }
   // The Studio bundle is served with /workspace as its API base path.
   // Forward those API calls for every method; the previous read-only gate
