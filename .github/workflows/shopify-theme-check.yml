@@ -15,7 +15,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
   theme-check:
@@ -28,5 +27,3 @@ jobs:
         uses: shopify/theme-check-action@v2
         with:
           theme_root: "./shopify-theme"
-          token: ${{ github.token }}
-          base: main
