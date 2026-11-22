@@ -11,7 +11,8 @@ export const AuthModal: React.FC = () => {
     setAuthMode,
     login,
     register,
-    showToast
+    showToast,
+    requestPasswordReset
   } = useApp();
 
   const isAr = language === 'ar';
@@ -36,15 +37,11 @@ export const AuthModal: React.FC = () => {
     register(name, email, companyName || 'QABS Merchant LLC', password);
   };
 
-  const handleRecoverSubmit = (e: React.FormEvent) => {
+  const handleRecoverSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) return;
     setResetSent(false);
-    showToast(
-      isAr
-        ? 'استعادة كلمة المرور غير متاحة في الوضع التجريبي؛ لم يتم إرسال أي بريد.'
-        : 'Password recovery is unavailable in demo mode. No email was sent.'
-    );
+    setResetSent(await requestPasswordReset(email));
   };
 
   return (
@@ -247,8 +244,8 @@ export const AuthModal: React.FC = () => {
             <form onSubmit={handleRecoverSubmit} className="space-y-4">
               <p className="text-xs text-slate-300 leading-relaxed">
                 {isAr
-                  ? 'هذه واجهة تجريبية فقط. استعادة كلمة المرور تتطلب إعداد خدمة مصادقة فعلية.'
-                  : 'Demo mode only. Password recovery requires a configured authentication service.'}
+                  ? 'أدخل بريد حسابك. إذا كان الحساب موجوداً وكان إرسال البريد متاحاً، فسيصلك رابط صالح لمدة 15 دقيقة.'
+                  : 'Enter your account email. If the account exists and email delivery is available, a 15-minute reset link will be sent.'}
               </p>
 
               <div>
@@ -271,7 +268,7 @@ export const AuthModal: React.FC = () => {
               {resetSent && (
                 <div className="p-3 bg-emerald-950/60 border border-emerald-800 text-emerald-300 rounded-lg text-xs flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>{isAr ? 'تم إرسال رابط التعيين بنجاح!' : 'Reset link sent successfully!'}</span>
+                  <span>{isAr ? 'تم قبول الطلب. إذا كان الحساب موجوداً، فتحقق من بريدك الوارد والرسائل غير المرغوب فيها.' : 'Request accepted. If the account exists, check your inbox and spam folder.'}</span>
                 </div>
               )}
 
