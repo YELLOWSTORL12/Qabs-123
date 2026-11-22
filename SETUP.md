@@ -54,25 +54,9 @@ npx wrangler pages deploy dist --project-name qabs-platform
 
 ---
 
-## 3. التكامل والنشر مع Shopify (Shopify Integration)
+## 3. تشغيل منصة قبس المستقلة
 
-### تصدير قالب شوبيفاي (Liquid Theme)
-1. من داخل لوحة **منشئ المتاجر (Store Builder)**، انتقل إلى تبويب **تكاملات Shopify**.
-2. انقر على **تصدير حزمة Shopify Theme (Liquid/JSON)**.
-3. قم برفع الحزمة المضغوطة إلى متجرك في Shopify عبر:
-   `Shopify Admin ➔ Online Store ➔ Themes ➔ Add theme ➔ Upload zip file`.
-
-### ربط الكتالوج عبر Shopify Storefront API
-```typescript
-const response = await fetch('https://your-shop.myshopify.com/api/2026-01/graphql.json', {
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json',
-    'X-Shopify-Storefront-Access-Token': process.env.SHOPIFY_STOREFRONT_TOKEN,
-  },
-  body: JSON.stringify({ query: `{ products(first: 20) { edges { node { id title } } } }` })
-});
-```
+تُدار المتاجر والكتالوج والطلبات والنطاقات من خدمات قبس السحابية. لا يتطلب تشغيل المنصة تثبيت قالب أو ربط واجهة متجر خارجية. لا تُفعّل عمليات التحصيل المالي قبل إكمال اختبارات مزود الدفع واعتماد إعدادات الإنتاج.
 
 ---
 
