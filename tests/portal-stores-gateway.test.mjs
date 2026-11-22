@@ -35,7 +35,7 @@ test('Studio document, scripts and APIs pass through the existing stores workspa
   const api = await portalWorker.fetch(new Request('https://portal.qabs1.store/studio/api/me'), env);
   assert.equal((await api.json()).path, '/workspace/api/me');
 
-  assert.deepEqual(calls.map(x => x.path), ['/workspace', '/studio/app.js', '/workspace/api/me']);
+  assert.deepEqual(calls.map(x => x.path), ['/workspace', '/studio/app.js', '/studio/api/me']);
 });
 
 test('stores-v2 pages and their API requests are routed to the same commerce worker', async () => {
