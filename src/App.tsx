@@ -160,6 +160,7 @@ const MainLayout: React.FC = () => {
           <TemplateHubView />
         )}
           </>
+        )}
       </main>
 
       {/* Footer */}
