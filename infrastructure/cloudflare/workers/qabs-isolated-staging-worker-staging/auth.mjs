@@ -139,16 +139,19 @@ export async function signUp(db, email, password) {
   const user = { id: randomId('usr'), email: checked.email, role: 'customer', createdAt: new Date().toISOString() };
   const passwordHash = await hashPassword(password);
   try {
-    await db.prepare('INSERT INTO staging_users (id, email, password_hash, role, created_at) VALUES (?1, ?2, ?3, ?4, ?5)').bind(user.id, user.email, passwordHash, user.role, user.createdAt).run();
+    // D1 batch keeps account creation and the initial least-privilege grant atomic.
+    await db.batch([
+      db.prepare('INSERT INTO staging_users (id, email, password_hash, role, created_at) VALUES (?1, ?2, ?3, ?4, ?5)').bind(user.id, user.email, passwordHash, user.role, user.createdAt),
+      db.prepare(`
+        INSERT INTO staging_user_role_grants
+          (grant_id, user_id, role, granted_by, granted_at, revoked_by, revoked_at, reason)
+        VALUES (?1, ?2, 'customer', NULL, ?3, NULL, NULL, 'initial customer registration')
+      `).bind(randomId('rgr'), user.id, user.createdAt)
+    ]);
   } catch (error) {
     if (String(error?.message || error).toLowerCase().includes('unique')) return { status: 409, body: { error: 'ACCOUNT_EXISTS' } };
     throw error;
   }
-  await db.prepare(`
-    INSERT INTO staging_user_role_grants
-      (grant_id, user_id, role, granted_by, granted_at, revoked_by, revoked_at, reason)
-    VALUES (?1, ?2, 'customer', NULL, ?3, NULL, NULL, 'initial customer registration')
-  `).bind(randomId('rgr'), user.id, user.createdAt).run();
   return createSession(db, user);
 }
 
