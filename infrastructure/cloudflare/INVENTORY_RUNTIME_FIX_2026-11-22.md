@@ -6,7 +6,7 @@ This is a redacted change record for branch `fix/portal-comprehensive-20261122`.
 
 - Repository: `https://github.com/velouraa12-design/Qabs-123`
 - Branch: `fix/portal-comprehensive-20261122`
-- Latest source commit at capture: `8e01202a91b3634c1d6fc26f5cd50f5e2a6dd967`
+- Latest source commit at capture: `5ea02db460b82a20a1775c4c2d86dc1597d03a5e`
 
 ## Portal routing verified
 
@@ -23,7 +23,7 @@ The `studio*` wildcard was reconciled to the portal router so `/studio` no longe
 ## Current Worker deployment
 
 - Worker: `qabs-123-preview-c31cc600`
-- Deployment ID: `290b9150798247bfb71f5138050d9837`
+- Deployment ID: `d3f0bfddd7024a868cd347f333fb7c1e`
 - Entry point: `worker.js`
 - Bindings: `API` → `qabs-unified-workspace-staging-v2`; `DIRECT_API` → `qabs-digital-portal-staging`; `STORES` → `qabs-stores`
 - Deployment source: API upload
@@ -34,6 +34,7 @@ The `studio*` wildcard was reconciled to the portal router so `/studio` no longe
 - Workspace login, Studio, and Studio API routes use one canonical path and no-store asset responses.
 - Public bundle accessibility patch corrects service-price contrast, the onboarding step marker, and the package showcase heading level.
 - Studio navigation search is exposed as a `combobox` so its `aria-expanded` and `aria-controls` attributes are valid.
+- Direct `/signup` and `/admin` requests redirect to the canonical workspace auth surface with the intended hash route.
 
 ## Verification notes
 
