@@ -226,9 +226,18 @@ export default {
      const apiFallback = await env.API.fetch(new Request(assetTarget.toString(), { method: "GET", headers: assetHeaders }));
      if (apiFallback.ok) upstream = apiFallback;
     }
+    if (!upstream.ok) {
+     const publicAsset = new URL("https://qabs-stores.qabs1store.workers.dev/workspace/app.js");
+     publicAsset.search = assetTarget.search;
+     const publicFallback = await fetch(new Request(publicAsset.toString(), { method: "GET", headers: assetHeaders }));
+     if (publicFallback.ok) upstream = publicFallback;
+    }
+    const fallbackHeaders = new Headers(upstream.headers);
+    fallbackHeaders.set("x-qabs-bundle-source", "commerce-public-fallback");
+    if (!upstream.ok) return upstream;
     const headers = new Headers(upstream.headers);
     const type = headers.get("content-type") || "";
-    if (!upstream.ok || !type.includes("javascript")) return upstream;
+    if (!type.includes("javascript")) return upstream;
     const source = patchStudioApp(await upstream.text());
     headers.delete("content-length");
     headers.delete("etag");
