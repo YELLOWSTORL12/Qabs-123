@@ -32,6 +32,7 @@ const PUBLIC_A11Y_REPLACEMENTS = [
  ["#92743A", "#765A00"],
  ["text-[11px] leading-6 text-slate-500", "text-[11px] leading-6 text-slate-600"],
  ["font-mono text-[11px] text-slate-400 tabular-nums shrink-0", "font-mono text-[11px] text-slate-600 tabular-nums shrink-0"],
+ ["bg-[#00A896] text-white font-black text-sm flex items-center justify-center font-mono", "bg-[#00A896] text-[#14243E] font-black text-sm flex items-center justify-center font-mono"],
  ["(`h3`,{className:`text-lg font-black text-[#14243E] dark:text-white`,children:u?l.showcasePackageTitleAr:l.showcasePackageTitleEn})", "(`h2`,{className:`text-lg font-black text-[#14243E] dark:text-white`,children:u?l.showcasePackageTitleAr:l.showcasePackageTitleEn})"]
 ];
 
