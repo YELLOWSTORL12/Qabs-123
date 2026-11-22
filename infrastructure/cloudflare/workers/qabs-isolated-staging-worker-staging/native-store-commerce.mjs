@@ -39,15 +39,15 @@ export async function nativeStoreCommerceRoute(request,env,url){
   const user=await currentUser(env.DB,request);if(!user)return json({error:'AUTH_REQUIRED'},401);
   await ensureSchema(env.DB);await schema(env.DB);
   const member=await tenantFor(env.DB,user);if(!member)return json({error:'TENANT_UNAVAILABLE'},503);
-  const tenant=member.tenant_id,parts=url.pathname.split('/').filter(Boolean),storeId=decodeURIComponent(parts[2]||'');
-  if(parts[1]==='stores'&&parts.length===2&&request.method==='GET'){
+  const tenant=member.tenant_id,parts=url.pathname.split('/').filter(Boolean),storeId=decodeURIComponent(parts[3]||'');
+  if(parts[2]==='stores'&&parts.length===3&&request.method==='GET'){
    const result=await env.DB.prepare('SELECT id,name,slug,status,created_at FROM staging_stores WHERE tenant_id=?1 ORDER BY created_at DESC LIMIT ?2 OFFSET ?3').bind(tenant,page(url).limit,page(url).offset).all();
    return json({stores:result.results||[]});
   }
-  if(parts[1]!=='stores'||!storeId)return json({error:'NOT_FOUND'},404);
+  if(parts[2]!=='stores'||!storeId)return json({error:'NOT_FOUND'},404);
   if(!await store(env.DB,tenant,storeId))return json({error:'NOT_FOUND'},404);
   if(mutation&&!WRITE_ROLES.has(member.role))return json({error:'FORBIDDEN'},403);
-  const resource=parts[3]||'';
+  const resource=parts[4]||'';
   if(resource==='products'&&request.method==='GET'){
    const {limit,offset}=page(url);const q=str(url.searchParams.get('q'),100);
    const result=await env.DB.prepare("SELECT id,title,description,status,revision,created_at,updated_at FROM native_store_products WHERE tenant_id=?1 AND store_id=?2 AND (?3 IS NULL OR title LIKE '%'||?3||'%') ORDER BY updated_at DESC LIMIT ?4 OFFSET ?5").bind(tenant,storeId,q,limit,offset).all();
@@ -67,7 +67,7 @@ export async function nativeStoreCommerceRoute(request,env,url){
    ]);
    return json(response,201);
   }
-  const productId=parts[4]||'';
+  const productId=parts[5]||'';
   if(resource==='products'&&productId&&request.method==='PATCH'){
    const b=await readBody(request),title=str(b?.title,180),description=typeof b?.description==='string'?b.description.slice(0,5000):null,status=str(b?.status,20),revision=Number(b?.revision);
    if(!Number.isInteger(revision)||revision<1||(!title&&description===null&&!['draft','active','archived'].includes(status)))return json({error:'INVALID_PRODUCT_UPDATE'},400);
@@ -111,7 +111,7 @@ export async function nativeStoreCommerceRoute(request,env,url){
    const fulfillmentId=id('ful');await env.DB.prepare('INSERT INTO native_fulfillments(id,tenant_id,store_id,order_id,status,tracking_ref,revision,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?8)').bind(fulfillmentId,tenant,storeId,orderId,status,tracking,revision,now()).run();
    await log(env.DB,tenant,storeId,user.id,'fulfillment.created','fulfillment',fulfillmentId,{status});return json({fulfillment:{id:fulfillmentId,order_id:orderId,status,revision}},201);
   }
-  if(parts[3]==='locations'&&request.method==='POST'){
+  if(resource==='locations'&&request.method==='POST'){
    const b=await readBody(request),name=str(b?.name,120);if(!name)return json({error:'INVALID_LOCATION'},400);
    const locationId=id('loc'),ts=now();await env.DB.prepare('INSERT INTO native_inventory_locations(id,tenant_id,store_id,name,created_at) VALUES(?1,?2,?3,?4,?5)').bind(locationId,tenant,storeId,name,ts).run();await log(env.DB,tenant,storeId,user.id,'inventory.location.created','location',locationId);return json({location:{id:locationId,name}},201);
   }
