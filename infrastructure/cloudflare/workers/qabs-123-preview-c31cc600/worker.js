@@ -213,32 +213,14 @@ export default {
   // the real Studio worker instead of the legacy preview modal.
   if (request.method === "GET" || request.method === "HEAD") {
    if (url.pathname === "/studio/app.js" || url.pathname === "/workspace/app.js") {
-    // The application bundle belongs to the unified portal API service.
-    // The commerce service may return 1101 for this route, which leaves browsers
-    // with a stale cached bundle and breaks hash routes such as password reset.
-    const assetTarget = new URL(request.url);
-    assetTarget.pathname = "/workspace/app.js";
+    const publicAsset = new URL("https://qabs-stores.qabs1store.workers.dev/workspace/app.js");
+    publicAsset.search = url.search;
     const assetHeaders = new Headers(request.headers);
     assetHeaders.delete("host");
     assetHeaders.delete("content-length");
     let upstream;
-    try { upstream = await env.DIRECT_API.fetch(new Request(assetTarget.toString(), { method: "GET", headers: assetHeaders })); } catch { upstream = new Response(null, { status: 502 }); }
-    if (!upstream.ok) {
-     try {
-      const apiFallback = await env.API.fetch(new Request(assetTarget.toString(), { method: "GET", headers: assetHeaders }));
-      if (apiFallback.ok) upstream = apiFallback;
-     } catch {}
-    }
-    if (!upstream.ok) {
-     try {
-      const publicAsset = new URL("https://qabs-stores.qabs1store.workers.dev/workspace/app.js");
-      publicAsset.search = assetTarget.search;
-      const publicFallback = await fetch(new Request(publicAsset.toString(), { method: "GET", headers: assetHeaders }));
-      if (publicFallback.ok) upstream = publicFallback;
-     } catch {}
-    }
-    const fallbackHeaders = new Headers(upstream.headers);
-    fallbackHeaders.set("x-qabs-bundle-source", "commerce-public-fallback");
+    try { upstream = await fetch(new Request(publicAsset.toString(), { method: "GET", headers: assetHeaders })); }
+    catch { return new Response("bundle_unavailable", { status: 502, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } }); }
     if (!upstream.ok) return upstream;
     const headers = new Headers(upstream.headers);
     const type = headers.get("content-type") || "";
@@ -248,6 +230,8 @@ export default {
     headers.delete("etag");
     headers.set("cache-control", "no-store");
     headers.set("x-qabs-dashboard-order", "studio-priority-v2");
+    headers.set("x-qabs-bundle-source", "commerce-public-fallback");
+    headers.set("x-content-type-options", "nosniff");
     return new Response(source + "\n" + DASHBOARD_REORDER, {status: upstream.status, statusText: upstream.statusText, headers});
    }
    if (url.pathname === "/studio") {
