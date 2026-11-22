@@ -133,6 +133,12 @@ export default {
   // public preview available elsewhere, but route auth and Studio assets to
   // the real Studio worker instead of the legacy preview modal.
   if (request.method === "GET" || request.method === "HEAD") {
+   if (url.pathname === "/admin" || url.pathname === "/admin/") {
+    return Response.redirect(url.origin + "/studio#/admin", 302);
+   }
+   if (url.pathname === "/forgot-password") {
+    return Response.redirect(url.origin + "/studio", 302);
+   }
    if (url.pathname === "/studio/app.js" || url.pathname === "/workspace/app.js") {
     const upstream = await env.STORES.fetch(new Request(request));
     const headers = new Headers(upstream.headers);
