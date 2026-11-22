@@ -15,9 +15,10 @@ test('customer store linking UI and owner-verified API are loaded through the un
   assert.match(ui, /STORE_LINK_JS/);
   assert.match(ui, /STORE_LINK_CSS/);
   assert.match(worker, /storeLinksRoute/);
-  assert.match(worker, /storeLinksRoute\\(req,env,path/);
+  assert.ok(worker.includes('storeLinksRoute(req,env,path'));
+
   assert.equal(home.includes("/stores/legacy"), false);
-  assert.ok(home.includes('function management(){\\n return;'));
+  assert.match(home, /function management\\(\\)\\{\\s*return;/);
   assert.match(linkUi, /\\/stores\\/link\\//);
   assert.match(linkUi, /\\/api\\/store-workspace/);
   assert.match(linkUi, /\\/login\\?portal=commerce/);
