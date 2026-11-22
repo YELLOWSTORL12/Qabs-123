@@ -40,6 +40,23 @@ test('login and registration do not require an existing CSRF session', async () 
   assert.ok(calls.every(x=>!new Headers(x.options.headers).has('X-CSRF-Token')));
 });
 
+test('password recovery uses unauthenticated same-origin endpoints', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    return json(200, url.endsWith('/password/forgot') ? { accepted: true } : { ok: true });
+  }});
+  const result = await api.requestPasswordReset('owner@example.test');
+  assert.equal(result.accepted, true);
+  await api.resetPassword({ token: 'a'.repeat(64), password: 'a-strong-test-password' });
+  assert.deepEqual(calls.map(call => call.url), [
+    '/studio/api/auth/password/forgot',
+    '/studio/api/auth/password/reset'
+  ]);
+  assert.ok(calls.every(call => call.options.credentials === 'same-origin'));
+  assert.ok(calls.every(call => !new Headers(call.options.headers).has('X-CSRF-Token')));
+});
+
 test('rejects preview.qabs1.store because this client is portal-only', async () => {
   let called = false;
   const api = createStudioApi({
