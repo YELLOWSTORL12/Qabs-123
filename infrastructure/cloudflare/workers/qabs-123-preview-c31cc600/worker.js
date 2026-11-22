@@ -175,7 +175,7 @@ export default {
     const target = new URL(request.url);
     target.pathname = "/studio";
     target.search = "";
-    const upstream = await env.STORES.fetch(new Request(target.toString(), request));
+    const upstream = await env.DIRECT_API.fetch(new Request(target.toString(), request));
     return rewriteStudioDocument(upstream, "workspace-login");
    }
    const studioPath = url.pathname === "/login" ? "/workspace/login" : url.pathname === "/dashboard" ? "/workspace/dashboard" : url.pathname;
