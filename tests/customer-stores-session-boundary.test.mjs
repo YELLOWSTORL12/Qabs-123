@@ -20,6 +20,8 @@ test('customer store linking UI and owner-verified API are loaded through the un
   assert.ok(home.includes('function management(){\\n return;'));
   assert.match(linkUi, /\\/stores\\/link\\//);
   assert.match(linkUi, /\\/api\\/store-workspace/);
+  assert.match(linkUi, /\\/login\\?portal=commerce/);
+  assert.match(linkUi, /\\/stores-v2\\/\+k/);
   assert.match(linkApi, /qs_session=/);
   assert.match(linkApi, /store_not_owned/);
   assert.match(linkApi, /explicit_confirmation_required/);
