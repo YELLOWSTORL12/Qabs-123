@@ -120,7 +120,7 @@ export default {
     headers.delete("etag");
     headers.set("cache-control", "no-store");
     headers.set("x-qabs-dashboard-order", "studio-priority-v2");
-    return new Response(source + DASHBOARD_REORDER, {status: upstream.status, statusText: upstream.statusText, headers});
+    return new Response(source + "\n" + DASHBOARD_REORDER, {status: upstream.status, statusText: upstream.statusText, headers});
    }
    if (url.pathname === "/studio") {
     const target = new URL(request.url);
