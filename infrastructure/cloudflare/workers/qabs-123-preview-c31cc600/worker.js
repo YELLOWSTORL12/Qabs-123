@@ -102,6 +102,14 @@ export default {
   // public preview available elsewhere, but route auth and Studio assets to
   // the real Studio worker instead of the legacy preview modal.
   if (request.method === "GET" || request.method === "HEAD") {
+   // The public /admin URL previously fell through to the marketing-site origin
+   // and returned its 404 page. Send it to the authenticated Studio admin route;
+   // the Studio application remains responsible for enforcing the admin role.
+   if (url.pathname === "/admin" || url.pathname === "/admin/") {
+    const target = new URL("/studio", request.url);
+    target.hash = "/admin";
+    return Response.redirect(target.toString(), 302);
+   }
    if (url.pathname === "/studio/app.js" || url.pathname === "/workspace/app.js") {
     const upstream = await env.STORES.fetch(new Request(request));
     const headers = new Headers(upstream.headers);
