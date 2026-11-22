@@ -26,10 +26,15 @@ import { CheckCircle } from 'lucide-react';
 
 const MainLayout: React.FC = () => {
   const { mode, toastMessage, language, workspaceStorageBlocked, setAuthModalOpen, setAuthMode } = useApp();
-  const [resetToken, setResetToken] = useState(() => window.location.hash.match(/^#\/reset-password\/([a-f0-9]{64})$/i)?.[1] || '');
+  const readResetToken = () => {
+    const prefix = '#/reset-password/';
+    const value = window.location.hash.startsWith(prefix) ? window.location.hash.slice(prefix.length) : '';
+    return value.length === 64 && [...value].every(char => '0123456789abcdefABCDEF'.includes(char)) ? value : '';
+  };
+  const [resetToken, setResetToken] = useState(readResetToken);
 
   useEffect(() => {
-    const syncResetRoute = () => setResetToken(window.location.hash.match(/^#\/reset-password\/([a-f0-9]{64})$/i)?.[1] || '');
+    const syncResetRoute = () => setResetToken(readResetToken());
     window.addEventListener('hashchange', syncResetRoute);
     return () => window.removeEventListener('hashchange', syncResetRoute);
   }, []);
