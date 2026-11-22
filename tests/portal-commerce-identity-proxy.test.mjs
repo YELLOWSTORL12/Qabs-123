@@ -58,3 +58,33 @@ test('commerce signup and recovery entry points remain explicitly scoped', async
   }
   assert.deepEqual(calls.map(x => x.path), ['/signup', '/forgot-password']);
 });
+
+
+test('commerce login page assets and authentication APIs stay on the commerce worker', async () => {
+  const calls = [];
+  const env = envWithStores(calls);
+  const referer = 'https://portal.qabs1.store/login?portal=commerce';
+  for (const [path, method] of [
+    ['/api/config', 'GET'],
+    ['/api/auth/password-login', 'POST'],
+    ['/assets/app.js', 'GET']
+  ]) {
+    const response = await portalWorker.fetch(new Request('https://portal.qabs1.store' + path, {
+      method,
+      headers: { referer, ...(method === 'POST' ? { 'content-type': 'application/json' } : {}) },
+      ...(method === 'POST' ? { body: JSON.stringify({ email: 'test@example.invalid', password: 'not-a-real-password' }) } : {})
+    }), env);
+    assert.equal((await response.json()).routed, 'stores');
+  }
+  assert.deepEqual(calls.map(x => x.path), ['/api/config', '/api/auth/password-login', '/assets/app.js']);
+});
+
+test('Studio-origin API calls are not redirected to commerce by a missing commerce referer', async () => {
+  const calls = [];
+  const env = envWithStores(calls);
+  const response = await portalWorker.fetch(new Request('https://portal.qabs1.store/api/config', {
+    headers: { referer: 'https://portal.qabs1.store/studio' }
+  }), env);
+  assert.equal((await response.json()).routed, 'api');
+  assert.equal(calls.length, 0);
+});
