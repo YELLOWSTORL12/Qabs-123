@@ -29,6 +29,7 @@ const DASHBOARD_REORDER = `
 ;(()=>{
  const order=["home","formation","stores","projects","templates","builder","cloud","integrations","domains","credits","notifications","settings","admin"];
  const rank=new Map(order.map((key,index)=>[key,index]));
+ let applying=false;
  const apply=()=>{
   const nav=document.querySelector("#mainSidebar .nav");
   if(!nav)return false;
@@ -38,16 +39,23 @@ const DASHBOARD_REORDER = `
    if(!group){groups.push({key:"home",nodes:[node]})}else group.nodes.push(node);
   }
   groups.sort((a,b)=>(rank.get(a.key)??999)-(rank.get(b.key)??999));
-  for(const item of groups)for(const node of item.nodes)nav.append(node);
+  const desired=groups.flatMap(item=>item.nodes);
+  const current=Array.from(nav.children);
   const home=document.querySelector("#home");
-  if(home){
-   for(const selector of [".welcome",".stats",".columns",".hero"]){const block=home.querySelector(":scope > "+selector);if(block)home.append(block)}
-   home.dataset.qabsHomeReordered="summary-first-v1";
-  }
+  const homeDesired=home?[...[".welcome",".stats",".columns",".hero"].map(selector=>home.querySelector(":scope > "+selector)).filter(Boolean)]:[];
+  const homeCurrent=home?Array.from(home.children):[];
+  if(applying)return true;
+  applying=true;
+  if(desired.some((node,index)=>current[index]!==node))for(const node of desired)nav.append(node);
+  if(home&&homeDesired.some((node,index)=>homeCurrent[index]!==node))for(const node of homeDesired)home.append(node);
+  applying=false;
   nav.dataset.qabsReordered="studio-priority-v2";
+  if(home)home.dataset.qabsHomeReordered="summary-first-v1";
   return true;
  };
- if(!apply()){const root=document.querySelector("#mainSidebar");if(root){const observer=new MutationObserver(()=>{if(apply())observer.disconnect()});observer.observe(root,{childList:true,subtree:true})}}
+ const observer=new MutationObserver(()=>apply());
+ observer.observe(document.documentElement,{childList:true,subtree:true});
+ apply();
  window.addEventListener("hashchange",apply);
 })();
 `;
@@ -102,14 +110,6 @@ export default {
   // public preview available elsewhere, but route auth and Studio assets to
   // the real Studio worker instead of the legacy preview modal.
   if (request.method === "GET" || request.method === "HEAD") {
-   // The public /admin URL previously fell through to the marketing-site origin
-   // and returned its 404 page. Send it to the authenticated Studio admin route;
-   // the Studio application remains responsible for enforcing the admin role.
-   if (url.pathname === "/admin" || url.pathname === "/admin/") {
-    const target = new URL("/studio", request.url);
-    target.hash = "/admin";
-    return Response.redirect(target.toString(), 302);
-   }
    if (url.pathname === "/studio/app.js" || url.pathname === "/workspace/app.js") {
     const upstream = await env.STORES.fetch(new Request(request));
     const headers = new Headers(upstream.headers);
