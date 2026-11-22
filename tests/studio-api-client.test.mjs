@@ -50,13 +50,13 @@ test('rejects the static preview origin before sending portal session requests',
   assert.equal(called, false);
 });
 
-test('blocks all authentication and data mutations on the production-limited preview backend', async () => {
+test('rejects every request from the static preview origin before network access', async () => {
   const calls = [];
   const api = createStudioApi({
     locationLike: { hostname: 'preview.qabs1.store' },
     fetchImpl: async (url) => { calls.push(url); return json(200, { ok: true }); }
   });
-  await assert.rejects(api.login({ email: 'demo@example.test', password: 'not-a-real-password' }), error => error.message.includes('read-only'));
+  await assert.rejects(api.login({ email: 'demo@example.test', password: 'not-a-real-password' }), error => error.message.includes('approved same-origin'));
   await assert.rejects(api.register({ email: 'new@example.test', password: 'not-a-real-password' }), error => error.message.includes('read-only'));
   await assert.rejects(api.createStoreDraft({ name: 'blocked' }), error => error.message.includes('read-only'));
   assert.deepEqual(calls, []);
