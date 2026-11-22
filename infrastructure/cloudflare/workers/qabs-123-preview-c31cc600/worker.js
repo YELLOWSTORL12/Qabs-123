@@ -133,6 +133,9 @@ function rewriteStudioDocument(upstream, routeHeader) {
  });
  if ((headers.get("content-type") || "").includes("text/html")) {
   response = new HTMLRewriter()
+   .on("input", { element(element) {
+    if (element.getAttribute("id") === "navSearch") element.setAttribute("role", "combobox");
+   }})
    .on("script", { element(element) {
     const src = element.getAttribute("src");
     if (src === "/workspace/app.js" || src === "/studio/app.js") {
