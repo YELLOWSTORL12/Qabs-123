@@ -226,7 +226,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return safeStorageGet('qabs_theme_v2') === 'dark' ? 'dark' : 'light';
   });
 
-  const [mode, setMode] = useState<AppMode>(() => window.location.hash.startsWith('#/workspace/') ? 'portal' : 'landing');
+  const [mode, setMode] = useState<AppMode>(() => {
+    const hash = window.location.hash;
+    return hash.startsWith('#/workspace/') || hash === '#/overview' || hash === '#/home' ? 'portal' : 'landing';
+  });
   const [user, setUser] = useState<UserProfile>({
     id: 'guest',
     name: 'زائر متاجر قبس',
