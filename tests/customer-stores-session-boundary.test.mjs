@@ -9,8 +9,11 @@ test('customer stores hub does not load legacy commerce UI or its separate sessi
   const ui = await read('ui-templates.mjs');
   const home = await read('stores-home.mjs');
   const packed = await read('workspace-stores-ui-packed.mjs');
+  const worker = await read('worker.mjs');
   assert.equal(ui.includes("integrateStoreLinks"), false);
   assert.equal(ui.includes("native-products.mjs"), false);
+  assert.equal(worker.includes("storeLinksRoute"), false);
+  assert.equal(worker.includes("STORE_LINKS_ENABLED"), false);
   assert.equal(home.includes("/stores/legacy"), false);
   assert.ok(home.includes('function management(){\\n return;'));
   assert.equal(packed.includes("/stores/link/"), false);
