@@ -40,7 +40,7 @@ test('customer store workspace operations remain scoped to the unified Studio us
 });
 
 test('commerce linking requires explicit account ownership and never merges accounts automatically', async () => {
-  const identity = await read('identity-link.mjs');
+  const identity = await read('../qabs-stores/identity-link.mjs');
   const bridge = await read('store-links.mjs');
   const ui = await read('ui-templates.mjs');
   assert.ok(identity.includes('qs_session='));
