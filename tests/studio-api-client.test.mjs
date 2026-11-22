@@ -40,20 +40,14 @@ test('login and registration do not require an existing CSRF session', async () 
   assert.ok(calls.every(x=>!new Headers(x.options.headers).has('X-CSRF-Token')));
 });
 
-test('allows the configured same-origin QABS preview host', async () => {
+test('rejects the static preview origin before sending portal session requests', async () => {
   let called = false;
   const api = createStudioApi({
     locationLike: { hostname: 'preview.qabs1.store' },
-    fetchImpl: async (url, options) => {
-      called = true;
-      assert.equal(url, '/studio/api/me');
-      assert.equal(options.credentials, 'same-origin');
-      return json(200, { id: 'preview-user', email: 'preview@example.test', csrf: 'csrf-preview' });
-    }
+    fetchImpl: async () => { called = true; return json(200, { id: 'preview-user' }); }
   });
-  const profile = await api.me();
-  assert.equal(profile.id, 'preview-user');
-  assert.equal(called, true);
+  await assert.rejects(api.me(), error => error.message.includes('approved same-origin'));
+  assert.equal(called, false);
 });
 
 test('blocks all authentication and data mutations on the production-limited preview backend', async () => {
