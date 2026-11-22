@@ -86,6 +86,40 @@ test('workspace gateway delegates Studio session checks to the canonical Studio 
 });
 
 
+test('workspace session check uses the portal worker workspace alias and redirects unauthenticated users', async () => {
+  const calls = [];
+  const response = await workspaceGateway(new Request('https://portal.qabs1.store/workspace', {
+    headers: { cookie: 'qs_session=linked-commerce' }
+  }), {
+    STUDIO: { async fetch(request) {
+      const path = new URL(request.url).pathname;
+      calls.push(path);
+      if (path === '/workspace/api/me') return Response.json({ error: 'authentication_required' }, { status: 401 });
+      return Response.json({ ok: true });
+    } }
+  });
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('location'), '/login?portal=workspace');
+  assert.deepEqual(calls, ['/workspace/api/me']);
+});
+
+test('workspace session check forwards the page only after a valid session response', async () => {
+  const calls = [];
+  const response = await workspaceGateway(new Request('https://portal.qabs1.store/workspace', {
+    headers: { cookie: 'qs_session=linked-commerce' }
+  }), {
+    STUDIO: { async fetch(request) {
+      const path = new URL(request.url).pathname;
+      calls.push(path);
+      if (path === '/workspace/api/me') return Response.json({ user: { id: 'test-user' } });
+      return new Response('<html>workspace</html>', { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    } }
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(calls, ['/workspace/api/me', '/workspace']);
+  assert.match(await response.text(), /workspace/);
+});
+
 test('linked commerce session refreshes the embedded store workspace without a second login', async () => {
   const response = await workspaceGateway(new Request('https://portal.qabs1.store/workspace/app.js', {
     headers: { cookie: '__Host-qdp_session=studio; qs_session=linked-commerce' }
