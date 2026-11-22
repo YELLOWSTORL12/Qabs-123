@@ -60,8 +60,12 @@ test('workspace gateway renders the live stores list instead of the demo storefr
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.ok(html.includes('/stores-v2/app.mjs'));
-  assert.match(html, /متاجري/);
+  assert.match(html, /إدارة المتاجر/);
   assert.equal(html.includes('demo.qabs1.store'), false);
+  const app = await workspaceGateway(new Request('https://portal.qabs1.store/stores-v2/app.mjs'), {
+    STUDIO: { async fetch() { return Response.json({ ok: true }); } }
+  });
+  assert.match(await app.text(), /متاجري/);
 });
 
 test('workspace gateway delegates Studio session checks to the canonical Studio worker', async () => {
