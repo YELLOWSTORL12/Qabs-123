@@ -77,6 +77,18 @@ export async function nativeStoreCommerceRoute(request,env,url){
    await log(env.DB,tenant,storeId,user.id,'product.updated','product',productId,{revision:revision+1});
    const product=await env.DB.prepare('SELECT id,title,description,status,revision,created_at,updated_at FROM native_store_products WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(productId,tenant,storeId).first();return json({product});
   }
+  if(resource==='variants'&&request.method==='GET'){
+   const productId=str(url.searchParams.get('product_id'),100);
+   const result=await env.DB.prepare('SELECT id,product_id,sku,price_cents,currency,revision,created_at,updated_at FROM native_store_variants WHERE tenant_id=?1 AND store_id=?2 AND (?3 IS NULL OR product_id=?3) ORDER BY created_at DESC LIMIT 100').bind(tenant,storeId,productId).all();
+   return json({variants:result.results||[]});
+  }
+  if(resource==='variants'&&request.method==='POST'){
+   const b=await readBody(request),productId=str(b?.product_id,100),sku=str(b?.sku,80),price=Number(b?.price_cents),currency=str(b?.currency||'USD',3)?.toUpperCase();
+   if(!productId||!sku||!Number.isSafeInteger(price)||price<0||!currency||! /^[A-Z]{3}$/.test(currency))return json({error:'INVALID_VARIANT'},400);
+   const product=await env.DB.prepare('SELECT id FROM native_store_products WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(productId,tenant,storeId).first();if(!product)return json({error:'NOT_FOUND'},404);
+   const variantId=id('var'),ts=now();try{await env.DB.prepare('INSERT INTO native_store_variants(id,tenant_id,store_id,product_id,sku,price_cents,currency,revision,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,1,?8,?8)').bind(variantId,tenant,storeId,productId,sku,price,currency,ts).run()}catch(e){if(String(e?.message||e).toLowerCase().includes('unique'))return json({error:'SKU_EXISTS'},409);throw e}
+   await log(env.DB,tenant,storeId,user.id,'variant.created','variant',variantId,{productId});return json({variant:{id:variantId,product_id:productId,sku,price_cents:price,currency,revision:1}},201);
+  }
   if(resource==='customers'&&request.method==='GET'){
    const {limit,offset}=page(url);const result=await env.DB.prepare('SELECT id,email,name,created_at,updated_at FROM native_store_customers WHERE tenant_id=?1 AND store_id=?2 ORDER BY created_at DESC LIMIT ?3 OFFSET ?4').bind(tenant,storeId,limit,offset).all();return json({customers:result.results||[],limit,offset});
   }
