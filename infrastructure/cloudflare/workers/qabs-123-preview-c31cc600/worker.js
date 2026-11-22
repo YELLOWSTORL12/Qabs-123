@@ -216,7 +216,12 @@ export default {
     // The application bundle belongs to the unified portal API service.
     // The commerce service may return 1101 for this route, which leaves browsers
     // with a stale cached bundle and breaks hash routes such as password reset.
-    const upstream = await env.DIRECT_API.fetch(new Request(request));
+    const assetTarget = new URL(request.url);
+    assetTarget.pathname = "/workspace/app.js";
+    const assetHeaders = new Headers(request.headers);
+    assetHeaders.delete("host");
+    assetHeaders.delete("content-length");
+    const upstream = await env.DIRECT_API.fetch(new Request(assetTarget.toString(), { method: "GET", headers: assetHeaders }));
     const headers = new Headers(upstream.headers);
     const type = headers.get("content-type") || "";
     if (!upstream.ok || !type.includes("javascript")) return upstream;
