@@ -103,6 +103,29 @@ async function portalApi(request, env) {
  return env.API.fetch(request);
 }
 
+function rewriteStudioDocument(upstream, routeHeader) {
+ const headers = new Headers(upstream.headers);
+ headers.delete("content-length");
+ headers.set("cache-control", "no-store");
+ if (routeHeader) headers.set("x-qabs-studio-route", routeHeader);
+ let response = new Response(upstream.body, {
+  status: upstream.status,
+  statusText: upstream.statusText,
+  headers
+ });
+ if ((headers.get("content-type") || "").includes("text/html")) {
+  response = new HTMLRewriter()
+   .on("script", { element(element) {
+    const src = element.getAttribute("src");
+    if (src === "/workspace/app.js" || src === "/studio/app.js") {
+     element.setAttribute("src", "/workspace/app.js?qabs-dashboard=studio-priority-v3");
+    }
+   }})
+   .transform(response);
+ }
+ return response;
+}
+
 export default {
  async fetch(request, env) {
   const url = new URL(request.url);
@@ -110,17 +133,6 @@ export default {
   // public preview available elsewhere, but route auth and Studio assets to
   // the real Studio worker instead of the legacy preview modal.
   if (request.method === "GET" || request.method === "HEAD") {
-   // Keep the legacy admin URL inside the authenticated Studio role gate.
-   if (url.pathname === "/admin" || url.pathname === "/admin/") {
-    const target = new URL("/studio", request.url);
-    target.hash = "/admin";
-    return Response.redirect(target.toString(), 302);
-   }
-   // The old standalone recovery screen is a retired preview; Studio owns recovery.
-   if (url.pathname === "/forgot-password") {
-    const target = new URL("/studio", request.url);
-    return Response.redirect(target.toString(), 302);
-   }
    if (url.pathname === "/studio/app.js" || url.pathname === "/workspace/app.js") {
     const upstream = await env.STORES.fetch(new Request(request));
     const headers = new Headers(upstream.headers);
@@ -148,26 +160,7 @@ export default {
      method: "GET",
      headers
     }));
-    const responseHeaders = new Headers(upstream.headers);
-    responseHeaders.set("x-qabs-studio-route", "canonical-special");
-    responseHeaders.delete("content-length");
-    responseHeaders.set("cache-control", "no-store");
-    let response = new Response(upstream.body, {
-     status: upstream.status,
-     statusText: upstream.statusText,
-     headers: responseHeaders
-    });
-    if (request.method === "GET" && (responseHeaders.get("content-type") || "").includes("text/html")) {
-     response = new HTMLRewriter()
-      .on("script", { element(element) {
-       const src = element.getAttribute("src");
-       if (src === "/workspace/app.js" || src === "/studio/app.js") {
-        element.setAttribute("src", "/workspace/app.js?qabs-dashboard=studio-priority-v3");
-       }
-      }})
-      .transform(response);
-    }
-    return response;
+    return rewriteStudioDocument(upstream, "canonical-special");
    }
    const workspaceLogin = url.pathname === "/login" && url.searchParams.get("portal") === "workspace";
    if (workspaceLogin) {
@@ -176,13 +169,15 @@ export default {
     const target = new URL(request.url);
     target.pathname = "/studio";
     target.search = "";
-    return env.STORES.fetch(new Request(target.toString(), request));
+    const upstream = await env.STORES.fetch(new Request(target.toString(), request));
+    return rewriteStudioDocument(upstream, "workspace-login");
    }
    const studioPath = url.pathname === "/login" ? "/workspace/login" : url.pathname === "/dashboard" ? "/workspace/dashboard" : url.pathname;
    if (url.pathname === "/login" || url.pathname === "/signup" || url.pathname === "/dashboard" || url.pathname === "/studio" || url.pathname === "/workspace" || url.pathname.startsWith("/studio/") || url.pathname.startsWith("/workspace/")) {
     const target = new URL(request.url);
     target.pathname = studioPath;
-    return env.DIRECT_API.fetch(new Request(target.toString(), request));
+    const upstream = await env.DIRECT_API.fetch(new Request(target.toString(), request));
+    return rewriteStudioDocument(upstream, "studio-alias");
    }
   }
   // The Studio bundle is served with /workspace as its API base path.
