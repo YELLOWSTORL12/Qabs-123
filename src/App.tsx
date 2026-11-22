@@ -25,13 +25,32 @@ import { LocalBackupButton } from './components/LocalBackupButton.tsx';
 import { CheckCircle } from 'lucide-react';
 
 const MainLayout: React.FC = () => {
-  const { mode, toastMessage, language, workspaceStorageBlocked, setAuthModalOpen, setAuthMode } = useApp();
+  const { mode, toastMessage, language, workspaceStorageBlocked, setMode, setAuthModalOpen, setAuthMode } = useApp();
   const readResetToken = () => {
     const prefix = '#/reset-password/';
     const value = window.location.hash.startsWith(prefix) ? window.location.hash.slice(prefix.length) : '';
     return value.length === 64 && [...value].every(char => '0123456789abcdefABCDEF'.includes(char)) ? value : '';
   };
   const [resetToken, setResetToken] = useState(readResetToken);
+
+  // Deep links must open the matching authentication screen; otherwise /login
+  // renders the public showcase with a closed modal and appears non-functional.
+  useEffect(() => {
+    const path = window.location.pathname.replace(/\\/+$/, '') || '/';
+    const authRoutes: Record<string, 'login' | 'register' | 'recover'> = {
+      '/login': 'login',
+      '/signup': 'register',
+      '/forgot-password': 'recover',
+      '/studio/login': 'login',
+      '/studio/signup': 'register',
+      '/studio/forgot-password': 'recover'
+    };
+    const authMode = authRoutes[path];
+    if (!authMode) return;
+    setMode('portal');
+    setAuthMode(authMode);
+    setAuthModalOpen(true);
+  }, [setMode, setAuthMode, setAuthModalOpen]);
 
   useEffect(() => {
     const syncResetRoute = () => setResetToken(readResetToken());
