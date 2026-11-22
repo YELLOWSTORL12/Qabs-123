@@ -131,6 +131,7 @@ interface AppContextType {
   setAuthMode: (mode: 'login' | 'register' | 'recover') => void;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, companyName: string, password: string) => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<boolean>;
   logout: () => Promise<void>;
   toastMessage: string | null;
   showToast: (msg: string) => void;
@@ -1331,6 +1332,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const requestPasswordReset = async (email: string): Promise<boolean> => {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+      showToast(language === 'ar' ? 'أدخل بريداً إلكترونياً صالحاً.' : 'Enter a valid email address.');
+      return false;
+    }
+    try {
+      const result = await studioApi.requestPasswordReset(normalizedEmail);
+      if (result?.accepted !== true) throw new Error('password_recovery_unavailable');
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'password_recovery_failed';
+      showToast(language === 'ar' ? `تعذر طلب رابط الاستعادة: ${message}` : `Could not request a reset link: ${message}`);
+      return false;
+    }
+  };
+
   const logout = async () => {
     try {
       await studioApi.logout();
@@ -1424,6 +1442,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setAuthMode,
         login,
         register,
+        requestPasswordReset,
         logout,
         toastMessage,
         showToast
