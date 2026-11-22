@@ -24,12 +24,12 @@ export const PreviewStatusBanner: React.FC = () => {
                 <span className="text-emerald-200">{isAr ? 'نسخة معاينة' : 'Preview build'}</span>
               </div>
               <p className="mt-1 text-sm font-bold text-white">
-                {isAr ? 'وضع عرض محلي ببيانات تجريبية قابلة للحفظ على هذا المتصفح' : 'Local demo workspace with browser-only sample data'}
+                {isAr ? 'بيانات المتاجر والمنتجات والطلبات المعروضة تجريبية ومحفوظة محلياً' : 'Store, product and order records shown here are demo data saved in this browser'}
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
                 {isAr
-                  ? 'هذه نسخة تجريبية محلية: لا توجد مصادقة أو قاعدة بيانات خادم أو خدمات دفع أو تحقق DNS فعلي. لا تستخدم بيانات عملاء حقيقية.'
-                  : 'This is a local demo: no server authentication, database, live payments or DNS verification. Do not enter real customer data.'}
+                  ? 'تسجيل الدخول وحماية الجلسة منفصلان عن بيانات التشغيل: لم يكتمل بعد ربط المنتجات والطلبات والعملاء بقاعدة بيانات خادمية موحدة. لا تستخدم هذه البيانات كبيانات عملاء حقيقية.'
+                  : 'Authentication/session protection is separate from operational data: products, orders and customers are not yet connected to a unified server database. Do not treat these records as real customer data.'}
               </p>
             </div>
           </div>
@@ -41,7 +41,7 @@ export const PreviewStatusBanner: React.FC = () => {
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300/25 bg-sky-300/10 px-2.5 py-1.5 text-sky-100">
               <Database className="w-3.5 h-3.5" aria-hidden="true" />
-              {isAr ? 'حفظ محلي فقط' : 'Local storage only'}
+              {isAr ? 'بيانات تشغيل تجريبية محلية' : 'Local demo records'}
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#D5B46B]/35 bg-[#D5B46B]/10 px-2.5 py-1.5 text-[#F2D995]">
               <LockKeyhole className="w-3.5 h-3.5" aria-hidden="true" />
