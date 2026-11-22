@@ -12,7 +12,9 @@ test('customer stores hub does not load legacy commerce UI or its separate sessi
   assert.equal(ui.includes("integrateStoreLinks"), false);
   assert.equal(ui.includes("native-products.mjs"), false);
   assert.equal(home.includes("/stores/legacy"), false);
+  assert.ok(home.includes('function management(){\\n return;'));
   assert.equal(packed.includes("/stores/link/"), false);
+  assert.equal(packed.includes("/stores/products"), false);
 });
 
 test('customer store workspace operations use the unified Studio user and workspace membership', async () => {
