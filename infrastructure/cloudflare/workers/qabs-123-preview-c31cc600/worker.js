@@ -232,7 +232,8 @@ function rewriteStudioDocument(upstream, routeHeader) {
    }})
    .on("script", { element(element) {
     const src = element.getAttribute("src");
-    if (src === "/workspace/app.js" || src === "/studio/app.js") {
+    const srcPath = (src || "").split("?", 1)[0];
+    if (srcPath === "/workspace/app.js" || srcPath === "/studio/app.js") {
      element.setAttribute("src", "https://qabs-stores.qabs1store.workers.dev/workspace/app.js?qabs-dashboard=studio-priority-v3");
     }
    }})
