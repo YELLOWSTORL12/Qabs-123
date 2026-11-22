@@ -83,3 +83,14 @@ Migration/backfill:
 - Do not migrate production users or alter production service bindings in this branch.
 - Do not enable payments, alter DNS, or deploy to production under this change.
 - Merge only after CI, migration tests, role-escalation tests, and tenant-isolation tests pass.
+
+
+## Separate workspaces: customer dashboard vs administration dashboard
+
+The two dashboards are intentionally distinct products/views, not one blended dashboard:
+- Customer dashboard: personal profile, own requests, stores, invoices, documents, subscriptions, and customer support.
+- Administration dashboard: separate admin navigation and operational overview for managing customers, requests, stores, services, invoices, settings, staff permissions, and audit records.
+- Both dashboards use the same account ID and authenticated server session. A dual-role user can move between them through an explicit workspace switcher without logging out or signing in again.
+- A customer-only account never sees or enters the administration dashboard; direct URL/API access is rejected by server authorization.
+- The admin dashboard must not inherit customer data access globally: each customer record opened by an administrator is governed by a separately authorized admin operation and audited where appropriate.
+- Keep dashboard routes/layouts/navigation separate so the admin experience can evolve independently from the customer portal.
