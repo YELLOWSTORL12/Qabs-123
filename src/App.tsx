@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext.tsx';
 import { CustomizerProvider } from './context/CustomizerContext.tsx';
 import { Header } from './components/Header.tsx';
@@ -18,13 +18,28 @@ import { FormationWizardModal } from './components/FormationWizardModal.tsx';
 import { NewStoreModal } from './components/NewStoreModal.tsx';
 import { AIChatModal } from './components/AIChatModal.tsx';
 import { AuthModal } from './components/AuthModal.tsx';
+import { ResetPasswordView } from './components/ResetPasswordView.tsx';
 import { ContentEditorModal } from './components/ContentEditorModal.tsx';
 import { Footer } from './components/Footer.tsx';
 import { LocalBackupButton } from './components/LocalBackupButton.tsx';
 import { CheckCircle } from 'lucide-react';
 
 const MainLayout: React.FC = () => {
-  const { mode, toastMessage, language, workspaceStorageBlocked } = useApp();
+  const { mode, toastMessage, language, workspaceStorageBlocked, setAuthModalOpen, setAuthMode } = useApp();
+  const [resetToken, setResetToken] = useState(() => window.location.hash.match(/^#\\/reset-password\\/([a-f0-9]{64})$/i)?.[1] || '');
+
+  useEffect(() => {
+    const syncResetRoute = () => setResetToken(window.location.hash.match(/^#\\/reset-password\\/([a-f0-9]{64})$/i)?.[1] || '');
+    window.addEventListener('hashchange', syncResetRoute);
+    return () => window.removeEventListener('hashchange', syncResetRoute);
+  }, []);
+
+  const returnToLogin = () => {
+    window.location.hash = '#/home';
+    setResetToken('');
+    setAuthMode('login');
+    setAuthModalOpen(true);
+  };
 
   const [formationModalOpen, setFormationModalOpen] = useState(false);
   const [selectedStateCode, setSelectedStateCode] = useState<string>('WY');
@@ -37,6 +52,8 @@ const MainLayout: React.FC = () => {
     }
     setFormationModalOpen(true);
   };
+
+  if (resetToken) return <ResetPasswordView token={resetToken} onBackToLogin={returnToLogin} />;
 
   return (
     <div className="min-h-screen bg-[#F7FAFA] dark:bg-[#03131D] text-[#003E52] dark:text-slate-100 flex flex-col font-sans transition-colors selection:bg-[#00A896]/25 selection:text-[#003445] dark:selection:text-white">
