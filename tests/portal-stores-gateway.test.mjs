@@ -29,7 +29,7 @@ test('Studio document, scripts and APIs pass through the existing stores workspa
 
   const script = await portalWorker.fetch(new Request('https://portal.qabs1.store/studio/app.js'), env);
   const source = await script.text();
-  assert.match(source, /window\\.__studioLoaded/);
+  assert.ok(source.includes('window.__studioLoaded = true;'));
   assert.match(source, /studio-priority-v2/);
 
   const api = await portalWorker.fetch(new Request('https://portal.qabs1.store/studio/api/me'), env);
