@@ -25,6 +25,22 @@ const LOGIN_BRIDGE = `<script id="qabs-portal-login-bridge">
 
 const LOGIN_GATE_OLD = "let F=M?.registration===!0&&M?.emailVerification===!0&&M?.passwordRecovery===!0,ue=t===`connected`&&F&&!le";
 const LOGIN_GATE_NEW = "let F=M?.registration===!0&&M?.emailVerification===!0&&M?.passwordRecovery===!0,ue=t===`connected`&&(!le&&(s===`login`||F))";
+
+// Keep the public bundle's known accessibility defects corrected at the edge
+// until the independently hosted reference frontend is rebuilt from source.
+const PUBLIC_A11Y_REPLACEMENTS = [
+ ["#92743A", "#765A00"],
+ ["text-[11px] leading-6 text-slate-500", "text-[11px] leading-6 text-slate-600"],
+ ["(`h3`,{className:`text-lg font-black text-[#14243E] dark:text-white`,children:u?l.showcasePackageTitleAr:l.showcasePackageTitleEn})", "(`h2`,{className:`text-lg font-black text-[#14243E] dark:text-white`,children:u?l.showcasePackageTitleAr:l.showcasePackageTitleEn})"]
+];
+
+function patchPublicBundle(source) {
+ let patched = source;
+ for (const [from, to] of PUBLIC_A11Y_REPLACEMENTS) {
+  patched = patched.split(from).join(to);
+ }
+ return patched;
+}
 const DASHBOARD_REORDER = `
 ;(()=>{
  const order=["home","formation","stores","projects","templates","builder","cloud","integrations","domains","credits","notifications","settings","admin"];
@@ -203,13 +219,15 @@ export default {
   const headers = new Headers(upstream.headers);
   if (request.method === "GET" && (headers.get("content-type") || "").includes("javascript")) {
    const source = await upstream.text();
-   const patched = source.includes(LOGIN_GATE_OLD) ? source.replace(LOGIN_GATE_OLD, LOGIN_GATE_NEW) : source;
+   const loginPatched = source.includes(LOGIN_GATE_OLD) ? source.replace(LOGIN_GATE_OLD, LOGIN_GATE_NEW) : source;
+   const patched = patchPublicBundle(loginPatched);
    headers.delete("content-length");
    headers.delete("etag");
    headers.set("cache-control", "no-store");
    headers.set("x-qabs-preview-source", "qabs-workspace-reference-preview");
    headers.set("x-content-type-options", "nosniff");
-   headers.set("x-qabs-login-gate", patched === source ? "unchanged" : "login-enabled");
+   headers.set("x-qabs-login-gate", loginPatched === source ? "unchanged" : "login-enabled");
+   headers.set("x-qabs-a11y", patched === loginPatched ? "unchanged" : "contrast-heading-fixed");
    return new Response(patched, { status: upstream.status, statusText: upstream.statusText, headers });
   }
   headers.set("x-qabs-preview-source", "qabs-workspace-reference-preview");
