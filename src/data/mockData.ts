@@ -1162,7 +1162,7 @@ export const SUBSCRIPTION_PLANS = [
       'حتى 500 منتج لكل متجر (مادي ورقمي وباركود)',
       'أولوية مراجعة واعتماد النشر والنطاقات من إدارة قبس',
       'نسخ احتياطي يومي وسجل عمليات أمني كامل',
-      'ربط متقدم مع Shopify و Cloudflare Workers / D1 / R2',
+      'بنية سحابية مستقلة عبر Cloudflare Workers / D1 / R2',
       'مدير حساب مخصص ودعم فني مباشر'
     ],
     featuresEn: [
@@ -1170,7 +1170,7 @@ export const SUBSCRIPTION_PLANS = [
       'Up to 500 products with SKU, barcode & variants',
       'Priority QABS publication and domain approval',
       'Daily backups and immutable audit trail',
-      'Cloudflare Workers, D1, R2 & Shopify bridge',
+      'Independent QABS cloud services on Workers, D1 & R2',
       'Dedicated account manager and priority support'
     ]
   }

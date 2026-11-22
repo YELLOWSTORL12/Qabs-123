@@ -6,11 +6,11 @@
 
 | Area | Current observed source of truth | Boundary |
 |---|---|---|
-| Public storefront and checkout | Shopify at `qabs1.store` | Do not replace or modify checkout without explicit approval. |
+| Public storefront and checkout | QABS-native storefront and commerce services (target) | External storefront dependency is out of scope; production cutover remains gated on native checkout, persistence and security acceptance tests. |
 | Customer portal and Studio route | Cloudflare Worker routes under `portal.qabs1.store` | The current UI exposes preview/planned areas; verify backend persistence per feature. |
 | Isolated staging smoke environment | Cloudflare Worker `qabs-isolated-staging-worker-staging` + D1 `qabs-isolated-staging-db-20261110` + R2 `qabs-isolated-staging-artifacts-20261110` | Non-production only. Health output is sanitized. |
 | Demo | Cloudflare Pages project `qabs-123-demo` at `demo.qabs1.store` | Demonstration environment; HTTP 200 is not a readiness proof. |
-| Main application repository | GitHub `velouraa12-design/Qabs-123` | Current repo is a Vite/React front end with local mock state. |
+| Main application repository | GitHub `YELLOWSTORL12/Qabs-123` | Current root app still includes browser-local demo state; native production persistence must be completed and verified. |
 | Store/commerce data plane | Cloudflare D1 `qabs-stores-db` and related Workers | Do not merge with portal databases by name alone. |
 | Forms/notification intake | Cloudflare D1 `qabs-forms-db` and its Worker | Separate ownership until schemas and relationships are matched. |
 | Formation/portal staging data | Cloudflare D1 `qabs-digital-portal-staging-db` | Staging data plane; migration requires counts, relationship checks, and rollback. |
@@ -24,6 +24,6 @@
 
 ## Change controls
 
-- No DNS, Shopify checkout, production payment, or real financial transaction changes are authorized by this map.
+- External storefront integrations are out of scope by current product direction. No DNS, production payment, or real financial transaction changes are authorized by this map.
 - Back up data and record a reversible migration before any schema or tenant consolidation.
-- Treat staging, demo, portal, and Shopify as separate environments until an explicit cutover decision is approved.
+- Treat staging, demo, portal, and production as separate environments until native commerce acceptance and an explicit cutover decision are approved.

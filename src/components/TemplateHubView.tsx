@@ -59,7 +59,7 @@ export const TemplateHubView: React.FC = () => {
     { name: 'qabs-billing', descAr: 'الاشتراكات الشهرية والسنوية، المحفظة مسبقة الدفع، الفواتير، والاسترداد', descEn: 'Recurring subscriptions, pre-paid wallet, invoices & refunds' },
     { name: 'qabs-ai', descAr: 'استوديو الذكاء الاصطناعي لصياغة القرارات وكتابة الإعلانات عبر Gemini', descEn: 'AI workflow studio for legal drafting & high-converting copy' },
     { name: 'qabs-crm', descAr: 'مركز تذاكر الدعم الفني والاستشارات القانونية', descEn: 'Client inquiries, legal advisory & support escalation desk' },
-    { name: 'qabs-integrations', descAr: 'تكاملات شوبيفاي، كلاود فلير، ميركوري، ووايز', descEn: 'Turnkey adapters for Shopify, Cloudflare Edge & Mercury Bank' }
+    { name: 'qabs-integrations', descAr: 'تكاملات قبس السحابية والخدمات المالية المعتمدة', descEn: 'QABS-native cloud services and approved financial integrations' }
   ];
 
   return (
@@ -79,7 +79,7 @@ export const TemplateHubView: React.FC = () => {
             </div>
             <p className="text-xs text-slate-400 mt-1">
               {isAr
-                ? 'مستودع قالب مستقل جاهز للاستخدام والتوزيع، مع التوثيق الكامل، واختبارات القبول، وأدلة النشر على Shopify و Cloudflare'
+                ? 'منصة قبس المستقلة لإدارة الخدمات والمتاجر والبيانات، مع اختبارات القبول والنشر السحابي'
                 : 'Production-ready GitHub Template for independent deployment, documentation, acceptance tests, and edge deployment'}
             </p>
           </div>
@@ -334,31 +334,13 @@ CREATE TABLE billing_invoices (
               </div>
               <p className="text-xs text-slate-300 leading-relaxed">
                 {isAr
-                  ? 'يتم النشر التلقائي عبر Cloudflare Pages مع ربط النطاقات المخصصة عبر Cloudflare DNS API.'
-                  : 'Automated CI/CD deployment via Cloudflare Pages and Workers for high-availability edge SSR.'}
+                  ? 'تُدار تطبيقات قبس وواجهاتها وبياناتها مباشرة عبر خدمات Cloudflare Workers وD1 وR2 بعد اجتياز اختبارات النشر.'
+                  : 'QABS applications, APIs and data are operated directly on Cloudflare Workers, D1 and R2 after deployment checks.'}
               </p>
               <div className="p-3 rounded-lg bg-[#03131D] border border-cyan-950 font-mono text-[11px] text-cyan-300">
                 <div># Deploy to Cloudflare Pages</div>
                 <div className="text-white">npm run build</div>
                 <div className="text-white">npx wrangler pages deploy dist --project-name qabs-platform</div>
-              </div>
-            </div>
-
-            {/* Shopify Theme & Storefront App */}
-            <div className="p-6 rounded-xl bg-[#082030] border border-cyan-950/80 space-y-4">
-              <div className="flex items-center gap-2 text-[#00A389]">
-                <Server className="w-5 h-5" />
-                <h3 className="text-sm font-bold text-white">Shopify Storefront & Liquid Connector</h3>
-              </div>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                {isAr
-                  ? 'مزامنة ثنائية الاتجاه مع Shopify عبر Storefront API أو تصدير ثيم Liquid مستقل جاهز للرفع.'
-                  : 'Two-way synchronization with Shopify Storefront GraphQL API or standalone Liquid theme deployment.'}
-              </p>
-              <div className="p-3 rounded-lg bg-[#03131D] border border-cyan-950 font-mono text-[11px] text-emerald-300">
-                <div># Shopify Theme Push CLI</div>
-                <div className="text-white">shopify theme init --clone-url github.com/velouraa12-design/QABS-UNIFIED-PLATFORM-TEMPLATE</div>
-                <div className="text-white">shopify theme push --store qabs-store</div>
               </div>
             </div>
           </div>
