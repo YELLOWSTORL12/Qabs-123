@@ -187,7 +187,7 @@ export default {
    if (url.pathname === "/login" || url.pathname === "/signup" || url.pathname === "/dashboard" || url.pathname === "/studio" || url.pathname === "/workspace" || url.pathname.startsWith("/studio/") || url.pathname.startsWith("/workspace/")) {
     const target = new URL(request.url);
     target.pathname = studioPath;
-    const upstream = await env.DIRECT_API.fetch(new Request(target.toString(), request));
+    const upstream = await env.STORES.fetch(new Request(target.toString(), request));
     return rewriteStudioDocument(upstream, "studio-alias");
    }
   }
