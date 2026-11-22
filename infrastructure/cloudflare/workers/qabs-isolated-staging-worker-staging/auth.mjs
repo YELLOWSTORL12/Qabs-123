@@ -105,10 +105,29 @@ function randomId(prefix) {
 
 async function ensureSchema(db) {
   for (const statement of AUTH_SCHEMA.split(';').map(sql => sql.trim()).filter(Boolean)) await db.prepare(statement).run();
+  // Existing isolated-preview accounts receive customer access only.
+  // Legacy role strings are never promoted into administrative grants.
+  await db.prepare(`
+    INSERT OR IGNORE INTO staging_user_role_grants
+      (grant_id, user_id, role, granted_by, granted_at, revoked_by, revoked_at, reason)
+    SELECT 'legacy_customer_' || id, id, 'customer', NULL, created_at, NULL, NULL, 'safe customer-role backfill'
+    FROM staging_users
+  `).run();
 }
 
-function userView(row) {
-  return row ? { id: row.id, email: row.email, role: row.role } : null;
+async function userView(db, row) {
+  if (!row) return null;
+  const result = await db.prepare(
+    "SELECT role FROM staging_user_role_grants WHERE user_id = ?1 AND revoked_at IS NULL ORDER BY CASE role WHEN 'super_admin' THEN 1 WHEN 'admin' THEN 2 WHEN 'support_agent' THEN 3 WHEN 'compliance_officer' THEN 4 ELSE 5 END"
+  ).bind(row.id).all();
+  const roles = (result.results || []).map(item => item.role);
+  // Keep the legacy single-role field during the migration period.
+  const role = roles.includes('super_admin') ? 'super_admin'
+    : roles.includes('admin') ? 'admin'
+    : roles.includes('support_agent') ? 'support_agent'
+    : roles.includes('compliance_officer') ? 'compliance_officer'
+    : 'customer';
+  return { id: row.id, email: row.email, role, roles };
 }
 
 export async function signUp(db, email, password) {
@@ -125,6 +144,11 @@ export async function signUp(db, email, password) {
     if (String(error?.message || error).toLowerCase().includes('unique')) return { status: 409, body: { error: 'ACCOUNT_EXISTS' } };
     throw error;
   }
+  await db.prepare(`
+    INSERT INTO staging_user_role_grants
+      (grant_id, user_id, role, granted_by, granted_at, revoked_by, revoked_at, reason)
+    VALUES (?1, ?2, 'customer', NULL, ?3, NULL, NULL, 'initial customer registration')
+  `).bind(randomId('rgr'), user.id, user.createdAt).run();
   return createSession(db, user);
 }
 
