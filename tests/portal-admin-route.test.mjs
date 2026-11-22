@@ -9,3 +9,9 @@ test('legacy admin URL redirects to the authenticated Studio admin route', async
     assert.equal(response.headers.get('location'), 'https://portal.qabs1.store/studio#/admin');
   }
 });
+
+test('legacy password recovery URL redirects to the current Studio login', async () => {
+  const response = await portalWorker.fetch(new Request('https://portal.qabs1.store/forgot-password'), {}, {});
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('location'), 'https://portal.qabs1.store/studio');
+});
