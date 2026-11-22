@@ -10,7 +10,7 @@ export async function workspaceGateway(req,env){
  if(!env.STUDIO?.fetch)return new Response('Workspace temporarily unavailable',{status:503,headers:migrationHeaders});
  if(isLogin&&!['GET','HEAD'].includes(req.method))return new Response(null,{status:405,headers:migrationHeaders});
  const studioLanding=isStudio&&['/workspace','/workspace/','/workspace/dashboard','/workspace/login','/workspace/signup'].includes(gatewayPath);
- let studioNeedsLogin=studioLanding&&!/(^|;\s*)qs_session=/.test(req.headers.get('Cookie')||'');
+ let studioNeedsLogin=studioLanding&&!/(^|;\s*)__Host-qdp_session=/.test(req.headers.get('Cookie')||'');
  if(!isStudio&&isWorkspace&&['/workspace','/workspace/','/workspace/dashboard','/workspace/login','/workspace/signup'].includes(gatewayPath)&&['GET','HEAD'].includes(req.method)){
   const check=new URL('/workspace/api/me',origin);const session=await env.STUDIO.fetch(new Request(check,{headers:req.headers,method:'GET'}));
   if(session.status===401){if(!isStudio)return redirect('/login?portal=workspace');studioNeedsLogin=true;}
