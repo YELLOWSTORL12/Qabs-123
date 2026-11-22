@@ -140,7 +140,7 @@ export default {
     return Response.redirect(url.origin + "/studio", 302);
    }
    if (url.pathname === "/studio/app.js" || url.pathname === "/workspace/app.js") {
-    const upstream = await env.STORES.fetch(new Request(request));
+    const upstream = await env.DIRECT_API.fetch(new Request(request));
     const headers = new Headers(upstream.headers);
     const type = headers.get("content-type") || "";
     if (!upstream.ok || !type.includes("javascript")) return upstream;
@@ -175,7 +175,7 @@ export default {
     const target = new URL(request.url);
     target.pathname = "/studio";
     target.search = "";
-    const upstream = await env.STORES.fetch(new Request(target.toString(), request));
+    const upstream = await env.DIRECT_API.fetch(new Request(target.toString(), request));
     return rewriteStudioDocument(upstream, "workspace-login");
    }
    const studioPath = url.pathname === "/login" ? "/workspace/login" : url.pathname === "/dashboard" ? "/workspace/dashboard" : url.pathname;
