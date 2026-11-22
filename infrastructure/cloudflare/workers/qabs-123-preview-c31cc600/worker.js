@@ -80,6 +80,17 @@ function patchPublicBundle(source) {
  }
  return patched;
 }
+const RESET_RECOVERY_PATCHES = [
+ [
+  "function readRecoveryHash(){const m=location.hash.match(/^#\\/reset-password\\/([a-f0-9]{64})$/);if(m){const token=m[1];history.replaceState(null,'',location.pathname+location.search);openRecovery(token)}}",
+  "function readRecoveryHash(){const m=location.hash.match(/^#\\/reset-password\\/([a-f0-9]{64})$/);if(m){const token=m[1];window.__QABS_RESET_RECOVERY__=true;history.replaceState(null,'',location.pathname+location.search);openRecovery(token)}}"
+ ],
+ [
+  "if(currentUser)await routeFromHash();else baseShow('auth')",
+  "if(currentUser){if(!window.__QABS_RESET_RECOVERY__)await routeFromHash();else baseShow('auth')}else baseShow('auth')"
+ ]
+];
+
 const DASHBOARD_REORDER = `
 ;(()=>{
  const order=["home","formation","stores","projects","templates","builder","cloud","integrations","domains","credits","notifications","settings","admin"];
@@ -206,7 +217,7 @@ export default {
     const headers = new Headers(upstream.headers);
     const type = headers.get("content-type") || "";
     if (!upstream.ok || !type.includes("javascript")) return upstream;
-    const source = await upstream.text();
+    const source = patchStudioApp(await upstream.text());
     headers.delete("content-length");
     headers.delete("etag");
     headers.set("cache-control", "no-store");
