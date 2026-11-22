@@ -1,5 +1,42 @@
 const FRONTEND_ORIGIN = "https://a4825d11.qabs-workspace-reference-preview.pages.dev";
 const PARTNERSHIPS_ORIGIN = "https://qabs-partnerships-preview-20261113.qabs1store.workers.dev";
+// One canonical identity for the QABS manager account across customer/admin views.
+const UNIFIED_ADMIN_EMAIL = "n@qabs1.store";
+const UNIFIED_AUTH_EMAIL_PATHS = new Set([
+ "/api/auth/login",
+ "/api/auth/register",
+ "/api/auth/forgot-password",
+ "/api/auth/password/forgot"
+]);
+
+function normalizedEmail(value) {
+ return String(value || "").trim().toLowerCase();
+}
+function isUnifiedAdminEmail(value) {
+ return normalizedEmail(value) === UNIFIED_ADMIN_EMAIL;
+}
+function unifiedEmailRequiredResponse() {
+ return Response.json({ error: "unified_admin_email_required" }, {
+  status: 403,
+  headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" }
+ });
+}
+async function enforceUnifiedAuthEmail(request, path) {
+ if (!UNIFIED_AUTH_EMAIL_PATHS.has(path) || request.method === "GET" || request.method === "HEAD") return null;
+ const payload = await request.clone().json().catch(() => ({}));
+ if (!isUnifiedAdminEmail(payload.email)) return unifiedEmailRequiredResponse();
+ return null;
+}
+async function enforceUnifiedSessionResponse(upstream) {
+ if (!upstream.ok) return upstream;
+ const data = await upstream.clone().json().catch(() => null);
+ const email = data?.email || data?.user?.email;
+ if (email && !isUnifiedAdminEmail(email)) return Response.json({ error: "unified_admin_email_required" }, {
+  status: 401,
+  headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" }
+ });
+ return upstream;
+}
 const LOGIN_BRIDGE = `<script id="qabs-portal-login-bridge">
 (function(){
  if(window.__QABS_PORTAL_LOGIN_BRIDGE__) return;
@@ -83,32 +120,42 @@ async function portalApi(request, env) {
  if (url.pathname === "/api/health") return Response.json({ status: "ok", environment: "production-limited", worker: "qabs-digital-portal-staging", api: "configured", payments: false }, { headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
  if (url.pathname === "/api/auth/session") {
   const target = new URL(request.url);
-  target.pathname = "/api/me";
-  const upstream = await env.API.fetch(new Request(target.toString(), request));
+  target.pathname = "/workspace/api/me";
+  const upstream = await env.DIRECT_API.fetch(new Request(target.toString(), request));
   if (!upstream.ok) {
    if (upstream.status === 401) return Response.json({ authenticated: false, user: null, csrfToken: null }, { status: 200, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
    return upstream;
   }
   const data = await upstream.json();
+  if (data.email && !isUnifiedAdminEmail(data.email)) return Response.json({ authenticated: false, user: null, csrfToken: null, error: "unified_admin_email_required" }, { status: 401, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
   const headers = new Headers(upstream.headers);
   headers.delete("content-length");
   headers.set("content-type", "application/json; charset=utf-8");
-  return new Response(JSON.stringify({ authenticated: true, user: { id: data.id, email: data.email, role: data.role, emailVerified: data.emailVerified }, csrfToken: data.csrf }), { status: upstream.status, headers });
+  return new Response(JSON.stringify({ authenticated: true, user: { id: data.id, email: data.email, role: data.role, emailVerified: data.emailVerified }, csrfToken: data.csrfToken || data.csrf || null }), { status: upstream.status, headers });
+ }
+ if (url.pathname === "/api/me") {
+  const target = new URL(request.url);
+  target.pathname = "/workspace/api/me";
+  const upstream = await env.DIRECT_API.fetch(new Request(target.toString(), request));
+  return enforceUnifiedSessionResponse(upstream);
  }
  if (url.pathname === "/api/workspace/bootstrap") {
   const target = new URL(request.url);
-  target.pathname = "/api/me";
-  const upstream = await env.API.fetch(new Request(target.toString(), request));
+  target.pathname = "/workspace/api/me";
+  const upstream = await env.DIRECT_API.fetch(new Request(target.toString(), request));
   if (!upstream.ok) return upstream;
   const data = await upstream.json();
   const empty = { documents: [], products: [], orders: [], stores: [], companies: [], serviceRequests: [], categories: [], teamMembers: [], customers: [], discounts: [], shippingZones: [], storePages: [], backups: [], subscription: null, subscriptionHistory: [], invoices: [], creditLedger: [], notifications: [], tickets: [], auditLogs: [] };
   return Response.json({ ...empty, user: { id: data.id, name: data.email, email: data.email, role: data.role, emailVerified: data.emailVerified } }, { headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
  }
  const aliases = { "/api/auth/forgot-password": "/api/auth/password/forgot", "/api/auth/reset-password": "/api/auth/password/reset" };
- const targetPath = aliases[url.pathname];
+ const targetPath = aliases[url.pathname] || (url.pathname.startsWith("/api/auth/") ? url.pathname : null);
  if (targetPath) {
+  const canonicalPath = targetPath;
+  const guard = await enforceUnifiedAuthEmail(request, canonicalPath);
+  if (guard) return guard;
   const target = new URL(request.url);
-  target.pathname = targetPath;
+  target.pathname = "/workspace" + targetPath;
   const headers = new Headers(request.headers);
   let body;
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -116,7 +163,7 @@ async function portalApi(request, env) {
    body = JSON.stringify(url.pathname === "/api/auth/reset-password" ? { token: payload.token, password: payload.newPassword } : payload);
    headers.set("content-type", "application/json");
   }
-  return env.API.fetch(new Request(target.toString(), { method: request.method, headers, body }));
+  return env.DIRECT_API.fetch(new Request(target.toString(), { method: request.method, headers, body }));
  }
  return env.API.fetch(request);
 }
@@ -191,12 +238,15 @@ export default {
    }
    const workspaceLogin = url.pathname === "/login" && url.searchParams.get("portal") === "workspace";
    if (workspaceLogin) {
-    // Workspace login must use the canonical Studio auth surface; do not
-    // reopen the legacy portal login when a workspace hash is requested.
+    // Every login entry point uses the same Studio HTML, API, cookie, and role model.
     const target = new URL(request.url);
-    target.pathname = "/studio";
+    target.pathname = "/workspace";
     target.search = "";
-    const upstream = await env.STORES.fetch(new Request(target.toString(), request));
+    target.searchParams.set("studio", "1");
+    const headers = new Headers(request.headers);
+    headers.delete("host");
+    headers.delete("content-length");
+    const upstream = await env.DIRECT_API.fetch(new Request(target.toString(), { method: "GET", headers }));
     return rewriteStudioDocument(upstream, "workspace-login");
    }
    const studioPath = url.pathname === "/login" ? "/workspace/login" : url.pathname === "/dashboard" ? "/workspace/dashboard" : url.pathname;
@@ -211,12 +261,20 @@ export default {
   // Forward those API calls for every method; the previous read-only gate
   // returned 405 for login, registration, and all authenticated mutations.
   if (url.pathname === "/workspace/api" || url.pathname.startsWith("/workspace/api/")) {
-   return env.DIRECT_API.fetch(new Request(request));
+   const canonicalPath = url.pathname.slice("/workspace".length);
+   const guard = await enforceUnifiedAuthEmail(request, canonicalPath);
+   if (guard) return guard;
+   const upstream = await env.DIRECT_API.fetch(new Request(request));
+   return canonicalPath === "/api/me" ? enforceUnifiedSessionResponse(upstream) : upstream;
   }
   if (url.pathname === "/studio/api" || url.pathname.startsWith("/studio/api/")) {
+   const canonicalPath = url.pathname.slice("/studio".length);
+   const guard = await enforceUnifiedAuthEmail(request, canonicalPath);
+   if (guard) return guard;
    const target = new URL(request.url);
-   target.pathname = "/workspace" + url.pathname.slice("/studio".length);
-   return env.DIRECT_API.fetch(new Request(target.toString(), request));
+   target.pathname = "/workspace" + canonicalPath;
+   const upstream = await env.DIRECT_API.fetch(new Request(target.toString(), request));
+   return canonicalPath === "/api/me" ? enforceUnifiedSessionResponse(upstream) : upstream;
   }
   if (url.pathname === "/partnerships" || url.pathname.startsWith("/partnerships/")) {
    const target = new URL(url.pathname === "/partnerships" ? "/" : url.pathname, PARTNERSHIPS_ORIGIN);
