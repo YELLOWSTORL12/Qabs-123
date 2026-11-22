@@ -37,7 +37,7 @@ test('identity-link API calls are sent to the commerce worker with the Studio co
   assert.ok(calls.every(x => x.cookie.includes('__Host-qdp_session=studio-session')));
 });
 
-test('commerce login routes only when portal=commerce; Studio login stays on Studio', async () => {
+test('commerce and Studio login both use the stores gateway with distinct paths', async () => {
   const calls = [];
   const env = envWithStores(calls);
   const commerce = await portalWorker.fetch(new Request('https://portal.qabs1.store/login?portal=commerce'), env);
@@ -45,8 +45,8 @@ test('commerce login routes only when portal=commerce; Studio login stays on Stu
   assert.equal(calls[0].path, '/login');
 
   const studio = await portalWorker.fetch(new Request('https://portal.qabs1.store/login?portal=workspace'), env);
-  assert.equal((await studio.json()).routed, 'studio');
-  assert.equal(calls.length, 1);
+  assert.equal((await studio.json()).path, '/studio');
+  assert.equal(calls.length, 2);
 });
 
 test('commerce signup and recovery entry points remain explicitly scoped', async () => {
