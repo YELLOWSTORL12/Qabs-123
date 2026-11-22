@@ -84,3 +84,19 @@ test('workspace gateway delegates Studio session checks to the canonical Studio 
   assert.deepEqual(calls, ['/workspace']);
   assert.match(await response.text(), /X-Qabs-Workspace|workspace/);
 });
+
+
+test('linked commerce session refreshes the embedded store workspace without a second login', async () => {
+  const response = await workspaceGateway(new Request('https://portal.qabs1.store/workspace/app.js', {
+    headers: { cookie: '__Host-qdp_session=studio; qs_session=linked-commerce' }
+  }), {
+    STUDIO: { async fetch() {
+      return new Response('window.studioBundleLoaded = true;', {
+        headers: { 'content-type': 'text/javascript; charset=utf-8' }
+      });
+    } }
+  });
+  const script = await response.text();
+  assert.match(script, /qabs-identity-ready/);
+  assert.match(script, /merchantWorkspace iframe/);
+});
