@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext.tsx';
 import { CustomizerProvider } from './context/CustomizerContext.tsx';
 import { Header } from './components/Header.tsx';
@@ -24,7 +24,13 @@ import { LocalBackupButton } from './components/LocalBackupButton.tsx';
 import { CheckCircle } from 'lucide-react';
 
 const MainLayout: React.FC = () => {
-  const { mode, toastMessage, language, workspaceStorageBlocked } = useApp();
+  const { mode, setMode, user, toastMessage, language, workspaceStorageBlocked } = useApp();
+
+  useEffect(() => {
+    if (mode === 'admin' && user.role !== 'super_admin') {
+      setMode('portal');
+    }
+  }, [mode, user.role, setMode]);
 
   const [formationModalOpen, setFormationModalOpen] = useState(false);
   const [selectedStateCode, setSelectedStateCode] = useState<string>('WY');
