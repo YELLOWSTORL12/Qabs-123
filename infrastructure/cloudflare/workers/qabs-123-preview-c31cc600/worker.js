@@ -39,7 +39,7 @@ async function enforceUnifiedSessionResponse(upstream) {
 }
 const RESET_ROUTE_BRIDGE = `<script id="qabs-reset-route-bridge">
 (function(){
- var match=location.hash.match(/^#\/reset-password\/([a-f0-9]{64})$/);
+ var match=location.hash.match(/^#\\/reset-password\\/([a-f0-9]{64})$/);
  if(!match)return;
  var token=match[1]; window.__QABS_RESET_TOKEN__=token;
  function show(){
