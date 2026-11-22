@@ -132,6 +132,7 @@ interface AppContextType {
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, companyName: string, password: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<boolean>;
+  resetPassword: (token: string, password: string) => Promise<boolean>;
   logout: () => Promise<void>;
   toastMessage: string | null;
   showToast: (msg: string) => void;
@@ -1349,6 +1350,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const resetPassword = async (token: string, password: string): Promise<boolean> => {
+    if (!/^[a-f0-9]{64}$/i.test(token) || password.length < 12 || password.length > 128) {
+      showToast(language === 'ar' ? 'الرابط غير صالح أو كلمة المرور لا تحقق الشروط.' : 'Invalid reset link or password does not meet the requirements.');
+      return false;
+    }
+    try {
+      const result = await studioApi.resetPassword({ token, password });
+      if (result?.passwordChanged !== true) throw new Error('password_reset_unconfirmed');
+      setUser({ id: 'guest', name: 'زائر متاجر قبس', email: 'guest@qabs1.store', role: 'merchant', avatar: '', credits: 0 });
+      showToast(language === 'ar' ? 'تم تغيير كلمة المرور. سجّل الدخول مجدداً.' : 'Password changed. Please sign in again.');
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'password_reset_failed';
+      showToast(language === 'ar' ? `تعذر تغيير كلمة المرور: ${message}` : `Could not reset password: ${message}`);
+      return false;
+    }
+  };
+
   const logout = async () => {
     try {
       await studioApi.logout();
@@ -1443,6 +1462,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         login,
         register,
         requestPasswordReset,
+        resetPassword,
         logout,
         toastMessage,
         showToast
