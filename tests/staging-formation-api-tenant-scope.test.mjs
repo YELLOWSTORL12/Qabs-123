@@ -22,6 +22,9 @@ class FormationD1Mock {
   prepare(sql) {
     const db = this;
     return {
+      first: () => db.first(sql, []),
+      all: () => db.all(sql, []),
+      run: () => db.run(sql, []),
       bind(...params) {
         return {
           first: () => db.first(sql, params),
