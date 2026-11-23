@@ -56,7 +56,8 @@ class FormationD1Mock {
   }
   async run(sql, params) {
     if (sql.includes('INSERT INTO staging_requests')) {
-      const [id, tenant_id, created_by, , , payload_json, attempt_id, created_at, updated_at] = params;
+      const [id, tenant_id, created_by, payload_json, attempt_id, created_at] = params;
+      const updated_at = created_at;
       const exists = [...this.requests.values()].some(row => row.tenant_id === tenant_id && row.attempt_id === attempt_id);
       if (!exists) this.requests.set(id, { id, tenant_id, created_by, kind: 'company_formation', status: 'draft', payload_json, attempt_id, created_at, updated_at });
       return { meta: { changes: exists ? 0 : 1 } };
