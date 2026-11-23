@@ -15,6 +15,7 @@ class RoleGrantD1Mock {
     this.membership = { tenant_id: 'synthetic-role-tenant', role: 'owner', name: 'Synthetic Role Tenant' };
     this.grants = [];
     this.auditEvents = [];
+    this.store = { id: 'synthetic-store', tenant_id: 'synthetic-role-tenant', status: 'draft' };
   }
   prepare(sql) {
     const db = this;
@@ -34,6 +35,9 @@ class RoleGrantD1Mock {
     }
     if (sql.includes('SELECT id, email FROM staging_users WHERE id = ?1')) {
       return params[0] === this.targetUser.id ? this.targetUser : null;
+    }
+    if (sql.includes('SELECT id, tenant_id FROM staging_stores WHERE id = ?1')) {
+      return params[0] === this.store.id ? this.store : null;
     }
     return null;
   }
@@ -61,7 +65,9 @@ class RoleGrantD1Mock {
     return { results: [] };
   }
   async run(sql, params) {
-    if (sql.includes('INSERT INTO staging_user_role_grants')) {
+    if (sql.includes('UPDATE staging_stores SET status = ?1 WHERE id = ?2 AND tenant_id = ?3')) {
+      if (this.store.id === params[1] && this.store.tenant_id === params[2]) this.store.status = params[0];
+    } else if (sql.includes('INSERT INTO staging_user_role_grants')) {
       this.grants.push({ grant_id: params[0], user_id: params[1], role: params[2], granted_by: params[3], reason: params[5] });
     } else if (sql.includes('INSERT INTO staging_audit_events')) {
       this.auditEvents.push({ sql, params });
@@ -164,4 +170,24 @@ test('only super_admin can grant platform roles; admin cannot grant and self-gra
   assert.equal(selfGrant.status, 403);
   assert.deepEqual(await selfGrant.json(), { error: 'SELF_ROLE_CHANGE_FORBIDDEN' });
   assert.equal(superAdmin.db.grants.length, 1);
+});
+
+test('admin and super_admin can review store status; customer cannot change it', async () => {
+  for (const role of ['admin', 'super_admin']) {
+    const actor = await setup(role);
+    const response = await actor.request('/api/platform/admin/stores/synthetic-store/status', 'POST', { status: 'approved' });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.store.id, 'synthetic-store');
+    assert.equal(body.store.status, 'approved');
+    assert.equal(actor.db.store.status, 'approved');
+    assert.equal(actor.db.auditEvents.length, 1);
+  }
+
+  const customer = await setup('customer');
+  const denied = await customer.request('/api/platform/admin/stores/synthetic-store/status', 'POST', { status: 'approved' });
+  assert.equal(denied.status, 403);
+  assert.deepEqual(await denied.json(), { error: 'FORBIDDEN' });
+  assert.equal(customer.db.store.status, 'draft');
+  assert.equal(customer.db.auditEvents.length, 0);
 });
