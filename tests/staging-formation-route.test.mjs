@@ -20,6 +20,10 @@ test('formation page and its CSS/JS are served from the isolated worker with sam
   assert.match(page.headers.get('set-cookie') || '', /^__Host-qabs_csrf=/);
   const html = await page.text();
   assert.match(html, /تأسيس الشركات الأمريكية/);
+  assert.match(html, /حفظ بيانات النشاط والملاك الخاصة غير مفعّل/);
+  assert.match(html, /id="saveDetails" disabled/);
+  assert.match(html, /id="uploadPassport" disabled/);
+  assert.match(html, /id="uploadAddress" disabled/);
   assert.match(html, /\/studio\/formation\.css/);
   assert.match(html, /\/studio\/formation\.js/);
 
