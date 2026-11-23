@@ -8,7 +8,7 @@ import { renderWorkspace } from '../infrastructure/cloudflare/workers/qabs-isola
 const root = new URL('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/', import.meta.url);
 const workerFiles = ['auth.mjs','platform.mjs','commerce.mjs','native-store-commerce.mjs','entrypoint.mjs','workspace-ui.mjs'];
 
-test('all changed staging worker modules pass Node syntax parsing', async () => {
+test('all staging worker modules pass Node syntax parsing', async () => {
   for (const file of workerFiles) {
     const path = new URL(file, root);
     const result = spawnSync(process.execPath, ['--check', path.pathname], { encoding: 'utf8' });
@@ -23,14 +23,14 @@ test('rendered workspace inline script parses as JavaScript', () => {
   assert.doesNotThrow(() => new vm.Script(match[1]));
 });
 
-test('workspace uses existing service, store, product and order API routes', async () => {
+test('workspace endpoints match service, store, product and order route handlers', async () => {
   const ui = await readFile(new URL('workspace-ui.mjs', root), 'utf8');
   const platform = await readFile(new URL('platform.mjs', root), 'utf8');
   const commerce = await readFile(new URL('commerce.mjs', root), 'utf8');
   const native = await readFile(new URL('native-store-commerce.mjs', root), 'utf8');
-  for (const path of ['/api/platform/requests','/api/platform/admin/requests']) assert.ok(ui.includes(path));
-  assert.match(commerce, /base \\+ '\\/stores'/);
-  assert.match(commerce, /base \\+ '\\/admin\\/stores'/);
+  for (const path of ['/api/platform/requests','/api/platform/admin/requests','/api/platform/stores','/api/platform/admin/stores']) assert.ok(ui.includes(path));
+  assert.ok(commerce.includes("url.pathname === base + '/stores'"));
+  assert.ok(commerce.includes("url.pathname === base + '/admin/stores'"));
   for (const resource of ['products','orders']) assert.ok(native.includes("resource==='" + resource + "'"));
-  assert.match(platform, /request\.status\.updated/);
+  assert.ok(platform.includes("'request.status.updated'"));
 });
