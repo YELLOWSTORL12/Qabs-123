@@ -57,26 +57,42 @@ test('password recovery uses unauthenticated same-origin endpoints', async () =>
   assert.ok(calls.every(call => !new Headers(call.options.headers).has('X-CSRF-Token')));
 });
 
-test('rejects preview.qabs1.store because this client is portal-only', async () => {
-  let called = false;
-  const api = createStudioApi({
-    locationLike: { hostname: 'preview.qabs1.store' },
-    fetchImpl: async () => { called = true; return json(200, { ok: true }); }
-  });
-  await assert.rejects(api.me(), error => error.message.includes('approved same-origin'));
-  assert.equal(called, false);
-});
-
-test('blocks authentication and data mutations outside the portal host', async () => {
+test('allows the isolated preview hostname with same-origin cookie credentials', async () => {
   const calls = [];
   const api = createStudioApi({
     locationLike: { hostname: 'preview.qabs1.store' },
-    fetchImpl: async (url) => { calls.push(url); return json(200, { ok: true }); }
+    fetchImpl: async (url, options) => {
+      calls.push({ url, options });
+      return json(200, { id: 'preview-user', email: 'preview@example.test', csrfToken: 'preview-csrf' });
+    }
   });
-  await assert.rejects(api.login({ email: 'demo@example.test', password: 'not-a-real-password' }), error => error.message.includes('approved same-origin'));
-  await assert.rejects(api.register({ email: 'new@example.test', password: 'not-a-real-password' }), error => error.message.includes('approved same-origin'));
-  await assert.rejects(api.createStoreDraft({ name: 'blocked' }), error => error.message.includes('approved same-origin'));
-  assert.deepEqual(calls, []);
+  const profile = await api.me();
+  assert.equal(profile.id, 'preview-user');
+  assert.equal(calls[0].url, '/studio/api/me');
+  assert.equal(calls[0].options.credentials, 'same-origin');
+});
+
+test('allows preview authentication and CSRF-protected mutations on the approved host', async () => {
+  const calls = [];
+  const api = createStudioApi({
+    locationLike: { hostname: 'preview.qabs1.store' },
+    fetchImpl: async (url, options) => {
+      calls.push({ url, options });
+      if (url.endsWith('/me')) return json(200, { id: 'preview-user', email: 'preview@example.test', csrfToken: 'preview-csrf' });
+      return json(200, { ok: true });
+    }
+  });
+  await api.login({ email: 'preview@example.test', password: 'test-password' });
+  await api.register({ email: 'new@example.test', password: 'test-password' });
+  await api.createStoreDraft({ name: 'preview draft' });
+  assert.deepEqual(calls.map(call => call.url), [
+    '/studio/api/auth/login',
+    '/studio/api/auth/register',
+    '/studio/api/me',
+    '/studio/api/store-drafts'
+  ]);
+  assert.equal(new Headers(calls[3].options.headers).get('X-CSRF-Token'), 'preview-csrf');
+  assert.ok(calls.every(call => call.options.credentials === 'same-origin'));
 });
 
 test('blocks unapproved cross-origin hosts before making a request', async () => {
