@@ -91,3 +91,28 @@ test('service route isolates owners and explicitly granted execution teams', {sk
   await assert.rejects(call(route,api,ownerA,`/api/services/requests/${idA}/accept`,'POST',{revision:10,confirm:true}),e=>e.status===409);
  } finally {db.close();}
 });
+
+test('service messages isolate owners and private team notes', {skip:!canRun}, async () => {
+ const {servicesRoute:route}=await import(routePath),{db,api}=makeDb();
+ try {
+  const owner={id:randomUUID(),role:'client'},other={id:randomUUID(),role:'client'},staff={id:randomUUID(),role:'support'},admin={id:randomUUID(),role:'admin'},workspace=randomUUID();
+  db.prepare('INSERT INTO project_workspaces(id,personal_owner_id,name,created_at) VALUES(?,?,?,?)').run(workspace,owner.id,'Owner workspace','now');
+  db.prepare('INSERT INTO qs_team(workspace_id,user_id,granted_by,created_at) VALUES(?,?,?,?)').run(workspace,staff.id,admin.id,'now');
+  const draft=await call(route,api,owner,'/api/services/requests','POST',{service:'branding',title:'A',attempt_id:randomUUID(),payload:{brand:'A',audience:'Clients',deliverables:'Logo',preferences:''}});
+  const p=`/api/services/requests/${draft.payload.request.id}`,post=(u,body)=>call(route,api,u,p+'/messages','POST',body);
+  await post(owner,{body:'Question from owner',visibility:'client',kind:'message'});
+  await post(staff,{body:'Private team note',visibility:'internal',kind:'message'});
+  await post(staff,{body:'Please clarify',visibility:'client',kind:'requirement'});
+  await assert.rejects(post(owner,{body:'Cannot post internal',visibility:'internal',kind:'message'}),e=>e.status===403);
+  await assert.rejects(post(owner,{body:'Cannot impersonate staff',visibility:'client',kind:'requirement'}),e=>e.status===403);
+  await assert.rejects(post(other,{body:'Other tenant',visibility:'client',kind:'message'}),e=>e.status===404);
+  await assert.rejects(call(route,api,other,p),e=>e.status===404);
+  const own=(await call(route,api,owner,p)).payload.messages;
+  assert.deepEqual(own.map(m=>m.body).sort(),['Please clarify','Question from owner']);
+  const team=(await call(route,api,staff,p)).payload.messages;
+  assert.deepEqual(team.map(m=>m.body).sort(),['Please clarify','Private team note','Question from owner']);
+  db.prepare('DELETE FROM qs_team WHERE workspace_id=? AND user_id=?').run(workspace,staff.id);
+  await assert.rejects(call(route,api,staff,p),e=>e.status===404);
+  await assert.rejects(post(staff,{body:'Revoked',visibility:'client',kind:'message'}),e=>e.status===404);
+ } finally {db.close();}
+});

@@ -246,3 +246,17 @@ test('service delivery and response use CSRF with explicit revision and consent'
  assert.deepEqual(JSON.parse(calls[2].options.body),{revision:6,reason:'Change the layout'});
  assert.deepEqual(JSON.parse(calls[3].options.body),{revision:7,confirm:true});
 });
+
+test('service messaging uses same-origin credentials and CSRF', async () => {
+ const calls=[];const api=createStudioApi({fetchImpl:async(url,options)=>{calls.push({url,options});return json(200,url.endsWith('/me')?{csrf:'msg-csrf'}:{saved:true});}});
+ await api.sendServiceMessage('request/id',{body:'Please clarify',visibility:'client',kind:'message'});
+ assert.deepEqual(calls.map(c=>c.url),['/studio/api/me','/studio/api/services/requests/request%2Fid/messages']);
+ assert.equal(calls[1].options.credentials,'same-origin');assert.equal(new Headers(calls[1].options.headers).get('X-CSRF-Token'),'msg-csrf');
+ assert.deepEqual(JSON.parse(calls[1].options.body),{body:'Please clarify',visibility:'client',kind:'message'});
+});
+
+test('service messaging fails closed without a session', async () => {
+ const calls=[];const api=createStudioApi({fetchImpl:async(url)=>{calls.push(url);return json(401,{error:'authentication_required'});}});
+ await assert.rejects(api.sendServiceMessage('id',{body:'not sent',visibility:'client',kind:'message'}),e=>e.status===401);
+ assert.deepEqual(calls,['/studio/api/me']);
+});
