@@ -1,7 +1,11 @@
 const assert = require('node:assert/strict');
 const { chromium, devices } = require('playwright');
 
-const base = 'https://staging.qabs1.store';
+const base = process.env.STAGING_BASE_URL || 'https://staging.qabs1.store';
+const parsedBase = new URL(base);
+if (parsedBase.protocol !== 'https:' || parsedBase.hostname !== 'staging.qabs1.store') {
+  throw new Error('Browser smoke is restricted to https://staging.qabs1.store; refusing any other host.');
+}
 
 async function verifyViewport(browser, label, contextOptions) {
   const context = await browser.newContext(contextOptions);
