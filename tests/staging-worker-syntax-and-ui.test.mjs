@@ -45,4 +45,49 @@ test('order amounts are formatted from integer cents without changing storage un
   assert.equal(formatMoneyFromCents(12345, 'USD'), '$123.45');
   assert.throws(() => formatMoneyFromCents(-1, 'USD'), /non-negative safe integer/);
   assert.throws(() => formatMoneyFromCents(1.5, 'USD'), /non-negative safe integer/);
+  assert.throws(() => formatMoneyFromCents(Number.MAX_SAFE_INTEGER + 1, 'USD'), /non-negative safe integer/);
+});
+
+
+test('rendered browser workspace loads and displays orders using its browser-scoped cents formatter', async t => {
+  class FakeNode {
+    constructor(tag='div') { this.tagName=tag; this.children=[]; this.listeners={}; this.textContent=''; this.className=''; this.value=''; this.disabled=false; }
+    addEventListener(type, handler) { this.listeners[type]=handler; }
+    append(...nodes) { this.children.push(...nodes); }
+    replaceChildren(...nodes) { this.children=[...nodes]; }
+    setAttribute() {}
+    reset() {}
+  }
+  for (const [cents, expected] of [[100,'$1.00'],[1,'$0.01'],[12345,'$123.45']]) {
+    await t.test(String(cents)+' cents renders '+expected, async () => {
+      const ids = new Map();
+      const hidden = new Set(['admin-stores-refresh','admin-stores','admin-requests','admin-refresh']);
+      const document = {
+        getElementById(id) { if(hidden.has(id)) return null; if(!ids.has(id)) ids.set(id,new FakeNode()); return ids.get(id); },
+        createElement(tag) { return new FakeNode(tag); }
+      };
+      const fetch = async path => {
+        let payload={};
+        if(path==='/api/platform/stores') payload={stores:[{id:'store-1',name:'Synthetic store',slug:'synthetic-store',status:'draft'}]};
+        else if(path==='/api/platform/requests') payload={requests:[]};
+        else if(path.endsWith('/products')) payload={products:[]};
+        else if(path.endsWith('/orders')) payload={orders:[{id:'order-synthetic',status:'pending',total_cents:cents,currency:'USD',payment_status:'unpaid',revision:1}]};
+        else throw new Error('Unexpected test API path: '+path);
+        return {ok:true,status:200,json:async()=>payload};
+      };
+      const html=renderWorkspace({email:'customer@example.invalid',role:'customer',roles:[]},(_title,body,script)=>body+script,value=>String(value));
+      const match=html.match(/<script>([\\s\\S]*?)<\\/script>/);
+      assert.ok(match,'rendered workspace contains its inline browser script');
+      const context={document,fetch,Intl,Number,String,JSON,Promise,encodeURIComponent,crypto:{randomUUID:()=> 'synthetic-id'},alert:()=>{},location:{href:''}};
+      vm.runInNewContext(match[1],context);
+      await new Promise(resolve=>setTimeout(resolve,0));
+      const storeCard=ids.get('stores-list').children[0];
+      assert.ok(storeCard,'synthetic store is rendered');
+      await storeCard.children[1].onclick();
+      const orders=ids.get('orders-list');
+      assert.equal(orders.children.length,1);
+      assert.ok(orders.children[0].children[0].textContent.includes(expected));
+      assert.ok(!orders.textContent.includes('تعذر تحميل الطلبات التجارية'));
+    });
+  }
 });
