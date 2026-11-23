@@ -36,3 +36,13 @@ test('valid recovery revokes old sessions, MFA challenges and reset tokens',opts
  assert.equal(db.prepare('SELECT password_hash FROM users').get().password_hash,'new-hash');
  for(const table of ['sessions','mfa_challenges','mfa_setups','password_reset_tokens']) assert.equal(db.prepare(`SELECT count(*) n FROM ${table}`).get().n,0,table);db.close();
 });
+
+test('both recovery copies guard sensitive cleanup and invalidate the used token last', async () => {
+  const {readFile} = await import('node:fs/promises');
+  const canonical=await readFile(new URL('../infrastructure/cloudflare/workers/qabs-digital-portal-staging/recovery-auth.mjs',import.meta.url),'utf8');
+  const deployedSnapshot=await readFile(new URL('../infrastructure/cloudflare/workers/qabs-recovered-dashboard-staging-20261110/dashboard/recovery-auth.mjs',import.meta.url),'utf8');
+  assert.equal(canonical,deployedSnapshot);
+  for (const table of ['mfa_challenges','mfa_setups']) assert.match(canonical,new RegExp(`DELETE FROM ${table} WHERE user_id=\\? AND EXISTS\\(SELECT 1 FROM password_reset_tokens`));
+  assert.match(canonical,/DELETE FROM password_reset_tokens WHERE user_id=\? AND token_hash<>\? AND EXISTS/);
+  assert.match(canonical,/DELETE FROM password_reset_tokens WHERE token_hash=\? AND user_id=\? AND expires_at>\?/);
+});
