@@ -77,6 +77,28 @@ export async function platformRoute(request, env, url) {
     if (!membership) return json({ error: 'TENANT_UNAVAILABLE' }, 503);
     const base = '/api/platform';
 
+    const platformAdmin = (Array.isArray(user.roles) ? user.roles : [user.role]).some(role => ['admin', 'super_admin', 'support_agent', 'compliance_officer'].includes(role));
+    if (url.pathname === base + '/admin/requests' && request.method === 'GET') {
+      if (!platformAdmin) return json({ error: 'FORBIDDEN' }, 403);
+      const limit = Math.min(Math.max(Number(url.searchParams.get('limit') || 100), 1), 200);
+      const result = await env.DB.prepare("SELECT r.id, r.tenant_id, r.created_by, r.kind, r.status, r.payload_json, r.attempt_id, r.created_at, r.updated_at, u.email AS customer_email, t.name AS tenant_name FROM staging_requests r JOIN staging_users u ON u.id = r.created_by JOIN staging_tenants t ON t.id = r.tenant_id ORDER BY r.updated_at DESC LIMIT ?1").bind(limit).all();
+      return json({ requests: (result.results || []).map(row => ({ ...publicRequest(row), customerEmail: row.customer_email, tenantName: row.tenant_name })) });
+    }
+    const adminStatusMatch = url.pathname.match(/^\\/api\\/platform\\/admin\\/requests\\/([^/]+)\\/status$/);
+    if (adminStatusMatch && request.method === 'POST') {
+      if (!platformAdmin) return json({ error: 'FORBIDDEN' }, 403);
+      const input = await body(request);
+      const status = text(input?.status, 40);
+      if (!status || !['draft', 'submitted', 'in_review', 'approved', 'rejected', 'closed'].includes(status)) return json({ error: 'INVALID_STATUS' }, 400);
+      const row = await env.DB.prepare('SELECT id, tenant_id FROM staging_requests WHERE id = ?1').bind(adminStatusMatch[1]).first();
+      if (!row) return json({ error: 'NOT_FOUND' }, 404);
+      const updatedAt = now();
+      await env.DB.batch([
+        env.DB.prepare('UPDATE staging_requests SET status = ?1, updated_at = ?2 WHERE id = ?3 AND tenant_id = ?4').bind(status, updatedAt, row.id, row.tenant_id),
+        env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, ?2, ?3, 'request.status.updated', 'request', ?4, ?5, ?6)").bind(id('aud'), row.tenant_id, user.id, row.id, JSON.stringify({ status, source: 'platform_admin' }), updatedAt)
+      ]);
+      return json({ request: { id: row.id, tenantId: row.tenant_id, status, updatedAt } });
+    }
     if (request.method === 'GET' && url.pathname === base + '/me') {
       return json({ user, tenant: { id: membership.tenant_id, name: membership.name, role: membership.role } });
     }
