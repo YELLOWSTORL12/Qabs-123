@@ -12,6 +12,7 @@ type LegacyFormation = {id: string; title: string; status: string; updated_at: s
 export function ServerServiceRequests({isAr}: {isAr: boolean}) {
   const tr = (ar: string, en: string) => isAr ? ar : en;
   const [api] = useState(() => createStudioApi());
+  const historyLabels: Record<string, string[]> = eventLabels;
   const [services,setServices]=useState<Service[]>([]);
   const [labels,setLabels]=useState<Record<string,string>>({});
   const [labelsEn,setLabelsEn]=useState<Record<string,string>>({});
@@ -112,7 +113,7 @@ export function ServerServiceRequests({isAr}: {isAr: boolean}) {
         <p className="text-sm font-semibold">{tr('الحالة الحالية:','Current status:')} {(isAr?labels:labelsEn)[details.request.status]||details.request.status}</p>
         <h4 className="mt-3 font-semibold">{tr('سجل الطلب','Request history')}</h4>
         {details.events.length?<ol className="mt-2 space-y-2">{details.events.map((entry,index)=><li key={`${entry.created_at}-${index}`} className="text-sm">
-          <span>{eventLabels[entry.kind][isAr?0:1]}</span>{entry.created_at&&<time className="ms-2 text-slate-600" dateTime={entry.created_at}>{entry.created_at}</time>}
+          <span>{historyLabels[entry.kind][isAr?0:1]}</span>{entry.created_at&&<time className="ms-2 text-slate-600" dateTime={entry.created_at}>{entry.created_at}</time>}
           {['status_changed','revision_requested'].includes(entry.kind)&&entry.detail&&<p className="whitespace-pre-wrap break-words">{entry.detail}</p>}
         </li>)}</ol>:<p className="text-sm">{tr('لا توجد تحديثات معروضة حالياً.','No updates to display yet.')}</p>}
         <p className="mt-3 text-xs text-slate-600">{tr('يعرض السجل تحديثات الطلب فقط، وليس دليلاً على الدفع أو التنفيذ الخارجي.','History shows request updates only; it does not prove payment or external execution.')}</p>
