@@ -10,6 +10,7 @@ import { Header } from './components/Header.tsx';
 import { PreviewStatusBanner } from './components/PreviewStatusBanner.tsx';
 import { LandingView } from './components/LandingView.tsx';
 import { PortalView } from './components/PortalView.tsx';
+import { ServerStoreDrafts } from './components/ServerStoreDrafts.tsx';
 import { StoreBuilderView } from './components/StoreBuilderView.tsx';
 import { BillingSubscriptionView } from './components/BillingSubscriptionView.tsx';
 import { AdminView } from './components/AdminView.tsx';
@@ -137,10 +138,16 @@ const MainLayout: React.FC = () => {
         )}
 
         {mode === 'portal' && (
-          <PortalView
-            onOpenFormationModal={() => handleOpenFormationWithState()}
-            onOpenStoreModal={() => setStoreModalOpen(true)}
-          />
+          <>
+            <div className="mx-auto max-w-6xl px-4 py-5">
+              <ServerStoreDrafts isAr={language === 'ar'} />
+              <p className="mt-3 text-sm font-semibold text-amber-800">{language === 'ar' ? 'بقية بيانات المتاجر والمنتجات والطلبات أدناه تجريبية محلية؛ لا تعكس المسودات الخادمية أعلاه.' : 'The store, product and order data below are local demos and do not reflect the server drafts above.'}</p>
+            </div>
+            <PortalView
+              onOpenFormationModal={() => handleOpenFormationWithState()}
+              onOpenStoreModal={() => setStoreModalOpen(true)}
+            />
+          </>
         )}
 
         {mode === 'store_builder' && (

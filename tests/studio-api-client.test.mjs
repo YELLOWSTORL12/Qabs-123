@@ -160,3 +160,29 @@ test('exposes non-store formation and service workflows through the same-origin 
     assert.equal(call.options.credentials, 'same-origin');
   }
 });
+
+test('workspace store operations use same-origin sessions and CSRF', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    return json(200, url.endsWith('/me') ? { csrf: 'csrf-store-test' } : { ok: true });
+  }});
+  await api.projectCatalog();
+  await api.createProjectWorkspace({ name: 'Space', display_name: 'Owner' });
+  await api.createWorkspaceStore({ workspace_id: 'w', attempt_id: 'a', name: 'Draft', template_key: 'template', store_setup: {} });
+  await api.getWorkspaceStore('store/escape');
+  await api.updateWorkspaceStoreSetup('store/escape', { revision: 1, project_revision: 1, store_setup: {} });
+  assert.deepEqual(calls.map(c => c.url), ['/studio/api/project-catalog','/studio/api/me','/studio/api/project-workspaces','/studio/api/workspace-stores','/studio/api/workspace-stores/store%2Fescape','/studio/api/workspace-stores/store%2Fescape/setup']);
+  for (const call of calls.filter(c => ['POST','PUT'].includes(c.options.method))) {
+    assert.equal(new Headers(call.options.headers).get('X-CSRF-Token'), 'csrf-store-test');
+    assert.equal(call.options.credentials, 'same-origin');
+  }
+  assert.equal(JSON.parse(calls[3].options.body).attempt_id, 'a');
+});
+
+test('workspace store writes fail closed if session bootstrap fails', async () => {
+  const calls = [];
+  const api = createStudioApi({fetchImpl: async url => { calls.push(url); return json(401, {error:'authentication_required'}); }});
+  await assert.rejects(api.createWorkspaceStore({name:'blocked'}), e => e instanceof StudioApiError && e.status === 401);
+  assert.deepEqual(calls, ['/studio/api/me']);
+});
