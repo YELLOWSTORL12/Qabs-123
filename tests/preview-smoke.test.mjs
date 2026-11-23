@@ -29,5 +29,5 @@ test('detects SPA fallback, incorrect status, redirects and network errors', asy
     throw new Error('offline');
   });
   assert.ok(results.every(x => !x.ok));
-  assert.equal(results[3].status, null);
+  assert.equal(results.find(result => result.path === '/studio/api/workspace-stores').status, null);
 });
