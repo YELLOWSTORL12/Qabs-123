@@ -66,7 +66,7 @@ class NativeCommerceD1Mock {
   }
   async run(sql, params) {
     if (sql.includes('INSERT INTO native_store_products')) {
-      const [id, tenant_id, store_id, title, description, , timestamp] = params;
+      const [id, tenant_id, store_id, title, description, timestamp] = params;
       this.products.push({ id, tenant_id, store_id, title, description, status: 'draft', revision: 1, created_at: timestamp, updated_at: timestamp });
     }
     if (sql.includes('INSERT INTO native_store_idempotency')) {
