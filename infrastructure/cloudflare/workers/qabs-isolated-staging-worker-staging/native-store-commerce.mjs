@@ -54,12 +54,12 @@ export async function nativeStoreCommerceRoute(request,env,url){
   if(!await store(env.DB,tenant,storeId))return json({error:'NOT_FOUND'},404);
   if(mutation&&!WRITE_ROLES.has(member.role))return json({error:'FORBIDDEN'},403);
   const resource=parts[4]||'';
-  if(resource==='products'&&request.method==='GET'){
+  if(resource==='products'&&parts.length===5&&request.method==='GET'){
    const {limit,offset}=page(url);const q=str(url.searchParams.get('q'),100);
    const result=await env.DB.prepare("SELECT id,title,description,status,revision,created_at,updated_at FROM native_store_products WHERE tenant_id=?1 AND store_id=?2 AND (?3 IS NULL OR title LIKE '%'||?3||'%') ORDER BY updated_at DESC LIMIT ?4 OFFSET ?5").bind(tenant,storeId,q,limit,offset).all();
    return json({products:result.results||[],limit,offset});
   }
-  if(resource==='products'&&request.method==='POST'){
+  if(resource==='products'&&parts.length===5&&request.method==='POST'){
    const b=await readBody(request),title=str(b?.title,180),description=typeof b?.description==='string'?b.description.slice(0,5000):'';
    if(!title)return json({error:'INVALID_PRODUCT'},400);
    const key=str(request.headers.get('idempotency-key'),120);if(!key)return json({error:'IDEMPOTENCY_KEY_REQUIRED'},400);
@@ -87,13 +87,26 @@ export async function nativeStoreCommerceRoute(request,env,url){
    return json(response,201);
   }
   const productId=parts[5]||'';
-  if(resource==='products'&&productId&&request.method==='PATCH'){
-   const b=await readBody(request),title=str(b?.title,180),description=typeof b?.description==='string'?b.description.slice(0,5000):null,status=str(b?.status,20),revision=Number(b?.revision);
-   if(!Number.isInteger(revision)||revision<1||(!title&&description===null&&!['draft','active','archived'].includes(status)))return json({error:'INVALID_PRODUCT_UPDATE'},400);
+  if(resource==='products'&&productId&&parts.length===6&&request.method==='GET'){
+   const product=await env.DB.prepare('SELECT id,title,description,status,revision,created_at,updated_at FROM native_store_products WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(productId,tenant,storeId).first();
+   if(!product)return json({error:'NOT_FOUND'},404);
+   const variants=await env.DB.prepare('SELECT id,product_id,sku,price_cents,currency,revision,created_at,updated_at FROM native_store_variants WHERE tenant_id=?1 AND store_id=?2 AND product_id=?3 ORDER BY created_at DESC LIMIT 100').bind(tenant,storeId,productId).all();
+   return json({product,variants:variants.results||[]});
+  }
+  if(resource==='products'&&productId&&parts.length===6&&request.method==='PATCH'){
+   const b=await readBody(request);
+   if(!b||Object.keys(b).some(k=>!['title','description','status','revision'].includes(k))||!Number.isSafeInteger(b.revision)||b.revision<1||!['title','description','status'].some(k=>Object.hasOwn(b,k)))return json({error:'INVALID_PRODUCT_UPDATE'},400);
+   if(Object.hasOwn(b,'title')&&!str(b.title,180)||Object.hasOwn(b,'description')&&(typeof b.description!=='string'||b.description.length>5000)||Object.hasOwn(b,'status')&&!['draft','active','archived'].includes(b.status))return json({error:'INVALID_PRODUCT_UPDATE'},400);
+   const title=Object.hasOwn(b,'title')?str(b.title,180):null,description=Object.hasOwn(b,'description')?b.description:null,status=Object.hasOwn(b,'status')?b.status:null,revision=b.revision;
    const existing=await env.DB.prepare('SELECT id FROM native_store_products WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(productId,tenant,storeId).first();if(!existing)return json({error:'NOT_FOUND'},404);
-   const updated=await env.DB.prepare("UPDATE native_store_products SET title=COALESCE(?1,title),description=COALESCE(?2,description),status=COALESCE(?3,status),revision=revision+1,updated_at=?4 WHERE id=?5 AND tenant_id=?6 AND store_id=?7 AND revision=?8").bind(title,description,status,now(),productId,tenant,storeId,revision).run();
-   if(!updated.meta?.changes)return json({error:'REVISION_CONFLICT'},409);
-   await log(env.DB,tenant,storeId,user.id,'product.updated','product',productId,{revision:revision+1});
+   const stamp=now();
+   // D1 batch executes atomically. The audit insert is conditional on this exact
+   // revisioned update, so a failed audit cannot leave an unrecorded change.
+   const result=await env.DB.batch([
+    env.DB.prepare("UPDATE native_store_products SET title=COALESCE(?1,title),description=COALESCE(?2,description),status=COALESCE(?3,status),revision=revision+1,updated_at=?4 WHERE id=?5 AND tenant_id=?6 AND store_id=?7 AND revision=?8").bind(title,description,status,stamp,productId,tenant,storeId,revision),
+    env.DB.prepare('INSERT INTO native_store_audit_events(id,tenant_id,store_id,actor_id,action,resource_type,resource_id,metadata_json,created_at) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9 WHERE changes()=1').bind(id('evt'),tenant,storeId,user.id,'product.updated','product',productId,JSON.stringify({revision:revision+1}),stamp)
+   ]);
+   if(!result[0]?.meta?.changes)return json({error:'REVISION_CONFLICT'},409);
    const product=await env.DB.prepare('SELECT id,title,description,status,revision,created_at,updated_at FROM native_store_products WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(productId,tenant,storeId).first();return json({product});
   }
   if(resource==='variants'&&request.method==='GET'){
