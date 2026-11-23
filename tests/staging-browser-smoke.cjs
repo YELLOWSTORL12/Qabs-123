@@ -22,7 +22,11 @@ async function verifyViewport(browser, label, contextOptions) {
   assert.match(await page.title(), /تأسيس الشركات الأمريكية/);
   assert.match(await page.locator('h1').first().innerText(), /شركتك الأمريكية/);
   assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
-  assert.match(response.headers()['set-cookie'] || '', /__Host-qabs_csrf=.*Secure.*SameSite=Strict/);
+  const csrfCookie = (await context.cookies(base)).find(cookie => cookie.name === '__Host-qabs_csrf');
+  assert.ok(csrfCookie, label + ': CSRF cookie is present in browser context');
+  assert.equal(csrfCookie.path, '/', label + ': CSRF cookie path');
+  assert.equal(csrfCookie.secure, true, label + ': CSRF cookie is Secure');
+  assert.equal(csrfCookie.sameSite, 'Strict', label + ': CSRF cookie SameSite');
   assert.match(response.headers()['content-security-policy'] || '', /connect-src 'self'/);
 
   const css = await context.request.get(base + '/studio/formation.css');
