@@ -18,6 +18,20 @@ CREATE TABLE IF NOT EXISTS staging_sessions (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_staging_sessions_expiry ON staging_sessions(expires_at);
+CREATE TABLE IF NOT EXISTS staging_user_role_grants (
+  grant_id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL CHECK(role IN ('customer', 'admin', 'super_admin', 'support_agent', 'compliance_officer')),
+  granted_by TEXT REFERENCES staging_users(id) ON DELETE RESTRICT,
+  granted_at TEXT NOT NULL,
+  revoked_by TEXT REFERENCES staging_users(id) ON DELETE RESTRICT,
+  revoked_at TEXT,
+  reason TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_staging_active_user_role
+  ON staging_user_role_grants(user_id, role) WHERE revoked_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_staging_role_grants_user
+  ON staging_user_role_grants(user_id, granted_at DESC);
 CREATE TABLE IF NOT EXISTS staging_auth_rate_limits (
   rate_key TEXT PRIMARY KEY,
   window_started_at INTEGER NOT NULL,
@@ -91,10 +105,29 @@ function randomId(prefix) {
 
 async function ensureSchema(db) {
   for (const statement of AUTH_SCHEMA.split(';').map(sql => sql.trim()).filter(Boolean)) await db.prepare(statement).run();
+  // Existing isolated-preview accounts receive customer access only.
+  // Legacy role strings are never promoted into administrative grants.
+  await db.prepare(`
+    INSERT OR IGNORE INTO staging_user_role_grants
+      (grant_id, user_id, role, granted_by, granted_at, revoked_by, revoked_at, reason)
+    SELECT 'legacy_customer_' || id, id, 'customer', NULL, created_at, NULL, NULL, 'safe customer-role backfill'
+    FROM staging_users
+  `).run();
 }
 
-function userView(row) {
-  return row ? { id: row.id, email: row.email, role: row.role } : null;
+async function userView(db, row) {
+  if (!row) return null;
+  const result = await db.prepare(
+    "SELECT role FROM staging_user_role_grants WHERE user_id = ?1 AND revoked_at IS NULL ORDER BY CASE role WHEN 'super_admin' THEN 1 WHEN 'admin' THEN 2 WHEN 'support_agent' THEN 3 WHEN 'compliance_officer' THEN 4 ELSE 5 END"
+  ).bind(row.id).all();
+  const roles = (result.results || []).map(item => item.role);
+  // Keep the legacy single-role field during the migration period.
+  const role = roles.includes('super_admin') ? 'super_admin'
+    : roles.includes('admin') ? 'admin'
+    : roles.includes('support_agent') ? 'support_agent'
+    : roles.includes('compliance_officer') ? 'compliance_officer'
+    : 'customer';
+  return { id: row.id, email: row.email, role, roles };
 }
 
 export async function signUp(db, email, password) {
@@ -106,7 +139,15 @@ export async function signUp(db, email, password) {
   const user = { id: randomId('usr'), email: checked.email, role: 'customer', createdAt: new Date().toISOString() };
   const passwordHash = await hashPassword(password);
   try {
-    await db.prepare('INSERT INTO staging_users (id, email, password_hash, role, created_at) VALUES (?1, ?2, ?3, ?4, ?5)').bind(user.id, user.email, passwordHash, user.role, user.createdAt).run();
+    // D1 batch keeps account creation and the initial least-privilege grant atomic.
+    await db.batch([
+      db.prepare('INSERT INTO staging_users (id, email, password_hash, role, created_at) VALUES (?1, ?2, ?3, ?4, ?5)').bind(user.id, user.email, passwordHash, user.role, user.createdAt),
+      db.prepare(`
+        INSERT INTO staging_user_role_grants
+          (grant_id, user_id, role, granted_by, granted_at, revoked_by, revoked_at, reason)
+        VALUES (?1, ?2, 'customer', NULL, ?3, NULL, NULL, 'initial customer registration')
+      `).bind(randomId('rgr'), user.id, user.createdAt)
+    ]);
   } catch (error) {
     if (String(error?.message || error).toLowerCase().includes('unique')) return { status: 409, body: { error: 'ACCOUNT_EXISTS' } };
     throw error;
@@ -134,7 +175,7 @@ async function createSession(db, user) {
   const tokenHash = await sha256(token);
   const now = Math.floor(Date.now() / 1000);
   await db.prepare('INSERT INTO staging_sessions (token_hash, user_id, expires_at, created_at) VALUES (?1, ?2, ?3, ?4)').bind(tokenHash, user.id, now + SESSION_TTL_SECONDS, new Date().toISOString()).run();
-  return { status: 200, body: { ok: true, user: userView(user) }, cookie: sessionCookie(token) };
+  return { status: 200, body: { ok: true, user: await userView(db, user) }, cookie: sessionCookie(token) };
 }
 
 export async function currentUser(db, request) {
@@ -144,7 +185,7 @@ export async function currentUser(db, request) {
   const tokenHash = await sha256(token);
   const now = Math.floor(Date.now() / 1000);
   const row = await db.prepare('SELECT u.id, u.email, u.role FROM staging_sessions s JOIN staging_users u ON u.id = s.user_id WHERE s.token_hash = ?1 AND s.expires_at > ?2').bind(tokenHash, now).first();
-  return userView(row);
+  return await userView(db, row);
 }
 
 export async function logOut(db, request) {

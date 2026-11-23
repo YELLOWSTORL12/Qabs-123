@@ -37,8 +37,18 @@ function text(value, max) { return typeof value === 'string' && value.trim() && 
 function sameOrigin(request) { const origin = request.headers.get('origin'); return !origin || origin === new URL(request.url).origin; }
 async function body(request) { try { const value = await request.json(); return value && typeof value === 'object' && !Array.isArray(value) ? value : null; } catch { return null; } }
 async function ensureCommerceSchema(db) { for (const statement of SCHEMA) await db.prepare(statement).run(); }
-function roleFor(user, membership) { return ADMIN_ROLES.has(user.role) ? user.role : (membership?.role || user.role); }
-function isAdmin(user, membership) { return ADMIN_ROLES.has(roleFor(user, membership)); }
+function roleFor(user, membership) {
+  const roles = Array.isArray(user.roles) ? user.roles : [user.role];
+  return ['super_admin', 'admin', 'support_agent', 'compliance_officer'].find(role => roles.includes(role))
+    || membership?.role || user.role;
+}
+export function hasPlatformRole(user, role) {
+  return (Array.isArray(user.roles) ? user.roles : [user.role]).includes(role);
+}
+export function isAdmin(user, membership) {
+  return (Array.isArray(user.roles) ? user.roles : [user.role]).some(role => ADMIN_ROLES.has(role))
+    || ADMIN_ROLES.has(membership?.role);
+}
 function safeFileName(name) { return String(name || 'upload.bin').replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 120) || 'upload.bin'; }
 function decodePart(value) { try { return decodeURIComponent(value); } catch { return value; } }
 
@@ -194,6 +204,59 @@ export async function commerceRoute(request, env, url) {
         env.DB.prepare('SELECT COALESCE(SUM(units), 0) AS units FROM staging_ai_usage WHERE tenant_id = ?1').bind(tenantId).first()
       ]);
       return json({ role: roleFor(user, membership), counts: { stores: stores.count, products: products.count, orders: orders.count, documents: documents.count, requests: tickets.count, aiUnits: usage.units }, billing: await billingSummary(env.DB, tenantId) });
+    }
+
+    // Platform-wide role grants are separate from tenant staff memberships.
+    // Only an existing super_admin may grant or revoke privileged platform roles.
+    const roleGrantMatch = url.pathname.match(new RegExp('^' + base + '/admin/users/([^/]+)/roles$'));
+    if (roleGrantMatch && request.method === 'GET') {
+      if (!hasPlatformRole(user, 'super_admin')) return json({ error: 'FORBIDDEN' }, 403);
+      const targetId = decodePart(roleGrantMatch[1]);
+      const target = await env.DB.prepare('SELECT id, email FROM staging_users WHERE id = ?1').bind(targetId).first();
+      if (!target) return json({ error: 'USER_NOT_FOUND' }, 404);
+      const grants = await env.DB.prepare('SELECT grant_id, role, granted_by, granted_at, revoked_by, revoked_at, reason FROM staging_user_role_grants WHERE user_id = ?1 ORDER BY granted_at DESC').bind(targetId).all();
+      return json({ user: target, grants: grants.results || [] });
+    }
+    if (roleGrantMatch && request.method === 'POST') {
+      if (!hasPlatformRole(user, 'super_admin')) return json({ error: 'FORBIDDEN' }, 403);
+      const targetId = decodePart(roleGrantMatch[1]);
+      if (targetId === user.id) return json({ error: 'SELF_ROLE_CHANGE_FORBIDDEN' }, 403);
+      const target = await env.DB.prepare('SELECT id, email FROM staging_users WHERE id = ?1').bind(targetId).first();
+      if (!target) return json({ error: 'USER_NOT_FOUND' }, 404);
+      const input = await body(request);
+      const role = text(input?.role, 40);
+      const reason = text(input?.reason, 500);
+      if (!['admin', 'super_admin', 'support_agent', 'compliance_officer'].includes(role) || !reason) return json({ error: 'INVALID_ROLE_GRANT' }, 400);
+      const grantId = id('rgr');
+      const timestamp = now();
+      try {
+        await env.DB.batch([
+          env.DB.prepare("INSERT INTO staging_user_role_grants (grant_id, user_id, role, granted_by, granted_at, revoked_by, revoked_at, reason) VALUES (?1, ?2, ?3, ?4, ?5, NULL, NULL, ?6)").bind(grantId, targetId, role, user.id, timestamp, reason),
+          env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, NULL, ?2, 'platform.role.granted', 'user', ?3, ?4, ?5)").bind(id('aud'), user.id, targetId, JSON.stringify({ role, reason }), timestamp)
+        ]);
+      } catch (error) {
+        if (String(error?.message || error).toLowerCase().includes('unique')) return json({ error: 'ROLE_ALREADY_GRANTED' }, 409);
+        throw error;
+      }
+      return json({ grant: { id: grantId, userId: targetId, role, grantedBy: user.id, grantedAt: timestamp, reason } }, 201);
+    }
+    if (roleGrantMatch && request.method === 'DELETE') {
+      if (!hasPlatformRole(user, 'super_admin')) return json({ error: 'FORBIDDEN' }, 403);
+      const targetId = decodePart(roleGrantMatch[1]);
+      if (targetId === user.id) return json({ error: 'SELF_ROLE_CHANGE_FORBIDDEN' }, 403);
+      const input = await body(request);
+      const grantId = text(input?.grant_id, 120);
+      const reason = text(input?.reason, 500);
+      if (!grantId || !reason) return json({ error: 'INVALID_ROLE_REVOCATION' }, 400);
+      const existing = await env.DB.prepare("SELECT grant_id, role FROM staging_user_role_grants WHERE grant_id = ?1 AND user_id = ?2 AND revoked_at IS NULL").bind(grantId, targetId).first();
+      if (!existing) return json({ error: 'ACTIVE_GRANT_NOT_FOUND' }, 404);
+      const timestamp = now();
+      await env.DB.batch([
+        env.DB.prepare("UPDATE staging_user_role_grants SET revoked_by = ?1, revoked_at = ?2, reason = ?3 WHERE grant_id = ?4 AND user_id = ?5 AND revoked_at IS NULL").bind(user.id, timestamp, reason, grantId, targetId),
+        env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, NULL, ?2, 'platform.role.revoked', 'user', ?3, ?4, ?5)").bind(id('aud'), user.id, targetId, JSON.stringify({ role: existing.role, grantId, reason }), timestamp),
+        env.DB.prepare('DELETE FROM staging_sessions WHERE user_id = ?1').bind(targetId)
+      ]);
+      return json({ revoked: true, userId: targetId, role: existing.role, sessionsInvalidated: true });
     }
 
     if (url.pathname === base + '/staff' && request.method === 'GET') {
