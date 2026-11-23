@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createStudioApi } from '../services/studioApi.mjs';
+import { StoreLinksPanel } from './StoreLinksPanel.tsx';
 
 type Workspace = { id: string; name: string; role: string };
 type Store = { id: string; name: string; lifecycle: string; published: boolean; template_key: string; workspace_id: string; can_edit: boolean; project_revision: number; store_setup: StoreSetup | null };
@@ -156,5 +157,6 @@ export function ServerStoreDrafts({ isAr }: { isAr: boolean }) {
         <button disabled={busy || !wid || !name.trim() || !country || !currency || !zone} className="rounded-lg bg-[#0B2A43] px-4 py-2 text-white disabled:opacity-50 sm:col-span-2">{t('حفظ مسودة على الخادم', 'Save server draft')}</button>
       </form>}
     </>}
+    <StoreLinksPanel isAr={isAr} />
   </section>;
 }

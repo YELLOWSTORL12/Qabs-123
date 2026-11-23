@@ -67,6 +67,12 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
       }
       return request(`/workspace-stores?${params.toString()}`);
     },
+    storeWorkspaceLinks: () => request('/store-workspace'),
+    changeStoreWorkspaceLink: (projectId, action, details) => {
+      if (!projectId) throw new Error('project_id_required');
+      if (!['link', 'unlink'].includes(action)) throw new Error('invalid_link_action');
+      return request(`/store-workspace/${encodeURIComponent(projectId)}/${action}`, { method: 'POST', body: details });
+    },
     listStoreDrafts: () => request('/store-drafts'),
     createRequest: details => request('/requests', { method: 'POST', body: details }),
     listFormationDocuments: (formationId) => {
