@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createStudioApi } from '../services/studioApi.mjs';
 import { ServiceQuoteEditor } from './ServiceQuoteEditor.tsx';
 import { ServiceDeliveryEditor } from './ServiceDeliveryEditor.tsx';
+import { ServiceMessages } from './ServiceMessages.tsx';
 
 const transitions: Record<string, string[]> = {
   under_review: ['needs_information', 'rejected'],
@@ -33,11 +34,12 @@ export function ServiceExecutionQueue({ isAr }: { isAr: boolean }) {
   const [selected, setSelected] = useState('');
   const [quoting, setQuoting] = useState('');
   const [delivering, setDelivering] = useState('');
+  const [messaging, setMessaging] = useState('');
   const [next, setNext] = useState('');
   const [reason, setReason] = useState('');
   const tr = (ar: string, en: string) => isAr ? ar : en;
   const label = (status: string) => labels[status]?.[isAr ? 0 : 1] || status;
-  const resetForm = () => { setSelected(''); setQuoting(''); setDelivering(''); setNext(''); setReason(''); };
+  const resetForm = () => { setSelected(''); setQuoting(''); setDelivering(''); setMessaging(''); setNext(''); setReason(''); };
 
   async function load(target: number) {
     setLoading(true); setError('');
@@ -85,6 +87,8 @@ export function ServiceExecutionQueue({ isAr }: { isAr: boolean }) {
         {quoting === item.id && <ServiceQuoteEditor isAr={isAr} requestId={item.id} revision={item.revision} onCancel={() => setQuoting('')} onSaved={() => { setQuoting(''); setSuccess(tr('أُصدر العرض للمراجعة؛ لم تُحصّل أي رسوم.', 'Quote issued for review; no payment was collected.')); void load(page); }} />}
         {item.status === 'in_progress' && <button type="button" disabled={busy || loading} onClick={() => { setSelected(''); setQuoting(''); setDelivering(item.id); setError(''); setSuccess(''); }} className="mt-2 ms-2 rounded border border-slate-400 px-3 py-1 text-sm">{tr('تجهيز التسليم','Prepare delivery')}</button>}
         {delivering === item.id && <ServiceDeliveryEditor isAr={isAr} requestId={item.id} revision={item.revision} onCancel={() => setDelivering('')} onSaved={() => {setDelivering('');setSuccess(tr('سُجل التسليم لمراجعة العميل؛ لم يُرسل إشعار تلقائياً.','Delivery recorded for customer review; no notification was automatically sent.'));void load(page);}} />}
+        <button type="button" disabled={busy || loading} onClick={() => setMessaging(messaging === item.id ? '' : item.id)} className="mt-2 ms-2 rounded border border-slate-400 px-3 py-1 text-sm">{messaging === item.id ? tr('إغلاق المحادثة','Close conversation') : tr('المحادثة والملاحظات','Conversation and notes')}</button>
+        {messaging === item.id && <ServiceMessages key={item.id} isAr={isAr} requestId={item.id} audience="staff" />}
         {selected === item.id && <div className="mt-3 space-y-2">
           <label className="block text-sm">{tr('الحالة الجديدة', 'New status')}
             <select value={next} onChange={e => setNext(e.target.value)} className="mt-1 block w-full rounded border border-slate-400 p-2"><option value="">{tr('اختر حالة', 'Choose status')}</option>{transitions[item.status].map(status => <option key={status} value={status}>{label(status)}</option>)}</select></label>

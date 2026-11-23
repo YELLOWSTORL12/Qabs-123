@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createStudioApi } from '../services/studioApi.mjs';
+import { ServiceMessages } from './ServiceMessages.tsx';
 import { serviceEventLabels as eventLabels, visibleServiceEvents } from '../services/serviceRequestHistory.mjs';
 
 type Field = [string, string, number, boolean, string];
@@ -156,6 +157,7 @@ export function ServerServiceRequests({isAr}: {isAr: boolean}) {
             <button type="button" disabled={busy||!revisionReason.trim()} onClick={()=>void respondToDelivery('revision')} className="rounded border border-slate-500 px-3 py-2 disabled:opacity-50">{tr('طلب تعديل التسليم','Request delivery revision')}</button>
           </div>}
         </div>}
+        <ServiceMessages key={r.id} isAr={isAr} requestId={r.id} audience="owner" />
         <h4 className="mt-3 font-semibold">{tr('سجل الطلب','Request history')}</h4>
         {details.events.length?<ol className="mt-2 space-y-2">{details.events.map((entry,index)=><li key={`${entry.created_at}-${index}`} className="text-sm">
           <span>{historyLabels[entry.kind][isAr?0:1]}</span>{entry.created_at&&<time className="ms-2 text-slate-600" dateTime={entry.created_at}>{entry.created_at}</time>}
