@@ -5,7 +5,7 @@ const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const render=user=>renderWorkspace(user,(_title,body,script)=>body+script,escape);
 test('customer dashboard exposes existing workflows without admin navigation',()=>{
  const html=render({email:'customer@example.invalid',role:'customer',roles:['customer']});
- for(const id of ['dash-home','dash-formation','dash-service','dash-requests','dash-stores','product-form','order-form']) {assert.ok(html.includes(`href="#${id}"`),id);assert.ok(html.includes(`id="${id}"`),id)}
+ for(const id of ['dash-home','dash-formation','dash-service','dash-requests','dash-stores','dash-products','dash-orders','dash-documents','dash-billing','dash-ai','dash-digital','dash-support','dash-settings']) {assert.ok(html.includes(`href="#${id}"`),id);assert.ok(html.includes(`id="${id}"`),id)}
  for(const id of ['service-request-form','stores-list','product-form','order-form'])assert.ok(html.includes(`id="${id}"`),id);
  assert.ok(html.includes('/studio/formation'));
  assert.ok(!html.includes('href="#dash-admin-requests"'));
