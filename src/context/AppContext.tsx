@@ -1279,7 +1279,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: profile.id,
       name: displayName.trim() || normalizedEmail.split('@')[0] || 'QABS User',
       email: normalizedEmail,
-      role: profile.role === 'admin' ? 'super_admin' : 'merchant',
+      role: profile.role === 'admin' || profile.role === 'super_admin' || profile.role === 'merchant' || profile.role === 'support_agent' || profile.role === 'compliance_officer' ? profile.role : 'merchant',
       avatar: '',
       ...(companyName.trim() ? { companyName: companyName.trim() } : {}),
       credits: 0

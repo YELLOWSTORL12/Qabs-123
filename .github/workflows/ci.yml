@@ -5,10 +5,17 @@ on:
     branches: [ main, master ]
   pull_request:
     branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      staging_base_url:
+        description: "Deployed isolated Staging URL to verify with real desktop/mobile browsers"
+        required: true
+        default: "https://staging.qabs1.store"
+        type: string
 
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
     - name: Checkout Repository
@@ -30,6 +37,25 @@ jobs:
 
     - name: Build Application Bundle
       run: npm run build
+
+    - name: Validate root static preview configuration (dry run only)
+      run: npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc
+
+    - name: Validate isolated Staging Worker bundle (dry run only)
+      run: npx --yes wrangler@4 deploy --dry-run --config infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/wrangler.toml --env staging
+
+    - name: Install Playwright Chromium for Staging browser checks
+      if: github.event_name == 'workflow_dispatch'
+      run: |
+        npm install --prefix /tmp/qabs-playwright --ignore-scripts playwright@1.56.1
+        /tmp/qabs-playwright/node_modules/.bin/playwright install --with-deps chromium
+
+    - name: Verify isolated Staging in desktop and mobile browsers
+      if: github.event_name == 'workflow_dispatch'
+      env:
+        NODE_PATH: /tmp/qabs-playwright/node_modules
+        STAGING_BASE_URL: ${{ inputs.staging_base_url }}
+      run: node tests/staging-browser-smoke.cjs
 
     - name: Basic secret pattern check (src only)
       run: |
