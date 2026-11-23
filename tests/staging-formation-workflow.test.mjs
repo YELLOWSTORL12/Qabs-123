@@ -44,7 +44,11 @@ test('full formation page and its assets are served from the isolated worker rou
   assert.match(css.headers.get('content-type'), /text\/css/);
   assert.match(js.headers.get('content-type'), /javascript/);
   assert.ok((await css.text()).length > 1000);
-  assert.ok((await js.text()).includes('/studio/api/formation-selections'));
+  const script = await js.text();
+  assert.ok(script.includes('/studio/api/formation-selections'));
+  assert.ok(script.includes("a.href='/login?portal=workspace'"));
+  assert.ok(script.includes("a.href='/workspace'"));
+  assert.ok(!script.includes("a.href='/studio';"));
 });
 
 test('formation details and private document endpoints fail closed until encryption and private storage are configured', async () => {
