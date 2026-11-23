@@ -27,6 +27,7 @@ class NativeCommerceD1Mock {
       { id: 'product-a', tenant_id: 'tenant-a', store_id: 'store-a', title: 'Product A', description: '', status: 'draft', revision: 1 },
       { id: 'product-b', tenant_id: 'tenant-b', store_id: 'store-b', title: 'Product B', description: '', status: 'draft', revision: 1 }
     ];
+    this.orders = [];
     this.idempotency = new Map();
     this.batches = [];
   }
@@ -62,12 +63,19 @@ class NativeCommerceD1Mock {
     if (sql.includes('FROM native_store_products WHERE tenant_id=?1 AND store_id=?2')) {
       return { results: this.products.filter(row => row.tenant_id === params[0] && row.store_id === params[1]) };
     }
+    if (sql.includes('FROM native_store_orders WHERE tenant_id=?1 AND store_id=?2')) {
+      return { results: this.orders.filter(row => row.tenant_id === params[0] && row.store_id === params[1]) };
+    }
     return { results: [] };
   }
   async run(sql, params) {
     if (sql.includes('INSERT INTO native_store_products')) {
       const [id, tenant_id, store_id, title, description, timestamp] = params;
       this.products.push({ id, tenant_id, store_id, title, description, status: 'draft', revision: 1, created_at: timestamp, updated_at: timestamp });
+    }
+    if (sql.includes('INSERT INTO native_store_orders')) {
+      const [id, tenant_id, store_id, total_cents, currency, timestamp] = params;
+      this.orders.push({ id, tenant_id, store_id, status: 'pending', payment_status: 'unpaid', total_cents, currency, revision: 1, created_at: timestamp, updated_at: timestamp });
     }
     if (sql.includes('INSERT INTO native_store_idempotency')) {
       this.idempotency.set(params[1], { operation: params[2], response_json: params[3] });
@@ -143,4 +151,47 @@ test('native store product writes reject another tenant and accept an owner in t
   assert.equal(db.products.find(row => row.id === body.product.id).tenant_id, 'tenant-b');
   assert.equal(db.products.find(row => row.id === body.product.id).store_id, 'store-b');
   assert.equal(db.batches.length, 1);
+});
+
+test('native store orders are created unpaid and remain isolated by tenant and store', async () => {
+  const { db, env, cookie } = await setup();
+  const csrfHeaders = user => ({
+    origin: 'https://staging.example.invalid',
+    cookie: cookie(user),
+    'x-csrf-token': csrf,
+    'content-type': 'application/json'
+  });
+  const own = await worker.fetch(new Request('https://staging.example.invalid/api/native-commerce/stores/store-a/orders', {
+    method: 'POST',
+    headers: csrfHeaders('a'),
+    body: JSON.stringify({ total_cents: 100, currency: 'USD' })
+  }), env);
+  assert.equal(own.status, 201);
+  const body = await own.json();
+  assert.equal(body.order.status, 'pending');
+  assert.equal(body.order.payment_status, 'unpaid');
+  assert.equal(body.order.total_cents, 100);
+  assert.equal(body.paymentsEnabled, false);
+  assert.equal(db.orders.length, 1);
+  assert.equal(db.orders[0].tenant_id, 'tenant-a');
+  assert.equal(db.orders[0].store_id, 'store-a');
+
+  const ownRead = await worker.fetch(new Request('https://staging.example.invalid/api/native-commerce/stores/store-a/orders', {
+    headers: { cookie: cookie('a') }
+  }), env);
+  assert.equal(ownRead.status, 200);
+  assert.deepEqual((await ownRead.json()).orders.map(order => order.id), [body.order.id]);
+
+  const crossRead = await worker.fetch(new Request('https://staging.example.invalid/api/native-commerce/stores/store-a/orders', {
+    headers: { cookie: cookie('b') }
+  }), env);
+  assert.equal(crossRead.status, 404);
+
+  const crossWrite = await worker.fetch(new Request('https://staging.example.invalid/api/native-commerce/stores/store-a/orders', {
+    method: 'POST',
+    headers: csrfHeaders('b'),
+    body: JSON.stringify({ total_cents: 1, currency: 'USD' })
+  }), env);
+  assert.equal(crossWrite.status, 404);
+  assert.equal(db.orders.length, 1);
 });
