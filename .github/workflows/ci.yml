@@ -61,5 +61,5 @@ jobs:
         node-version: 24
     - name: Require SQLite support (fail instead of silently skipping)
       run: node -e "import('node:sqlite').then(({DatabaseSync}) => { if (!DatabaseSync) process.exit(1) }).catch(() => process.exit(1))"
-    - name: Test request isolation, product idempotency, and recovery races
-      run: node --test tests/service-route-isolation.test.mjs tests/native-product-idempotency.test.mjs tests/password-recovery-race.test.mjs
+    - name: Run all SQLite security regressions
+      run: npm run test:security:sqlite
