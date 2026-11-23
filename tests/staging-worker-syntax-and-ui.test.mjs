@@ -46,3 +46,11 @@ test('client role mapping preserves admin and super_admin as distinct server rol
   assert.match(context, /role: profile\.role === 'admin' \|\| profile\.role === 'super_admin'/);
   assert.doesNotMatch(context, /profile\.role === 'admin'\s*\?\s*'super_admin'/);
 });
+
+test('admin navigation and admin workspace require an explicit server role', async () => {
+  const header = await readFile(new URL('../src/components/Header.tsx', import.meta.url), 'utf8');
+  const adminView = await readFile(new URL('../src/components/AdminView.tsx', import.meta.url), 'utf8');
+  assert.match(header, /user\.role === 'admin' \|\| user\.role === 'super_admin'/);
+  assert.match(adminView, /user\.role !== 'admin' && user\.role !== 'super_admin'/);
+  assert.doesNotMatch(header, /switchRole\(r\.role\);\s*setMode\('admin'\)/);
+});
