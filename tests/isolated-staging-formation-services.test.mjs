@@ -21,7 +21,7 @@ test('isolated staging exposes catalog, drafts and explicit submission without p
   assert.match(moduleSource, /REQUIRED_FIELDS_MISSING/);
   assert.match(moduleSource, /status='submitted'/);
   assert.match(moduleSource, /paymentCollected:false/);
-  assert.match(moduleSource, /governmentFiling:false/);
+  assert.match(moduleSource, /governmentFiling:\\s*false/);
   assert.match(moduleSource, /no-store/);
 });
 
