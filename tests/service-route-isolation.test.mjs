@@ -71,5 +71,12 @@ test('service route isolates owners and explicitly granted execution teams', {sk
   assert.equal(updated.events.at(-1).detail,'Need more information');
   await assert.rejects(call(route,api,staff,`/api/services/requests/${idA}/status`,'POST',{revision:2,status:'rejected',reason:'Stale'}),e=>e.status===409);
   assert.equal((await call(route,api,ownerA,`/api/services/requests/${idA}`)).payload.events.length,3);
+  await assert.rejects(call(route,api,ownerB,`/api/services/requests/${idA}/quote`,'POST',{revision:3,amount_cents:1200,currency:'USD',scope:'Scope',external_fees:'Separate',schedule:'After approval'}),e=>e.status===404);
+  const issued=await call(route,api,staff,`/api/services/requests/${idA}/quote`,'POST',{revision:3,amount_cents:1200,currency:'USD',scope:'Scope',external_fees:'Separate',schedule:'After approval'});
+  assert.equal(issued.payload.payments,false);assert.equal(issued.payload.externalActionPerformed,false);assert.equal(issued.payload.request.status,'quoted');
+  await assert.rejects(call(route,api,ownerA,`/api/services/requests/${idA}/accept-quote`,'POST',{revision:4,confirm:false}),e=>e.status===409);
+  const accepted=await call(route,api,ownerA,`/api/services/requests/${idA}/accept-quote`,'POST',{revision:4,confirm:true});
+  assert.equal(accepted.payload.request.status,'approved');assert.equal(accepted.payload.payments,false);assert.equal(accepted.payload.externalActionPerformed,false);
+  await assert.rejects(call(route,api,ownerA,`/api/services/requests/${idA}/accept-quote`,'POST',{revision:4,confirm:true}),e=>e.status===409);
  } finally {db.close();}
 });

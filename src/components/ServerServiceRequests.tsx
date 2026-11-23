@@ -4,7 +4,8 @@ import { serviceEventLabels as eventLabels, visibleServiceEvents } from '../serv
 
 type Field = [string, string, number, boolean, string];
 type Service = {key: string; ar: string; en: string; fields: Field[]};
-type ServiceRequest = {id: string; number: string; title: string; service: string; status: string; revision: number; is_owner: boolean};
+type Quote = {amount_cents: number; currency: string; scope: string; external_fees: string; schedule: string};
+type ServiceRequest = {id: string; number: string; title: string; service: string; status: string; revision: number; is_owner: boolean; quote?: Quote | null};
 type RequestEvent = {kind: string; detail: string; created_at: string};
 type LegacyFormation = {id: string; title: string; status: string; updated_at: string};
 
@@ -30,11 +31,12 @@ export function ServerServiceRequests({isAr}: {isAr: boolean}) {
   const detailGeneration=useRef(0);
   const [details,setDetails]=useState<{request:ServiceRequest;events:RequestEvent[]}|null>(null);
   const [detailLoading,setDetailLoading]=useState('');
+  const [quoteConfirm,setQuoteConfirm]=useState(false);
   const chosen=services.find(x=>x.key===selected);
   const field='w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900';
   async function loadRequests(p=1) {
     const g=++generation.current;
-    detailGeneration.current++;setDetails(null);setDetailLoading('');
+    detailGeneration.current++;setDetails(null);setDetailLoading('');setQuoteConfirm(false);
     try {
       const result=await api.listServiceRequests(p);if(g!==generation.current)return;
       const owned=(result.requests || []).filter((r: ServiceRequest)=>r.is_owner === true);
@@ -48,7 +50,7 @@ export function ServerServiceRequests({isAr}: {isAr: boolean}) {
   }catch{if(active)setError(tr('تعذر تحميل كتالوج الخدمات الخادمي.','Could not load the server service catalog.'));}finally{if(active)setLoading(false);}})();return()=>{active=false;generation.current++;detailGeneration.current++};},[]);
   async function showDetails(r: ServiceRequest){
     if(details?.request.id===r.id){detailGeneration.current++;setDetails(null);setDetailLoading('');return;}
-    const g=++detailGeneration.current;setDetails(null);setDetailLoading(r.id);setError('');
+    const g=++detailGeneration.current;setDetails(null);setQuoteConfirm(false);setDetailLoading(r.id);setError('');
     try{
       const response=await api.getServiceRequest(r.id);
       if(g!==detailGeneration.current)return;
@@ -56,6 +58,17 @@ export function ServerServiceRequests({isAr}: {isAr: boolean}) {
       setDetails({request:response.request,events:visibleServiceEvents(response.events)});
     }catch{if(g===detailGeneration.current)setError(tr('تعذر تحميل تفاصيل الطلب؛ تحقق من الجلسة وأعد المحاولة.','Could not load request details. Check your session and retry.'));}
     finally{if(g===detailGeneration.current)setDetailLoading('');}
+  }
+  async function acceptQuote(){
+    const current=details?.request;
+    if(pending.current || !current || !current.is_owner || current.status!=='quoted' || !current.quote || !quoteConfirm)return;
+    pending.current=true;setBusy(true);setError('');setNotice('');
+    try{
+      await api.acceptServiceQuote(current.id,current.revision);
+      setNotice(tr('اعتمدت العرض. لم يُحصّل أي مبلغ ولم يبدأ التنفيذ تلقائياً.','Quote accepted. No payment was collected and work did not start automatically.'));
+      await loadRequests();
+    }catch(err:any){setError(err?.status===409?tr('تغير العرض أو حالة الطلب. حدّث القائمة وراجع العرض الحالي قبل المحاولة.','The quote or request changed. Refresh and review the current quote before retrying.'):tr('تعذر تأكيد اعتماد العرض. حدّث القائمة وتحقق من الحالة قبل إعادة المحاولة.','Could not confirm acceptance. Refresh and check the status before retrying.'));}
+    finally{pending.current=false;setBusy(false);}
   }
   async function saveDraft(event: React.FormEvent){
     event.preventDefault();if(pending.current||!chosen)return;
@@ -111,6 +124,15 @@ export function ServerServiceRequests({isAr}: {isAr: boolean}) {
       {detailLoading===r.id&&<p role="status" className="text-sm">{tr('جارٍ تحميل التفاصيل…','Loading details…')}</p>}
       {details?.request.id===r.id&&<div className="mt-3 rounded-lg border border-slate-200 p-3">
         <p className="text-sm font-semibold">{tr('الحالة الحالية:','Current status:')} {(isAr?labels:labelsEn)[details.request.status]||details.request.status}</p>
+        {details.request.quote && Number.isSafeInteger(details.request.quote.amount_cents) && details.request.quote.amount_cents >= 0 && ['USD','SAR','AED'].includes(details.request.quote.currency) && <div className="mt-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm">
+          <h4 className="font-semibold">{tr('عرض الخدمة','Service quote')}</h4>
+          <p>{tr('أتعاب الخدمة:','Service fee:')} {(details.request.quote.amount_cents / 100).toFixed(2)} {details.request.quote.currency}</p>
+          <p className="mt-2 font-semibold">{tr('نطاق العمل','Scope of work')}</p><p className="whitespace-pre-wrap break-words">{details.request.quote.scope}</p>
+          <p className="mt-2 font-semibold">{tr('رسوم الجهات الخارجية','External fees')}</p><p className="whitespace-pre-wrap break-words">{details.request.quote.external_fees}</p>
+          <p className="mt-2 font-semibold">{tr('المدة أو الجدول','Schedule')}</p><p className="whitespace-pre-wrap break-words">{details.request.quote.schedule}</p>
+          <p className="mt-2">{tr('اعتماد العرض لا يُحصّل المال تلقائياً ولا يضمن قبول جهة خارجية أو بدء العمل.','Accepting the quote does not collect payment, guarantee third-party approval or automatically start work.')}</p>
+          {details.request.status==='quoted' && <div className="mt-2 space-y-2"><label className="flex gap-2"><input type="checkbox" checked={quoteConfirm} onChange={e=>setQuoteConfirm(e.target.checked)} disabled={busy}/>{tr('راجعت أتعاب الخدمة والرسوم الخارجية والنطاق والمدة وأوافق على العرض.','I reviewed the fee, external fees, scope and schedule and accept the quote.')}</label><button type="button" disabled={busy||!quoteConfirm} onClick={()=>void acceptQuote()} className="rounded bg-[#0B2A43] px-3 py-2 text-white disabled:opacity-50">{tr('تأكيد اعتماد العرض','Confirm quote acceptance')}</button></div>}
+        </div>}
         <h4 className="mt-3 font-semibold">{tr('سجل الطلب','Request history')}</h4>
         {details.events.length?<ol className="mt-2 space-y-2">{details.events.map((entry,index)=><li key={`${entry.created_at}-${index}`} className="text-sm">
           <span>{historyLabels[entry.kind][isAr?0:1]}</span>{entry.created_at&&<time className="ms-2 text-slate-600" dateTime={entry.created_at}>{entry.created_at}</time>}

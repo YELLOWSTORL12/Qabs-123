@@ -226,3 +226,13 @@ test('execution queue surfaces backend denial without inventing role access', as
   const api = createStudioApi({ fetchImpl: async () => json(403,{error:'execution_permission_required'}) });
   await assert.rejects(api.listServiceExecution(), e=>e instanceof StudioApiError && e.status===403);
 });
+
+test('service quote issuance and acceptance require CSRF and explicit revision', async () => {
+ const calls=[];const api=createStudioApi({fetchImpl:async(url,options)=>{calls.push({url,options});return json(200,url.endsWith('/me')?{csrf:'token'}:{saved:true});}});
+ await api.issueServiceQuote('req/1',{revision:3,amount_cents:1250,currency:'USD',scope:'Scope',external_fees:'Separate',schedule:'Later'});
+ await api.acceptServiceQuote('req/1',4);
+ assert.deepEqual(calls.map(c=>c.url),['/studio/api/me','/studio/api/services/requests/req%2F1/quote','/studio/api/services/requests/req%2F1/accept-quote']);
+ assert.equal(new Headers(calls[1].options.headers).get('X-CSRF-Token'),'token');
+ assert.equal(new Headers(calls[2].options.headers).get('X-CSRF-Token'),'token');
+ assert.deepEqual(JSON.parse(calls[2].options.body),{revision:4,confirm:true});
+});

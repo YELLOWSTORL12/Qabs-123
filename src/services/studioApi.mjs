@@ -90,6 +90,14 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
       if (!requestId) throw new Error('request_id_required');
       return request(`/services/requests/${encodeURIComponent(requestId)}/submit`, { method: 'POST', body: { revision, confirm: true } });
     },
+    issueServiceQuote: (requestId, details) => {
+      if (!requestId) throw new Error('request_id_required');
+      return request(`/services/requests/${encodeURIComponent(requestId)}/quote`, { method: 'POST', body: details });
+    },
+    acceptServiceQuote: (requestId, revision) => {
+      if (!requestId) throw new Error('request_id_required');
+      return request(`/services/requests/${encodeURIComponent(requestId)}/accept-quote`, { method: 'POST', body: { revision, confirm: true } });
+    },
     listServiceExecution: (page = 1) => request(`/services/execution?page=${encodeURIComponent(page)}`),
     transitionServiceRequest: (requestId, details) => {
       if (!requestId) throw new Error('request_id_required');
