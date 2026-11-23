@@ -74,3 +74,5 @@ The React business workspace is still local demo state. Stores, products, orders
 Email-dependent capabilities remain unavailable until a mail provider is configured and verified on the isolated staging Worker. No real email was sent. Account registration and password-based login still require controlled end-to-end testing; password recovery, email-code login, and email verification must not be advertised as ready unless the deployed capability endpoint confirms them.
 
 Verification status for this deployment: GitHub CI **PASS**; Pages build/deploy stages **PASS**; Preview domain alias **PASS**; live public HTTP smoke checks for `/`, `/health`, `/studio/api/config`, and unauthenticated `/studio/api/me` **NOT VERIFIED** in this run. A successful Pages deployment alone is not proof that authenticated tenant/store flows are complete.
+
+The Preview branch now also runs the read-only live smoke script on each push to `preview/**` after the normal lint, test, and build steps. The smoke script retries transient deployment windows for up to eight attempts and checks only safe unauthenticated GET paths; it does not establish authenticated account or tenant isolation.

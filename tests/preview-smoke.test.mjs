@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checks, smoke } from '../scripts/preview-smoke.mjs';
+import { checks, smoke, smokeWithRetry } from '../scripts/preview-smoke.mjs';
 
 const response = (status, type) => ({ status, headers: new Headers({ 'content-type': type }) });
 test('checks only safe GETs without credentials or redirects', async () => {
@@ -13,6 +13,18 @@ test('checks only safe GETs without credentials or redirects', async () => {
   assert.equal(result.length, 5);
   assert.ok(result.every(x => x.ok));
   assert.ok(calls.every(c => c.options.method === 'GET' && c.options.redirect === 'manual' && !('body' in c.options) && !('credentials' in c.options)));
+});
+test('retries transient Preview deployment windows before reporting failure', async () => {
+  let calls = 0;
+  const result = await smokeWithRetry('https://preview.example', async url => {
+    const attempt = Math.floor(calls / checks.length);
+    calls += 1;
+    const check = checks.find(item => item.path === url.pathname);
+    const status = attempt === 0 ? 503 : check.status;
+    return response(status, `${check.contentType}; charset=utf-8`);
+  }, { attempts: 2, intervalMs: 0 });
+  assert.ok(result.every(item => item.ok));
+  assert.equal(calls, checks.length * 2);
 });
 test('rejects insecure or malformed origins before sending requests', async () => {
   let calls = 0;
