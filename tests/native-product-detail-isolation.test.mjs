@@ -35,7 +35,7 @@ test('product detail and updates remain store-scoped with atomic audit', {skip:!
   assert.equal((await call('s1',`variants/${vid}`,'PATCH',{revision:1,sku:'stolen'},'viewer')).status,403);
   const updatedVariant=await call('s1',`variants/${vid}`,'PATCH',{revision:1,sku:'sku-new',price_cents:725,currency:'sar'});assert.equal(updatedVariant.status,200);assert.equal(updatedVariant.body.variant.currency,'SAR');assert.equal(updatedVariant.body.variant.revision,2);
   assert.equal((await call('s1',`variants/${vid}`,'PATCH',{revision:1,price_cents:1})).status,409);
-  const newVariant=await call('s1','variants','POST',{product_id:id,sku:'sku-2',price_cents:1,currency:'USD'});assert.equal(newVariant.status,201);
+  const newVariant=await call('s1','variants','POST',{product_id:id,sku:'sku-2',price_cents:1,currency:'USD'},'u1','variant-2');assert.equal(newVariant.status,201);
   assert.equal((await call('s1',`variants/${vid}`,'PATCH',{revision:2,sku:'sku-2'})).status,409);
   assert.equal(sql.prepare("SELECT count(*) n FROM native_store_audit_events WHERE action='variant.updated'").get().n,1);
   sql.exec("CREATE TRIGGER variant_audit_block BEFORE INSERT ON native_store_audit_events WHEN NEW.action='variant.updated' BEGIN SELECT RAISE(ABORT,'audit unavailable'); END;");

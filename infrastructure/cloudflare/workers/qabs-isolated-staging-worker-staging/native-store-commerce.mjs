@@ -2,6 +2,7 @@ import { currentUser } from './auth.mjs';
 import { ensureSchema, tenantFor, audit } from './platform.mjs';
 
 const TABLES = [
+  "CREATE TABLE IF NOT EXISTS staging_stores (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, name TEXT NOT NULL, slug TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', created_at TEXT NOT NULL, UNIQUE (tenant_id, slug))",
   "CREATE TABLE IF NOT EXISTS native_store_products (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','active','archived')), revision INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS idx_native_products_store ON native_store_products(tenant_id,store_id,updated_at DESC)",
   "CREATE TABLE IF NOT EXISTS native_store_variants (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, product_id TEXT NOT NULL REFERENCES native_store_products(id) ON DELETE CASCADE, sku TEXT NOT NULL, price_cents INTEGER NOT NULL CHECK(price_cents>=0), currency TEXT NOT NULL CHECK(length(currency)=3), revision INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(store_id,sku))",
@@ -18,6 +19,8 @@ const TABLES = [
   "CREATE TABLE IF NOT EXISTS native_fulfillments (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, order_id TEXT NOT NULL REFERENCES native_store_orders(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','in_transit','delivered','cancelled')), tracking_ref TEXT, revision INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS native_store_audit_events (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, actor_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE RESTRICT, action TEXT NOT NULL, resource_type TEXT NOT NULL, resource_id TEXT, metadata_json TEXT NOT NULL, created_at TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS idx_native_audit_store ON native_store_audit_events(tenant_id,store_id,created_at DESC)",
+  "CREATE TABLE IF NOT EXISTS native_store_attempts (tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, attempt_key TEXT NOT NULL, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, actor_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE RESTRICT, payload_hash TEXT NOT NULL, response_json TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(tenant_id,attempt_key))",
+  "CREATE TABLE IF NOT EXISTS native_variant_attempts (tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, attempt_key TEXT NOT NULL, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, actor_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE RESTRICT, payload_hash TEXT NOT NULL, response_json TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(tenant_id,attempt_key))",
   "CREATE TABLE IF NOT EXISTS native_product_attempts (tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, attempt_key TEXT NOT NULL, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, actor_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE RESTRICT, payload_hash TEXT NOT NULL, response_json TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(tenant_id,attempt_key))",
   "CREATE TABLE IF NOT EXISTS native_order_attempts (tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, attempt_key TEXT NOT NULL, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, actor_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE RESTRICT, payload_hash TEXT NOT NULL, response_json TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(tenant_id,attempt_key))",
   "CREATE TABLE IF NOT EXISTS native_store_idempotency (tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, key TEXT NOT NULL, operation TEXT NOT NULL, response_json TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(tenant_id,key))"
@@ -42,6 +45,10 @@ async function testOrderPayloadHash(storeId,actorId,items){
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(['internal-test-v1',storeId,actorId,items])));
  return Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
 }
+async function attemptHash(values){
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(values)));
+ return Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
+}
 async function schema(db){for(const sql of TABLES)await db.prepare(sql).run()}
 async function store(db,tenant,storeId){return db.prepare('SELECT id FROM staging_stores WHERE id=?1 AND tenant_id=?2').bind(storeId,tenant).first()}
 async function log(db,tenant,storeId,user,action,type,rid,meta={}){await db.prepare('INSERT INTO native_store_audit_events(id,tenant_id,store_id,actor_id,action,resource_type,resource_id,metadata_json,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)').bind(id('evt'),tenant,storeId,user,action,type,rid||null,JSON.stringify(meta),now()).run()}
@@ -59,6 +66,23 @@ export async function nativeStoreCommerceRoute(request,env,url){
   if(parts[2]==='stores'&&parts.length===3&&request.method==='GET'){
    const result=await env.DB.prepare('SELECT id,name,slug,status,created_at FROM staging_stores WHERE tenant_id=?1 ORDER BY created_at DESC LIMIT ?2 OFFSET ?3').bind(tenant,page(url).limit,page(url).offset).all();
    return json({stores:result.results||[]});
+  }
+  if(parts[2]==='stores'&&parts.length===3&&request.method==='POST'){
+   if(!WRITE_ROLES.has(member.role))return json({error:'FORBIDDEN'},403);
+   const b=await readBody(request),key=str(request.headers.get('idempotency-key'),120),name=str(b?.name,160),slug=str(b?.slug,80)?.toLowerCase();
+   if(!b||Object.keys(b).some(k=>!['name','slug'].includes(k))||!name||!slug||! /^[a-z0-9][a-z0-9-]{1,78}[a-z0-9]$/.test(slug))return json({error:'INVALID_STORE'},400);
+   if(!key)return json({error:'IDEMPOTENCY_KEY_REQUIRED'},400);
+   const payloadHash=await attemptHash(['test-store-v1',user.id,name,slug]);
+   const getAttempt=()=>env.DB.prepare('SELECT actor_id,payload_hash,response_json FROM native_store_attempts WHERE tenant_id=?1 AND attempt_key=?2').bind(tenant,key).first();
+   const replay=old=>old.actor_id===user.id&&old.payload_hash===payloadHash?new Response(old.response_json,{status:200,headers:HEADERS}):json({error:'IDEMPOTENCY_CONFLICT'},409);
+   const old=await getAttempt();if(old)return replay(old);
+   const sid=id('store'),stamp=now(),response={store:{id:sid,name,slug,status:'draft',created_at:stamp},publicationEnabled:false,paymentsEnabled:false};
+   try{await env.DB.batch([
+    env.DB.prepare("INSERT INTO staging_stores(id,tenant_id,name,slug,status,created_at) VALUES(?1,?2,?3,?4,'draft',?5)").bind(sid,tenant,name,slug,stamp),
+    env.DB.prepare('INSERT INTO native_store_attempts(tenant_id,attempt_key,store_id,actor_id,payload_hash,response_json,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7)').bind(tenant,key,sid,user.id,payloadHash,JSON.stringify(response),stamp),
+    env.DB.prepare('INSERT INTO native_store_audit_events(id,tenant_id,store_id,actor_id,action,resource_type,resource_id,metadata_json,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)').bind(id('evt'),tenant,sid,user.id,'store.created','store',sid,JSON.stringify({status:'draft'}),stamp)
+   ])}catch(error){const winner=await getAttempt();if(winner)return replay(winner);if(String(error?.message||error).toLowerCase().includes('unique'))return json({error:'STORE_SLUG_EXISTS'},409);throw error}
+   return json(response,201);
   }
   if(parts[2]!=='stores'||!storeId)return json({error:'NOT_FOUND'},404);
   if(!await store(env.DB,tenant,storeId))return json({error:'NOT_FOUND'},404);
@@ -125,11 +149,21 @@ export async function nativeStoreCommerceRoute(request,env,url){
    return json({variants:result.results||[]});
   }
   if(resource==='variants'&&parts.length===5&&request.method==='POST'){
-   const b=await readBody(request),productId=str(b?.product_id,100),sku=str(b?.sku,80),price=Number(b?.price_cents),currency=str(b?.currency||'USD',3)?.toUpperCase();
-   if(!productId||!sku||!Number.isSafeInteger(price)||price<0||!currency||! /^[A-Z]{3}$/.test(currency))return json({error:'INVALID_VARIANT'},400);
+   const b=await readBody(request),productId=str(b?.product_id,100),sku=str(b?.sku,80),currency=typeof b?.currency==='string'?b.currency.toUpperCase():null,key=str(request.headers.get('idempotency-key'),120);
+   if(!b||Object.keys(b).some(k=>!['product_id','sku','price_cents','currency'].includes(k))||!productId||!sku||!Number.isSafeInteger(b.price_cents)||b.price_cents<0||!currency||! /^[A-Z]{3}$/.test(currency))return json({error:'INVALID_VARIANT'},400);
+   if(!key)return json({error:'IDEMPOTENCY_KEY_REQUIRED'},400);
+   const price=b.price_cents,payloadHash=await attemptHash(['variant-v1',storeId,user.id,productId,sku,price,currency]);
+   const getAttempt=()=>env.DB.prepare('SELECT store_id,actor_id,payload_hash,response_json FROM native_variant_attempts WHERE tenant_id=?1 AND attempt_key=?2').bind(tenant,key).first();
+   const replay=old=>old.store_id===storeId&&old.actor_id===user.id&&old.payload_hash===payloadHash?new Response(old.response_json,{status:200,headers:HEADERS}):json({error:'IDEMPOTENCY_CONFLICT'},409);
+   const old=await getAttempt();if(old)return replay(old);
    const product=await env.DB.prepare('SELECT id FROM native_store_products WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(productId,tenant,storeId).first();if(!product)return json({error:'NOT_FOUND'},404);
-   const variantId=id('var'),ts=now();try{await env.DB.prepare('INSERT INTO native_store_variants(id,tenant_id,store_id,product_id,sku,price_cents,currency,revision,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,1,?8,?8)').bind(variantId,tenant,storeId,productId,sku,price,currency,ts).run()}catch(e){if(String(e?.message||e).toLowerCase().includes('unique'))return json({error:'SKU_EXISTS'},409);throw e}
-   await log(env.DB,tenant,storeId,user.id,'variant.created','variant',variantId,{productId});return json({variant:{id:variantId,product_id:productId,sku,price_cents:price,currency,revision:1}},201);
+   const variantId=id('var'),stamp=now(),response={variant:{id:variantId,product_id:productId,sku,price_cents:price,currency,revision:1}};
+   try{await env.DB.batch([
+    env.DB.prepare('INSERT INTO native_store_variants(id,tenant_id,store_id,product_id,sku,price_cents,currency,revision,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,1,?8,?8)').bind(variantId,tenant,storeId,productId,sku,price,currency,stamp),
+    env.DB.prepare('INSERT INTO native_variant_attempts(tenant_id,attempt_key,store_id,actor_id,payload_hash,response_json,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7)').bind(tenant,key,storeId,user.id,payloadHash,JSON.stringify(response),stamp),
+    env.DB.prepare('INSERT INTO native_store_audit_events(id,tenant_id,store_id,actor_id,action,resource_type,resource_id,metadata_json,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)').bind(id('evt'),tenant,storeId,user.id,'variant.created','variant',variantId,JSON.stringify({productId}),stamp)
+   ])}catch(error){const winner=await getAttempt();if(winner)return replay(winner);if(String(error?.message||error).toLowerCase().includes('unique'))return json({error:'SKU_EXISTS'},409);throw error}
+   return json(response,201);
   }
   if(resource==='variants'&&parts[5]&&parts.length===6&&request.method==='PATCH'){
    const variantId=parts[5],b=await readBody(request);

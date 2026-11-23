@@ -20,7 +20,7 @@ test('itemized internal test orders use store-owned price snapshots atomically',
  try {
   const makeProduct=async(store,name,price,currency,key)=>{
    const product=await call(store,'products','POST',{title:name},'u1',`p-${key}`);assert.equal(product.status,201);
-   const variant=await call(store,'variants','POST',{product_id:product.body.product.id,sku:`sku-${key}`,price_cents:price,currency});assert.equal(variant.status,201);return {product:product.body.product,variant:variant.body.variant};
+   const variant=await call(store,'variants','POST',{product_id:product.body.product.id,sku:`sku-${key}`,price_cents:price,currency},'u1',`v-${key}`);assert.equal(variant.status,201);return {product:product.body.product,variant:variant.body.variant};
   };
   const a=await makeProduct('s1','Item A',500,'USD','a'),b=await makeProduct('s1','Item B',1200,'USD','b'),foreign=await makeProduct('s2','Foreign',10,'USD','f'),other=await makeProduct('s1','Other currency',50,'SAR','o');
   const item=(v,n)=>({variant_id:v.variant.id,quantity:n}),payload={confirm:true,items:[item(b,1),item(a,2)]};
