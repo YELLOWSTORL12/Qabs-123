@@ -42,7 +42,12 @@ function selectionFromBody(body) {
 }
 
 async function apiRoute(request, env, path, url) {
-  if (!path.startsWith('/api/')) return null;
+  const supported = path === '/api/me'
+    || path === '/api/formation-selections'
+    || path === '/api/formation-details'
+    || path === '/api/formation-documents'
+    || path.startsWith('/api/formation-documents/');
+  if (!supported) return null;
   if (!env.DB) return json({ error: 'DATABASE_UNAVAILABLE' }, 503);
   const user = await currentUser(env.DB, request);
   if (!user) return json({ error: 'AUTH_REQUIRED' }, 401);
@@ -62,8 +67,7 @@ async function apiRoute(request, env, path, url) {
     const timestamp = now();
     await env.DB.batch([
       env.DB.prepare("INSERT INTO staging_requests (id, tenant_id, created_by, kind, status, payload_json, attempt_id, created_at, updated_at) VALUES (?1, ?2, ?3, 'company_formation', 'draft', ?4, ?5, ?6, ?6) ON CONFLICT(tenant_id, attempt_id) DO NOTHING").bind(requestId, membership.tenant_id, user.id, payloadJson, body.attempt_id, timestamp),
-      env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) SELECT ?1, tenant_id, created_by, 'formation.selection.saved', 'company_formation', id, ?2, created_at FROM staging_requests WHERE id = ?3 AND tenant_id = ?4 AND created_at = ?5").bind('aud_' + crypto.randomUUID(), JSON.stringify({ state: selection.state, package: selection.package }), requestId, membership.tenant_id, timestamp),
-      env.DB.prepare('SELECT id, created_by, kind, status, payload_json, created_at FROM staging_requests WHERE tenant_id = ?1 AND attempt_id = ?2').bind(membership.tenant_id, body.attempt_id)
+      env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) SELECT ?1, tenant_id, created_by, 'formation.selection.saved', 'company_formation', id, ?2, created_at FROM staging_requests WHERE id = ?3 AND tenant_id = ?4 AND created_at = ?5").bind('aud_' + crypto.randomUUID(), JSON.stringify({ state: selection.state, package: selection.package }), requestId, membership.tenant_id, timestamp)
     ]);
     const row = (await env.DB.prepare('SELECT id, created_by, kind, status, payload_json, created_at FROM staging_requests WHERE tenant_id = ?1 AND attempt_id = ?2').bind(membership.tenant_id, body.attempt_id).first());
     if (!row || row.created_by !== user.id || row.kind !== 'company_formation') return json({ error: 'IDEMPOTENCY_CONFLICT' }, 409);
