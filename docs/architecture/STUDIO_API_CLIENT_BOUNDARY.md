@@ -63,7 +63,7 @@ The current static application is deployed through the dedicated Cloudflare Page
 
 The Preview Pages Functions:
 - `/studio/api/*` forwards the original same-origin request to the isolated `STUDIO_API` service binding.
-- `/health` probes `/studio/api/config` without forwarding a user cookie and returns 200 only when the isolated API responds with JSON successfully.
+- `/health` probes `/studio/api/config` without forwarding a user cookie and returns 200 only when the API identifies itself as `isolated-preview` and explicitly reports `payments=false`. It fails closed if the binding points at a production-limited API or a payment-enabled configuration.
 
 The Pages service binding is `STUDIO_API → qabs-recovered-dashboard-staging-20261110`. That Worker is configured with `APP_ORIGIN=https://preview.qabs1.store`, `APP_BASEPATH=/studio`, its own staging D1 database, and its own R2 bucket. The Pages project has no binding to the production portal Worker or production database. The Worker source enforces the configured Origin for state-changing requests and validates the session-bound `X-CSRF-Token` on non-GET/HEAD requests. The browser client uses same-origin cookies, obtains the CSRF value from `GET /studio/api/me`, and rejects hosts outside the explicit QABS allowlist.
 
@@ -76,3 +76,5 @@ Email-dependent capabilities remain unavailable until a mail provider is configu
 Verification status for this deployment: GitHub CI **PASS**; Pages build/deploy stages **PASS**; Preview domain alias **PASS**; live public HTTP smoke checks for `/`, `/health`, `/studio/api/config`, and unauthenticated `/studio/api/me` **NOT VERIFIED** in this run. A successful Pages deployment alone is not proof that authenticated tenant/store flows are complete.
 
 The Preview branch now also runs the read-only live smoke script on each push to `preview/**` after the normal lint, test, and build steps. The smoke script retries transient deployment windows for up to eight attempts and checks only safe unauthenticated GET paths; it does not establish authenticated account or tenant isolation.
+
+The Preview health probe now checks the upstream environment marker and payment flag, not just the HTTP status and JSON content type. This makes an accidental production service binding or payment-enabled config report degraded health instead of passing.

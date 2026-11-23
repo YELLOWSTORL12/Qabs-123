@@ -12,8 +12,12 @@ export async function onRequest({ request, env }) {
     const probe = new Request(probeUrl, { method: 'GET', headers: { accept: 'application/json' } });
     const upstream = await binding.fetch(probe);
     const contentType = upstream.headers.get('content-type') || '';
-    const ok = upstream.ok && contentType.toLowerCase().includes('application/json');
-    await upstream.body?.cancel();
+    let payload = null;
+    if (contentType.toLowerCase().includes('application/json')) {
+      try { payload = await upstream.json(); } catch { payload = null; }
+    }
+    // A healthy Preview must identify itself as isolated and keep payments disabled.
+    const ok = upstream.ok && payload?.stage === 'isolated-preview' && payload?.payments === false;
     return Response.json({
       status: ok ? 'ok' : 'degraded',
       environment: 'preview',

@@ -41,7 +41,7 @@ test('Preview health check verifies the isolated API config endpoint without sen
     request: new Request('https://preview.qabs1.store/health'),
     env: { STUDIO_API: { fetch: async incoming => {
       probe = incoming;
-      return Response.json({ registration: false, passwordRecovery: false });
+      return Response.json({ registration: false, passwordRecovery: false, stage: 'isolated-preview', payments: false });
     } } }
   });
   assert.equal(probe.url, 'https://preview.qabs1.store/studio/api/config');
@@ -49,6 +49,21 @@ test('Preview health check verifies the isolated API config endpoint without sen
   assert.equal(probe.headers.has('cookie'), false);
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { status: 'ok', environment: 'preview', api: 'ok', payments: false });
+});
+
+test('Preview health check fails closed for production or payment-enabled API configuration', async () => {
+  for (const config of [
+    { stage: 'production-limited', payments: false },
+    { stage: 'isolated-preview', payments: true },
+    { stage: 'isolated-preview' }
+  ]) {
+    const response = await previewHealth({
+      request: new Request('https://preview.qabs1.store/health'),
+      env: { STUDIO_API: { fetch: async () => Response.json(config) } }
+    });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { status: 'degraded', environment: 'preview', api: 'unavailable', payments: false });
+  }
 });
 
 test('Preview health check returns 503 when the isolated API is unhealthy', async () => {
