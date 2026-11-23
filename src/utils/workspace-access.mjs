@@ -4,12 +4,13 @@ export function requiresAuthenticatedWorkspace(mode) {
   return PROTECTED_MODES.has(mode);
 }
 
-/** @returns {'super_admin' | 'support_agent' | 'compliance_officer' | 'merchant'} */
+/** @returns {'super_admin' | 'admin' | 'support_agent' | 'compliance_officer' | 'merchant'} */
 export function mapServerRole(role) {
   if (role === 'super_admin') return 'super_admin';
+  if (role === 'admin') return 'admin';
   if (role === 'support_agent') return 'support_agent';
   if (role === 'compliance_officer') return 'compliance_officer';
-  // Legacy "admin" is deliberately not promoted to super_admin in the client.
+  // Unknown and legacy roles never gain elevated privileges in the client.
   return 'merchant';
 }
 
