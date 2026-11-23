@@ -41,6 +41,9 @@ class PlatformAdminD1Mock {
     if (sql.includes('SELECT id, tenant_id FROM staging_requests WHERE id = ?1')) {
       return { id: params[0], tenant_id: 'tenant-customer-a' };
     }
+    if (sql.includes('SELECT id, tenant_id FROM staging_stores WHERE id = ?1')) {
+      return { id: params[0], tenant_id: 'tenant-customer-a' };
+    }
     return null;
   }
   async all(sql) {
@@ -49,6 +52,9 @@ class PlatformAdminD1Mock {
     }
     if (sql.includes('FROM staging_requests r JOIN staging_users')) {
       return { results: [{ ...requestRow }] };
+    }
+    if (sql.includes('FROM staging_stores s JOIN staging_tenants')) {
+      return { results: [{ id: 'store_synthetic_01', tenant_id: 'tenant-customer-a', name: 'Store A', slug: 'store-a', status: 'in_review', tenant_name: 'Tenant A' }] };
     }
     return { results: [] };
   }
@@ -133,5 +139,52 @@ test('admin and super_admin can update global request status with an atomic audi
   }), env);
   assert.equal(denied.status, 403);
   assert.deepEqual(await denied.json(), { error: 'FORBIDDEN' });
+  assert.equal(db.batches.length, 0);
+});
+
+
+test('only explicit admin and super_admin grants can list and review cross-tenant stores', async () => {
+  for (const role of ['admin', 'super_admin']) {
+    const { db, env, cookie } = await setup(role);
+    const list = await worker.fetch(new Request('https://staging.example.invalid/api/platform/admin/stores', {
+      headers: { cookie }
+    }), env);
+    assert.equal(list.status, 200, role);
+    const listed = await list.json();
+    assert.equal(listed.stores[0].tenant_id, 'tenant-customer-a');
+
+    const review = await worker.fetch(new Request('https://staging.example.invalid/api/platform/admin/stores/store_synthetic_01/status', {
+      method: 'POST',
+      headers: {
+        origin: 'https://staging.example.invalid',
+        cookie,
+        'x-csrf-token': csrf,
+        'content-type': 'application/json'
+      },
+      body: JSON.stringify({ status: 'approved' })
+    }), env);
+    assert.equal(review.status, 200, role);
+    assert.equal((await review.json()).store.status, 'approved');
+    assert.equal(db.batches.length, 1);
+    assert.match(db.batches[0][0], /UPDATE staging_stores/);
+    assert.match(db.batches[0][1], /INSERT INTO staging_audit_events/);
+  }
+
+  const { db, env, cookie } = await setup('customer');
+  const deniedList = await worker.fetch(new Request('https://staging.example.invalid/api/platform/admin/stores', {
+    headers: { cookie }
+  }), env);
+  assert.equal(deniedList.status, 403);
+  const deniedReview = await worker.fetch(new Request('https://staging.example.invalid/api/platform/admin/stores/store_synthetic_01/status', {
+    method: 'POST',
+    headers: {
+      origin: 'https://staging.example.invalid',
+      cookie,
+      'x-csrf-token': csrf,
+      'content-type': 'application/json'
+    },
+    body: JSON.stringify({ status: 'approved' })
+  }), env);
+  assert.equal(deniedReview.status, 403);
   assert.equal(db.batches.length, 0);
 });
