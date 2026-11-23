@@ -62,7 +62,7 @@ export async function formationServicesRoute(request, env, url) {
       await env.DB.prepare("INSERT INTO staging_requests (id,tenant_id,created_by,kind,status,payload_json,attempt_id,created_at,updated_at) VALUES (?1,?2,?3,?4,'draft',?5,?6,?7,?7)").bind(id,tenant.tenant_id,user.id,'formation:'+service.key,JSON.stringify(data),attemptId,timestamp).run();
     } catch (error) {
       if (String(error?.message || error).toLowerCase().includes('unique')) {
-        const existing = await env.DB.prepare("SELECT id,status,payload_json,created_at,updated_at FROM staging_requests WHERE tenant_id=?1 AND attempt_id=?2").bind(tenant.tenant_id,attemptId).first();
+        const existing = await env.DB.prepare("SELECT id,created_by,kind,status,payload_json,created_at,updated_at FROM staging_requests WHERE tenant_id=?1 AND attempt_id=?2").bind(tenant.tenant_id,attemptId).first();
         if (existing?.created_by === user.id && existing.kind === 'formation:'+service.key && existing.payload_json === JSON.stringify(data)) return json({ request: { id: existing.id, status: existing.status, service: service.key }, replayed: true });
       }
       return json({ error: 'REQUEST_SAVE_FAILED' }, 500);
