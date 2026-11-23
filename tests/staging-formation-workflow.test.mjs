@@ -35,7 +35,7 @@ test('full formation page and its assets are served from the isolated worker rou
   assert.match(page.headers.get('content-type'), /text\/html/);
   assert.match(page.headers.get('set-cookie'), /__Host-qabs_csrf=/);
   const html = await page.text();
-  assert.match(html, /أسّس شركتك الأمريكية/);
+  assert.match(html, /تأسيس الشركات الأمريكية/);
   assert.match(html, /\/studio\/formation\.css/);
   assert.match(html, /\/studio\/formation\.js/);
 
