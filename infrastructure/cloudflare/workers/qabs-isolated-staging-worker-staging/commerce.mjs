@@ -80,6 +80,31 @@ export async function commerceRoute(request, env, url) {
     if (!membership) return json({ error: 'TENANT_UNAVAILABLE' }, 503);
     const tenantId = membership.tenant_id;
 
+    // Cross-tenant store review is restricted to explicit platform role grants.
+    const platformRoles = Array.isArray(user.roles) ? user.roles : [];
+    const canReviewStores = platformRoles.includes('admin') || platformRoles.includes('super_admin');
+    if (request.method === 'GET' && url.pathname === base + '/admin/stores') {
+      if (!canReviewStores) return json({ error: 'FORBIDDEN' }, 403);
+      const result = await env.DB.prepare('SELECT s.id, s.tenant_id, s.name, s.slug, s.status, s.created_at, t.name AS tenant_name FROM staging_stores s JOIN staging_tenants t ON t.id = s.tenant_id ORDER BY s.created_at DESC LIMIT 100').all();
+      return json({ stores: result.results || [] });
+    }
+    const reviewStoreMatch = url.pathname.match(new RegExp('^' + base + '/admin/stores/([^/]+)/status$'));
+    if (reviewStoreMatch && request.method === 'POST') {
+      if (!canReviewStores) return json({ error: 'FORBIDDEN' }, 403);
+      const storeId = decodePart(reviewStoreMatch[1]);
+      const input = await body(request);
+      const status = text(input?.status, 30);
+      if (!['draft', 'in_review', 'approved', 'rejected', 'suspended'].includes(status)) return json({ error: 'INVALID_STATUS' }, 400);
+      const store = await env.DB.prepare('SELECT id, tenant_id FROM staging_stores WHERE id = ?1').bind(storeId).first();
+      if (!store) return json({ error: 'NOT_FOUND' }, 404);
+      const timestamp = now();
+      await env.DB.batch([
+        env.DB.prepare('UPDATE staging_stores SET status = ?1 WHERE id = ?2 AND tenant_id = ?3').bind(status, storeId, store.tenant_id),
+        env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, ?2, ?3, 'store.review.status.updated', 'store', ?4, ?5, ?6)").bind(id('aud'), store.tenant_id, user.id, storeId, JSON.stringify({ status, source: 'platform_store_review' }), timestamp)
+      ]);
+      return json({ store: { id: storeId, tenantId: store.tenant_id, status, updatedAt: timestamp } });
+    }
+
     if (request.method === 'GET' && url.pathname === base + '/documents') {
       const result = await env.DB.prepare('SELECT id, filename, content_type, size_bytes, created_at FROM staging_documents WHERE tenant_id = ?1 ORDER BY created_at DESC LIMIT 100').bind(tenantId).all();
       return json({ documents: (result.results || []).map(row => ({ id: row.id, filename: row.filename, contentType: row.content_type, sizeBytes: row.size_bytes, createdAt: row.created_at })) });
