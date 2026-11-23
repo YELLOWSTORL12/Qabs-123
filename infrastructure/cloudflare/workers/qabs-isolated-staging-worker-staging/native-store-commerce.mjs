@@ -14,6 +14,7 @@ const TABLES = [
   "CREATE TABLE IF NOT EXISTS native_store_orders (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, customer_id TEXT REFERENCES native_store_customers(id) ON DELETE SET NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','processing','fulfilled','cancelled')), payment_status TEXT NOT NULL DEFAULT 'unpaid' CHECK(payment_status IN ('unpaid','not_applicable')), total_cents INTEGER NOT NULL CHECK(total_cents>=0), currency TEXT NOT NULL CHECK(length(currency)=3), revision INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS idx_native_orders_store ON native_store_orders(tenant_id,store_id,created_at DESC)",
   "CREATE TABLE IF NOT EXISTS native_store_order_items (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, order_id TEXT NOT NULL REFERENCES native_store_orders(id) ON DELETE CASCADE, variant_id TEXT REFERENCES native_store_variants(id) ON DELETE SET NULL, title_snapshot TEXT NOT NULL, quantity INTEGER NOT NULL CHECK(quantity>0), unit_price_cents INTEGER NOT NULL CHECK(unit_price_cents>=0))",
+  "CREATE TABLE IF NOT EXISTS native_internal_test_orders (order_id TEXT PRIMARY KEY REFERENCES native_store_orders(id) ON DELETE CASCADE, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, verified INTEGER NOT NULL CHECK(verified=1), created_at TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS native_fulfillments (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, order_id TEXT NOT NULL REFERENCES native_store_orders(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','in_transit','delivered','cancelled')), tracking_ref TEXT, revision INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS native_store_audit_events (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, actor_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE RESTRICT, action TEXT NOT NULL, resource_type TEXT NOT NULL, resource_id TEXT, metadata_json TEXT NOT NULL, created_at TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS idx_native_audit_store ON native_store_audit_events(tenant_id,store_id,created_at DESC)",
@@ -35,6 +36,10 @@ async function productPayloadHash(storeId, actorId, title, description){
 }
 async function orderPayloadHash(storeId,actorId,total,currency){
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([storeId,actorId,total,currency])));
+ return Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
+}
+async function testOrderPayloadHash(storeId,actorId,items){
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(['internal-test-v1',storeId,actorId,items])));
  return Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
 }
 async function schema(db){for(const sql of TABLES)await db.prepare(sql).run()}
@@ -149,8 +154,39 @@ export async function nativeStoreCommerceRoute(request,env,url){
    const customerId=id('cus'),ts=now();try{await env.DB.prepare('INSERT INTO native_store_customers(id,tenant_id,store_id,email,name,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?6)').bind(customerId,tenant,storeId,email,name,ts).run()}catch(e){if(String(e?.message||e).toLowerCase().includes('unique'))return json({error:'CUSTOMER_EXISTS'},409);throw e}
    await log(env.DB,tenant,storeId,user.id,'customer.created','customer',customerId);return json({customer:{id:customerId,email,name,created_at:ts,updated_at:ts}},201);
   }
+  if(resource==='test-orders'&&parts.length===5&&request.method==='POST'){
+   const b=await readBody(request),key=str(request.headers.get('idempotency-key'),120);
+   if(!b||Object.keys(b).some(k=>!['items','confirm'].includes(k))||b.confirm!==true||!Array.isArray(b.items)||b.items.length<1||b.items.length>20)return json({error:'INVALID_TEST_ORDER'},400);
+   if(!key)return json({error:'IDEMPOTENCY_KEY_REQUIRED'},400);
+   if(b.items.some(x=>!x||typeof x!=='object'||Array.isArray(x)||Object.keys(x).some(k=>!['variant_id','quantity'].includes(k))||!str(x.variant_id,100)||!Number.isSafeInteger(x.quantity)||x.quantity<1||x.quantity>100))return json({error:'INVALID_TEST_ORDER'},400);
+   const items=b.items.map(x=>({variant_id:str(x.variant_id,100),quantity:x.quantity})).sort((a,b)=>a.variant_id.localeCompare(b.variant_id));
+   if(new Set(items.map(x=>x.variant_id)).size!==items.length)return json({error:'DUPLICATE_VARIANT'},400);
+   const payloadHash=await testOrderPayloadHash(storeId,user.id,items);
+   const getAttempt=()=>env.DB.prepare('SELECT store_id,actor_id,payload_hash,response_json FROM native_order_attempts WHERE tenant_id=?1 AND attempt_key=?2').bind(tenant,key).first();
+   const replay=old=>old.store_id===storeId&&old.actor_id===user.id&&old.payload_hash===payloadHash?new Response(old.response_json,{status:200,headers:HEADERS}):json({error:'IDEMPOTENCY_CONFLICT'},409);
+   const old=await getAttempt();if(old)return replay(old);
+   if(await env.DB.prepare('SELECT operation FROM native_store_idempotency WHERE tenant_id=?1 AND key=?2').bind(tenant,key).first())return json({error:'IDEMPOTENCY_LEGACY_KEY'},409);
+   const selected=[];let total=0,currency=null;
+   for(const item of items){
+    const v=await env.DB.prepare("SELECT v.id,v.price_cents,v.currency,v.revision variant_revision,p.title,p.revision product_revision FROM native_store_variants v JOIN native_store_products p ON p.id=v.product_id AND p.tenant_id=v.tenant_id AND p.store_id=v.store_id WHERE v.id=?1 AND v.tenant_id=?2 AND v.store_id=?3 AND p.status!='archived'").bind(item.variant_id,tenant,storeId).first();
+    if(!v)return json({error:'VARIANT_NOT_FOUND'},404);
+    if(!Number.isSafeInteger(v.price_cents)||v.price_cents<0||currency&&currency!==v.currency)return json({error:'INVALID_TEST_ORDER_CURRENCY'},400);
+    currency=v.currency;total+=v.price_cents*item.quantity;if(!Number.isSafeInteger(total)||total>100000000)return json({error:'TEST_ORDER_TOTAL_LIMIT'},400);
+    selected.push({...v,quantity:item.quantity});
+   }
+   const orderId=id('ord'),stamp=now(),response={order:{id:orderId,status:'pending',payment_status:'unpaid',total_cents:total,currency,revision:1,order_kind:'internal_test'},items:selected.map(v=>({variant_id:v.id,title_snapshot:v.title,quantity:v.quantity,unit_price_cents:v.price_cents})),paymentsEnabled:false,stockReserved:false,shipmentActionPerformed:false,notificationsSent:false};
+   const statements=[env.DB.prepare("INSERT INTO native_store_orders(id,tenant_id,store_id,status,payment_status,total_cents,currency,created_at,updated_at) VALUES(?1,?2,?3,'pending','unpaid',?4,?5,?6,?6)").bind(orderId,tenant,storeId,total,currency,stamp)];
+   for(const v of selected)statements.push(env.DB.prepare("INSERT INTO native_store_order_items(id,tenant_id,store_id,order_id,variant_id,title_snapshot,quantity,unit_price_cents) SELECT ?1,?2,?3,?4,v.id,p.title,?5,v.price_cents FROM native_store_variants v JOIN native_store_products p ON p.id=v.product_id AND p.tenant_id=v.tenant_id AND p.store_id=v.store_id WHERE v.id=?6 AND v.tenant_id=?2 AND v.store_id=?3 AND v.revision=?7 AND p.revision=?8 AND v.price_cents=?9 AND v.currency=?10 AND p.title=?11 AND p.status!='archived'").bind(id('item'),tenant,storeId,orderId,v.quantity,v.id,v.variant_revision,v.product_revision,v.price_cents,v.currency,v.title));
+   // CHECK(verified=1) aborts the entire D1 batch if any snapshot changed
+   // or an item is missing, preventing a partial or stale-priced test order.
+   statements.push(env.DB.prepare('INSERT INTO native_internal_test_orders(order_id,tenant_id,store_id,verified,created_at) SELECT ?1,?2,?3,CASE WHEN COUNT(*)=?4 AND COALESCE(SUM(quantity*unit_price_cents),0)=?5 THEN 1 ELSE 0 END,?6 FROM native_store_order_items WHERE tenant_id=?2 AND store_id=?3 AND order_id=?1').bind(orderId,tenant,storeId,selected.length,total,stamp));
+   statements.push(env.DB.prepare('INSERT INTO native_order_attempts(tenant_id,attempt_key,store_id,actor_id,payload_hash,response_json,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7)').bind(tenant,key,storeId,user.id,payloadHash,JSON.stringify(response),stamp));
+   statements.push(env.DB.prepare('INSERT INTO native_store_audit_events(id,tenant_id,store_id,actor_id,action,resource_type,resource_id,metadata_json,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)').bind(id('evt'),tenant,storeId,user.id,'order.test.created','order',orderId,JSON.stringify({itemCount:selected.length,paymentEnabled:false}),stamp));
+   try{await env.DB.batch(statements)}catch(error){const winner=await getAttempt();if(winner)return replay(winner);if(String(error?.message||error).includes('CHECK constraint failed'))return json({error:'TEST_ORDER_SNAPSHOT_CHANGED'},409);throw error}
+   return json(response,201);
+  }
   if(resource==='orders'&&parts.length===5&&request.method==='GET'){
-   const {limit,offset}=page(url);const result=await env.DB.prepare('SELECT id,customer_id,status,payment_status,total_cents,currency,revision,created_at,updated_at FROM native_store_orders WHERE tenant_id=?1 AND store_id=?2 ORDER BY created_at DESC LIMIT ?3 OFFSET ?4').bind(tenant,storeId,limit,offset).all();return json({orders:result.results||[],limit,offset,paymentsEnabled:false});
+   const {limit,offset}=page(url);const result=await env.DB.prepare("SELECT o.id,o.customer_id,o.status,o.payment_status,o.total_cents,o.currency,o.revision,o.created_at,o.updated_at,CASE WHEN EXISTS(SELECT 1 FROM native_internal_test_orders t WHERE t.order_id=o.id AND t.tenant_id=o.tenant_id AND t.store_id=o.store_id) THEN 'internal_test' ELSE 'unclassified' END order_kind FROM native_store_orders o WHERE o.tenant_id=?1 AND o.store_id=?2 ORDER BY o.created_at DESC LIMIT ?3 OFFSET ?4").bind(tenant,storeId,limit,offset).all();return json({orders:result.results||[],limit,offset,paymentsEnabled:false});
   }
   if(resource==='orders'&&parts.length===5&&request.method==='POST'){
    const b=await readBody(request);if(!b||Object.keys(b).some(k=>!['total_cents','currency'].includes(k))||!Number.isSafeInteger(b.total_cents)||b.total_cents<0||typeof b.currency!=='string'||! /^[A-Za-z]{3}$/.test(b.currency))return json({error:'INVALID_ORDER'},400);
@@ -171,7 +207,7 @@ export async function nativeStoreCommerceRoute(request,env,url){
    return json(response,201);
   }
   if(resource==='orders'&&parts[5]&&parts.length===6&&request.method==='GET'){
-   const orderId=parts[5],order=await env.DB.prepare('SELECT id,customer_id,status,payment_status,total_cents,currency,revision,created_at,updated_at FROM native_store_orders WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(orderId,tenant,storeId).first();
+   const orderId=parts[5],order=await env.DB.prepare("SELECT o.id,o.customer_id,o.status,o.payment_status,o.total_cents,o.currency,o.revision,o.created_at,o.updated_at,CASE WHEN EXISTS(SELECT 1 FROM native_internal_test_orders t WHERE t.order_id=o.id AND t.tenant_id=o.tenant_id AND t.store_id=o.store_id) THEN 'internal_test' ELSE 'unclassified' END order_kind FROM native_store_orders o WHERE o.id=?1 AND o.tenant_id=?2 AND o.store_id=?3").bind(orderId,tenant,storeId).first();
    if(!order)return json({error:'NOT_FOUND'},404);
    const items=await env.DB.prepare('SELECT id,variant_id,title_snapshot,quantity,unit_price_cents FROM native_store_order_items WHERE tenant_id=?1 AND store_id=?2 AND order_id=?3 ORDER BY id LIMIT 101').bind(tenant,storeId,orderId).all();
    const fulfillments=await env.DB.prepare('SELECT id,status,tracking_ref,revision,created_at,updated_at FROM native_fulfillments WHERE tenant_id=?1 AND store_id=?2 AND order_id=?3 ORDER BY created_at DESC,id LIMIT 101').bind(tenant,storeId,orderId).all();
