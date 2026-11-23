@@ -1,0 +1,94 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { createStudioApi } from '../services/studioApi.mjs';
+
+const api = createStudioApi();
+type Field = [string, string, number, boolean, string];
+type Service = {key: string; ar: string; en: string; fields: Field[]};
+type ServiceRequest = {id: string; number: string; title: string; service: string; status: string; revision: number; is_owner: boolean};
+
+export function ServerServiceRequests({isAr}: {isAr: boolean}) {
+  const tr = (ar: string, en: string) => isAr ? ar : en;
+  const [services,setServices]=useState<Service[]>([]);
+  const [labels,setLabels]=useState<Record<string,string>>({});
+  const [labelsEn,setLabelsEn]=useState<Record<string,string>>({});
+  const [requests,setRequests]=useState<ServiceRequest[]>([]);
+  const [selected,setSelected]=useState('');
+  const [title,setTitle]=useState('');
+  const [editing,setEditing]=useState<{id:string;revision:number}|null>(null);
+  const [values,setValues]=useState<Record<string,string>>({});
+  const [page,setPage]=useState(1);const [hasMore,setHasMore]=useState(false);
+  const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');const [notice,setNotice]=useState('');
+  const pending=useRef(false);const attempt=useRef<{payload:string;id:string}|null>(null);
+  const generation=useRef(0);
+  const chosen=services.find(x=>x.key===selected);
+  const field='w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900';
+  async function loadRequests(p=1) {
+    const g=++generation.current;
+    try {
+      const result=await api.listServiceRequests(p);if(g!==generation.current)return;
+      const owned=(result.requests || []).filter((r: ServiceRequest)=>r.is_owner === true);
+      setRequests(prev=>p===1?owned:[...prev,...owned]);setPage(p);setHasMore(result.hasMore===true);setError('');
+    } catch {if(g===generation.current){setError(tr('تعذر تحميل الطلبات من الخادم. حاول مجدداً بعد التحقق من الجلسة.','Could not load server requests. Check your session and retry.'));setRequests([]);setHasMore(false);}}
+  }
+  useEffect(()=>{let active=true;(async()=>{try{
+    const cat=await api.listServiceCatalog();if(!active)return;
+    setServices(cat.services||[]);setSelected(cat.services?.[0]?.key||'');setLabels(cat.statusLabels||{});setLabelsEn(cat.statusLabelsEn||{});
+    await loadRequests();
+  }catch{if(active)setError(tr('تعذر تحميل كتالوج الخدمات الخادمي.','Could not load the server service catalog.'));}finally{if(active)setLoading(false);}})();return()=>{active=false;generation.current++};},[]);
+  async function saveDraft(event: React.FormEvent){
+    event.preventDefault();if(pending.current||!chosen)return;
+    const payload: Record<string,string>={};
+    for(const [key,,max,required] of chosen.fields){const value=(values[key]||'').trim();if(required&&!value){setError(tr('أكمل الحقول المطلوبة.','Complete the required fields.'));return;}payload[key]=key==='state'?value.toUpperCase():value.slice(0,max);}
+    const body={service:chosen.key,title:title.trim(),payload};
+    if(!body.title){setError(tr('أدخل عنوان الطلب.','Enter a request title.'));return;}
+    const signature=JSON.stringify(body);if(!editing&&(!attempt.current||attempt.current.payload!==signature))attempt.current={payload:signature,id:crypto.randomUUID()};
+    pending.current=true;setBusy(true);setError('');setNotice('');
+    try{
+      if(editing) await api.updateServiceRequest(editing.id,{revision:editing.revision,title:body.title,payload:body.payload});
+      else await api.createServiceRequest({...body,attempt_id:attempt.current!.id});
+      attempt.current=null;setEditing(null);setTitle('');setValues({});
+      setNotice(tr('حُفظ الطلب على الخادم. لإرساله للمراجعة اختر «إرسال للمراجعة» من القائمة.','Request saved on the server. Select “Submit for review” in the list to submit it.'));
+      await loadRequests();
+    }catch{setError(editing ? tr('تعذر حفظ التعديل. حدّث القائمة وافتح الطلب من جديد للتحقق من أحدث نسخة.','Could not save the edit. Refresh the list and reopen the request to check its latest revision.') : tr('تعذر تأكيد حفظ المسودة. أعد المحاولة دون تغيير البيانات لتجنب التكرار.','Could not confirm that the draft was saved. Retry without changing its details to avoid duplication.'));}
+    finally{pending.current=false;setBusy(false);}
+  }
+  async function editRequest(r: ServiceRequest){
+    if(pending.current)return;pending.current=true;setBusy(true);setError('');setNotice('');
+    try{
+      const response=await api.getServiceRequest(r.id);const current=response.request;
+      if(!current?.is_owner || !['draft','needs_information'].includes(current.status) || !services.some(s=>s.key===current.service)) throw new Error('request_unavailable');
+      setSelected(current.service);setTitle(current.title);setValues(current.payload||{});setEditing({id:current.id,revision:current.revision});
+    }catch{setError(tr('تعذر فتح الطلب للتعديل. حدّث القائمة وتحقق من الجلسة.','Could not open the request for editing. Refresh the list and check your session.'));}
+    finally{pending.current=false;setBusy(false);}
+  }
+  async function submitRequest(r: ServiceRequest){
+    if(pending.current)return;pending.current=true;setBusy(true);setError('');setNotice('');
+    try{
+      await api.submitServiceRequest(r.id,r.revision);
+      setNotice(tr('أُرسل الطلب للمراجعة. هذا لا يعني الدفع أو قبول جهة خارجية أو بدء التنفيذ.','Request submitted for review. This does not mean payment, external approval or execution.'));
+      await loadRequests();
+    }catch{setError(tr('تعذر تأكيد الإرسال. حدّث القائمة وتحقق من الحالة قبل إعادة المحاولة.','Could not confirm submission. Refresh the list and check its status before retrying.'));}
+    finally{pending.current=false;setBusy(false);}
+  }
+  return <section id="server-service-requests" className="space-y-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-slate-900" aria-labelledby="server-requests-title">
+    <h2 id="server-requests-title" className="text-lg font-bold">{tr('طلبات الخدمات الخادمية','Server service requests')}</h2>
+    <p className="text-sm">{tr('احفظ طلبك ثم أرسله للمراجعة. لا تضع كلمات مرور أو مفاتيح أو بيانات دفع أو وثائق هوية. لا يحدث تحصيل أو تنفيذ تلقائي.','Save your request, then submit it for review. Do not enter passwords, keys, payment data or identity documents. No payment or external work occurs automatically.')}</p>
+    {loading&&<p role="status">{tr('جارٍ تحميل الخدمات والطلبات…','Loading services and requests…')}</p>}
+    {error&&<p role="alert" className="text-red-800">{error}</p>}{notice&&<p role="status" className="text-green-800">{notice}</p>}
+    {!loading&&services.length>0&&<form onSubmit={saveDraft} className="grid gap-3 sm:grid-cols-2">
+      <label>{tr('الخدمة','Service')}<select className={field} disabled={!!editing} value={selected} onChange={e=>{setSelected(e.target.value);setValues({});attempt.current=null;}}>{services.map(s=><option key={s.key} value={s.key}>{isAr?s.ar:s.en}</option>)}</select></label>
+      <label>{tr('عنوان الطلب','Request title')}<input className={field} required maxLength={160} value={title} onChange={e=>setTitle(e.target.value)} /></label>
+      {chosen?.fields.map(([key,ar,max,required,en])=><label key={key}>{isAr?ar:en}{required?' *':''}<input className={field} required={required} maxLength={max} value={values[key]||''} onChange={e=>setValues(v=>({...v,[key]:e.target.value}))}/></label>)}
+      <button disabled={busy||!title.trim()} className="rounded-lg bg-[#0B2A43] px-4 py-2 text-white disabled:opacity-50 sm:col-span-2">{editing?tr('حفظ التعديلات','Save changes'):tr('حفظ مسودة الطلب','Save request draft')}</button>
+      {editing&&<button type="button" onClick={()=>{setEditing(null);setTitle('');setValues({});}} className="underline sm:col-span-2">{tr('إلغاء التعديل','Cancel edit')}</button>}
+    </form>}
+    <div className="flex items-center justify-between gap-2"><h3 className="font-bold">{tr('طلباتي','My requests')}</h3><button type="button" disabled={busy} className="underline" onClick={()=>void loadRequests()}>{tr('تحديث القائمة','Refresh list')}</button></div>
+    {requests.length>0?<ul className="space-y-2">{requests.map(r=><li key={r.id} className="rounded-lg bg-white p-3">
+      <strong>{r.title}</strong><div className="text-sm">{r.number} · {(isAr?labels:labelsEn)[r.status]||r.status}</div>
+      {['draft','needs_information'].includes(r.status)&&<button type="button" disabled={busy} onClick={()=>void editRequest(r)} className="mt-2 me-2 rounded-lg border border-slate-500 px-3 py-2 disabled:opacity-50">{tr('تعديل الطلب','Edit request')}</button>}
+      {['draft','needs_information'].includes(r.status)&&<button type="button" disabled={busy} onClick={()=>void submitRequest(r)} className="mt-2 rounded-lg bg-[#0B2A43] px-3 py-2 text-white disabled:opacity-50">{tr('إرسال للمراجعة','Submit for review')}</button>}
+    </li>)}</ul>:<p>{tr('لا توجد طلبات محمّلة حالياً.','No requests currently loaded.')}</p>}
+    {hasMore&&<button type="button" onClick={()=>void loadRequests(page+1)} className="underline">{tr('تحميل المزيد','Load more')}</button>}
+  </section>;
+}

@@ -186,3 +186,23 @@ test('workspace store writes fail closed if session bootstrap fails', async () =
   await assert.rejects(api.createWorkspaceStore({name:'blocked'}), e => e instanceof StudioApiError && e.status === 401);
   assert.deepEqual(calls, ['/studio/api/me']);
 });
+
+test('service requests use server sessions, CSRF and explicit submission', async () => {
+  const calls=[];
+  const api=createStudioApi({fetchImpl:async(url,options)=>{calls.push({url,options});return json(200,url.endsWith('/me')?{csrf:'csrf-services-test'}:{ok:true});}});
+  await api.listServiceRequests(2);
+  await api.createServiceRequest({service:'formation',attempt_id:'test-id',title:'Test',payload:{}});
+  await api.getServiceRequest('id/encoded');
+  await api.submitServiceRequest('id/encoded',3);
+  assert.deepEqual(calls.map(c=>c.url),['/studio/api/services/requests?page=2','/studio/api/me','/studio/api/services/requests','/studio/api/services/requests/id%2Fencoded','/studio/api/services/requests/id%2Fencoded/submit']);
+  assert.deepEqual(JSON.parse(calls[4].options.body),{revision:3,confirm:true});
+  for(const c of calls.filter(c=>c.options.method==='POST'))assert.equal(new Headers(c.options.headers).get('X-CSRF-Token'),'csrf-services-test');
+});
+
+test('service request edits carry a revision and CSRF', async () => {
+  const calls=[];const api=createStudioApi({fetchImpl:async(url,options)=>{calls.push({url,options});return json(200,url.endsWith('/me')?{csrf:'token'}:{ok:true});}});
+  await api.updateServiceRequest('request-id',{revision:4,title:'Updated',payload:{activity:'Services'}});
+  assert.equal(calls[1].url,'/studio/api/services/requests/request-id');assert.equal(calls[1].options.method,'PUT');
+  assert.equal(new Headers(calls[1].options.headers).get('X-CSRF-Token'),'token');
+  assert.equal(JSON.parse(calls[1].options.body).revision,4);
+});
