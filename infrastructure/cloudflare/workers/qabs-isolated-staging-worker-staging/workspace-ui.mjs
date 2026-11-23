@@ -9,8 +9,12 @@ export function renderWorkspace(user, pageShell, escapeHtml) {
   const script = `<script>(() => {
     const el = id => document.getElementById(id);
     const show = (node, message, kind='info') => { if(node){node.textContent=message;node.className='notice '+kind;} };
+    function csrfToken(){const match=document.cookie.match(/(?:^|; )__Host-qabs_csrf=([^;]+)/);return match?decodeURIComponent(match[1]):''}
     async function api(path, options={}) {
-      const response = await fetch(path, { credentials:'same-origin', cache:'no-store', ...options, headers:{'content-type':'application/json', ...(options.headers||{})} });
+      const method=String(options.method||'GET').toUpperCase();
+      const headers={'content-type':'application/json', ...(options.headers||{})};
+      if(!['GET','HEAD','OPTIONS'].includes(method)) headers['x-csrf-token']=csrfToken();
+      const response = await fetch(path, { credentials:'same-origin', cache:'no-store', ...options, headers });
       let data={}; try { data=await response.json(); } catch {}
       if(!response.ok) throw Object.assign(new Error(data.error||'REQUEST_FAILED'), {status:response.status});
       return data;
@@ -49,7 +53,7 @@ export function renderWorkspace(user, pageShell, escapeHtml) {
     async function loadAdminStores(){const box=el('admin-stores');box.textContent='جارٍ تحميل المتاجر للمراجعة…';try{const data=await api('/api/platform/admin/stores');box.replaceChildren();for(const store of data.stores||[]){const card=document.createElement('article');card.className='tile';const title=document.createElement('p');title.textContent=store.name+' · '+store.tenant_name+' · '+store.status;const select=document.createElement('select');for(const status of ['in_review','approved','rejected','suspended']){const option=document.createElement('option');option.value=status;option.textContent=status;option.selected=status===store.status;select.append(option);}const save=document.createElement('button');save.type='button';save.textContent='حفظ قرار المراجعة';save.onclick=async()=>{save.disabled=true;try{await api('/api/platform/admin/stores/'+encodeURIComponent(store.id)+'/status',{method:'POST',body:JSON.stringify({status:select.value})});await loadAdminStores();await loadStores();}catch{alert('تعذر تحديث حالة المتجر.');}finally{save.disabled=false;}};card.append(title,select,save);box.append(card);}}catch(error){box.textContent=error.status===403?'لا تملك صلاحية مراجعة المتاجر.':'تعذر تحميل قائمة المتاجر.';}}
     if(el('admin-stores-refresh'))el('admin-stores-refresh').addEventListener('click',loadAdminStores);
     loadStores();if(el('admin-stores'))loadAdminStores();
-    el('logout').addEventListener('click',async()=>{await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'});location.href='/login?portal=workspace';});
+    el('logout').addEventListener('click',async()=>{await api('/api/auth/logout',{method:'POST'});location.href='/login?portal=workspace';});
     loadCustomerRequests(); if(el('admin-requests'))loadAdminRequests();
   })();</script>`;
   return pageShell('مساحة عمل قبس', body, script);
