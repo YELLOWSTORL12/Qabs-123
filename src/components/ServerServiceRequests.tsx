@@ -1,13 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createStudioApi } from '../services/studioApi.mjs';
+import { serviceEventLabels as eventLabels, visibleServiceEvents } from '../services/serviceRequestHistory.mjs';
 
-const api = createStudioApi();
 type Field = [string, string, number, boolean, string];
 type Service = {key: string; ar: string; en: string; fields: Field[]};
 type ServiceRequest = {id: string; number: string; title: string; service: string; status: string; revision: number; is_owner: boolean};
+type RequestEvent = {kind: string; detail: string; created_at: string};
+
 
 export function ServerServiceRequests({isAr}: {isAr: boolean}) {
   const tr = (ar: string, en: string) => isAr ? ar : en;
+  const [api] = useState(() => createStudioApi());
   const [services,setServices]=useState<Service[]>([]);
   const [labels,setLabels]=useState<Record<string,string>>({});
   const [labelsEn,setLabelsEn]=useState<Record<string,string>>({});
@@ -21,10 +24,14 @@ export function ServerServiceRequests({isAr}: {isAr: boolean}) {
   const [error,setError]=useState('');const [notice,setNotice]=useState('');
   const pending=useRef(false);const attempt=useRef<{payload:string;id:string}|null>(null);
   const generation=useRef(0);
+  const detailGeneration=useRef(0);
+  const [details,setDetails]=useState<{request:ServiceRequest;events:RequestEvent[]}|null>(null);
+  const [detailLoading,setDetailLoading]=useState('');
   const chosen=services.find(x=>x.key===selected);
   const field='w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900';
   async function loadRequests(p=1) {
     const g=++generation.current;
+    detailGeneration.current++;setDetails(null);setDetailLoading('');
     try {
       const result=await api.listServiceRequests(p);if(g!==generation.current)return;
       const owned=(result.requests || []).filter((r: ServiceRequest)=>r.is_owner === true);
@@ -35,7 +42,18 @@ export function ServerServiceRequests({isAr}: {isAr: boolean}) {
     const cat=await api.listServiceCatalog();if(!active)return;
     setServices(cat.services||[]);setSelected(cat.services?.[0]?.key||'');setLabels(cat.statusLabels||{});setLabelsEn(cat.statusLabelsEn||{});
     await loadRequests();
-  }catch{if(active)setError(tr('تعذر تحميل كتالوج الخدمات الخادمي.','Could not load the server service catalog.'));}finally{if(active)setLoading(false);}})();return()=>{active=false;generation.current++};},[]);
+  }catch{if(active)setError(tr('تعذر تحميل كتالوج الخدمات الخادمي.','Could not load the server service catalog.'));}finally{if(active)setLoading(false);}})();return()=>{active=false;generation.current++;detailGeneration.current++};},[]);
+  async function showDetails(r: ServiceRequest){
+    if(details?.request.id===r.id){detailGeneration.current++;setDetails(null);setDetailLoading('');return;}
+    const g=++detailGeneration.current;setDetails(null);setDetailLoading(r.id);setError('');
+    try{
+      const response=await api.getServiceRequest(r.id);
+      if(g!==detailGeneration.current)return;
+      if(response?.request?.id!==r.id || response?.request?.is_owner!==true) throw new Error('request_unavailable');
+      setDetails({request:response.request,events:visibleServiceEvents(response.events)});
+    }catch{if(g===detailGeneration.current)setError(tr('تعذر تحميل تفاصيل الطلب؛ تحقق من الجلسة وأعد المحاولة.','Could not load request details. Check your session and retry.'));}
+    finally{if(g===detailGeneration.current)setDetailLoading('');}
+  }
   async function saveDraft(event: React.FormEvent){
     event.preventDefault();if(pending.current||!chosen)return;
     const payload: Record<string,string>={};
@@ -86,6 +104,17 @@ export function ServerServiceRequests({isAr}: {isAr: boolean}) {
     <div className="flex items-center justify-between gap-2"><h3 className="font-bold">{tr('طلباتي','My requests')}</h3><button type="button" disabled={busy} className="underline" onClick={()=>void loadRequests()}>{tr('تحديث القائمة','Refresh list')}</button></div>
     {requests.length>0?<ul className="space-y-2">{requests.map(r=><li key={r.id} className="rounded-lg bg-white p-3">
       <strong>{r.title}</strong><div className="text-sm">{r.number} · {(isAr?labels:labelsEn)[r.status]||r.status}</div>
+      <button type="button" disabled={busy||!!detailLoading} onClick={()=>void showDetails(r)} className="mt-2 me-2 rounded-lg border border-slate-500 px-3 py-2 disabled:opacity-50">{details?.request.id===r.id?tr('إغلاق التفاصيل','Close details'):tr('عرض التفاصيل والسجل','View details and history')}</button>
+      {detailLoading===r.id&&<p role="status" className="text-sm">{tr('جارٍ تحميل التفاصيل…','Loading details…')}</p>}
+      {details?.request.id===r.id&&<div className="mt-3 rounded-lg border border-slate-200 p-3">
+        <p className="text-sm font-semibold">{tr('الحالة الحالية:','Current status:')} {(isAr?labels:labelsEn)[details.request.status]||details.request.status}</p>
+        <h4 className="mt-3 font-semibold">{tr('سجل الطلب','Request history')}</h4>
+        {details.events.length?<ol className="mt-2 space-y-2">{details.events.map((entry,index)=><li key={`${entry.created_at}-${index}`} className="text-sm">
+          <span>{eventLabels[entry.kind][isAr?0:1]}</span>{entry.created_at&&<time className="ms-2 text-slate-600" dateTime={entry.created_at}>{entry.created_at}</time>}
+          {['status_changed','revision_requested'].includes(entry.kind)&&entry.detail&&<p className="whitespace-pre-wrap break-words">{entry.detail}</p>}
+        </li>)}</ol>:<p className="text-sm">{tr('لا توجد تحديثات معروضة حالياً.','No updates to display yet.')}</p>}
+        <p className="mt-3 text-xs text-slate-600">{tr('يعرض السجل تحديثات الطلب فقط، وليس دليلاً على الدفع أو التنفيذ الخارجي.','History shows request updates only; it does not prove payment or external execution.')}</p>
+      </div>}
       {['draft','needs_information'].includes(r.status)&&<button type="button" disabled={busy} onClick={()=>void editRequest(r)} className="mt-2 me-2 rounded-lg border border-slate-500 px-3 py-2 disabled:opacity-50">{tr('تعديل الطلب','Edit request')}</button>}
       {['draft','needs_information'].includes(r.status)&&<button type="button" disabled={busy} onClick={()=>void submitRequest(r)} className="mt-2 rounded-lg bg-[#0B2A43] px-3 py-2 text-white disabled:opacity-50">{tr('إرسال للمراجعة','Submit for review')}</button>}
     </li>)}</ul>:<p>{tr('لا توجد طلبات محمّلة حالياً.','No requests currently loaded.')}</p>}
