@@ -236,3 +236,13 @@ test('service quote issuance and acceptance require CSRF and explicit revision',
  assert.equal(new Headers(calls[2].options.headers).get('X-CSRF-Token'),'token');
  assert.deepEqual(JSON.parse(calls[2].options.body),{revision:4,confirm:true});
 });
+
+test('service delivery and response use CSRF with explicit revision and consent', async () => {
+ const calls=[];const api=createStudioApi({fetchImpl:async(url,options)=>{calls.push({url,options});return json(200,url.endsWith('/me')?{csrf:'token'}:{saved:true});}});
+ await api.deliverServiceRequest('id/1',5,'Delivered items');await api.requestServiceRevision('id/1',6,'Change the layout');await api.acceptServiceDelivery('id/1',7);
+ assert.deepEqual(calls.map(c=>c.url),['/studio/api/me','/studio/api/services/requests/id%2F1/delivery','/studio/api/services/requests/id%2F1/revision','/studio/api/services/requests/id%2F1/accept']);
+ for(const c of calls.slice(1))assert.equal(new Headers(c.options.headers).get('X-CSRF-Token'),'token');
+ assert.deepEqual(JSON.parse(calls[1].options.body),{revision:5,delivery:'Delivered items'});
+ assert.deepEqual(JSON.parse(calls[2].options.body),{revision:6,reason:'Change the layout'});
+ assert.deepEqual(JSON.parse(calls[3].options.body),{revision:7,confirm:true});
+});

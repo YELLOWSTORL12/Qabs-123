@@ -78,5 +78,16 @@ test('service route isolates owners and explicitly granted execution teams', {sk
   const accepted=await call(route,api,ownerA,`/api/services/requests/${idA}/accept-quote`,'POST',{revision:4,confirm:true});
   assert.equal(accepted.payload.request.status,'approved');assert.equal(accepted.payload.payments,false);assert.equal(accepted.payload.externalActionPerformed,false);
   await assert.rejects(call(route,api,ownerA,`/api/services/requests/${idA}/accept-quote`,'POST',{revision:4,confirm:true}),e=>e.status===409);
+  await call(route,api,staff,`/api/services/requests/${idA}/status`,'POST',{revision:5,status:'in_progress',reason:'Work started'});
+  await assert.rejects(call(route,api,ownerB,`/api/services/requests/${idA}/delivery`,'POST',{revision:6,delivery:'Unauthorized'}),e=>e.status===404);
+  const delivered=await call(route,api,staff,`/api/services/requests/${idA}/delivery`,'POST',{revision:6,delivery:'Initial deliverables'});
+  assert.equal(delivered.payload.request.status,'delivered');assert.equal(delivered.payload.externalActionPerformed,false);
+  await call(route,api,ownerA,`/api/services/requests/${idA}/revision`,'POST',{revision:7,reason:'Adjust the layout'});
+  await call(route,api,staff,`/api/services/requests/${idA}/status`,'POST',{revision:8,status:'in_progress',reason:'Revision started'});
+  await call(route,api,staff,`/api/services/requests/${idA}/delivery`,'POST',{revision:9,delivery:'Revised deliverables'});
+  await assert.rejects(call(route,api,ownerA,`/api/services/requests/${idA}/accept`,'POST',{revision:10,confirm:false}),e=>e.status===409);
+  const completed=await call(route,api,ownerA,`/api/services/requests/${idA}/accept`,'POST',{revision:10,confirm:true});
+  assert.equal(completed.payload.request.status,'completed');assert.equal(completed.payload.payments,false);
+  await assert.rejects(call(route,api,ownerA,`/api/services/requests/${idA}/accept`,'POST',{revision:10,confirm:true}),e=>e.status===409);
  } finally {db.close();}
 });
