@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { formationRoute, selectionFromBody } from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/formation.mjs';
+
+const valid = {
+  attempt_id: '123e4567-e89b-42d3-a456-426614174000',
+  entity: 'LLC',
+  state: 'WY',
+  company_name: 'QABS TEST LLC',
+  activity: 'Digital services',
+  package: 'starter',
+  addons: ['ein', 'operating_agreement']
+};
+
+test('formation selection validator preserves package and add-on pricing in cents', () => {
+  const value = selectionFromBody(valid);
+  assert.equal(value.service_cents, 12000);
+  assert.equal(value.currency, 'USD');
+  assert.equal(value.checkoutReady, false);
+  assert.equal(value.totalPayable, null);
+  assert.deepEqual(value.addons, ['ein', 'operating_agreement']);
+});
+
+test('formation selection validator rejects invalid state, package, duplicate and included add-ons', () => {
+  assert.equal(selectionFromBody({ ...valid, state: 'XX' }), null);
+  assert.equal(selectionFromBody({ ...valid, package: 'unknown' }), null);
+  assert.equal(selectionFromBody({ ...valid, addons: ['ein', 'ein'] }), null);
+  assert.equal(selectionFromBody({ ...valid, package: 'complete', addons: ['ein'] }), null);
+  assert.equal(selectionFromBody({ ...valid, attempt_id: 'not-a-uuid' }), null);
+});
+
+test('full formation page and its assets are served from the isolated worker route', async () => {
+  const page = await formationRoute(new Request('https://staging.example.invalid/studio/formation'), {}, new URL('https://staging.example.invalid/studio/formation'));
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get('content-type'), /text\/html/);
+  assert.match(page.headers.get('set-cookie'), /__Host-qabs_csrf=/);
+  const html = await page.text();
+  assert.match(html, /أسّس شركتك الأمريكية/);
+  assert.match(html, /\/studio\/formation\.css/);
+  assert.match(html, /\/studio\/formation\.js/);
+
+  const css = await formationRoute(new Request('https://staging.example.invalid/studio/formation.css'), {}, new URL('https://staging.example.invalid/studio/formation.css'));
+  const js = await formationRoute(new Request('https://staging.example.invalid/studio/formation.js'), {}, new URL('https://staging.example.invalid/studio/formation.js'));
+  assert.match(css.headers.get('content-type'), /text\/css/);
+  assert.match(js.headers.get('content-type'), /javascript/);
+  assert.ok((await css.text()).length > 1000);
+  assert.ok((await js.text()).includes('/studio/api/formation-selections'));
+});
+
+test('formation details and private document endpoints fail closed until encryption and private storage are configured', async () => {
+  const source = await (await import('node:fs/promises')).readFile(new URL('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/formation.mjs', import.meta.url), 'utf8');
+  assert.match(source, /FORMATION_PRIVATE_DATA_NOT_CONFIGURED/);
+  assert.match(source, /payments: false/);
+  assert.match(source, /staging_requests/);
+  assert.doesNotMatch(source, /INSERT INTO requests\s*\(/);
+});
