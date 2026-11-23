@@ -87,21 +87,6 @@ export async function platformRoute(request, env, url) {
       return json({ requests: (result.results || []).map(row => ({ ...publicRequest(row), customerEmail: row.customer_email, tenantName: row.tenant_name })) });
     }
     const adminRequestStatusMatch = url.pathname.match(new RegExp('^' + base + '/admin/requests/([^/]+)/status
-    if (adminRequestStatusMatch && request.method === 'POST') {
-      if (!canAdministerRequests) return json({ error: 'FORBIDDEN' }, 403);
-      const input = await body(request);
-      const status = text(input && input.status, 40);
-      if (!status || !['submitted', 'in_review', 'approved', 'rejected', 'closed'].includes(status)) return json({ error: 'INVALID_STATUS' }, 400);
-      const row = await env.DB.prepare('SELECT id, tenant_id FROM staging_requests WHERE id = ?1').bind(adminRequestStatusMatch[1]).first();
-      if (!row) return json({ error: 'NOT_FOUND' }, 404);
-      const updatedAt = now();
-      await env.DB.batch([
-        env.DB.prepare('UPDATE staging_requests SET status = ?1, updated_at = ?2 WHERE id = ?3 AND tenant_id = ?4').bind(status, updatedAt, row.id, row.tenant_id),
-        env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, ?2, ?3, 'request.status.updated', 'request', ?4, ?5, ?6)").bind(id('aud'), row.tenant_id, user.id, row.id, JSON.stringify({ status, source: 'platform_admin' }), updatedAt)
-      ]);
-      return json({ request: { id: row.id, tenantId: row.tenant_id, status, updatedAt } });
-    }
-    if (request.method === 'GET' && url.pathname === base + '/me') {
       return json({ user, tenant: { id: membership.tenant_id, name: membership.name, role: membership.role } });
     }
     if (request.method === 'GET' && url.pathname === base + '/requests') {
