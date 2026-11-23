@@ -17,3 +17,12 @@ test('admin links and controls render only for explicitly granted server roles',
  const ungranted=render({email:'example@example.invalid',role:'super_admin',roles:[]});assert.ok(!ungranted.includes('href="#dash-admin-stores"'));
 });
 test('account information remains HTML escaped',()=>{assert.ok(render({email:'<script>alert(1)</script>',role:'customer',roles:[]}).includes('&lt;script&gt;alert(1)&lt;/script&gt;'));});
+test('demo store sections exist without implying unsupported features are active',()=>{
+ const html=render({email:'customer@example.invalid',role:'customer',roles:['customer']});
+ for(const id of ['dash-create-store','dash-design','dash-pages','dash-inventory','dash-customers','dash-discounts','dash-payments','dash-shipping','dash-domains','dash-apps','dash-analytics']){
+  assert.ok(html.includes(`href="#${id}"`),id);assert.ok(html.includes(`id="${id}"`),id);
+ }
+ for(const label of ['بوابات الدفع غير مفعّلة','لا يتم شراء نطاق أو تغيير DNS','لا تُعرض أرقام تجريبية'])assert.ok(html.includes(label),label);
+ assert.ok(html.includes("base+'/inventory'"));assert.ok(html.includes("+'/customers'"));
+ assert.ok(html.includes('(Number(order.total_cents)/100).toFixed(2)'));
+});
