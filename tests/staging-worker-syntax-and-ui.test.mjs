@@ -38,3 +38,11 @@ test('workspace endpoints match service, store, product and order route handlers
   for (const resource of ['products','orders']) assert.ok(native.includes("resource==='" + resource + "'"));
   assert.ok(platform.includes("'request.status.updated'"));
 });
+
+test('client role mapping preserves admin and super_admin as distinct server roles', async () => {
+  const context = await readFile(new URL('../src/context/AppContext.tsx', import.meta.url), 'utf8');
+  const types = await readFile(new URL('../src/types/index.ts', import.meta.url), 'utf8');
+  assert.match(types, /UserRole = [^;]*'admin'/);
+  assert.match(context, /role: profile\.role === 'admin' \|\| profile\.role === 'super_admin'/);
+  assert.doesNotMatch(context, /profile\.role === 'admin'\s*\?\s*'super_admin'/);
+});
