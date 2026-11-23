@@ -18,7 +18,7 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
   onClose,
   initialStateCode = 'WY'
 }) => {
-  const { language, addCompany } = useApp();
+  const { language, setMode, showToast } = useApp();
   const isAr = language === 'ar';
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -27,9 +27,9 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
   const [companyName, setCompanyName] = useState('');
   const [entityType, setEntityType] = useState<'LLC' | 'C-CORP'>('LLC');
-  const [ownerName, setOwnerName] = useState('عبدالله السعدي');
-  const [ownerEmail, setOwnerEmail] = useState('founder@qabs1.store');
-  const [ownerCountry, setOwnerCountry] = useState('Saudi Arabia');
+  const [ownerName, setOwnerName] = useState('');
+  const [ownerEmail, setOwnerEmail] = useState('');
+  const [ownerCountry, setOwnerCountry] = useState('');
 
   useEffect(() => {
     if (initialStateCode) {
@@ -68,23 +68,9 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
     e.preventDefault();
     if (!companyName.trim()) return;
 
-    addCompany({
-      companyName:
-        companyName.toUpperCase() + (entityType === 'LLC' ? ' LLC' : ' INC'),
-      jurisdiction: selectedState.jurisdictionId,
-      entityType,
-      registeredAgent: `QABS ${selectedState.nameEn} Registered Agent Services LLC`,
-      registeredAddress:
-        selectedState.code === 'WY'
-          ? '30 N Gould St, Sheridan, WY 82801, USA'
-          : selectedState.code === 'DE'
-          ? '1201 N Orange St, Wilmington, DE 19801, USA'
-          : selectedState.code === 'NM'
-          ? '1209 Mountain Road Pl NE, Albuquerque, NM 87110, USA'
-          : `Suite 400, Corporate Plaza, ${selectedState.nameEn} (${selectedState.code}), USA`,
-      renewalDueDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
-    });
-
+    // The estimator never submits, stores, or files an application. Use the authenticated service form.
+    setMode('portal');
+    showToast(isAr ? 'افتح قسم طلبات الخدمات الخادمية لإدخال الطلب وإرساله للمراجعة.' : 'Use the server service requests section to enter and submit your request for review.');
     onClose();
     setStep(1);
     setCompanyName('');
@@ -105,8 +91,8 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {isAr
-                  ? 'تسجيل LLC أو C-Corp في أي من الولايات الخمسين، مع EIN واتفاقية تشغيل ووكيل مسجل مجاني'
-                  : 'LLC or C-Corp in any of the 50 states, with EIN, operating agreement, and free registered agent'}
+                  ? 'حاسبة تقديرية فقط؛ الأسعار والتوفر والوكيل والرسوم تحتاج تأكيداً منفصلاً'
+                  : 'Estimate only; prices, availability, agent and fees require separate confirmation'}
               </p>
             </div>
           </div>
@@ -136,6 +122,7 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
           </div>
         </div>
 
+        <p role="note" className="mx-6 mt-4 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">{isAr ? 'هذه الحاسبة تقديرية ولا تحفظ البيانات أو ترسل طلباً. أدخل الطلب من قسم طلبات الخدمات في البوابة بعد تسجيل الدخول. لا تُدخل وثائق أو بيانات حساسة هنا.' : 'This estimator does not save data or submit a request. Sign in and use the service requests section. Do not enter sensitive documents or data here.'}</p>
         {/* Form Body */}
         <div className="p-6 space-y-5 flex-1">
           {step === 1 && (
@@ -277,12 +264,12 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-[#003445] dark:text-slate-300 mb-1">
-                    {isAr ? 'الوكيل المسجل (مشمول مجاناً)' : 'Registered Agent (Included Free)'}
+                    {isAr ? 'الوكيل المسجل (يحتاج تأكيداً)' : 'Registered Agent (confirmation needed)'}
                   </label>
                   <input
                     type="text"
                     disabled
-                    value={isAr ? `مجاناً لمدة ${selectedPkg.agentAr}` : `Free for ${selectedPkg.agentEn}`}
+                    value={isAr ? 'التوفر والتكلفة يحتاجان تأكيداً' : 'Availability and cost require confirmation'}
                     className="w-full bg-slate-100 dark:bg-slate-900/60 border border-slate-300 dark:border-slate-800 text-xs text-slate-500 rounded-lg px-3 py-2"
                   />
                 </div>
@@ -348,9 +335,9 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
                   <span className="font-mono font-bold text-[#003445] dark:text-white">${selectedState.stateFilingFee}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500">{isAr ? 'وكيل مسجل (مشمول):' : 'Registered agent (included):'}</span>
+                  <span className="text-slate-500">{isAr ? 'الوكيل المسجل:' : 'Registered agent:'}</span>
                   <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                    {isAr ? `مجاناً (${selectedPkg.agentAr})` : `Free (${selectedPkg.agentEn})`}
+                    {isAr ? 'يحتاج تأكيداً' : 'Requires confirmation'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
@@ -405,7 +392,7 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
               className="px-6 py-2.5 text-xs font-extrabold text-white bg-gradient-to-r from-[#00A896] to-[#007F8B] rounded-xl shadow-md transition-all cursor-pointer flex items-center gap-2"
             >
               <ShieldCheck className="w-4 h-4 text-white" />
-              <span>{isAr ? 'حفظ وتقديم طلب التأسيس' : 'Save & Submit Formation Request'}</span>
+              <span>{isAr ? 'الانتقال إلى نموذج الطلب الخادمي' : 'Go to server request form'}</span>
             </button>
           )}
         </div>
