@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import founderWorkspace from '../assets/images/qabs-founder-workspace.webp';
 import { useApp } from '../context/AppContext.tsx';
 import { useCustomizer } from '../context/CustomizerContext.tsx';
 import {
@@ -101,96 +102,57 @@ export const LandingView: React.FC<LandingViewProps> = ({
 
   return (
     <div className="space-y-16 pb-20">
-      {/* 1. EXECUTIVE HERO SECTION */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-white via-[#F2F9F9] to-white dark:from-[#03131D] dark:via-[#062030] dark:to-[#03131D] pt-10 pb-16 border-b-2 border-[#00A896]/25">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            {/* Hero Text Column */}
-            <div className="lg:col-span-7 space-y-6">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#004457]/10 dark:bg-teal-950/80 border border-[#00A896]/40 text-[#004457] dark:text-teal-300 text-xs font-extrabold">
-                <Sparkles className="w-3.5 h-3.5 text-[#00A896]" />
-                <span>{isAr ? siteContent.heroBadgeAr : siteContent.heroBadgeEn}</span>
-              </div>
-
-              <h1 className="text-3xl sm:text-5xl font-black text-[#003445] dark:text-white leading-tight">
+      {/* 1. NEW QABS HERO: presentation only; existing workflows remain unchanged. */}
+      <section className="overflow-hidden bg-[#112540] text-white">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-16 lg:py-20">
+          <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+            <div className="space-y-6">
+              <p className="inline-flex items-center gap-2 rounded-full border border-[#D5B46B]/50 px-4 py-2 text-sm font-bold text-[#F3D891]">
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                {isAr ? 'قبس الرقمية • حلول الأعمال والتجارة' : 'QABS DIGITAL • BUSINESS & COMMERCE'}
+              </p>
+              <h1 className="max-w-xl text-4xl font-black leading-tight text-white sm:text-5xl lg:text-6xl">
                 {isAr ? siteContent.heroTitleAr : siteContent.heroTitleEn}
               </h1>
-
-              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed font-medium max-w-2xl">
+              <p className="max-w-xl text-base leading-8 text-slate-200">
                 {isAr ? siteContent.heroSubtitleAr : siteContent.heroSubtitleEn}
               </p>
-
-              {/* Primary Hero Actions */}
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <button
-                  onClick={() => onOpenFormationModal('WY')}
-                  className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-[#004457] via-[#006D77] to-[#00A896] text-white font-black text-xs sm:text-sm shadow-lg hover:opacity-95 transition-all flex items-center gap-2 cursor-pointer"
-                >
-                  <Building2 className="w-4 h-4 text-[#E5C158]" />
-                  <span>{isAr ? siteContent.heroCtaTextAr : siteContent.heroCtaTextEn}</span>
+              <div className="flex flex-wrap gap-3 pt-1">
+                <button type="button" onClick={() => document.getElementById('qabs-services')?.scrollIntoView({ behavior: 'smooth' })}
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#D5B46B] px-6 py-3 text-sm font-black text-[#10223B] transition hover:bg-[#E9CB86] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                  {isAr ? 'اكتشف خدماتنا' : 'Explore services'} <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
                 </button>
-
-                <button
-                  onClick={() => setMode('portal')}
-                  className="px-5 py-3.5 rounded-xl bg-white dark:bg-slate-900 border-2 border-[#004457] text-[#004457] dark:text-teal-300 font-black text-xs sm:text-sm hover:bg-teal-50/60 transition-all flex items-center gap-2 cursor-pointer shadow-sm"
-                >
-                  <Store className="w-4 h-4 text-[#00A896]" />
-                  <span>{isAr ? 'الدخول للبوابة الموحدة (المتاجر والشركات)' : 'Open Unified Portal'}</span>
-                </button>
-
-                {onOpenAIModal && (
-                  <button
-                    onClick={onOpenAIModal}
-                    className="px-4 py-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-[#C8A24A]/50 text-[#004457] dark:text-[#E5C158] font-bold text-xs flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Sparkles className="w-4 h-4 text-[#C8A24A]" />
-                    <span>{isAr ? 'مستشار قبس الذكي' : 'QABS Advisor'}</span>
-                  </button>
-                )}
-
-                <button
-                  onClick={() => setEditorOpen(true)}
-                  className="px-3.5 py-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-[#004457] dark:text-slate-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
-                  title={isAr ? 'تعديل نصوص وصور الواجهة' : 'Edit Hero & Package'}
-                >
-                  <Edit3 className="w-3.5 h-3.5 text-[#00A896]" />
-                  <span>{isAr ? 'تخصيص الواجهة' : 'Customize'}</span>
+                <button type="button" onClick={() => setMode('portal')}
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/50 px-6 py-3 text-sm font-bold text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                  <Store className="h-4 w-4 text-[#E8C978]" aria-hidden="true" /> {isAr ? 'دخول بوابة العميل' : 'Open customer portal'}
                 </button>
               </div>
-
-              {/* Official Quick Links Strip */}
-              <div className="pt-3 flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
-                <a
-                  href="https://qabs1.store"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hover:text-[#00A896] font-mono font-bold flex items-center gap-1"
-                >
-                  <Globe className="w-3.5 h-3.5 text-[#00A896]" />
-                  <span>qabs1.store</span>
-                </a>
-                <span>•</span>
-                <button
-                  onClick={() => setMode('portal')}
-                  className="hover:text-[#00A896] font-mono font-bold cursor-pointer"
-                >
-                  portal.qabs1.store
-                </button>
-                <span>•</span>
-                <a
-                  href={`https://wa.me/${siteContent.whatsappNumber.replace(/[^0-9]/g, '')}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hover:text-[#00A896] font-mono font-bold flex items-center gap-1"
-                >
-                  <Phone className="w-3.5 h-3.5 text-[#C8A24A]" />
-                  <span dir="ltr">{siteContent.whatsappNumber}</span>
-                </a>
+              <p className="text-sm leading-7 text-slate-300">{isAr ? 'نراجع الأهلية والتكاليف معك قبل اعتماد أي طلب.' : 'Eligibility and fees are reviewed before any request is approved.'}</p>
+            </div>
+            <div className="relative">
+              <img src={founderWorkspace} alt={isAr ? 'رائدة أعمال تعمل في مساحة عملها' : 'Entrepreneur working at a desk'} className="aspect-[4/3] w-full rounded-2xl object-cover shadow-2xl" />
+              <div className="absolute bottom-4 left-4 right-4 rounded-xl border border-white/20 bg-[#10233B]/95 px-5 py-4 sm:bottom-6 sm:left-6 sm:right-6">
+                <p className="text-xs font-bold text-[#E8C978]">{isAr ? 'خطوتك القادمة' : 'YOUR NEXT STEP'}</p>
+                <p className="mt-1 text-base font-bold text-white">{isAr ? 'من فكرة إلى عمل ينمو معك' : 'From an idea to a business that grows with you'}</p>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
 
+      <section className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 lg:px-8 lg:grid-cols-2 lg:items-center" aria-label={isAr ? 'باقة قبس' : 'QABS package'}>
+        <div className="space-y-5">
+          <p className="text-sm font-bold text-[#8B6C29]">{isAr ? 'مساحة واحدة لخدمات أعمالك' : 'A place for your business services'}</p>
+          <h2 className="text-3xl font-black leading-tight text-[#10233B] dark:text-white">{isAr ? 'اختر ما تحتاجه، وابدأ بثقة' : 'Choose what you need and start with confidence'}</h2>
+          <p className="text-base leading-7 text-slate-600 dark:text-slate-300">{isAr ? 'استكشف خدمات التأسيس والمتاجر والخدمات الرقمية، وراجع تفاصيل كل طلب قبل المتابعة.' : 'Explore formation, store and digital services, and review your request before continuing.'}</p>
+          <div className="flex flex-wrap gap-3">
+            <button type="button" onClick={() => onOpenFormationModal('WY')} className="min-h-12 rounded-xl bg-[#10233B] px-5 py-3 text-sm font-bold text-white hover:bg-[#263E5C]">{isAr ? siteContent.heroCtaTextAr : siteContent.heroCtaTextEn}</button>
+            {onOpenAIModal && <button type="button" onClick={onOpenAIModal} className="min-h-12 rounded-xl border border-[#D5B46B] px-5 py-3 text-sm font-bold text-[#10233B] dark:text-white">{isAr ? 'مستشار قبس الذكي' : 'QABS Advisor'}</button>}
+            <button type="button" onClick={() => setEditorOpen(true)} className="min-h-12 rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold text-[#10233B] dark:text-white">{isAr ? 'تخصيص الواجهة' : 'Customize'}</button>
+          </div>
+        </div>
             {/* Hero Right Column: Turnkey Package Showcase Card ($349) */}
-            <div className="lg:col-span-5">
+            <div className="w-full">
               <div className="bg-white dark:bg-[#071D2B] border-2 border-[#00A896]/40 rounded-3xl p-6 shadow-2xl space-y-5 relative overflow-hidden">
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
                   <img
@@ -244,8 +206,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 </div>
               </div>
             </div>
-          </div>
-
+      </section>
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8" aria-label={isAr ? 'معلومات الخدمة' : 'Service information'}>
           {/* Quick Quantitative Trust Metrics */}
           <div className="mt-12 pt-8 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-6 text-center">
             <div>
@@ -281,11 +243,10 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </div>
             </div>
           </div>
-        </div>
       </section>
 
       {/* 2. QABS INTEGRATED SOVEREIGN SERVICES PILLARS */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+      <section id="qabs-services" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <span className="text-xs font-black text-[#00A896] uppercase">
