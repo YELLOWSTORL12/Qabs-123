@@ -105,6 +105,11 @@ export async function formationRoute(request, env, url) {
     const data = await getFormation();
     const kind = assets[path];
     let content = kind === 'HTML' && url.searchParams.get('embed') === '1' ? data[kind].replace('<body>', '<body class="embedded">') : data[kind];
+    if (kind === 'JS') {
+      content = content
+        .replace("a.href='/studio';", "a.href='/login?portal=workspace';")
+        .replace("a.href='/studio#/company-formation/requests';", "a.href='/workspace';");
+    }
     if (kind === 'HTML') {
       content = content
         .replace('Operational preview: package selection and private encrypted business/owner details can be saved after verified-email sign-in. Private document upload is available after saving required details.', 'Staging preview: package selection can be saved after sign-in. Private business/owner details and document uploads are disabled in this isolated preview.')
