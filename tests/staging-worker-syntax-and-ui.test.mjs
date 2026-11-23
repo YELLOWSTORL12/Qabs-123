@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import vm from 'node:vm';
-import { renderWorkspace } from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/workspace-ui.mjs';
+import { formatMoneyFromCents, renderWorkspace } from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/workspace-ui.mjs';
 
 const root = new URL('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/', import.meta.url);
 const workerFiles = ['auth.mjs','platform.mjs','commerce.mjs','native-store-commerce.mjs','entrypoint.mjs','workspace-ui.mjs'];
@@ -37,4 +37,12 @@ test('workspace endpoints match service, store, product and order route handlers
   assert.ok(commerce.includes("url.pathname === base + '/admin/stores'"));
   for (const resource of ['products','orders']) assert.ok(native.includes("resource==='" + resource + "'"));
   assert.ok(platform.includes("'request.status.updated'"));
+});
+
+test('order amounts are formatted from integer cents without changing storage units', () => {
+  assert.equal(formatMoneyFromCents(100, 'USD'), '$1.00');
+  assert.equal(formatMoneyFromCents(1, 'USD'), '$0.01');
+  assert.equal(formatMoneyFromCents(12345, 'USD'), '$123.45');
+  assert.throws(() => formatMoneyFromCents(-1, 'USD'), /non-negative safe integer/);
+  assert.throws(() => formatMoneyFromCents(1.5, 'USD'), /non-negative safe integer/);
 });
