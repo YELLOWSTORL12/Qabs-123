@@ -76,10 +76,11 @@ test('rendered browser workspace loads and displays orders using its browser-sco
         return {ok:true,status:200,json:async()=>payload};
       };
       const html=renderWorkspace({email:'customer@example.invalid',role:'customer',roles:[]},(_title,body,script)=>body+script,value=>String(value));
-      const match=html.match(/<script>([\\s\\S]*?)<\\/script>/);
-      assert.ok(match,'rendered workspace contains its inline browser script');
+      const scriptStart=html.indexOf('<script>');
+      const scriptEnd=html.indexOf('</script>',scriptStart);
+      assert.ok(scriptStart>=0 && scriptEnd>scriptStart,'rendered workspace contains its inline browser script');
       const context={document,fetch,Intl,Number,String,JSON,Promise,encodeURIComponent,crypto:{randomUUID:()=> 'synthetic-id'},alert:()=>{},location:{href:''}};
-      vm.runInNewContext(match[1],context);
+      vm.runInNewContext(html.slice(scriptStart+8,scriptEnd),context);
       await new Promise(resolve=>setTimeout(resolve,0));
       const storeCard=ids.get('stores-list').children[0];
       assert.ok(storeCard,'synthetic store is rendered');
