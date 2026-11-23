@@ -7,6 +7,7 @@ const moduleSource = await readFile(new URL('formation-services.mjs', root), 'ut
 const entry = await readFile(new URL('entrypoint.mjs', root), 'utf8');
 const manifest = JSON.parse(await readFile(new URL('wrangler.jsonc', root), 'utf8'));
 const { assertIsolatedManifest } = await import('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/manifest-guard.mjs');
+const { formationServicesRoute } = await import('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/formation-services.mjs');
 
 test('isolated staging formation services use authenticated tenant-scoped storage', () => {
   assert.match(moduleSource, /currentUser\(env\.DB, request\)/);
@@ -36,4 +37,8 @@ test('isolated staging worker routes formation module and links it from workspac
 test('Wrangler config is constrained to the approved isolated staging D1 and R2', () => {
   assert.equal(assertIsolatedManifest(manifest), true);
   assert.equal(manifest.env.staging.name, 'qabs-isolated-staging-worker-staging');
+});
+
+test('isolated formation Worker module imports successfully', () => {
+  assert.equal(typeof formationServicesRoute, 'function');
 });
