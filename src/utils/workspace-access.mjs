@@ -4,6 +4,11 @@ export function requiresAuthenticatedWorkspace(mode) {
   return PROTECTED_MODES.has(mode);
 }
 
+// The central admin console contains platform-wide controls and is super-admin only.
+export function canAccessAdmin(role) {
+  return role === 'super_admin';
+}
+
 /** @returns {'super_admin' | 'admin' | 'support_agent' | 'compliance_officer' | 'merchant'} */
 export function mapServerRole(role) {
   if (role === 'super_admin') return 'super_admin';
