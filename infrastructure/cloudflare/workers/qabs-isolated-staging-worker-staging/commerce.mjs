@@ -179,7 +179,8 @@ export async function commerceRoute(request, env, url) {
       await audit(env.DB, tenantId, user.id, 'order.status.updated', 'order', order.id, { status, storeId: order.store_id, paymentEnabled: false });
       return json({ order: { id: order.id, storeId: order.store_id, status, updatedAt: timestamp }, paymentEnabled: false });
     }
-    const storeMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)
+    const storeMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)$'));
+    const nestedMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/(products|orders)$'));
     if (storeMatch && request.method === 'GET') {
       const store = await storeFor(env.DB, tenantId, decodePart(storeMatch[1]));
       return store ? json({ store: publicStore(store) }) : json({ error: 'NOT_FOUND' }, 404);
