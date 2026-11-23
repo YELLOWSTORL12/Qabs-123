@@ -313,18 +313,27 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
   if (!currentStore) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-16 text-center">
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#071D2B] p-8 space-y-4">
-          <Store className="w-12 h-12 mx-auto text-[#00A896]" />
-          <h2 className="text-xl font-black text-[#004457] dark:text-white">
-            {isAr ? 'لا توجد متاجر مرتبطة بهذا الملف التجريبي' : 'No stores are linked to this demo profile'}
-          </h2>
-          <p className="text-sm text-slate-500">
-            {isAr ? 'أنشئ متجرك الأول لبدء إدارة المنتجات والطلبات.' : 'Create your first store to manage products and orders.'}
-          </p>
-          <button type="button" onClick={onOpenStoreModal} className="rounded-xl bg-[#004457] px-5 py-3 text-sm font-bold text-white">
-            {isAr ? 'إنشاء متجر' : 'Create Store'}
-          </button>
+      <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
+        <div className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#071D2B] sm:p-8">
+          <div>
+            <p className="text-sm font-bold text-[#8B6C29]">{isAr ? 'مساحة قبس التجريبية' : 'QABS demo workspace'}</p>
+            <h1 className="mt-2 text-2xl font-black text-[#10233B] dark:text-white">{isAr ? 'مرحباً بك في لوحة قبس' : 'Welcome to your QABS dashboard'}</h1>
+            <p className="mt-3 text-sm leading-7 text-slate-600 dark:text-slate-300">{isAr ? 'لا يوجد متجر مرتبط بهذا الملف التجريبي. يمكنك تجربة التأسيس دون إنشاء متجر أولاً. هذه البيانات محلية وليست طلبات حقيقية.' : 'No store is linked to this demo profile. You can explore formation without creating a store first. This data is local and is not a real request.'}</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-col items-start gap-3 rounded-xl border border-slate-200 p-5 dark:border-slate-700">
+              <Building2 className="h-6 w-6 text-[#A77E2C]" aria-hidden="true" />
+              <h2 className="font-bold text-[#10233B] dark:text-white">{isAr ? 'تأسيس الشركات' : 'Company formation'}</h2>
+              <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">{isAr ? 'جرّب نموذج التأسيس المتاح في هذه المعاينة.' : 'Explore the formation form available in this preview.'}</p>
+              <button type="button" onClick={onOpenFormationModal} className="mt-auto min-h-11 rounded-xl bg-[#10233B] px-5 py-3 text-sm font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A77E2C]">{isAr ? 'تجربة نموذج التأسيس' : 'Try formation demo'}</button>
+            </div>
+            <div className="flex flex-col items-start gap-3 rounded-xl border border-slate-200 p-5 dark:border-slate-700">
+              <Store className="h-6 w-6 text-[#A77E2C]" aria-hidden="true" />
+              <h2 className="font-bold text-[#10233B] dark:text-white">{isAr ? 'المتاجر' : 'Stores'}</h2>
+              <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">{isAr ? 'جرّب إعداد متجر وإدارة منتجاته المحلية.' : 'Try setting up a store and managing local products.'}</p>
+              <button type="button" onClick={onOpenStoreModal} className="mt-auto min-h-11 rounded-xl border border-[#10233B] px-5 py-3 text-sm font-bold text-[#10233B] dark:border-slate-400 dark:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A77E2C]">{isAr ? 'تجربة إنشاء متجر' : 'Try store setup'}</button>
+            </div>
+          </div>
         </div>
       </div>
     );

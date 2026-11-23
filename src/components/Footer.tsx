@@ -80,8 +80,8 @@ export const Footer: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-[11px] text-slate-500">
           <p>
             {isAr
-              ? 'الرسوم الحكومية ورسوم الجهات الخارجية منفصلة. قبول Stripe و PayPal يخضع للأهلية وموافقة المزود.'
-              : 'Government statutory and third-party fees separate. Stripe & PayPal approvals are subject to provider compliance.'}
+              ? 'تُعرض أتعاب قبس ورسوم الجهات الخارجية كلٌّ على حدة، وتُراجع الرسوم النهائية قبل اعتماد الطلب. قبول Stripe و PayPal يخضع للأهلية وموافقة المزود.'
+              : 'QABS service and third-party fees are shown separately; final fees are confirmed before approval. Stripe & PayPal approvals depend on provider compliance.'}
           </p>
           <div className="flex items-center gap-4 font-semibold text-[#004457] dark:text-slate-400">
             <span>© 2026 QABS | قبس — متاجر إلكترونية | خدمات رقمية.</span>

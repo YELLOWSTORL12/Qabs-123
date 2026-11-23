@@ -154,7 +154,10 @@ const MainLayout: React.FC = () => {
         )}
 
         {mode === 'admin' && (
-          <AdminView />
+          <>
+            <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8"><LocalBackupButton /></div>
+            <AdminView />
+          </>
         )}
 
         {mode === 'template_hub' && (
@@ -188,8 +191,6 @@ const MainLayout: React.FC = () => {
 
       <ContentEditorModal />
 
-      {/* Offline-first data portability: exports locally without external services. */}
-      <LocalBackupButton />
     </div>
   );
 };
