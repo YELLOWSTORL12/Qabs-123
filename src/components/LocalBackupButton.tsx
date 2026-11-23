@@ -157,7 +157,7 @@ export const LocalBackupButton: React.FC = () => {
   };
 
   return (
-    <div className="fixed bottom-5 left-5 z-40 flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <button
         type="button"
         disabled={workspaceStorageBlocked}
@@ -167,7 +167,7 @@ export const LocalBackupButton: React.FC = () => {
         className="inline-flex items-center gap-2 rounded-xl border border-[#D4AF37]/40 bg-[#03131D] px-3.5 py-2.5 text-xs font-bold text-[#F3E5AB] shadow-xl transition hover:border-[#D4AF37] hover:bg-[#082030] focus:outline-none focus:ring-2 focus:ring-[#D4AF37] focus:ring-offset-2 focus:ring-offset-[#03131D]"
       >
         <Download className="h-4 w-4" />
-        <span>{isAr ? 'نسخة احتياطية' : 'Backup'}</span>
+        <span>{isAr ? 'نسخة محلية تجريبية' : 'Local demo backup'}</span>
         <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
       </button>
       <button
