@@ -17,6 +17,7 @@ const TABLES = [
   "CREATE TABLE IF NOT EXISTS native_fulfillments (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, order_id TEXT NOT NULL REFERENCES native_store_orders(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','in_transit','delivered','cancelled')), tracking_ref TEXT, revision INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS native_store_audit_events (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, actor_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE RESTRICT, action TEXT NOT NULL, resource_type TEXT NOT NULL, resource_id TEXT, metadata_json TEXT NOT NULL, created_at TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS idx_native_audit_store ON native_store_audit_events(tenant_id,store_id,created_at DESC)",
+  "CREATE TABLE IF NOT EXISTS native_product_attempts (tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, attempt_key TEXT NOT NULL, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, actor_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE RESTRICT, payload_hash TEXT NOT NULL, response_json TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(tenant_id,attempt_key))",
   "CREATE TABLE IF NOT EXISTS native_store_idempotency (tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, key TEXT NOT NULL, operation TEXT NOT NULL, response_json TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(tenant_id,key))"
 ];
 const HEADERS={'content-type':'application/json; charset=utf-8','cache-control':'no-store'};
@@ -26,6 +27,11 @@ const id=(p)=>p+'_'+crypto.randomUUID().replaceAll('-','');
 const now=()=>new Date().toISOString();
 const str=(v,n)=>typeof v==='string'&&v.trim()&&v.trim().length<=n?v.trim():null;
 async function readBody(req){try{const v=await req.json();return v&&typeof v==='object'&&!Array.isArray(v)?v:null}catch{return null}}
+async function productPayloadHash(storeId, actorId, title, description){
+ const bytes=new TextEncoder().encode(JSON.stringify([storeId,actorId,title,description]));
+ const digest=await crypto.subtle.digest('SHA-256',bytes);
+ return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+}
 async function schema(db){for(const sql of TABLES)await db.prepare(sql).run()}
 async function store(db,tenant,storeId){return db.prepare('SELECT id FROM staging_stores WHERE id=?1 AND tenant_id=?2').bind(storeId,tenant).first()}
 async function log(db,tenant,storeId,user,action,type,rid,meta={}){await db.prepare('INSERT INTO native_store_audit_events(id,tenant_id,store_id,actor_id,action,resource_type,resource_id,metadata_json,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)').bind(id('evt'),tenant,storeId,user,action,type,rid||null,JSON.stringify(meta),now()).run()}
@@ -57,14 +63,27 @@ export async function nativeStoreCommerceRoute(request,env,url){
    const b=await readBody(request),title=str(b?.title,180),description=typeof b?.description==='string'?b.description.slice(0,5000):'';
    if(!title)return json({error:'INVALID_PRODUCT'},400);
    const key=str(request.headers.get('idempotency-key'),120);if(!key)return json({error:'IDEMPOTENCY_KEY_REQUIRED'},400);
-   const old=await env.DB.prepare('SELECT operation,response_json FROM native_store_idempotency WHERE tenant_id=?1 AND key=?2').bind(tenant,key).first();
-   if(old)return old.operation==='product.create'?new Response(old.response_json,{status:200,headers:HEADERS}):json({error:'IDEMPOTENCY_CONFLICT'},409);
+   const payloadHash=await productPayloadHash(storeId,user.id,title,description);
+   const getAttempt=()=>env.DB.prepare('SELECT store_id,actor_id,payload_hash,response_json FROM native_product_attempts WHERE tenant_id=?1 AND attempt_key=?2').bind(tenant,key).first();
+   const replay=old=>old.store_id===storeId&&old.actor_id===user.id&&old.payload_hash===payloadHash
+    ?new Response(old.response_json,{status:200,headers:HEADERS}):json({error:'IDEMPOTENCY_CONFLICT'},409);
+   const old=await getAttempt();if(old)return replay(old);
+   // Legacy records lack a payload fingerprint and store binding. Fail closed;
+   // never replay their response across stores or silently create a duplicate.
+   const legacy=await env.DB.prepare('SELECT operation FROM native_store_idempotency WHERE tenant_id=?1 AND key=?2').bind(tenant,key).first();
+   if(legacy)return json({error:'IDEMPOTENCY_LEGACY_KEY'},409);
    const productId=id('prd'),ts=now(),response={product:{id:productId,title,description,status:'draft',revision:1,created_at:ts,updated_at:ts}};
-   await env.DB.batch([
-    env.DB.prepare("INSERT INTO native_store_products(id,tenant_id,store_id,title,description,status,revision,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,'draft',1,?6,?6)").bind(productId,tenant,storeId,title,description,ts),
-    env.DB.prepare('INSERT INTO native_store_idempotency(tenant_id,key,operation,response_json,created_at) VALUES(?1,?2,?3,?4,?5)').bind(tenant,key,'product.create',JSON.stringify(response),ts),
-    env.DB.prepare('INSERT INTO native_store_audit_events(id,tenant_id,store_id,actor_id,action,resource_type,resource_id,metadata_json,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)').bind(id('evt'),tenant,storeId,user.id,'product.created','product',productId,JSON.stringify({status:'draft'}),ts)
-   ]);
+   try{
+    await env.DB.batch([
+     env.DB.prepare("INSERT INTO native_store_products(id,tenant_id,store_id,title,description,status,revision,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,'draft',1,?6,?6)").bind(productId,tenant,storeId,title,description,ts),
+     env.DB.prepare('INSERT INTO native_product_attempts(tenant_id,attempt_key,store_id,actor_id,payload_hash,response_json,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7)').bind(tenant,key,storeId,user.id,payloadHash,JSON.stringify(response),ts),
+     env.DB.prepare('INSERT INTO native_store_audit_events(id,tenant_id,store_id,actor_id,action,resource_type,resource_id,metadata_json,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)').bind(id('evt'),tenant,storeId,user.id,'product.created','product',productId,JSON.stringify({status:'draft'}),ts)
+    ]);
+   }catch(error){
+    // A competing transaction may have committed this key after the first read.
+    // Re-read only after batch failure; without a committed attempt, fail closed.
+    const winner=await getAttempt();if(winner)return replay(winner);throw error;
+   }
    return json(response,201);
   }
   const productId=parts[5]||'';
