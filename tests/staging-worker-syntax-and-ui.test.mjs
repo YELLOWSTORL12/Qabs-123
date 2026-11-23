@@ -22,6 +22,9 @@ test('rendered workspace inline script parses as JavaScript', () => {
   const end = html.indexOf('</script>', start);
   assert.ok(start >= 0 && end > start, 'workspace script exists');
   assert.doesNotThrow(() => new vm.Script(html.slice(start + 8, end)));
+  assert.ok(!html.includes('id="admin-stores"'), 'customer HTML must not render platform store review controls');
+  const adminHtml = renderWorkspace({ email: 'admin@example.invalid', role: 'admin', roles: ['super_admin'] }, (_title, body, script) => body + script, value => String(value));
+  assert.ok(adminHtml.includes('id="admin-stores"'), 'explicit platform admins see the review panel');
 });
 
 test('workspace endpoints match service, store, product and order route handlers', async () => {
