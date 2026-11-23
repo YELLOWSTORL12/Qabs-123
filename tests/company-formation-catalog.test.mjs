@@ -35,7 +35,7 @@ test('formation catalog does not publish unapproved prices or activate payment',
 
 import { QS_JS } from '../infrastructure/cloudflare/workers/qabs-digital-portal-staging/services-ui-packed.mjs';
 
-test('formation service routes accept underscored service keys', () => {
+test('formation service routes accept underscores and dispatch to the service form', () => {
   assert.ok(QS_JS.includes('([a-z_]+)'), 'service route must allow underscores in catalog keys');
   assert.ok(QS_JS.includes('await I(e[1],e[2])'), 'matched service keys must be passed to the dynamic service form');
 });
