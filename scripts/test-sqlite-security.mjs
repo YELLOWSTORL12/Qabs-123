@@ -10,6 +10,7 @@ try {
 }
 const result = spawnSync(process.execPath, ['--test',
   'tests/service-route-isolation.test.mjs',
+  'tests/store-links-isolation.test.mjs',
   'tests/native-product-idempotency.test.mjs',
   'tests/password-recovery-race.test.mjs',
 ], {stdio:'inherit'});

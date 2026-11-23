@@ -260,3 +260,12 @@ test('service messaging fails closed without a session', async () => {
  await assert.rejects(api.sendServiceMessage('id',{body:'not sent',visibility:'client',kind:'message'}),e=>e.status===401);
  assert.deepEqual(calls,['/studio/api/me']);
 });
+
+test('store association uses same-origin credentials, CSRF, and explicit confirmation', async () => {
+ const calls=[];const api=createStudioApi({fetchImpl:async(url,options)=>{calls.push({url,options});return json(200,url.endsWith('/me')?{csrf:'link-token'}:{saved:true});}});
+ await api.storeWorkspaceLinks();await api.changeStoreWorkspaceLink('project/id','link',{store_id:'store-id',project_revision:3,link_revision:0,confirm:true});
+ assert.deepEqual(calls.map(c=>c.url),['/studio/api/store-workspace','/studio/api/me','/studio/api/store-workspace/project%2Fid/link']);
+ assert.equal(calls[2].options.credentials,'same-origin');assert.equal(new Headers(calls[2].options.headers).get('X-CSRF-Token'),'link-token');
+ assert.deepEqual(JSON.parse(calls[2].options.body),{store_id:'store-id',project_revision:3,link_revision:0,confirm:true});
+ assert.throws(()=>api.changeStoreWorkspaceLink('project','other',{}),/invalid_link_action/);
+});
