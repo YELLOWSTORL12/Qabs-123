@@ -13,7 +13,7 @@ async function verifyViewport(browser, label, contextOptions) {
   assert.equal(health.status(), 200, label + ': health status');
   const healthBody = await health.json();
   assert.equal(healthBody.environment, 'staging', label + ': environment');
-  assert.equal(healthBody.worker, 'qabs-isolated-staging-worker-staging', label + ': worker identity');
+  assert.equal(healthBody.worker, 'qabs-isolated-staging-worker', label + ': logical worker identity');
 
   const response = await page.goto(base + '/studio/formation', { waitUntil: 'networkidle', timeout: 60000 });
   assert.ok(response, label + ': page response exists');
