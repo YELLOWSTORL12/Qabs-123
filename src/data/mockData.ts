@@ -1057,7 +1057,7 @@ export const INITIAL_AUDIT_LOGS: AuditLogItem[] = [
     actor: 'عبدالله السعدي (إدارة قبس)',
     actionAr: 'سجل تجريبي: موافقة شكلية على متجر store_01 دون نشر أو تفعيل نطاق',
     actionEn: 'Demo record: store_01 approval state only; no publication or domain activation',
-    target: 'Tenant Store #store_01 (Isolated D1 Database)',
+    target: 'Local demo store_01 (no dedicated tenant database)',
     status: 'success'
   },
   {
@@ -1065,8 +1065,8 @@ export const INITIAL_AUDIT_LOGS: AuditLogItem[] = [
     storeId: 'store_04',
     timestamp: '2026-03-09 12:15',
     actor: 'نورة العتيبي (تاجر)',
-    actionAr: 'إرسال متجر محمصة سحاب (store_04) إلى إدارة قبس للمراجعة قبل النشر',
-    actionEn: 'Submitted Sahab Roastery (store_04) to QABS Admin for publication approval',
+    actionAr: 'سجل تجريبي: إضافة متجر محمصة سحاب (store_04) إلى قائمة مراجعة محلية دون نشر',
+    actionEn: 'Demo record: added Sahab Roastery (store_04) to a local review list; not published',
     target: 'Approval Queue #store_04',
     status: 'info'
   },
@@ -1078,7 +1078,7 @@ export const INITIAL_AUDIT_LOGS: AuditLogItem[] = [
     actionAr: 'سجل توضيحي فقط: عزل البيانات والنسخ الاحتياطي السحابي غير منفذين في وضع العرض',
     actionEn: 'Informational demo entry only: server-side tenant isolation and cloud backups are not implemented',
     target: 'Local demo — no Cloudflare connection',
-    status: 'success'
+    status: 'info'
   }
 ];
 
@@ -1091,8 +1091,8 @@ export const SUBSCRIPTION_PLANS = [
     badgeEn: '$19 / month',
     priceMonthly: 19,
     priceAnnual: 19,
-    descriptionAr: 'متجر إلكتروني مستقل كامل مع قوالب QABS Studio وحتى 25 منتجاً وعزل تام للبيانات.',
-    descriptionEn: 'Standalone online store with QABS Studio themes, up to 25 products, and full data isolation.',
+    descriptionAr: 'خطة عرض تجريبية لمتجر واحد وقوالب QABS Studio؛ الحفظ الخادمي وعزل بيانات المستأجر غير متاحين في المعاينة.',
+    descriptionEn: 'Preview plan display for one store and QABS Studio themes; server-side persistence and tenant isolation are not available yet.',
     maxStores: 1,
     maxProducts: 25,
     commissionFee: 0,
@@ -1101,7 +1101,7 @@ export const SUBSCRIPTION_PLANS = [
       'إضافة حتى 25 منتجاً (مادي أو رقمي) مع متغيراتها',
       'تخصيص التصميم والألوان في QABS Studio',
       'ربط بوابات الدفع والشحن بعد مراجعة قبس',
-      'عزل كامل لبيانات المتجر والعملاء والطلبات',
+      'عزل بيانات المتجر والعملاء والطلبات: غير متحقق في المعاينة',
       'دعم اللغتين العربية (RTL) والإنجليزية (LTR)'
     ],
     featuresEn: [
@@ -1109,7 +1109,7 @@ export const SUBSCRIPTION_PLANS = [
       'Up to 25 physical or digital products with variants',
       'Full QABS Studio visual theme customization',
       'Payment & shipping setup after QABS verification',
-      '100% isolated tenant data, orders, and customers',
+      'Tenant data, orders and customer isolation: not verified in Preview',
       'Full Arabic RTL & English LTR support'
     ]
   },
@@ -1122,26 +1122,26 @@ export const SUBSCRIPTION_PLANS = [
     popular: true,
     priceMonthly: 39,
     priceAnnual: 39,
-    descriptionAr: 'للمتاجر المتنامية والعلامات التجارية: حتى 100 منتج، ربط نطاق مستقل، وتقارير متقدمة.',
-    descriptionEn: 'For growing brands: up to 100 products, custom domain connection, and advanced analytics.',
+    descriptionAr: 'خطة عرض تجريبية لعدة متاجر؛ ربط النطاقات والتقارير الخادمية غير مفعّل في المعاينة.',
+    descriptionEn: 'Preview plan display for multiple stores; custom-domain connections and server analytics are not enabled yet.',
     maxStores: 3,
     maxProducts: 100,
     commissionFee: 0,
     featuresAr: [
       'إنشاء وإدارة حتى 3 متاجر إلكترونية مستقلة',
       'حتى 100 منتج لكل متجر مع تنبيهات المخزون والمستودعات',
-      'ربط نطاق خاص مستقل (Custom Domain + SSL)',
+      'عرض إعدادات النطاق؛ الربط الفعلي وSSL للمتاجر غير مفعّلين في المعاينة',
       'كوبونات الخصم والعروض الترويجية وتطبيقات التسويق',
       'حفظ نسخ التصميم واستعادتها في QABS Studio',
-      'صلاحيات منفصلة لمالك المتجر والموظفين'
+      'صلاحيات مالك المتجر والموظفين: قيد التنفيذ والتحقق'
     ],
     featuresEn: [
       'Up to 3 independent multi-currency stores',
       'Up to 100 products per store with warehouse alerts',
-      'Custom domain connection with automated SSL',
+      'Custom-domain settings preview; live store-domain binding is not enabled',
       'Discount coupons, promotions & marketing apps',
       'Design version history & restore in QABS Studio',
-      'Separate role permissions for store owner & staff'
+      'Store owner and staff permissions: pending implementation and verification'
     ]
   },
   {
@@ -1152,25 +1152,25 @@ export const SUBSCRIPTION_PLANS = [
     badgeEn: '500+ Products & Multi-Store',
     priceMonthly: 99,
     priceAnnual: 89,
-    descriptionAr: 'للشركات والتجار الكبار: متاجر متعددة، حتى 500 منتج، وتكامل سحابي مخصص عبر Cloudflare D1 & R2.',
-    descriptionEn: 'For high-volume merchants: multi-store fleet, 500+ products, and dedicated Cloudflare edge resources.',
+    descriptionAr: 'خطة عرض فقط للمتاجر الكبيرة؛ قواعد البيانات والموارد السحابية المخصصة لكل عميل غير مفعّلة.',
+    descriptionEn: 'Display-only plan for larger merchants; dedicated per-customer databases and edge resources are not enabled.',
     maxStores: 15,
     maxProducts: 500,
     commissionFee: 0,
     featuresAr: [
-      'حتى 15 متجراً إلكترونياً مستقلاً بعزل قواعد بيانات',
+      'حتى 15 متجراً في نموذج العرض؛ عزل قواعد البيانات غير متحقق',
       'حتى 500 منتج لكل متجر (مادي ورقمي وباركود)',
       'أولوية مراجعة واعتماد النشر والنطاقات من إدارة قبس',
-      'نسخ احتياطي يومي وسجل عمليات أمني كامل',
-      'ربط متقدم مع Shopify و Cloudflare Workers / D1 / R2',
+      'النسخ الاحتياطي اليومي وسجل التدقيق غير متحققين في المعاينة',
+      'واجهة API للمعاينة تستخدم D1/R2 معزولين؛ تكامل Shopify غير مفعّل',
       'مدير حساب مخصص ودعم فني مباشر'
     ],
     featuresEn: [
       'Up to 15 isolated storefronts',
       'Up to 500 products with SKU, barcode & variants',
       'Priority QABS publication and domain approval',
-      'Daily backups and immutable audit trail',
-      'Cloudflare Workers, D1, R2 & Shopify bridge',
+      'Daily backups and immutable audit trail: not verified in Preview',
+      'Preview auth API uses isolated D1/R2; Shopify bridge is not enabled',
       'Dedicated account manager and priority support'
     ]
   }
