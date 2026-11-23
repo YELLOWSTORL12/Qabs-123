@@ -28,15 +28,17 @@ export async function recoveryAuth(req,env,path,h){
  if(!/^[a-f0-9]{64}$/.test(b.token||'')||typeof b.password!=='string'||b.password.length<12||b.password.length>128)fail('invalid_reset_request');
  const proof=await hash(b.token),row=await env.DB.prepare('SELECT user_id FROM password_reset_tokens WHERE token_hash=? AND expires_at>?').bind(proof,clock()).first();if(!row)fail('invalid_or_expired_link',401);
  const salt=hex(crypto.getRandomValues(new Uint8Array(16))),password=await digest(b.password,salt);
- // D1 batch is transactional. Token removal and password update are guarded inside the same transaction.
+ // Guard every side effect against concurrent token consumption, using one expiry cutoff.
+ const resetAt=clock();
  const results=await env.DB.batch([
-  env.DB.prepare('UPDATE users SET password_hash=?,salt=?,iterations=?,email_verified=1 WHERE id=? AND EXISTS(SELECT 1 FROM password_reset_tokens WHERE token_hash=? AND user_id=? AND expires_at>?)').bind(password,salt,ITER,row.user_id,proof,row.user_id,clock()),
-  env.DB.prepare('DELETE FROM sessions WHERE user_id=? AND EXISTS(SELECT 1 FROM password_reset_tokens WHERE token_hash=? AND user_id=? AND expires_at>?)').bind(row.user_id,proof,row.user_id,clock()),
-  env.DB.prepare('DELETE FROM email_login_challenges WHERE email=(SELECT email FROM users WHERE id=?) AND EXISTS(SELECT 1 FROM password_reset_tokens WHERE token_hash=? AND user_id=? AND expires_at>?)').bind(row.user_id,proof,row.user_id,clock()),
-  env.DB.prepare('DELETE FROM google_auth_challenges WHERE user_id=? AND EXISTS(SELECT 1 FROM password_reset_tokens WHERE token_hash=? AND user_id=? AND expires_at>?)').bind(row.user_id,proof,row.user_id,clock()),
-  env.DB.prepare('DELETE FROM mfa_challenges WHERE user_id=?').bind(row.user_id),
-  env.DB.prepare('DELETE FROM mfa_setups WHERE user_id=?').bind(row.user_id),
-  env.DB.prepare('DELETE FROM password_reset_tokens WHERE user_id=?').bind(row.user_id)
+  env.DB.prepare('UPDATE users SET password_hash=?,salt=?,iterations=?,email_verified=1 WHERE id=? AND EXISTS(SELECT 1 FROM password_reset_tokens WHERE token_hash=? AND user_id=? AND expires_at>?)').bind(password,salt,ITER,row.user_id,proof,row.user_id,resetAt),
+  env.DB.prepare('DELETE FROM sessions WHERE user_id=? AND EXISTS(SELECT 1 FROM password_reset_tokens WHERE token_hash=? AND user_id=? AND expires_at>?)').bind(row.user_id,proof,row.user_id,resetAt),
+  env.DB.prepare('DELETE FROM email_login_challenges WHERE email=(SELECT email FROM users WHERE id=?) AND EXISTS(SELECT 1 FROM password_reset_tokens WHERE token_hash=? AND user_id=? AND expires_at>?)').bind(row.user_id,proof,row.user_id,resetAt),
+  env.DB.prepare('DELETE FROM google_auth_challenges WHERE user_id=? AND EXISTS(SELECT 1 FROM password_reset_tokens WHERE token_hash=? AND user_id=? AND expires_at>?)').bind(row.user_id,proof,row.user_id,resetAt),
+  env.DB.prepare('DELETE FROM mfa_challenges WHERE user_id=? AND EXISTS(SELECT 1 FROM password_reset_tokens WHERE token_hash=? AND user_id=? AND expires_at>?)').bind(row.user_id,proof,row.user_id,resetAt),
+  env.DB.prepare('DELETE FROM mfa_setups WHERE user_id=? AND EXISTS(SELECT 1 FROM password_reset_tokens WHERE token_hash=? AND user_id=? AND expires_at>?)').bind(row.user_id,proof,row.user_id,resetAt),
+  env.DB.prepare('DELETE FROM password_reset_tokens WHERE user_id=? AND token_hash<>? AND EXISTS(SELECT 1 FROM password_reset_tokens WHERE token_hash=? AND user_id=? AND expires_at>?)').bind(row.user_id,proof,proof,row.user_id,resetAt),
+  env.DB.prepare('DELETE FROM password_reset_tokens WHERE token_hash=? AND user_id=? AND expires_at>?').bind(proof,row.user_id,resetAt)
  ]);
  if(results[0].meta.changes!==1)fail('invalid_or_expired_link',401);
  return json({ok:true,passwordChanged:true,signedOut:true},200,{'Set-Cookie':'__Host-qdp_session=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'});
