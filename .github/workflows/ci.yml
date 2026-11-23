@@ -38,6 +38,9 @@ jobs:
     - name: Build Application Bundle
       run: npm run build
 
+    - name: Validate root static preview configuration (dry run only)
+      run: npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc
+
     - name: Validate isolated Staging Worker bundle (dry run only)
       run: npx --yes wrangler@4 deploy --dry-run --config infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/wrangler.toml --env staging
 
