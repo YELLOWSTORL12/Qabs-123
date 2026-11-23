@@ -48,3 +48,18 @@ jobs:
           exit "$status"
         fi
         echo "Basic src/ pattern check passed; this is not a full security audit."
+
+  sqlite-security-regressions:
+    # Synthetic, in-memory tests only. They do not use live D1 or real credentials.
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+    - name: Setup Node.js with built-in SQLite
+      uses: actions/setup-node@v4
+      with:
+        node-version: 24
+    - name: Require SQLite support (fail instead of silently skipping)
+      run: node -e "import('node:sqlite').then(({DatabaseSync}) => { if (!DatabaseSync) process.exit(1) }).catch(() => process.exit(1))"
+    - name: Test request isolation, product idempotency, and recovery races
+      run: node --test tests/service-route-isolation.test.mjs tests/native-product-idempotency.test.mjs tests/password-recovery-race.test.mjs
