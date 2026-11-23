@@ -5,6 +5,8 @@ import { readFile } from 'node:fs/promises';
 const root = new URL('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/', import.meta.url);
 const moduleSource = await readFile(new URL('formation-services.mjs', root), 'utf8');
 const entry = await readFile(new URL('entrypoint.mjs', root), 'utf8');
+const manifest = JSON.parse(await readFile(new URL('wrangler.jsonc', root), 'utf8'));
+const { assertIsolatedManifest } = await import('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/manifest-guard.mjs');
 
 test('isolated staging formation services use authenticated tenant-scoped storage', () => {
   assert.match(moduleSource, /currentUser\(env\.DB, request\)/);
@@ -29,4 +31,9 @@ test('isolated staging worker routes formation module and links it from workspac
   assert.match(entry, /import \{ formationServicesRoute \} from '\.\/formation-services\.mjs'/);
   assert.match(entry, /await formationServicesRoute\(request, env, url\)/);
   assert.match(entry, /href="\/company-formation"/);
+});
+
+test('Wrangler config is constrained to the approved isolated staging D1 and R2', () => {
+  assert.equal(assertIsolatedManifest(manifest), true);
+  assert.equal(manifest.env.staging.name, 'qabs-isolated-staging-worker-staging');
 });
