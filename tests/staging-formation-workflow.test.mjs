@@ -54,3 +54,10 @@ test('formation details and private document endpoints fail closed until encrypt
   assert.match(source, /staging_requests/);
   assert.doesNotMatch(source, /INSERT INTO requests\s*\(/);
 });
+
+test('authenticated workspace links to the complete formation page', async () => {
+  const fs = await import('node:fs/promises');
+  const source = await fs.readFile(new URL('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/workspace-ui.mjs', import.meta.url), 'utf8');
+  assert.match(source, /href="\/studio\/formation"/);
+  assert.match(source, /تأسيس الشركات الأمريكية/);
+});
