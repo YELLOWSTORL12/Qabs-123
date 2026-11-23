@@ -29,7 +29,7 @@ class PlatformAdminD1Mock {
       all: () => db.all(sql, params),
       run: () => db.run(sql, params)
     });
-    return { ...make([]), bind(...params) { return make(params); } };
+    return { sql, ...make([]), bind(...params) { return { sql, ...make(params) }; } };
   }
   async first(sql, params) {
     if (sql.includes('FROM staging_sessions s JOIN staging_users')) {
