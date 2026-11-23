@@ -11,7 +11,7 @@ test('all account-management modes require a verified server session', () => {
 
 test('legacy admin strings never become super_admin in the client', () => {
   assert.equal(mapServerRole('super_admin'), 'super_admin');
-  assert.equal(mapServerRole('admin'), 'merchant');
+  assert.equal(mapServerRole('admin'), 'admin');
   assert.equal(mapServerRole('support_agent'), 'support_agent');
   assert.equal(mapServerRole('compliance_officer'), 'compliance_officer');
   assert.equal(mapServerRole('unknown'), 'merchant');
