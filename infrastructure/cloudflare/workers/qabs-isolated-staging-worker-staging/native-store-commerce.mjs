@@ -1,4 +1,5 @@
 import { currentUser } from './auth.mjs';
+import { isSameOriginMutation } from './request-security.mjs';
 import { ensureSchema, tenantFor, audit } from './platform.mjs';
 
 const TABLES = [
@@ -33,8 +34,7 @@ function page(url){const limit=Math.min(Math.max(Number(url.searchParams.get('li
 export async function nativeStoreCommerceRoute(request,env,url){
  if(!url.pathname.startsWith('/api/native-commerce/'))return null;
  if(!env.DB)return json({error:'DATABASE_UNAVAILABLE'},503);
- const mutation=!['GET','HEAD','OPTIONS'].includes(request.method);
- if(mutation&&request.headers.get('origin')!==new URL(request.url).origin)return json({error:'ORIGIN_NOT_ALLOWED'},403);
+ if(!isSameOriginMutation(request))return json({error:'ORIGIN_NOT_ALLOWED'},403);
  try{
   const user=await currentUser(env.DB,request);if(!user)return json({error:'AUTH_REQUIRED'},401);
   await ensureSchema(env.DB);await schema(env.DB);
