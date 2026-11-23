@@ -119,7 +119,20 @@ export async function nativeStoreCommerceRoute(request,env,url){
   if(resource==='inventory'&&request.method==='GET'){
    const result=await env.DB.prepare('SELECT l.location_id,l.variant_id,l.quantity,l.revision,l.updated_at FROM native_inventory_levels l WHERE l.tenant_id=?1 AND l.store_id=?2 ORDER BY l.updated_at DESC LIMIT 100').bind(tenant,storeId).all();return json({levels:result.results||[]});
   }
-  if(resource==='inventory'&&request.method==='POST'){
+  if(resource==='inventory'&&parts[5]==='initialize'&&parts.length===6&&request.method==='POST'){
+   const b=await readBody(request),variantId=str(b?.variant_id,100),locationId=str(b?.location_id,100);
+   if(!variantId||!locationId)return json({error:'INVALID_INVENTORY_LEVEL'},400);
+   const variant=await env.DB.prepare('SELECT id FROM native_store_variants WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(variantId,tenant,storeId).first();
+   const location=await env.DB.prepare('SELECT id FROM native_inventory_locations WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(locationId,tenant,storeId).first();
+   if(!variant||!location)return json({error:'NOT_FOUND'},404);
+   const ts=now();
+   try{await env.DB.batch([
+    env.DB.prepare('INSERT INTO native_inventory_levels(tenant_id,store_id,location_id,variant_id,quantity,revision,updated_at) VALUES(?1,?2,?3,?4,0,1,?5)').bind(tenant,storeId,locationId,variantId,ts),
+    env.DB.prepare('INSERT INTO native_store_audit_events(id,tenant_id,store_id,actor_id,action,resource_type,resource_id,metadata_json,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)').bind(id('evt'),tenant,storeId,user.id,'inventory.initialized','inventory',variantId,JSON.stringify({location_id:locationId}),ts)
+   ]);}catch(e){if(String(e?.message||e).toLowerCase().includes('unique'))return json({error:'INVENTORY_LEVEL_EXISTS'},409);throw e;}
+   return json({level:{location_id:locationId,variant_id:variantId,quantity:0,revision:1,updated_at:ts}},201);
+  }
+  if(resource==='inventory'&&parts.length===5&&request.method==='POST'){
    const b=await readBody(request),variantId=str(b?.variant_id,100),locationId=str(b?.location_id,100),delta=Number(b?.delta),revision=Number(b?.revision);
    if(!variantId||!locationId||!Number.isInteger(delta)||delta===0||Math.abs(delta)>100000||!Number.isInteger(revision)||revision<1)return json({error:'INVALID_INVENTORY_ADJUSTMENT'},400);
    const variant=await env.DB.prepare('SELECT id FROM native_store_variants WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(variantId,tenant,storeId).first();const location=await env.DB.prepare('SELECT id FROM native_inventory_locations WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(locationId,tenant,storeId).first();if(!variant||!location)return json({error:'NOT_FOUND'},404);
@@ -134,9 +147,12 @@ export async function nativeStoreCommerceRoute(request,env,url){
    const fulfillmentId=id('ful');await env.DB.prepare('INSERT INTO native_fulfillments(id,tenant_id,store_id,order_id,status,tracking_ref,revision,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?8)').bind(fulfillmentId,tenant,storeId,orderId,status,tracking,revision,now()).run();
    await log(env.DB,tenant,storeId,user.id,'fulfillment.created','fulfillment',fulfillmentId,{status});return json({fulfillment:{id:fulfillmentId,order_id:orderId,status,revision}},201);
   }
-  if(resource==='locations'&&request.method==='POST'){
+  if(resource==='locations'&&parts.length===5&&request.method==='GET'){
+   const result=await env.DB.prepare('SELECT id,name,created_at FROM native_inventory_locations WHERE tenant_id=?1 AND store_id=?2 ORDER BY name LIMIT 100').bind(tenant,storeId).all();return json({locations:result.results||[]});
+  }
+  if(resource==='locations'&&parts.length===5&&request.method==='POST'){
    const b=await readBody(request),name=str(b?.name,120);if(!name)return json({error:'INVALID_LOCATION'},400);
-   const locationId=id('loc'),ts=now();await env.DB.prepare('INSERT INTO native_inventory_locations(id,tenant_id,store_id,name,created_at) VALUES(?1,?2,?3,?4,?5)').bind(locationId,tenant,storeId,name,ts).run();await log(env.DB,tenant,storeId,user.id,'inventory.location.created','location',locationId);return json({location:{id:locationId,name}},201);
+   const locationId=id('loc'),ts=now();try{await env.DB.prepare('INSERT INTO native_inventory_locations(id,tenant_id,store_id,name,created_at) VALUES(?1,?2,?3,?4,?5)').bind(locationId,tenant,storeId,name,ts).run();}catch(e){if(String(e?.message||e).toLowerCase().includes('unique'))return json({error:'LOCATION_EXISTS'},409);throw e;}await log(env.DB,tenant,storeId,user.id,'inventory.location.created','location',locationId);return json({location:{id:locationId,name}},201);
   }
   return json({error:'NOT_FOUND'},404);
  }catch(error){return json({error:'NATIVE_COMMERCE_TEMPORARILY_UNAVAILABLE'},500)}

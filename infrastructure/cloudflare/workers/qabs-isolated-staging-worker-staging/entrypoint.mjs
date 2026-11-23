@@ -84,6 +84,7 @@ function loginPage() {
 }
 
 function workspacePage(user) { return renderWorkspace(user, pageShell, escapeHtml); }
+function storeWorkspacePage(user) { return renderWorkspace(user, pageShell, escapeHtml, { storePage: true }); }
 
 const worker = {
   async fetch(request, env) {
@@ -93,7 +94,7 @@ const worker = {
     if (request.method === 'GET' && (url.pathname === '/health' || url.pathname === '/diagnostic')) return json(diagnosticPayload());
     if (request.method === 'GET' && url.pathname === '/') return html(pageShell('قبس الرقمية — Staging', `<header class="top"><div class="brand"><span class="mark">Q</span><span>قبس الرقمية</span></div><a href="/login?portal=workspace">تسجيل الدخول</a></header><main class="wrap"><section class="card"><div class="eyebrow">QABS STAGING</div><span class="badge">تجريبي — غير مفعّل للإنتاج</span><h1 style="color:#081b36">بوابة قبس الرقمية</h1><p>نسخة اختبار معزولة للمصادقة والرحلة الأساسية. لا معاملات مالية أو بيانات إنتاج.</p><a href="/login?portal=workspace"><button type="button">فتح صفحة الدخول</button></a><div class="links"><a href="/health">Health</a><a href="/control-center/">مركز التحكم</a></div></section></main>`));
     if (request.method === 'GET' && url.pathname === '/login') return html(loginPage(), 200, { 'set-cookie': csrfCookie() });
-    if (request.method === 'GET' && url.pathname === '/workspace') { const user = await currentUser(env.DB, request); return user ? html(workspacePage(user), 200, { 'set-cookie': csrfCookie() }) : redirect('/login?portal=workspace'); }
+    if (request.method === 'GET' && (url.pathname === '/workspace' || url.pathname === '/workspace/stores')) { const user = await currentUser(env.DB, request); return user ? html(url.pathname === '/workspace/stores' ? storeWorkspacePage(user) : workspacePage(user), 200, { 'set-cookie': csrfCookie() }) : redirect('/login?portal=workspace'); }
     if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
       if (!isSameOrigin(request)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
       if (!hasValidCsrf(request)) return json({ error: 'CSRF_TOKEN_INVALID' }, 403);
