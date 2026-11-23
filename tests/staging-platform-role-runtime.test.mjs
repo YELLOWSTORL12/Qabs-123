@@ -144,9 +144,8 @@ test('only super_admin can grant platform roles; admin cannot grant and self-gra
     role: 'admin', reason: 'synthetic runtime permission test'
   });
   assert.equal(adminAttempt.status, 403);
-  assert.equal(adminAttempt.status, 403);
-  assert.equal(adminAttempt.headers.get('content-type')?.includes('application/json'), true);
-  assert.equal(admin.request ? true : false, true);
+  assert.deepEqual(await adminAttempt.json(), { error: 'FORBIDDEN' });
+  assert.equal(admin.db.grants.length, 0);
 
   const superAdmin = await setup('super_admin');
   const granted = await superAdmin.request('/api/platform/admin/users/synthetic-target-user/roles', 'POST', {
