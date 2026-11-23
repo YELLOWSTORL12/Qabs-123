@@ -104,7 +104,21 @@ export async function formationRoute(request, env, url) {
   if (['GET','HEAD'].includes(request.method) && assets[path]) {
     const data = await getFormation();
     const kind = assets[path];
-    const content = kind === 'HTML' && url.searchParams.get('embed') === '1' ? data[kind].replace('<body>', '<body class="embedded">') : data[kind];
+    let content = kind === 'HTML' && url.searchParams.get('embed') === '1' ? data[kind].replace('<body>', '<body class="embedded">') : data[kind];
+    if (kind === 'HTML') {
+      content = content
+        .replace('Operational preview: package selection and private encrypted business/owner details can be saved after verified-email sign-in. Private document upload is available after saving required details.', 'Staging preview: package selection can be saved after sign-in. Private business/owner details and document uploads are disabled in this isolated preview.')
+        .replace('نسخة تشغيلية قيد الاستكمال: يمكن حفظ الباقة وبيانات النشاط والملاك مشفّرة بعد الدخول ببريد موثّق. يتاح رفع وثائق خاصة بعد حفظ البيانات الإلزامية.', 'معاينة Staging معزولة: يمكن حفظ اختيار الباقة بعد تسجيل الدخول. حفظ بيانات الملاك والنشاط ورفع الوثائق الخاصة غير مفعّل في هذه النسخة.')
+        .replace('Verified email required. Details are saved encrypted to your private draft.', 'Private business and owner detail storage is not enabled in this isolated preview.')
+        .replace('يلزم بريد موثّق. تُحفظ البيانات مشفّرة في مسودتك الخاصة.', 'حفظ بيانات النشاط والملاك الخاصة غير مفعّل في نسخة المعاينة المعزولة.')
+        .replace('Save your required details first. Upload one passport and one address proof for each owner.', 'Private document upload is disabled in this isolated preview.')
+        .replace('احفظ البيانات الإلزامية أولًا. ارفع جوازًا وإثبات عنوان لكل مالك.', 'رفع الوثائق الخاصة غير مفعّل في نسخة المعاينة المعزولة.')
+        .replace('id="saveDetails" data-en=', 'id="saveDetails" disabled data-en=')
+        .replace('id="uploadPassport" data-en=', 'id="uploadPassport" disabled data-en=')
+        .replace('id="uploadAddress" data-en=', 'id="uploadAddress" disabled data-en=')
+        .replace('Private encrypted upload. Save required details first.', 'Private upload is disabled in this isolated preview.')
+        .replace('رفع خاص مشفّر. احفظ البيانات الإلزامية أولًا.', 'رفع الوثائق الخاصة غير مفعّل في نسخة المعاينة المعزولة.');
+    }
     const headers = new Headers({
       'content-type': kind === 'HTML' ? 'text/html; charset=utf-8' : kind === 'CSS' ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8',
       'cache-control': 'no-store',
