@@ -19,6 +19,8 @@ test('formation selection validator preserves package and add-on pricing in cent
   assert.equal(value.checkoutReady, false);
   assert.equal(value.totalPayable, null);
   assert.deepEqual(value.addons, ['ein', 'operating_agreement']);
+  assert.equal(selectionFromBody({ ...valid, entity: 'C-Corp' }).entity, 'C-Corp');
+  assert.equal(selectionFromBody({ ...valid, entity: 'Corporation' }), null);
 });
 
 test('formation selection validator rejects invalid state, package, duplicate and included add-ons', () => {
