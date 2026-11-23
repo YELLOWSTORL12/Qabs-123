@@ -9,6 +9,7 @@ import {
 import { platformRoute } from './platform.mjs';
 import { commerceRoute } from './commerce.mjs';
 import { nativeStoreCommerceRoute } from './native-store-commerce.mjs';
+import { renderWorkspace } from './workspace-ui.mjs';
 import {
   EXPECTED_D1_NAME,
   EXPECTED_D1_UUID,
@@ -65,11 +66,7 @@ function loginPage() {
   return pageShell('تسجيل الدخول إلى قبس', body, script);
 }
 
-function workspacePage(user) {
-  const body = `<header class="top"><div class="brand"><span class="mark">Q</span><span>مساحة عمل قبس</span></div><button id="logout" type="button" style="width:auto;margin:0;padding:10px 16px;background:#fff;color:#081b36">تسجيل الخروج</button></header><main class="wrap workspace"><div class="eyebrow">حساب تجريبي مصادق</div><h1 style="color:#081b36">مرحبًا ${escapeHtml(user.email)}</h1><p class="meta">الدور الحالي: ${escapeHtml(user.role)} · هذه مساحة Staging معزولة.</p><div class="grid"><article class="tile"><span class="badge">غير مفعّل</span><h2>طلبات الخدمات</h2><p>ستظهر هنا الطلبات بعد ربط دورة الطلبات الآمنة.</p></article><article class="tile"><span class="badge">غير مفعّل</span><h2>المستندات</h2><p>الرفع غير مفعّل حتى يتم اعتماد تخزين خاص وروابط مؤقتة.</p></article><article class="tile"><span class="badge">غير مفعّل</span><h2>المتاجر</h2><p>إنشاء المتاجر والدفع غير مفعّلين في هذه النسخة.</p></article></div></main>`;
-  const script = `<script>document.querySelector('#logout').addEventListener('click',async()=>{await window['fetch']('/api/auth/logout',{method:'POST'});location.href='/login?portal=workspace'});</script>`;
-  return pageShell('مساحة عمل قبس', body, script);
-}
+function workspacePage(user) { return renderWorkspace(user, pageShell, escapeHtml); }
 
 const worker = {
   async fetch(request, env) {
