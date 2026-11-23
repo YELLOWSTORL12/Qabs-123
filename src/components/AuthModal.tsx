@@ -5,6 +5,7 @@ import { X, Lock, Mail, User, Building, ShieldCheck, CheckCircle2 } from 'lucide
 export const AuthModal: React.FC = () => {
   const {
     language,
+    setLanguage,
     authModalOpen,
     setAuthModalOpen,
     authMode,
@@ -79,12 +80,25 @@ export const AuthModal: React.FC = () => {
               </p>
             </div>
           </div>
-          <button
-            onClick={() => setAuthModalOpen(false)}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setLanguage(isAr ? 'en' : 'ar')}
+              aria-label={isAr ? 'Switch to English' : 'التحويل إلى العربية'}
+              title={isAr ? 'Switch to English' : 'التحويل إلى العربية'}
+              className="rounded-lg border border-[#D4AF37]/40 px-2.5 py-1.5 text-[11px] font-bold text-[#F3E5AB] hover:bg-[#D4AF37]/10 transition-colors"
+            >
+              {isAr ? 'EN' : 'عربي'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(false)}
+              aria-label={isAr ? 'إغلاق' : 'Close'}
+              className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Tab switcher */}
