@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import { X, Lock, Mail, User, Building, ShieldCheck, CheckCircle2 } from 'lucide-react';
 
@@ -12,10 +12,17 @@ export const AuthModal: React.FC = () => {
     login,
     register,
     showToast,
-    requestPasswordReset
+    requestPasswordReset,
+    authCapabilities
   } = useApp();
 
   const isAr = language === 'ar';
+
+  useEffect(() => {
+    if (!authCapabilities.loaded) return;
+    if (authMode === 'register' && !authCapabilities.registration) setAuthMode('login');
+    if (authMode === 'recover' && !authCapabilities.passwordRecovery) setAuthMode('login');
+  }, [authCapabilities, authMode, setAuthMode]);
 
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
@@ -92,26 +99,30 @@ export const AuthModal: React.FC = () => {
           >
             {isAr ? 'تسجيل الدخول' : 'Sign In'}
           </button>
-          <button
-            onClick={() => setAuthMode('register')}
-            className={`flex-1 py-2.5 font-medium transition-colors cursor-pointer text-center ${
-              authMode === 'register'
-                ? 'text-[#00A389] border-b-2 border-[#00A389] font-bold bg-[#082030]'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            {isAr ? 'حساب جديد' : 'Register'}
-          </button>
-          <button
-            onClick={() => setAuthMode('recover')}
-            className={`flex-1 py-2.5 font-medium transition-colors cursor-pointer text-center ${
-              authMode === 'recover'
-                ? 'text-cyan-400 border-b-2 border-cyan-400 font-bold bg-[#082030]'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            {isAr ? 'استعادة' : 'Recover'}
-          </button>
+          {authCapabilities.loaded && authCapabilities.registration && (
+            <button
+              onClick={() => setAuthMode('register')}
+              className={`flex-1 py-2.5 font-medium transition-colors cursor-pointer text-center ${
+                authMode === 'register'
+                  ? 'text-[#00A389] border-b-2 border-[#00A389] font-bold bg-[#082030]'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {isAr ? 'حساب جديد' : 'Register'}
+            </button>
+          )}
+          {authCapabilities.loaded && authCapabilities.passwordRecovery && (
+            <button
+              onClick={() => setAuthMode('recover')}
+              className={`flex-1 py-2.5 font-medium transition-colors cursor-pointer text-center ${
+                authMode === 'recover'
+                  ? 'text-cyan-400 border-b-2 border-cyan-400 font-bold bg-[#082030]'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {isAr ? 'استعادة' : 'Recover'}
+            </button>
+          )}
         </div>
 
         {/* Form Body */}
