@@ -1,6 +1,7 @@
 import { inspectLocalWorkspace, isLocalSnapshotCurrent, writeLocalSnapshot } from '../utils/local-workspace-guard.mjs';
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { createStudioApi } from '../services/studioApi.mjs';
+import { mapServerRole, normalizeAuthCapabilities } from '../utils/workspace-access.mjs';
 
 const studioApi = createStudioApi();
 import {
@@ -59,6 +60,8 @@ interface AppContextType {
   mode: AppMode;
   setMode: (mode: AppMode) => void;
   user: UserProfile;
+  authStatus: 'checking' | 'authenticated' | 'unauthenticated';
+  authCapabilities: { registration: boolean; passwordRecovery: boolean; loaded: boolean };
   switchRole: (role: UserRole) => void;
   companies: CompanyFormation[];
   addCompany: (comp: Omit<CompanyFormation, 'id' | 'filingDate' | 'status' | 'documents'>) => void;
@@ -230,6 +233,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const hash = window.location.hash;
     return hash.startsWith('#/workspace/') || hash === '#/overview' || hash === '#/home' ? 'portal' : 'landing';
   });
+  const [authStatus, setAuthStatus] = useState<'checking' | 'authenticated' | 'unauthenticated'>('checking');
+  const [authCapabilities, setAuthCapabilities] = useState({ registration: false, passwordRecovery: false, loaded: false });
   const [user, setUser] = useState<UserProfile>({
     id: 'guest',
     name: 'زائر متاجر قبس',
@@ -1279,7 +1284,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: profile.id,
       name: displayName.trim() || normalizedEmail.split('@')[0] || 'QABS User',
       email: normalizedEmail,
-      role: profile.role === 'admin' ? 'super_admin' : 'merchant',
+      role: mapServerRole(profile.role),
       avatar: '',
       ...(companyName.trim() ? { companyName: companyName.trim() } : {}),
       credits: 0
@@ -1289,9 +1294,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     let active = true;
     studioApi.me().then(profile => {
-      if (active && profile?.id && profile?.email) applyServerUser(profile);
+      if (!active) return;
+      if (profile?.id && profile?.email) {
+        applyServerUser(profile);
+        setAuthStatus('authenticated');
+      } else {
+        setAuthStatus('unauthenticated');
+      }
     }).catch(() => {
-      // An unauthenticated visitor remains a guest; no demo identity is created.
+      // Fail closed: local demo identity is never treated as a server session.
+      if (active) setAuthStatus('unauthenticated');
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    studioApi.config().then(config => {
+      if (active) setAuthCapabilities(normalizeAuthCapabilities(config));
+    }).catch(() => {
+      // Missing server capability data disables registration and recovery by default.
+      if (active) setAuthCapabilities(normalizeAuthCapabilities(null));
     });
     return () => { active = false; };
   }, []);
@@ -1307,6 +1330,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const profile = await studioApi.me();
       if (!profile?.id || !profile?.email) throw new Error('authenticated_profile_unavailable');
       applyServerUser(profile);
+      setAuthStatus('authenticated');
       setAuthModalOpen(false);
       showToast(language === 'ar' ? 'تم تسجيل الدخول والتحقق من الجلسة.' : 'Signed in; server session verified.');
     } catch (error) {
@@ -1316,6 +1340,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const register = async (name: string, email: string, companyName: string, password: string) => {
+    if (!authCapabilities.registration) {
+      showToast(language === 'ar' ? 'إنشاء الحسابات غير متاح في هذه المعاينة.' : 'Registration is disabled in this preview.');
+      return;
+    }
     const normalizedEmail = email.trim().toLowerCase();
     if (name.trim().length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || password.length < 12) {
       showToast(language === 'ar' ? 'أدخل اسماً وبريداً صالحاً وكلمة مرور من 12 حرفاً على الأقل.' : 'Enter a valid name, email, and a password of at least 12 characters.');
@@ -1326,6 +1354,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const profile = await studioApi.me();
       if (!profile?.id || !profile?.email) throw new Error('registered_profile_unavailable');
       applyServerUser(profile, name, companyName);
+      setAuthStatus('authenticated');
       setAuthModalOpen(false);
       showToast(language === 'ar'
         ? 'تم إنشاء الحساب والتحقق من الجلسة.'
@@ -1337,6 +1366,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const requestPasswordReset = async (email: string): Promise<boolean> => {
+    if (!authCapabilities.passwordRecovery) {
+      showToast(language === 'ar' ? 'استعادة كلمة المرور غير مفعّلة في هذه المعاينة.' : 'Password recovery is not enabled in this preview.');
+      return false;
+    }
     const normalizedEmail = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       showToast(language === 'ar' ? 'أدخل بريداً إلكترونياً صالحاً.' : 'Enter a valid email address.');
@@ -1362,6 +1395,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const result = await studioApi.resetPassword({ token, password });
       if (result?.passwordChanged !== true) throw new Error('password_reset_unconfirmed');
       setUser({ id: 'guest', name: 'زائر متاجر قبس', email: 'guest@qabs1.store', role: 'merchant', avatar: '', credits: 0 });
+      setAuthStatus('unauthenticated');
       showToast(language === 'ar' ? 'تم تغيير كلمة المرور. سجّل الدخول مجدداً.' : 'Password changed. Please sign in again.');
       return true;
     } catch (error) {
@@ -1387,6 +1421,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       avatar: '',
       credits: 0
     });
+    setAuthStatus('unauthenticated');
     showToast(language === 'ar' ? 'تم تسجيل الخروج من الجلسة الخادمية.' : 'Server session signed out.');
   };
 
@@ -1402,6 +1437,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         mode,
         setMode,
         user,
+        authStatus,
+        authCapabilities,
         switchRole,
         companies,
         addCompany,
