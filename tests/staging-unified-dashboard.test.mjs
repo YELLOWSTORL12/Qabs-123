@@ -34,3 +34,5 @@ test('store workspace route requires an authenticated staging session',async()=>
  const response=await worker.fetch(new Request('https://staging.example.invalid/workspace/stores'),env);
  assert.equal(response.status,302);assert.equal(response.headers.get('location'),'/login?portal=workspace');
 });
+
+test('store customer and product workflows use scoped server APIs',()=>{const html=render(user,true);for(const id of ['customer-form','customer-email','customer-submit','variant-form','variant-product','variant-sku','variant-price','variant-currency','product-submit'])assert.ok(html.includes(`id="${id}"`),id);assert.ok(html.includes("+'/variants'"));assert.ok(html.includes("error.status===409"));assert.ok(html.includes('تعديل العملاء وحذفهم غير متاحين بعد'));});
