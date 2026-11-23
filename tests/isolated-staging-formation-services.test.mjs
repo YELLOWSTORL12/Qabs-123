@@ -22,6 +22,9 @@ test('isolated staging exposes catalog, drafts and explicit submission without p
     assert.ok(moduleSource.includes(path), `missing route: ${path}`);
   }
   assert.match(moduleSource, /REQUIRED_FIELDS_MISSING/);
+  assert.match(moduleSource, /SET payload_json=\?1,status='submitted'/);
+  assert.match(moduleSource, /input\?\.payload/);
+  assert.match(moduleSource, /status='draft'\"\)\.bind\(JSON\.stringify\(data\)/);
   assert.match(moduleSource, /status='submitted'/);
   assert.match(moduleSource, /paymentCollected:false/);
   assert.match(moduleSource, /governmentFiling:\s*false/);
