@@ -16,7 +16,7 @@ function csrfFromRequest(request) {
   const token = values[0].slice('__Host-qabs_csrf='.length);
   return /^[A-Za-z0-9-]{20,80}$/.test(token) ? token : '';
 }
-function selectionFromBody(body) {
+export function selectionFromBody(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
   if (Object.keys(body).some(key => !['attempt_id','entity','state','company_name','activity','package','addons'].includes(key))) return null;
   if (!validUuid(body.attempt_id) || body.entity !== 'LLC' || !STATES.has(body.state)) return null;
