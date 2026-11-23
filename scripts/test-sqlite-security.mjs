@@ -16,6 +16,7 @@ const result = spawnSync(process.execPath, ['--test',
   'tests/native-order-isolation.test.mjs',
   'tests/native-test-order-isolation.test.mjs',
   'tests/native-create-isolation.test.mjs',
+  'tests/isolated-session-commerce-journey.test.mjs',
   'tests/password-recovery-race.test.mjs',
 ], {stdio:'inherit'});
 if (result.error) { console.error('Could not start security tests:', result.error.message); process.exit(1); }
