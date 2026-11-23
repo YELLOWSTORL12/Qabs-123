@@ -10,6 +10,7 @@ import { platformRoute } from './platform.mjs';
 import { commerceRoute } from './commerce.mjs';
 import { nativeStoreCommerceRoute } from './native-store-commerce.mjs';
 import { renderWorkspace } from './workspace-ui.mjs';
+import { formationRoute } from './formation.mjs';
 import {
   EXPECTED_D1_NAME,
   EXPECTED_D1_UUID,
@@ -88,6 +89,7 @@ const worker = {
   async fetch(request, env) {
     try { assertIsolatedRuntime(env); } catch (error) { return json({ status: 'blocked', error: error.message }, 500); }
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/studio/api/')) url.pathname = url.pathname.slice('/studio'.length);
     if (request.method === 'GET' && (url.pathname === '/health' || url.pathname === '/diagnostic')) return json(diagnosticPayload());
     if (request.method === 'GET' && url.pathname === '/') return html(pageShell('قبس الرقمية — Staging', `<header class="top"><div class="brand"><span class="mark">Q</span><span>قبس الرقمية</span></div><a href="/login?portal=workspace">تسجيل الدخول</a></header><main class="wrap"><section class="card"><div class="eyebrow">QABS STAGING</div><span class="badge">تجريبي — غير مفعّل للإنتاج</span><h1 style="color:#081b36">بوابة قبس الرقمية</h1><p>نسخة اختبار معزولة للمصادقة والرحلة الأساسية. لا معاملات مالية أو بيانات إنتاج.</p><a href="/login?portal=workspace"><button type="button">فتح صفحة الدخول</button></a><div class="links"><a href="/health">Health</a><a href="/control-center/">مركز التحكم</a></div></section></main>`));
     if (request.method === 'GET' && url.pathname === '/login') return html(loginPage(), 200, { 'set-cookie': csrfCookie() });
@@ -96,6 +98,8 @@ const worker = {
       if (!isSameOrigin(request)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
       if (!hasValidCsrf(request)) return json({ error: 'CSRF_TOKEN_INVALID' }, 403);
     }
+    const formationResult = await formationRoute(request, env, url);
+    if (formationResult) return formationResult;
     if (url.pathname.startsWith('/api/auth/')) {
       try {
         if (request.method === 'POST' && url.pathname === '/api/auth/login') { const body = await readJson(request); const limit = await consumeAuthRateLimit(env.DB, request, 'login', body.email); if (!limit.allowed) return json({ error: 'RATE_LIMITED' }, 429, { 'retry-after': String(limit.retryAfter) }); const result = await logIn(env.DB, body.email, body.password); return json(result.body, result.status, result.cookie ? { 'set-cookie': result.cookie } : {}); }
