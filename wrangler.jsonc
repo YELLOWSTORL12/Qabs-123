@@ -1,0 +1,9 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "qabs-123",
+  "compatibility_date": "2026-11-23",
+  "assets": {
+    "directory": "./dist"
+  },
+  "previews": {}
+}
