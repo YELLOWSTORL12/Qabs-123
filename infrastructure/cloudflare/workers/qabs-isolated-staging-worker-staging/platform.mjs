@@ -84,7 +84,7 @@ export async function platformRoute(request, env, url) {
       const result = await env.DB.prepare("SELECT r.id, r.tenant_id, r.created_by, r.kind, r.status, r.payload_json, r.attempt_id, r.created_at, r.updated_at, u.email AS customer_email, t.name AS tenant_name FROM staging_requests r JOIN staging_users u ON u.id = r.created_by JOIN staging_tenants t ON t.id = r.tenant_id ORDER BY r.updated_at DESC LIMIT ?1").bind(limit).all();
       return json({ requests: (result.results || []).map(row => ({ ...publicRequest(row), customerEmail: row.customer_email, tenantName: row.tenant_name })) });
     }
-    const adminStatusMatch = url.pathname.match(/^\\/api\\/platform\\/admin\\/requests\\/([^/]+)\\/status$/);
+    const adminStatusMatch = url.pathname.match(/^\/api\/platform\/admin\/requests\/([^/]+)\/status$/);
     if (adminStatusMatch && request.method === 'POST') {
       if (!platformAdmin) return json({ error: 'FORBIDDEN' }, 403);
       const input = await body(request);
