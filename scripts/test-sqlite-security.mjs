@@ -13,6 +13,7 @@ const result = spawnSync(process.execPath, ['--test',
   'tests/store-links-isolation.test.mjs',
   'tests/native-product-idempotency.test.mjs',
   'tests/native-product-detail-isolation.test.mjs',
+  'tests/native-order-isolation.test.mjs',
   'tests/password-recovery-race.test.mjs',
 ], {stdio:'inherit'});
 if (result.error) { console.error('Could not start security tests:', result.error.message); process.exit(1); }

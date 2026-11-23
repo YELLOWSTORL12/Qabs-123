@@ -18,6 +18,7 @@ const TABLES = [
   "CREATE TABLE IF NOT EXISTS native_store_audit_events (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, actor_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE RESTRICT, action TEXT NOT NULL, resource_type TEXT NOT NULL, resource_id TEXT, metadata_json TEXT NOT NULL, created_at TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS idx_native_audit_store ON native_store_audit_events(tenant_id,store_id,created_at DESC)",
   "CREATE TABLE IF NOT EXISTS native_product_attempts (tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, attempt_key TEXT NOT NULL, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, actor_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE RESTRICT, payload_hash TEXT NOT NULL, response_json TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(tenant_id,attempt_key))",
+  "CREATE TABLE IF NOT EXISTS native_order_attempts (tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, attempt_key TEXT NOT NULL, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, actor_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE RESTRICT, payload_hash TEXT NOT NULL, response_json TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(tenant_id,attempt_key))",
   "CREATE TABLE IF NOT EXISTS native_store_idempotency (tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, key TEXT NOT NULL, operation TEXT NOT NULL, response_json TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(tenant_id,key))"
 ];
 const HEADERS={'content-type':'application/json; charset=utf-8','cache-control':'no-store'};
@@ -31,6 +32,10 @@ async function productPayloadHash(storeId, actorId, title, description){
  const bytes=new TextEncoder().encode(JSON.stringify([storeId,actorId,title,description]));
  const digest=await crypto.subtle.digest('SHA-256',bytes);
  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function orderPayloadHash(storeId,actorId,total,currency){
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([storeId,actorId,total,currency])));
+ return Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
 }
 async function schema(db){for(const sql of TABLES)await db.prepare(sql).run()}
 async function store(db,tenant,storeId){return db.prepare('SELECT id FROM staging_stores WHERE id=?1 AND tenant_id=?2').bind(storeId,tenant).first()}
@@ -144,13 +149,49 @@ export async function nativeStoreCommerceRoute(request,env,url){
    const customerId=id('cus'),ts=now();try{await env.DB.prepare('INSERT INTO native_store_customers(id,tenant_id,store_id,email,name,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?6)').bind(customerId,tenant,storeId,email,name,ts).run()}catch(e){if(String(e?.message||e).toLowerCase().includes('unique'))return json({error:'CUSTOMER_EXISTS'},409);throw e}
    await log(env.DB,tenant,storeId,user.id,'customer.created','customer',customerId);return json({customer:{id:customerId,email,name,created_at:ts,updated_at:ts}},201);
   }
-  if(resource==='orders'&&request.method==='GET'){
+  if(resource==='orders'&&parts.length===5&&request.method==='GET'){
    const {limit,offset}=page(url);const result=await env.DB.prepare('SELECT id,customer_id,status,payment_status,total_cents,currency,revision,created_at,updated_at FROM native_store_orders WHERE tenant_id=?1 AND store_id=?2 ORDER BY created_at DESC LIMIT ?3 OFFSET ?4').bind(tenant,storeId,limit,offset).all();return json({orders:result.results||[],limit,offset,paymentsEnabled:false});
   }
-  if(resource==='orders'&&request.method==='POST'){
-   const b=await readBody(request),total=Number(b?.total_cents),currency=str(b?.currency,3)?.toUpperCase();if(!Number.isSafeInteger(total)||total<0||!currency||! /^[A-Z]{3}$/.test(currency))return json({error:'INVALID_ORDER'},400);
-   const orderId=id('ord'),ts=now();await env.DB.prepare("INSERT INTO native_store_orders(id,tenant_id,store_id,status,payment_status,total_cents,currency,created_at,updated_at) VALUES(?1,?2,?3,'pending','unpaid',?4,?5,?6,?6)").bind(orderId,tenant,storeId,total,currency,ts).run();
-   await log(env.DB,tenant,storeId,user.id,'order.created','order',orderId,{paymentEnabled:false});return json({order:{id:orderId,status:'pending',payment_status:'unpaid',total_cents:total,currency,revision:1},paymentsEnabled:false},201);
+  if(resource==='orders'&&parts.length===5&&request.method==='POST'){
+   const b=await readBody(request);if(!b||Object.keys(b).some(k=>!['total_cents','currency'].includes(k))||!Number.isSafeInteger(b.total_cents)||b.total_cents<0||typeof b.currency!=='string'||! /^[A-Za-z]{3}$/.test(b.currency))return json({error:'INVALID_ORDER'},400);
+   const total=b.total_cents,currency=b.currency.toUpperCase(),key=str(request.headers.get('idempotency-key'),120);if(!key)return json({error:'IDEMPOTENCY_KEY_REQUIRED'},400);
+   const payloadHash=await orderPayloadHash(storeId,user.id,total,currency);
+   const getAttempt=()=>env.DB.prepare('SELECT store_id,actor_id,payload_hash,response_json FROM native_order_attempts WHERE tenant_id=?1 AND attempt_key=?2').bind(tenant,key).first();
+   const replay=old=>old.store_id===storeId&&old.actor_id===user.id&&old.payload_hash===payloadHash?new Response(old.response_json,{status:200,headers:HEADERS}):json({error:'IDEMPOTENCY_CONFLICT'},409);
+   const old=await getAttempt();if(old)return replay(old);
+   const legacy=await env.DB.prepare('SELECT operation FROM native_store_idempotency WHERE tenant_id=?1 AND key=?2').bind(tenant,key).first();if(legacy)return json({error:'IDEMPOTENCY_LEGACY_KEY'},409);
+   const orderId=id('ord'),stamp=now(),response={order:{id:orderId,status:'pending',payment_status:'unpaid',total_cents:total,currency,revision:1},paymentsEnabled:false,itemsRecorded:false,shipmentActionPerformed:false};
+   try{
+    await env.DB.batch([
+     env.DB.prepare("INSERT INTO native_store_orders(id,tenant_id,store_id,status,payment_status,total_cents,currency,created_at,updated_at) VALUES(?1,?2,?3,'pending','unpaid',?4,?5,?6,?6)").bind(orderId,tenant,storeId,total,currency,stamp),
+     env.DB.prepare('INSERT INTO native_order_attempts(tenant_id,attempt_key,store_id,actor_id,payload_hash,response_json,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7)').bind(tenant,key,storeId,user.id,payloadHash,JSON.stringify(response),stamp),
+     env.DB.prepare('INSERT INTO native_store_audit_events(id,tenant_id,store_id,actor_id,action,resource_type,resource_id,metadata_json,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)').bind(id('evt'),tenant,storeId,user.id,'order.created','order',orderId,JSON.stringify({paymentEnabled:false,itemsRecorded:false}),stamp)
+    ]);
+   }catch(error){const winner=await getAttempt();if(winner)return replay(winner);throw error}
+   return json(response,201);
+  }
+  if(resource==='orders'&&parts[5]&&parts.length===6&&request.method==='GET'){
+   const orderId=parts[5],order=await env.DB.prepare('SELECT id,customer_id,status,payment_status,total_cents,currency,revision,created_at,updated_at FROM native_store_orders WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(orderId,tenant,storeId).first();
+   if(!order)return json({error:'NOT_FOUND'},404);
+   const items=await env.DB.prepare('SELECT id,variant_id,title_snapshot,quantity,unit_price_cents FROM native_store_order_items WHERE tenant_id=?1 AND store_id=?2 AND order_id=?3 ORDER BY id LIMIT 101').bind(tenant,storeId,orderId).all();
+   const fulfillments=await env.DB.prepare('SELECT id,status,tracking_ref,revision,created_at,updated_at FROM native_fulfillments WHERE tenant_id=?1 AND store_id=?2 AND order_id=?3 ORDER BY created_at DESC,id LIMIT 101').bind(tenant,storeId,orderId).all();
+   const itemRows=items.results||[],shipmentRows=fulfillments.results||[];
+   return json({order,items:itemRows.slice(0,100),itemsHasMore:itemRows.length>100,fulfillments:shipmentRows.slice(0,100),fulfillmentsHasMore:shipmentRows.length>100,paymentsEnabled:false});
+  }
+  if(resource==='orders'&&parts[5]&&parts[6]==='status'&&parts.length===7&&request.method==='PATCH'){
+   const orderId=parts[5],b=await readBody(request);
+   if(!b||Object.keys(b).some(k=>!['revision','status','confirm'].includes(k))||!Number.isSafeInteger(b.revision)||b.revision<1||b.confirm!==true||!['processing','fulfilled','cancelled'].includes(b.status))return json({error:'INVALID_ORDER_STATUS'},400);
+   const order=await env.DB.prepare('SELECT id,status,revision FROM native_store_orders WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(orderId,tenant,storeId).first();if(!order)return json({error:'NOT_FOUND'},404);
+   if(order.revision!==b.revision)return json({error:'REVISION_CONFLICT'},409);
+   const allowed={pending:['processing','cancelled'],processing:['fulfilled','cancelled']};
+   if(!allowed[order.status]?.includes(b.status))return json({error:'INVALID_ORDER_TRANSITION'},409);
+   const stamp=now();const result=await env.DB.batch([
+    env.DB.prepare('UPDATE native_store_orders SET status=?1,revision=revision+1,updated_at=?2 WHERE id=?3 AND tenant_id=?4 AND store_id=?5 AND revision=?6 AND status=?7').bind(b.status,stamp,orderId,tenant,storeId,b.revision,order.status),
+    env.DB.prepare('INSERT INTO native_store_audit_events(id,tenant_id,store_id,actor_id,action,resource_type,resource_id,metadata_json,created_at) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9 WHERE changes()=1').bind(id('evt'),tenant,storeId,user.id,'order.status.updated','order',orderId,JSON.stringify({from:order.status,to:b.status,revision:b.revision+1}),stamp)
+   ]);
+   if(!result[0]?.meta?.changes)return json({error:'REVISION_CONFLICT'},409);
+   const updated=await env.DB.prepare('SELECT id,customer_id,status,payment_status,total_cents,currency,revision,created_at,updated_at FROM native_store_orders WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(orderId,tenant,storeId).first();
+   return json({order:updated,paymentsEnabled:false,shipmentActionPerformed:false,notificationsSent:false});
   }
   if(resource==='inventory'&&request.method==='GET'){
    const result=await env.DB.prepare('SELECT l.location_id,l.variant_id,l.quantity,l.revision,l.updated_at FROM native_inventory_levels l WHERE l.tenant_id=?1 AND l.store_id=?2 ORDER BY l.updated_at DESC LIMIT 100').bind(tenant,storeId).all();return json({levels:result.results||[]});
