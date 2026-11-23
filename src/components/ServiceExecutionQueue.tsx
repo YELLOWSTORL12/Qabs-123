@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { createStudioApi } from '../services/studioApi.mjs';
 import { ServiceQuoteEditor } from './ServiceQuoteEditor.tsx';
+import { ServiceDeliveryEditor } from './ServiceDeliveryEditor.tsx';
 
 const transitions: Record<string, string[]> = {
   under_review: ['needs_information', 'rejected'],
@@ -31,11 +32,12 @@ export function ServiceExecutionQueue({ isAr }: { isAr: boolean }) {
   const [success, setSuccess] = useState('');
   const [selected, setSelected] = useState('');
   const [quoting, setQuoting] = useState('');
+  const [delivering, setDelivering] = useState('');
   const [next, setNext] = useState('');
   const [reason, setReason] = useState('');
   const tr = (ar: string, en: string) => isAr ? ar : en;
   const label = (status: string) => labels[status]?.[isAr ? 0 : 1] || status;
-  const resetForm = () => { setSelected(''); setQuoting(''); setNext(''); setReason(''); };
+  const resetForm = () => { setSelected(''); setQuoting(''); setDelivering(''); setNext(''); setReason(''); };
 
   async function load(target: number) {
     setLoading(true); setError('');
@@ -78,9 +80,11 @@ export function ServiceExecutionQueue({ isAr }: { isAr: boolean }) {
       {items.map(item => <article key={item.id} className="rounded-lg border border-slate-200 p-4">
         <p className="font-semibold">{item.title}</p><p className="break-all text-xs text-slate-600">{item.number}</p>
         <p className="mt-1 text-sm">{tr('الحالة:', 'Status:')} {label(item.status)}</p>
-        {(transitions[item.status]?.length > 0) && <button type="button" className="mt-2 rounded border border-slate-400 px-3 py-1 text-sm" disabled={busy || loading} onClick={() => { setSelected(item.id); setQuoting(''); setNext(''); setReason(''); setError(''); setSuccess(''); }}>{tr('تحديث الحالة', 'Update status')}</button>}
-        {['under_review','needs_information','quoted'].includes(item.status) && <button type="button" className="mt-2 ms-2 rounded border border-slate-400 px-3 py-1 text-sm" disabled={busy || loading} onClick={() => { setSelected(''); setQuoting(item.id); setError(''); setSuccess(''); }}>{tr('إعداد عرض سعر', 'Prepare quote')}</button>}
+        {(transitions[item.status]?.length > 0) && <button type="button" className="mt-2 rounded border border-slate-400 px-3 py-1 text-sm" disabled={busy || loading} onClick={() => { setSelected(item.id); setQuoting(''); setDelivering(''); setNext(''); setReason(''); setError(''); setSuccess(''); }}>{tr('تحديث الحالة', 'Update status')}</button>}
+        {['under_review','needs_information','quoted'].includes(item.status) && <button type="button" className="mt-2 ms-2 rounded border border-slate-400 px-3 py-1 text-sm" disabled={busy || loading} onClick={() => { setSelected(''); setDelivering(''); setQuoting(item.id); setError(''); setSuccess(''); }}>{tr('إعداد عرض سعر', 'Prepare quote')}</button>}
         {quoting === item.id && <ServiceQuoteEditor isAr={isAr} requestId={item.id} revision={item.revision} onCancel={() => setQuoting('')} onSaved={() => { setQuoting(''); setSuccess(tr('أُصدر العرض للمراجعة؛ لم تُحصّل أي رسوم.', 'Quote issued for review; no payment was collected.')); void load(page); }} />}
+        {item.status === 'in_progress' && <button type="button" disabled={busy || loading} onClick={() => { setSelected(''); setQuoting(''); setDelivering(item.id); setError(''); setSuccess(''); }} className="mt-2 ms-2 rounded border border-slate-400 px-3 py-1 text-sm">{tr('تجهيز التسليم','Prepare delivery')}</button>}
+        {delivering === item.id && <ServiceDeliveryEditor isAr={isAr} requestId={item.id} revision={item.revision} onCancel={() => setDelivering('')} onSaved={() => {setDelivering('');setSuccess(tr('سُجل التسليم لمراجعة العميل؛ لم يُرسل إشعار تلقائياً.','Delivery recorded for customer review; no notification was automatically sent.'));void load(page);}} />}
         {selected === item.id && <div className="mt-3 space-y-2">
           <label className="block text-sm">{tr('الحالة الجديدة', 'New status')}
             <select value={next} onChange={e => setNext(e.target.value)} className="mt-1 block w-full rounded border border-slate-400 p-2"><option value="">{tr('اختر حالة', 'Choose status')}</option>{transitions[item.status].map(status => <option key={status} value={status}>{label(status)}</option>)}</select></label>

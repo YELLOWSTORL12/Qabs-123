@@ -98,6 +98,18 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
       if (!requestId) throw new Error('request_id_required');
       return request(`/services/requests/${encodeURIComponent(requestId)}/accept-quote`, { method: 'POST', body: { revision, confirm: true } });
     },
+    deliverServiceRequest: (requestId, revision, delivery) => {
+      if (!requestId) throw new Error('request_id_required');
+      return request(`/services/requests/${encodeURIComponent(requestId)}/delivery`, { method: 'POST', body: { revision, delivery } });
+    },
+    acceptServiceDelivery: (requestId, revision) => {
+      if (!requestId) throw new Error('request_id_required');
+      return request(`/services/requests/${encodeURIComponent(requestId)}/accept`, { method: 'POST', body: { revision, confirm: true } });
+    },
+    requestServiceRevision: (requestId, revision, reason) => {
+      if (!requestId) throw new Error('request_id_required');
+      return request(`/services/requests/${encodeURIComponent(requestId)}/revision`, { method: 'POST', body: { revision, reason } });
+    },
     listServiceExecution: (page = 1) => request(`/services/execution?page=${encodeURIComponent(page)}`),
     transitionServiceRequest: (requestId, details) => {
       if (!requestId) throw new Error('request_id_required');

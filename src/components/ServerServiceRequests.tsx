@@ -5,7 +5,7 @@ import { serviceEventLabels as eventLabels, visibleServiceEvents } from '../serv
 type Field = [string, string, number, boolean, string];
 type Service = {key: string; ar: string; en: string; fields: Field[]};
 type Quote = {amount_cents: number; currency: string; scope: string; external_fees: string; schedule: string};
-type ServiceRequest = {id: string; number: string; title: string; service: string; status: string; revision: number; is_owner: boolean; quote?: Quote | null};
+type ServiceRequest = {id: string; number: string; title: string; service: string; status: string; revision: number; is_owner: boolean; quote?: Quote | null; delivery?: string | null};
 type RequestEvent = {kind: string; detail: string; created_at: string};
 type LegacyFormation = {id: string; title: string; status: string; updated_at: string};
 
@@ -32,11 +32,13 @@ export function ServerServiceRequests({isAr}: {isAr: boolean}) {
   const [details,setDetails]=useState<{request:ServiceRequest;events:RequestEvent[]}|null>(null);
   const [detailLoading,setDetailLoading]=useState('');
   const [quoteConfirm,setQuoteConfirm]=useState(false);
+  const [deliveryConfirm,setDeliveryConfirm]=useState(false);
+  const [revisionReason,setRevisionReason]=useState('');
   const chosen=services.find(x=>x.key===selected);
   const field='w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900';
   async function loadRequests(p=1) {
     const g=++generation.current;
-    detailGeneration.current++;setDetails(null);setDetailLoading('');setQuoteConfirm(false);
+    detailGeneration.current++;setDetails(null);setDetailLoading('');setQuoteConfirm(false);setDeliveryConfirm(false);setRevisionReason('');
     try {
       const result=await api.listServiceRequests(p);if(g!==generation.current)return;
       const owned=(result.requests || []).filter((r: ServiceRequest)=>r.is_owner === true);
@@ -50,7 +52,7 @@ export function ServerServiceRequests({isAr}: {isAr: boolean}) {
   }catch{if(active)setError(tr('تعذر تحميل كتالوج الخدمات الخادمي.','Could not load the server service catalog.'));}finally{if(active)setLoading(false);}})();return()=>{active=false;generation.current++;detailGeneration.current++};},[]);
   async function showDetails(r: ServiceRequest){
     if(details?.request.id===r.id){detailGeneration.current++;setDetails(null);setDetailLoading('');return;}
-    const g=++detailGeneration.current;setDetails(null);setQuoteConfirm(false);setDetailLoading(r.id);setError('');
+    const g=++detailGeneration.current;setDetails(null);setQuoteConfirm(false);setDeliveryConfirm(false);setRevisionReason('');setDetailLoading(r.id);setError('');
     try{
       const response=await api.getServiceRequest(r.id);
       if(g!==detailGeneration.current)return;
@@ -68,6 +70,18 @@ export function ServerServiceRequests({isAr}: {isAr: boolean}) {
       setNotice(tr('اعتمدت العرض. لم يُحصّل أي مبلغ ولم يبدأ التنفيذ تلقائياً.','Quote accepted. No payment was collected and work did not start automatically.'));
       await loadRequests();
     }catch(err:any){setError(err?.status===409?tr('تغير العرض أو حالة الطلب. حدّث القائمة وراجع العرض الحالي قبل المحاولة.','The quote or request changed. Refresh and review the current quote before retrying.'):tr('تعذر تأكيد اعتماد العرض. حدّث القائمة وتحقق من الحالة قبل إعادة المحاولة.','Could not confirm acceptance. Refresh and check the status before retrying.'));}
+    finally{pending.current=false;setBusy(false);}
+  }
+  async function respondToDelivery(action:'accept'|'revision'){
+    const current=details?.request;
+    if(pending.current || !current || !current.is_owner || current.status!=='delivered' || !current.delivery || (action==='accept'&&!deliveryConfirm) || (action==='revision'&&!revisionReason.trim()))return;
+    pending.current=true;setBusy(true);setError('');setNotice('');
+    try{
+      if(action==='accept')await api.acceptServiceDelivery(current.id,current.revision);
+      else await api.requestServiceRevision(current.id,current.revision,revisionReason.trim());
+      setNotice(action==='accept'?tr('تم اعتماد التسليم في الطلب.','Delivery accepted in the request.'):tr('تم تسجيل طلب التعديل. لم يُرسل إشعار تلقائياً من هذه الواجهة.','Revision requested. This interface did not automatically send a notification.'));
+      await loadRequests();
+    }catch(err:any){setError(err?.status===409?tr('تغير الطلب. حدّث القائمة وراجع التسليم قبل المحاولة.','The request changed. Refresh and review delivery before retrying.'):tr('تعذر تأكيد الإجراء. حدّث القائمة وتحقق من الحالة قبل إعادة المحاولة.','Could not confirm the action. Refresh and check its status before retrying.'));}
     finally{pending.current=false;setBusy(false);}
   }
   async function saveDraft(event: React.FormEvent){
@@ -132,6 +146,15 @@ export function ServerServiceRequests({isAr}: {isAr: boolean}) {
           <p className="mt-2 font-semibold">{tr('المدة أو الجدول','Schedule')}</p><p className="whitespace-pre-wrap break-words">{details.request.quote.schedule}</p>
           <p className="mt-2">{tr('اعتماد العرض لا يُحصّل المال تلقائياً ولا يضمن قبول جهة خارجية أو بدء العمل.','Accepting the quote does not collect payment, guarantee third-party approval or automatically start work.')}</p>
           {details.request.status==='quoted' && <div className="mt-2 space-y-2"><label className="flex gap-2"><input type="checkbox" checked={quoteConfirm} onChange={e=>setQuoteConfirm(e.target.checked)} disabled={busy}/>{tr('راجعت أتعاب الخدمة والرسوم الخارجية والنطاق والمدة وأوافق على العرض.','I reviewed the fee, external fees, scope and schedule and accept the quote.')}</label><button type="button" disabled={busy||!quoteConfirm} onClick={()=>void acceptQuote()} className="rounded bg-[#0B2A43] px-3 py-2 text-white disabled:opacity-50">{tr('تأكيد اعتماد العرض','Confirm quote acceptance')}</button></div>}
+        </div>}
+        {details.request.delivery && <div className="mt-3 rounded border border-slate-300 bg-slate-50 p-3 text-sm">
+          <h4 className="font-semibold">{tr('تفاصيل التسليم','Delivery details')}</h4><p className="whitespace-pre-wrap break-words">{details.request.delivery}</p>
+          {details.request.status==='delivered' && <div className="mt-3 space-y-2">
+            <label className="flex gap-2"><input type="checkbox" checked={deliveryConfirm} onChange={e=>setDeliveryConfirm(e.target.checked)} disabled={busy}/>{tr('راجعت التسليم وأوافق على اعتماده.','I reviewed the delivery and accept it.')}</label>
+            <button type="button" disabled={busy||!deliveryConfirm} onClick={()=>void respondToDelivery('accept')} className="rounded bg-[#0B2A43] px-3 py-2 text-white disabled:opacity-50">{tr('تأكيد اعتماد التسليم','Confirm delivery acceptance')}</button>
+            <label className="block">{tr('أو اذكر التعديل المطلوب (لا تضع معلومات حساسة)','Or describe the revision needed (do not include sensitive information)')}<textarea maxLength={2000} value={revisionReason} onChange={e=>setRevisionReason(e.target.value)} className="mt-1 block w-full rounded border border-slate-400 p-2" disabled={busy}/></label>
+            <button type="button" disabled={busy||!revisionReason.trim()} onClick={()=>void respondToDelivery('revision')} className="rounded border border-slate-500 px-3 py-2 disabled:opacity-50">{tr('طلب تعديل التسليم','Request delivery revision')}</button>
+          </div>}
         </div>}
         <h4 className="mt-3 font-semibold">{tr('سجل الطلب','Request history')}</h4>
         {details.events.length?<ol className="mt-2 space-y-2">{details.events.map((entry,index)=><li key={`${entry.created_at}-${index}`} className="text-sm">
