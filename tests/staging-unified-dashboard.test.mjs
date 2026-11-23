@@ -36,3 +36,5 @@ test('store workspace route requires an authenticated staging session',async()=>
 });
 
 test('store customer and product workflows use scoped server APIs',()=>{const html=render(user,true);for(const id of ['customer-form','customer-email','customer-submit','variant-form','variant-product','variant-sku','variant-price','variant-currency','product-submit'])assert.ok(html.includes(`id="${id}"`),id);assert.ok(html.includes("+'/variants'"));assert.ok(html.includes("error.status===409"));assert.ok(html.includes('تعديل العملاء وحذفهم غير متاحين بعد'));});
+
+test('order management stays store scoped and distinguishes test status from payment or shipping',()=>{const html=render(user,true);assert.ok(html.includes('تغيير الحالة لا يعني الدفع أو الشحن الفعلي'));assert.ok(html.includes("status:select.value,revision:order.revision"));assert.ok(html.includes("encodeURIComponent(storeId)+'/orders/'"));assert.ok(html.includes("if(storeId!==activeStoreId)"));for(const status of ['pending','processing','fulfilled','cancelled'])assert.ok(html.includes(status));});
