@@ -200,7 +200,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                   />
                   <div className="text-left">
                     <span className="text-[11px] text-slate-400 block font-bold">
-                      {isAr ? 'باقة التأسيس والدفع الشاملة' : 'Turnkey Launch Package'}
+                      {isAr ? 'سعر باقة التأسيس المعروض للمراجعة' : 'Formation package price — pending review'}
                     </span>
                     <span className="text-2xl font-black text-[#004457] dark:text-[#E5C158] font-mono">
                       ${siteContent.showcasePrice}
@@ -548,13 +548,13 @@ export const LandingView: React.FC<LandingViewProps> = ({
             <div>
               <span className="text-xs font-black text-[#00A896]">
                 {isAr
-                  ? 'أسعار كافة الولايات الأمريكية بشفافية تامة — شاملة الرسوم الحكومية'
-                  : 'Transparent All 50 US States Formation Pricing — Including State Filing Fees'}
+                  ? 'تقديرات تأسيس الشركات في الولايات الأمريكية — قيد المراجعة'
+                  : 'US formation price estimates — pending review'}
               </span>
               <h3 className="text-lg sm:text-xl font-black text-[#003445] dark:text-white mt-0.5">
                 {isAr
-                  ? 'تشمل جميع الباقات: رسوم سكرتير الولاية الحكومية + تأسيس (50 ولاية أمريكية)'
-                  : 'All Packages Include: Secretary of State Filing Fee + Formation (All 50 US States)'}
+                  ? 'تظهر أتعاب قبس ورسوم الولاية كلٌّ على حدة؛ تُراجع الرسوم النهائية قبل اعتماد الطلب.'
+                  : 'QABS service and state fees are shown separately; final fees are confirmed before approval.'}
               </h3>
             </div>
 
@@ -645,7 +645,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                         </div>
                         <div className="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-between text-xs">
                           <span className="text-slate-500">
-                            {isAr ? `رسوم الولاية: $${st.stateFilingFee}` : `State Fee: $${st.stateFilingFee}`}
+                            {isAr ? `رسوم الولاية التقديرية: $${st.stateFilingFee}` : `Estimated state fee: $${st.stateFilingFee}`}
                           </span>
                           <span className="font-mono font-black text-base text-[#004457] dark:text-teal-300">
                             ${totalWithPkg}
