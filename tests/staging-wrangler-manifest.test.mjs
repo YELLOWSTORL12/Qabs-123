@@ -67,5 +67,5 @@ test('isolated Wrangler manifest rejects production-like worker names and extra 
     }
   };
   assert.throws(() => assertIsolatedManifest({ ...base, name: 'qabs-production' }), /worker name is not the isolated worker/);
-  assert.throws(() => assertIsolatedManifest({ ...base, services: [] }), /services bindings are not allowed/);
+  assert.throws(() => assertIsolatedManifest({ ...base, services: [] }), /unexpected key services/);
 });
