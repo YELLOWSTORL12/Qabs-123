@@ -112,7 +112,7 @@ export async function formationRoute(request, env, url) {
         .replace("data={entity:'LLC',state:stateCodes[sel.state]", "data={entity:sel.type==='c-corp'?'C-Corp':'LLC',state:stateCodes[sel.state]")
         .replace("current={entity:'LLC',state:stateCodes[s.state]", "current={entity:s.type==='c-corp'?'C-Corp':'LLC',state:stateCodes[s.state]")
         .replace("lastPayload=JSON.stringify({entity:'LLC',state:s.state", "lastPayload=JSON.stringify({entity:s.entity==='C-Corp'?'C-Corp':'LLC',state:s.state")
-        .replace("const s=d.selection;$('#stateSelect').value=Object.keys(stateCodes).find(k=>stateCodes[k]===s.state);", "const s=d.selection;$('#stateSelect').value=Object.keys(stateCodes).find(k=>stateCodes[k]===s.state);const entityChoice=document.querySelector('input[name=ctype][value='+ (s.entity==='C-Corp'?'c-corp':'llc') +']');if(entityChoice)entityChoice.checked=true;");
+        .replace(`const s=d.selection;$('#stateSelect').value=Object.keys(stateCodes).find(k=>stateCodes[k]===s.state);`, `const s=d.selection;$('#stateSelect').value=Object.keys(stateCodes).find(k=>stateCodes[k]===s.state);const entityChoice=document.querySelector('input[name="ctype"][value="'+(s.entity==='C-Corp'?'c-corp':'llc')+'"]');if(entityChoice)entityChoice.checked=true;`);
     }
     if (kind === 'HTML') {
       content = content
