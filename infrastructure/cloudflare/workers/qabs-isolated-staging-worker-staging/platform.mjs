@@ -86,73 +86,7 @@ export async function platformRoute(request, env, url) {
       const result = await env.DB.prepare("SELECT r.id, r.tenant_id, r.created_by, r.kind, r.status, r.payload_json, r.attempt_id, r.created_at, r.updated_at, u.email AS customer_email, t.name AS tenant_name FROM staging_requests r JOIN staging_users u ON u.id = r.created_by JOIN staging_tenants t ON t.id = r.tenant_id ORDER BY r.updated_at DESC LIMIT ?1").bind(limit).all();
       return json({ requests: (result.results || []).map(row => ({ ...publicRequest(row), customerEmail: row.customer_email, tenantName: row.tenant_name })) });
     }
-    const adminRequestStatusMatch = url.pathname.match(new RegExp('^' + base + '/admin/requests/([^/]+)/status
-      return json({ user, tenant: { id: membership.tenant_id, name: membership.name, role: membership.role } });
-    }
-    if (request.method === 'GET' && url.pathname === base + '/requests') {
-      const limit = Math.min(Math.max(Number(url.searchParams.get('limit') || 50), 1), 100);
-      const result = await env.DB.prepare("SELECT id, tenant_id, created_by, kind, status, payload_json, attempt_id, created_at, updated_at FROM staging_requests WHERE tenant_id = ?1 ORDER BY updated_at DESC LIMIT ?2").bind(membership.tenant_id, limit).all();
-      return json({ requests: (result.results || []).map(publicRequest) });
-    }
-    if (request.method === 'POST' && url.pathname === base + '/requests') {
-      const input = await body(request);
-      const kind = text(input && input.kind, 80);
-      const attemptId = input && input.attempt_id;
-      const payload = input && input.payload;
-      if (!kind || !validAttempt(attemptId) || !payload || typeof payload !== 'object' || Array.isArray(payload)) return json({ error: 'INVALID_REQUEST' }, 400);
-      const payloadJson = JSON.stringify(payload);
-      if (payloadJson.length > 20000) return json({ error: 'PAYLOAD_TOO_LARGE' }, 413);
-      const requestId = id('req');
-      const timestamp = now();
-      const results = await env.DB.batch([
-        env.DB.prepare("INSERT INTO staging_requests (id, tenant_id, created_by, kind, status, payload_json, attempt_id, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, 'submitted', ?5, ?6, ?7, ?7) ON CONFLICT(tenant_id, attempt_id) DO NOTHING").bind(requestId, membership.tenant_id, user.id, kind, payloadJson, attemptId, timestamp),
-        env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) SELECT ?1, tenant_id, created_by, 'request.created', 'request', id, ?2, created_at FROM staging_requests WHERE id = ?3 AND tenant_id = ?4").bind(id('aud'), JSON.stringify({kind}), requestId, membership.tenant_id),
-        env.DB.prepare("SELECT id, tenant_id, created_by, kind, status, payload_json, attempt_id, created_at, updated_at FROM staging_requests WHERE tenant_id = ?1 AND attempt_id = ?2").bind(membership.tenant_id, attemptId)
-      ]);
-      const created = results[2].results?.[0];
-      if (!created) return json({ error: 'REQUEST_UNAVAILABLE' }, 500);
-      if (created.created_by !== user.id || created.kind !== kind || created.payload_json !== payloadJson) return json({ error: 'IDEMPOTENCY_CONFLICT' }, 409);
-      const replayed = created.id !== requestId;
-      return json({ request: publicRequest(created), replayed }, replayed ? 200 : 201);
-    }
-    const requestMatch = url.pathname.match(/^\/api\/platform\/requests\/([^/]+)$/);
-    if (request.method === 'GET' && requestMatch) {
-      const row = await scopedRequest(env.DB, membership.tenant_id, requestMatch[1]);
-      return row ? json({ request: publicRequest(row) }) : json({ error: 'NOT_FOUND' }, 404);
-    }
-    const messageMatch = url.pathname.match(/^\/api\/platform\/requests\/([^/]+)\/messages$/);
-    if (request.method === 'POST' && messageMatch) {
-      const row = await scopedRequest(env.DB, membership.tenant_id, messageMatch[1]);
-      if (!row) return json({ error: 'NOT_FOUND' }, 404);
-      const input = await body(request);
-      const message = text(input && input.body, 4000);
-      if (!message) return json({ error: 'INVALID_MESSAGE' }, 400);
-      const messageId = id('msg');
-      const createdAt = now();
-      await env.DB.prepare("INSERT INTO staging_request_messages (id, request_id, tenant_id, author_id, body, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").bind(messageId, row.id, membership.tenant_id, user.id, message, createdAt).run();
-      await audit(env.DB, membership.tenant_id, user.id, 'request.message.created', 'request', row.id, {});
-      return json({ message: { id: messageId, requestId: row.id, body: message, authorId: user.id, createdAt } }, 201);
-    }
-    const statusMatch = url.pathname.match(/^\/api\/platform\/requests\/([^/]+)\/status$/);
-    if (request.method === 'POST' && statusMatch) {
-      if (!STATUS_ROLES.has(membership.role) && !STATUS_ROLES.has(user.role)) return json({ error: 'FORBIDDEN' }, 403);
-      const row = await scopedRequest(env.DB, membership.tenant_id, statusMatch[1]);
-      if (!row) return json({ error: 'NOT_FOUND' }, 404);
-      const input = await body(request);
-      const status = text(input && input.status, 40);
-      if (!status || !['draft', 'submitted', 'in_review', 'approved', 'rejected', 'closed'].includes(status)) return json({ error: 'INVALID_STATUS' }, 400);
-      const updatedAt = now();
-      await env.DB.prepare("UPDATE staging_requests SET status = ?1, updated_at = ?2 WHERE id = ?3 AND tenant_id = ?4").bind(status, updatedAt, row.id, membership.tenant_id).run();
-      await audit(env.DB, membership.tenant_id, user.id, 'request.status.updated', 'request', row.id, { status });
-      const updated = await scopedRequest(env.DB, membership.tenant_id, row.id);
-      return json({ request: publicRequest(updated) });
-    }
-    return json({ error: 'NOT_FOUND' }, 404);
-  } catch (error) {
-    return json({ error: 'PLATFORM_TEMPORARILY_UNAVAILABLE' }, 500);
-  }
-}
-));
+    const adminRequestStatusMatch = url.pathname.match(new RegExp('^' + base + '/admin/requests/([^/]+)/status$'));
     if (adminRequestStatusMatch && request.method === 'POST') {
       if (!canAdministerRequests) return json({ error: 'FORBIDDEN' }, 403);
       const input = await body(request);
