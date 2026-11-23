@@ -67,3 +67,12 @@ test('authenticated workspace links to the complete formation page', async () =>
   assert.match(source, /href="\/studio\/formation"/);
   assert.match(source, /تأسيس الشركات الأمريكية/);
 });
+
+test('formation page preserves selected C-Corp type in save, reload and change-detection payloads', async () => {
+  const response = await formationRoute(new Request('https://staging.example.invalid/studio/formation.js'), {}, new URL('https://staging.example.invalid/studio/formation.js'));
+  const script = await response.text();
+  assert.ok(script.includes("data={entity:sel.type==='c-corp'?'C-Corp':'LLC'"));
+  assert.ok(script.includes("current={entity:s.type==='c-corp'?'C-Corp':'LLC'"));
+  assert.ok(script.includes("lastPayload=JSON.stringify({entity:s.type==='c-corp'?'C-Corp':'LLC'"));
+  assert.ok(script.includes("s.entity==='C-Corp'?'c-corp':'llc'"));
+});
