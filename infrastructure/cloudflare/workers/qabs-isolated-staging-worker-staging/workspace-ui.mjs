@@ -22,6 +22,12 @@ export function renderWorkspace(user, pageShell, escapeHtml) {
       return data;
     }
     const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    // Browser-side formatter: the module export above is not visible inside this inline script.
+    const formatMoneyFromCents = (totalCents, currency='USD') => {
+      const amount = Number(totalCents);
+      if (!Number.isSafeInteger(amount) || amount < 0) throw new RangeError('total_cents must be a non-negative safe integer');
+      return new Intl.NumberFormat('en-US', { style:'currency', currency }).format(amount / 100);
+    };
     const statusLabel = value => ({submitted:'مرسل',in_review:'قيد المراجعة',approved:'مقبول',rejected:'مرفوض',closed:'مغلق',draft:'مسودة'}[value]||value);
     async function loadCustomerRequests(){
       const box=el('customer-requests'); box.textContent='جارٍ تحميل الطلبات…';
