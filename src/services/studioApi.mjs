@@ -90,6 +90,11 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
       if (!requestId) throw new Error('request_id_required');
       return request(`/services/requests/${encodeURIComponent(requestId)}/submit`, { method: 'POST', body: { revision, confirm: true } });
     },
+    listServiceExecution: (page = 1) => request(`/services/execution?page=${encodeURIComponent(page)}`),
+    transitionServiceRequest: (requestId, details) => {
+      if (!requestId) throw new Error('request_id_required');
+      return request(`/services/requests/${encodeURIComponent(requestId)}/status`, { method: 'POST', body: details });
+    },
     // The deployed worker exposes an unfiltered admin queue and status transitions
     // on the owner-scoped request resource; do not advertise unsupported filters/routes.
     listAdminRequests: () => request('/admin/requests'),
