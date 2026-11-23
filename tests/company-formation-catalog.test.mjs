@@ -37,5 +37,5 @@ import { QS_JS } from '../infrastructure/cloudflare/workers/qabs-digital-portal-
 
 test('formation service routes accept underscored service keys', () => {
   assert.ok(QS_JS.includes('([a-z_]+)'), 'service route must allow underscores in catalog keys');
-  assert.ok(QS_JS.includes('us_c_corp') && QS_JS.includes('uk_ltd'), 'packed UI must include the underscored formation service keys');
+  assert.ok(QS_JS.includes('await I(e[1],e[2])'), 'matched service keys must be passed to the dynamic service form');
 });
