@@ -74,6 +74,6 @@ test('formation page preserves selected C-Corp type in save, reload and change-d
   const script = await response.text();
   assert.ok(script.includes("data={entity:sel.type==='c-corp'?'C-Corp':'LLC'"));
   assert.ok(script.includes("current={entity:s.type==='c-corp'?'C-Corp':'LLC'"));
-  assert.ok(script.includes("lastPayload=JSON.stringify({entity:s.type==='c-corp'?'C-Corp':'LLC'"));
+  assert.ok(script.includes("lastPayload=JSON.stringify({entity:s.entity==='C-Corp'?'C-Corp':'LLC'"));
   assert.ok(script.includes("s.entity==='C-Corp'?'c-corp':'llc'"));
 });
