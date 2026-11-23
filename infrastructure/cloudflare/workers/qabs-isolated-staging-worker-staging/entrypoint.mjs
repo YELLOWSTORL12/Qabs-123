@@ -47,6 +47,22 @@ function isSameOrigin(request) {
   return Boolean(origin) && origin === new URL(request.url).origin;
 }
 
+export function csrfCookie(value = crypto.randomUUID()) {
+  return `__Host-qabs_csrf=${value}; Path=/; Secure; SameSite=Strict`;
+}
+
+export function hasValidCsrf(request) {
+  const headerToken = request.headers.get('x-csrf-token') || '';
+  const cookieParts = (request.headers.get('cookie') || '').split(';')
+    .map(part => part.trim())
+    .filter(part => part.startsWith('__Host-qabs_csrf='));
+  if (cookieParts.length !== 1) return false;
+  const cookieToken = cookieParts[0].slice('__Host-qabs_csrf='.length);
+  return /^[A-Za-z0-9-]{20,80}$/.test(cookieToken)
+    && headerToken.length === cookieToken.length
+    && headerToken === cookieToken;
+}
+
 async function readJson(request) {
   try {
     const body = await request.json();
@@ -62,7 +78,7 @@ function pageShell(title, body, script = '') {
 
 function loginPage() {
   const body = `<header class="top"><div class="brand"><span class="mark">Q</span><span>قبس الرقمية</span></div><a href="/">الصفحة الرئيسية</a></header><main class="wrap"><section class="card"><div class="hero"><div class="eyebrow">QABS DIGITAL PORTAL</div><h1>مرحبًا بعودتك</h1><p>سجّل الدخول إلى مساحة أعمالك لمتابعة الخدمات والطلبات بطريقة أوضح.</p></div><div id="notice" class="notice info">بيئة Staging للاختبار فقط — لا تستخدم بيانات حساسة.</div><form id="login"><label class="label" for="email">البريد الإلكتروني</label><input id="email" name="email" type="email" autocomplete="username" required><label class="label" for="password">كلمة المرور</label><input id="password" name="password" type="password" autocomplete="current-password" minlength="12" required><button id="submit" type="submit">تسجيل الدخول</button></form><button id="signup" class="secondary" type="button">إنشاء حساب تجريبي</button><div class="links"><a href="/">العودة للرئيسية</a><span>جلسة آمنة مؤقتة</span></div><p class="meta">لا يتم تفعيل الدفع أو تنفيذ الطلبات من خلال هذه النسخة. الحسابات هنا مخصصة لاختبار المصادقة وعزل الصلاحيات.</p></section></main>`;
-  const script = `<script>(()=>{const form=document.querySelector('#login'),emailInput=document.querySelector('#email'),passwordInput=document.querySelector('#password'),notice=document.querySelector('#notice'),submit=document.querySelector('#submit'),signup=document.querySelector('#signup');const message=(text,kind='info')=>{notice.textContent=text;notice.className='notice '+kind};async function post(path,payload){const r=await window['fetch'](path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});let b={};try{b=await r.json()}catch{}if(!r.ok){const error=new Error(b.error||'REQUEST_FAILED');error.status=r.status;throw error}return b}form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;message('جارٍ التحقق من بيانات الدخول...');try{await post('/api/auth/login',{email:emailInput.value,password:passwordInput.value});location.href='/workspace'}catch(err){const text=err.status===401?'البريد أو كلمة المرور غير صحيحة.':err.status===429?'محاولات كثيرة؛ انتظر 15 دقيقة ثم حاول مجدداً.':err.status===403?'تم رفض طلب الدخول. افتح الصفحة في متصفح خارجي وحاول مجدداً.':err.status>=500?'خدمة الدخول غير متاحة مؤقتاً. حاول مرة أخرى لاحقاً.':'تعذر إتمام الدخول. تحقق من اتصالك وافتح الصفحة في متصفح خارجي.';message(text,'error')}finally{submit.disabled=false}});signup.addEventListener('click',async()=>{if(!form.reportValidity()){message('أدخل بريدًا صحيحًا وكلمة مرور من ١٢ حرفًا على الأقل.','error');return}const email=emailInput.value,password=passwordInput.value;signup.disabled=true;try{await post('/api/auth/signup',{email,password});location.href='/workspace'}catch(err){const messages={ACCOUNT_EXISTS:'الحساب موجود؛ استخدم تسجيل الدخول.',INVALID_EMAIL:'أدخل بريدًا إلكترونيًا صحيحًا.',INVALID_PASSWORD:'كلمة المرور يجب أن تكون ١٢ حرفًا على الأقل.'};message(messages[err.message]||'تعذر إنشاء الحساب التجريبي.','error')}finally{signup.disabled=false}})})();</script>`;
+  const script = `<script>(()=>{const form=document.querySelector('#login'),emailInput=document.querySelector('#email'),passwordInput=document.querySelector('#password'),notice=document.querySelector('#notice'),submit=document.querySelector('#submit'),signup=document.querySelector('#signup');const message=(text,kind='info')=>{notice.textContent=text;notice.className='notice '+kind};function csrfToken(){const match=document.cookie.match(/(?:^|; )__Host-qabs_csrf=([^;]+)/);return match?decodeURIComponent(match[1]):''}async function post(path,payload){const r=await window['fetch'](path,{method:'POST',headers:{'content-type':'application/json','x-csrf-token':csrfToken()},body:JSON.stringify(payload)});let b={};try{b=await r.json()}catch{}if(!r.ok){const error=new Error(b.error||'REQUEST_FAILED');error.status=r.status;throw error}return b}form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;message('جارٍ التحقق من بيانات الدخول...');try{await post('/api/auth/login',{email:emailInput.value,password:passwordInput.value});location.href='/workspace'}catch(err){const text=err.status===401?'البريد أو كلمة المرور غير صحيحة.':err.status===429?'محاولات كثيرة؛ انتظر 15 دقيقة ثم حاول مجدداً.':err.status===403?'تم رفض طلب الدخول. افتح الصفحة في متصفح خارجي وحاول مجدداً.':err.status>=500?'خدمة الدخول غير متاحة مؤقتاً. حاول مرة أخرى لاحقاً.':'تعذر إتمام الدخول. تحقق من اتصالك وافتح الصفحة في متصفح خارجي.';message(text,'error')}finally{submit.disabled=false}});signup.addEventListener('click',async()=>{if(!form.reportValidity()){message('أدخل بريدًا صحيحًا وكلمة مرور من ١٢ حرفًا على الأقل.','error');return}const email=emailInput.value,password=passwordInput.value;signup.disabled=true;try{await post('/api/auth/signup',{email,password});location.href='/workspace'}catch(err){const messages={ACCOUNT_EXISTS:'الحساب موجود؛ استخدم تسجيل الدخول.',INVALID_EMAIL:'أدخل بريدًا إلكترونيًا صحيحًا.',INVALID_PASSWORD:'كلمة المرور يجب أن تكون ١٢ حرفًا على الأقل.'};message(messages[err.message]||'تعذر إنشاء الحساب التجريبي.','error')}finally{signup.disabled=false}})})();</script>`;
   return pageShell('تسجيل الدخول إلى قبس', body, script);
 }
 
@@ -74,10 +90,13 @@ const worker = {
     const url = new URL(request.url);
     if (request.method === 'GET' && (url.pathname === '/health' || url.pathname === '/diagnostic')) return json(diagnosticPayload());
     if (request.method === 'GET' && url.pathname === '/') return html(pageShell('قبس الرقمية — Staging', `<header class="top"><div class="brand"><span class="mark">Q</span><span>قبس الرقمية</span></div><a href="/login?portal=workspace">تسجيل الدخول</a></header><main class="wrap"><section class="card"><div class="eyebrow">QABS STAGING</div><span class="badge">تجريبي — غير مفعّل للإنتاج</span><h1 style="color:#081b36">بوابة قبس الرقمية</h1><p>نسخة اختبار معزولة للمصادقة والرحلة الأساسية. لا معاملات مالية أو بيانات إنتاج.</p><a href="/login?portal=workspace"><button type="button">فتح صفحة الدخول</button></a><div class="links"><a href="/health">Health</a><a href="/control-center/">مركز التحكم</a></div></section></main>`));
-    if (request.method === 'GET' && url.pathname === '/login') return html(loginPage());
-    if (request.method === 'GET' && url.pathname === '/workspace') { const user = await currentUser(env.DB, request); return user ? html(workspacePage(user)) : redirect('/login?portal=workspace'); }
+    if (request.method === 'GET' && url.pathname === '/login') return html(loginPage(), 200, { 'set-cookie': csrfCookie() });
+    if (request.method === 'GET' && url.pathname === '/workspace') { const user = await currentUser(env.DB, request); return user ? html(workspacePage(user), 200, { 'set-cookie': csrfCookie() }) : redirect('/login?portal=workspace'); }
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
+      if (!isSameOrigin(request)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
+      if (!hasValidCsrf(request)) return json({ error: 'CSRF_TOKEN_INVALID' }, 403);
+    }
     if (url.pathname.startsWith('/api/auth/')) {
-      if (request.method === 'POST' && !isSameOrigin(request)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
       try {
         if (request.method === 'POST' && url.pathname === '/api/auth/login') { const body = await readJson(request); const limit = await consumeAuthRateLimit(env.DB, request, 'login', body.email); if (!limit.allowed) return json({ error: 'RATE_LIMITED' }, 429, { 'retry-after': String(limit.retryAfter) }); const result = await logIn(env.DB, body.email, body.password); return json(result.body, result.status, result.cookie ? { 'set-cookie': result.cookie } : {}); }
         if (request.method === 'POST' && url.pathname === '/api/auth/signup') { const body = await readJson(request); const limit = await consumeAuthRateLimit(env.DB, request, 'signup', body.email); if (!limit.allowed) return json({ error: 'RATE_LIMITED' }, 429, { 'retry-after': String(limit.retryAfter) }); const result = await signUp(env.DB, body.email, body.password); return json(result.body, result.status, result.cookie ? { 'set-cookie': result.cookie } : {}); }
