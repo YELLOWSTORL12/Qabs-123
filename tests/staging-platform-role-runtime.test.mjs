@@ -98,7 +98,7 @@ async function setup(role) {
     },
     body: payload === undefined ? undefined : JSON.stringify(payload)
   }), env);
-  return { request };
+  return { db, request };
 }
 
 for (const role of ['admin', 'super_admin']) {
