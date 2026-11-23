@@ -50,6 +50,7 @@ test('full formation page and its assets are served from the isolated worker rou
   assert.ok(script.includes('/studio/api/formation-selections'));
   assert.ok(script.includes("a.href='/login?portal=workspace'"));
   assert.ok(script.includes("a.href='/workspace'"));
+  assert.ok(script.includes("entity:s.entity==='C-Corp'?'C-Corp':'LLC'"));
   assert.ok(!script.includes("a.href='/studio';"));
 });
 
