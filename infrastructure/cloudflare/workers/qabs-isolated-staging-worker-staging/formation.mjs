@@ -19,7 +19,7 @@ function csrfFromRequest(request) {
 export function selectionFromBody(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
   if (Object.keys(body).some(key => !['attempt_id','entity','state','company_name','activity','package','addons'].includes(key))) return null;
-  if (!validUuid(body.attempt_id) || body.entity !== 'LLC' || !STATES.has(body.state)) return null;
+  if (!validUuid(body.attempt_id) || !['LLC', 'C-Corp'].includes(body.entity) || !STATES.has(body.state)) return null;
   if (typeof body.company_name !== 'string' || !body.company_name.trim() || body.company_name.length > 160) return null;
   if (typeof body.activity !== 'string' || body.activity.length > 1500) return null;
   if (!Object.hasOwn(PACKAGE_CENTS, body.package)) return null;
@@ -27,7 +27,7 @@ export function selectionFromBody(body) {
   if (body.package !== 'starter' && body.addons.some(key => ['ein','operating_agreement'].includes(key))) return null;
   const addons = [...body.addons].sort();
   return {
-    entity: 'LLC',
+    entity: body.entity,
     state: body.state,
     company_name: body.company_name.trim(),
     activity: body.activity.trim(),
