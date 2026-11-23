@@ -109,17 +109,32 @@ export async function nativeStoreCommerceRoute(request,env,url){
    if(!result[0]?.meta?.changes)return json({error:'REVISION_CONFLICT'},409);
    const product=await env.DB.prepare('SELECT id,title,description,status,revision,created_at,updated_at FROM native_store_products WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(productId,tenant,storeId).first();return json({product});
   }
-  if(resource==='variants'&&request.method==='GET'){
+  if(resource==='variants'&&parts.length===5&&request.method==='GET'){
    const productId=str(url.searchParams.get('product_id'),100);
    const result=await env.DB.prepare('SELECT id,product_id,sku,price_cents,currency,revision,created_at,updated_at FROM native_store_variants WHERE tenant_id=?1 AND store_id=?2 AND (?3 IS NULL OR product_id=?3) ORDER BY created_at DESC LIMIT 100').bind(tenant,storeId,productId).all();
    return json({variants:result.results||[]});
   }
-  if(resource==='variants'&&request.method==='POST'){
+  if(resource==='variants'&&parts.length===5&&request.method==='POST'){
    const b=await readBody(request),productId=str(b?.product_id,100),sku=str(b?.sku,80),price=Number(b?.price_cents),currency=str(b?.currency||'USD',3)?.toUpperCase();
    if(!productId||!sku||!Number.isSafeInteger(price)||price<0||!currency||! /^[A-Z]{3}$/.test(currency))return json({error:'INVALID_VARIANT'},400);
    const product=await env.DB.prepare('SELECT id FROM native_store_products WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(productId,tenant,storeId).first();if(!product)return json({error:'NOT_FOUND'},404);
    const variantId=id('var'),ts=now();try{await env.DB.prepare('INSERT INTO native_store_variants(id,tenant_id,store_id,product_id,sku,price_cents,currency,revision,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,1,?8,?8)').bind(variantId,tenant,storeId,productId,sku,price,currency,ts).run()}catch(e){if(String(e?.message||e).toLowerCase().includes('unique'))return json({error:'SKU_EXISTS'},409);throw e}
    await log(env.DB,tenant,storeId,user.id,'variant.created','variant',variantId,{productId});return json({variant:{id:variantId,product_id:productId,sku,price_cents:price,currency,revision:1}},201);
+  }
+  if(resource==='variants'&&parts[5]&&parts.length===6&&request.method==='PATCH'){
+   const variantId=parts[5],b=await readBody(request);
+   if(!b||Object.keys(b).some(k=>!['revision','sku','price_cents','currency'].includes(k))||!Number.isSafeInteger(b.revision)||b.revision<1||!['sku','price_cents','currency'].some(k=>Object.hasOwn(b,k)))return json({error:'INVALID_VARIANT_UPDATE'},400);
+   if(Object.hasOwn(b,'sku')&&!str(b.sku,80)||Object.hasOwn(b,'price_cents')&&(!Number.isSafeInteger(b.price_cents)||b.price_cents<0)||Object.hasOwn(b,'currency')&&(typeof b.currency!=='string'||! /^[A-Za-z]{3}$/.test(b.currency)))return json({error:'INVALID_VARIANT_UPDATE'},400);
+   const existing=await env.DB.prepare('SELECT id FROM native_store_variants WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(variantId,tenant,storeId).first();if(!existing)return json({error:'NOT_FOUND'},404);
+   const sku=Object.hasOwn(b,'sku')?str(b.sku,80):null,price=Object.hasOwn(b,'price_cents')?b.price_cents:null,currency=Object.hasOwn(b,'currency')?b.currency.toUpperCase():null,stamp=now();let result;
+   try{
+    result=await env.DB.batch([
+     env.DB.prepare('UPDATE native_store_variants SET sku=COALESCE(?1,sku),price_cents=COALESCE(?2,price_cents),currency=COALESCE(?3,currency),revision=revision+1,updated_at=?4 WHERE id=?5 AND tenant_id=?6 AND store_id=?7 AND revision=?8').bind(sku,price,currency,stamp,variantId,tenant,storeId,b.revision),
+     env.DB.prepare('INSERT INTO native_store_audit_events(id,tenant_id,store_id,actor_id,action,resource_type,resource_id,metadata_json,created_at) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9 WHERE changes()=1').bind(id('evt'),tenant,storeId,user.id,'variant.updated','variant',variantId,JSON.stringify({revision:b.revision+1}),stamp)
+    ]);
+   }catch(error){if(String(error?.message||error).toLowerCase().includes('unique'))return json({error:'SKU_EXISTS'},409);throw error}
+   if(!result[0]?.meta?.changes)return json({error:'REVISION_CONFLICT'},409);
+   const variant=await env.DB.prepare('SELECT id,product_id,sku,price_cents,currency,revision,created_at,updated_at FROM native_store_variants WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(variantId,tenant,storeId).first();return json({variant});
   }
   if(resource==='customers'&&request.method==='GET'){
    const {limit,offset}=page(url);const result=await env.DB.prepare('SELECT id,email,name,created_at,updated_at FROM native_store_customers WHERE tenant_id=?1 AND store_id=?2 ORDER BY created_at DESC LIMIT ?3 OFFSET ?4').bind(tenant,storeId,limit,offset).all();return json({customers:result.results||[],limit,offset});

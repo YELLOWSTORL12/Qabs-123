@@ -29,6 +29,18 @@ test('product detail and updates remain store-scoped with atomic audit', {skip:!
   assert.equal(sql.prepare('SELECT revision FROM native_store_products WHERE id=?').get(id).revision,1);
   const results=await Promise.all([call('s1',`products/${id}`,'PATCH',{revision:1,title:'Changed A'}),call('s1',`products/${id}`,'PATCH',{revision:1,title:'Changed B'})]);
   assert.deepEqual(results.map(x=>x.status).sort(),[200,409]);assert.equal(sql.prepare("SELECT count(*) n FROM native_store_audit_events WHERE action='product.updated'").get().n,1);
+  const vid=variant.body.variant.id;
+  for(const bad of [{revision:1,sku:''},{revision:1,price_cents:-1},{revision:1,price_cents:'500'},{revision:1,currency:'XX'},{revision:1,extra:'x'},{revision:1}]) assert.equal((await call('s1',`variants/${vid}`,'PATCH',bad)).status,400);
+  assert.equal((await call('s2',`variants/${vid}`,'PATCH',{revision:1,sku:'stolen'})).status,404);
+  assert.equal((await call('s1',`variants/${vid}`,'PATCH',{revision:1,sku:'stolen'},'viewer')).status,403);
+  const updatedVariant=await call('s1',`variants/${vid}`,'PATCH',{revision:1,sku:'sku-new',price_cents:725,currency:'sar'});assert.equal(updatedVariant.status,200);assert.equal(updatedVariant.body.variant.currency,'SAR');assert.equal(updatedVariant.body.variant.revision,2);
+  assert.equal((await call('s1',`variants/${vid}`,'PATCH',{revision:1,price_cents:1})).status,409);
+  const newVariant=await call('s1','variants','POST',{product_id:id,sku:'sku-2',price_cents:1,currency:'USD'});assert.equal(newVariant.status,201);
+  assert.equal((await call('s1',`variants/${vid}`,'PATCH',{revision:2,sku:'sku-2'})).status,409);
+  assert.equal(sql.prepare("SELECT count(*) n FROM native_store_audit_events WHERE action='variant.updated'").get().n,1);
+  sql.exec("CREATE TRIGGER variant_audit_block BEFORE INSERT ON native_store_audit_events WHEN NEW.action='variant.updated' BEGIN SELECT RAISE(ABORT,'audit unavailable'); END;");
+  assert.equal((await call('s1',`variants/${vid}`,'PATCH',{revision:2,price_cents:999})).status,500);
+  const safeVariant=sql.prepare('SELECT price_cents,revision FROM native_store_variants WHERE id=?').get(vid);assert.equal(safeVariant.price_cents,725);assert.equal(safeVariant.revision,2);
   sql.exec("CREATE TRIGGER audit_block BEFORE INSERT ON native_store_audit_events WHEN NEW.action='product.updated' BEGIN SELECT RAISE(ABORT,'audit unavailable'); END;");
   const blocked=await call('s1',`products/${id}`,'PATCH',{revision:2,title:'Must roll back'});assert.equal(blocked.status,500);
   const after=sql.prepare('SELECT title,revision FROM native_store_products WHERE id=?').get(id);assert.equal(after.revision,2);assert.notEqual(after.title,'Must roll back');
