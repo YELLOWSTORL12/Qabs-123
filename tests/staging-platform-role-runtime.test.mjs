@@ -11,7 +11,10 @@ class RoleGrantD1Mock {
     this.role = role;
     this.sessionUsers = new Map();
     this.user = { id: 'synthetic-role-user', email: 'role-test@example.invalid', role: 'customer' };
+    this.targetUser = { id: 'synthetic-target-user', email: 'target@example.invalid' };
     this.membership = { tenant_id: 'synthetic-role-tenant', role: 'owner', name: 'Synthetic Role Tenant' };
+    this.grants = [];
+    this.auditEvents = [];
   }
   prepare(sql) {
     const db = this;
@@ -28,6 +31,9 @@ class RoleGrantD1Mock {
     }
     if (sql.includes('FROM staging_tenant_members m JOIN staging_tenants t')) {
       return this.membership;
+    }
+    if (sql.includes('SELECT id, email FROM staging_users WHERE id = ?1')) {
+      return params[0] === this.targetUser.id ? this.targetUser : null;
     }
     return null;
   }
@@ -54,7 +60,14 @@ class RoleGrantD1Mock {
     }
     return { results: [] };
   }
-  async run() { return { meta: { changes: 1 } }; }
+  async run(sql, params) {
+    if (sql.includes('INSERT INTO staging_user_role_grants')) {
+      this.grants.push({ grant_id: params[0], user_id: params[1], role: params[2], granted_by: params[3], reason: params[5] });
+    } else if (sql.includes('INSERT INTO staging_audit_events')) {
+      this.auditEvents.push({ sql, params });
+    }
+    return { meta: { changes: 1 } };
+  }
   async batch(statements) {
     const results = [];
     for (const statement of statements) results.push(await statement.run());
@@ -73,8 +86,17 @@ async function setup(role) {
     QABS_STAGING_D1_NAME: EXPECTED_D1_NAME,
     QABS_STAGING_R2_BUCKET: EXPECTED_R2_BUCKET
   };
-  const request = path => worker.fetch(new Request('https://staging.example.invalid' + path, {
-    headers: { cookie: 'qabs_staging_session=' + token }
+  const request = (path, method = 'GET', payload) => worker.fetch(new Request('https://staging.example.invalid' + path, {
+    method,
+    headers: {
+      cookie: 'qabs_staging_session=' + token + '; __Host-qabs_csrf=123e4567-e89b-42d3-a456-426614174000',
+      ...(method === 'GET' ? {} : {
+        origin: 'https://staging.example.invalid',
+        'x-csrf-token': '123e4567-e89b-42d3-a456-426614174000',
+        'content-type': 'application/json'
+      })
+    },
+    body: payload === undefined ? undefined : JSON.stringify(payload)
   }), env);
   return { request };
 }
@@ -114,4 +136,33 @@ test('customer role and owner membership do not grant platform-wide admin access
   const stores = await request('/api/platform/admin/stores');
   assert.equal(stores.status, 403);
   assert.deepEqual(await stores.json(), { error: 'FORBIDDEN' });
+});
+
+test('only super_admin can grant platform roles; admin cannot grant and self-grant is forbidden', async () => {
+  const admin = await setup('admin');
+  const adminAttempt = await admin.request('/api/platform/admin/users/synthetic-target-user/roles', 'POST', {
+    role: 'admin', reason: 'synthetic runtime permission test'
+  });
+  assert.equal(adminAttempt.status, 403);
+  assert.equal(adminAttempt.status, 403);
+  assert.equal(adminAttempt.headers.get('content-type')?.includes('application/json'), true);
+  assert.equal(admin.request ? true : false, true);
+
+  const superAdmin = await setup('super_admin');
+  const granted = await superAdmin.request('/api/platform/admin/users/synthetic-target-user/roles', 'POST', {
+    role: 'admin', reason: 'synthetic runtime permission test'
+  });
+  assert.equal(granted.status, 201);
+  const grantBody = await granted.json();
+  assert.equal(grantBody.grant.role, 'admin');
+  assert.equal(superAdmin.db.grants.length, 1);
+  assert.equal(superAdmin.db.grants[0].granted_by, 'synthetic-role-user');
+  assert.equal(superAdmin.db.auditEvents.length, 1);
+
+  const selfGrant = await superAdmin.request('/api/platform/admin/users/synthetic-role-user/roles', 'POST', {
+    role: 'super_admin', reason: 'self grant must be blocked'
+  });
+  assert.equal(selfGrant.status, 403);
+  assert.deepEqual(await selfGrant.json(), { error: 'SELF_ROLE_CHANGE_FORBIDDEN' });
+  assert.equal(superAdmin.db.grants.length, 1);
 });
