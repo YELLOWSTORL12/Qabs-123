@@ -2,13 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checks, smoke, smokeWithRetry } from '../scripts/preview-smoke.mjs';
 
-const response = (status, type) => ({ status, headers: new Headers({ 'content-type': type }) });
+const response = (status, type, payload = {}) => ({ status, headers: new Headers({ 'content-type': type }), json: async () => payload });
 test('checks only safe GETs without credentials or redirects', async () => {
   const calls = [];
   const result = await smoke('https://preview.example', async (url, options) => {
     calls.push({ url: url.href, options });
     const check = checks.find(x => x.path === url.pathname);
-    return response(check.status, `${check.contentType}; charset=utf-8`);
+    const payload = check.path === '/health'
+      ? { status: 'ok', environment: 'preview', api: 'ok', payments: false }
+      : check.path === '/studio/api/config' ? { stage: 'isolated-preview', payments: false } : {};
+    return response(check.status, `${check.contentType}; charset=utf-8`, payload);
   });
   assert.equal(result.length, 5);
   assert.ok(result.every(x => x.ok));
@@ -21,11 +24,24 @@ test('retries transient Preview deployment windows before reporting failure', as
     calls += 1;
     const check = checks.find(item => item.path === url.pathname);
     const status = attempt === 0 ? 503 : check.status;
-    return response(status, `${check.contentType}; charset=utf-8`);
+    const payload = check.path === '/health'
+      ? { status: 'ok', environment: 'preview', api: 'ok', payments: false }
+      : check.path === '/studio/api/config' ? { stage: 'isolated-preview', payments: false } : {};
+    return response(status, `${check.contentType}; charset=utf-8`, payload);
   }, { attempts: 2, intervalMs: 0 });
   assert.ok(result.every(item => item.ok));
   assert.equal(calls, checks.length * 2);
 });
+test('rejects a production or payment-enabled API config even when it returns HTTP 200', async () => {
+  const result = await smoke('https://preview.example', async url => {
+    const check = checks.find(item => item.path === url.pathname);
+    if (check.path === '/health') return response(200, 'application/json', { status: 'ok', environment: 'preview', api: 'ok', payments: false });
+    if (check.path === '/studio/api/config') return response(200, 'application/json', { stage: 'production-limited', payments: false });
+    return response(check.status, check.contentType, {});
+  });
+  assert.equal(result.find(item => item.path === '/studio/api/config').ok, false);
+});
+
 test('rejects insecure or malformed origins before sending requests', async () => {
   let calls = 0;
   for (const base of ['http://example.com', 'https://name:pass@example.com', 'https://example.com/path', 'https://example.com/?x=1']) {

@@ -78,3 +78,5 @@ Verification status for this deployment: GitHub CI **PASS**; Pages build/deploy 
 The Preview branch now also runs the read-only live smoke script on each push to `preview/**` after the normal lint, test, and build steps. The smoke script retries transient deployment windows for up to eight attempts and checks only safe unauthenticated GET paths; it does not establish authenticated account or tenant isolation.
 
 The Preview health probe now checks the upstream environment marker and payment flag, not just the HTTP status and JSON content type. This makes an accidental production service binding or payment-enabled config report degraded health instead of passing.
+
+The live smoke script also parses the JSON bodies from `/health` and `/studio/api/config`: it requires `status=ok`, `environment=preview`, `api=ok`, `stage=isolated-preview`, and `payments=false`. A production-limited or payment-enabled API cannot pass solely by returning HTTP 200.

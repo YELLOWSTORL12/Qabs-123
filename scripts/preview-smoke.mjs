@@ -22,8 +22,18 @@ export async function smoke(base, fetchImpl = fetch) {
         headers: { Accept: check.contentType },
       });
       const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
-      return { path: check.path, status: response.status, contentType: contentType.split(';')[0],
-        ok: response.status === check.status && contentType.split(';')[0].trim() === check.contentType };
+      const mimeType = contentType.split(';')[0].trim();
+      let payload = null;
+      if (mimeType === 'application/json') {
+        try { payload = await response.json(); } catch { payload = null; }
+      }
+      const bodyOk = check.path === '/health'
+        ? payload?.status === 'ok' && payload?.environment === 'preview' && payload?.api === 'ok' && payload?.payments === false
+        : check.path === '/studio/api/config'
+          ? payload?.stage === 'isolated-preview' && payload?.payments === false
+          : true;
+      return { path: check.path, status: response.status, contentType: mimeType, bodyOk,
+        ok: response.status === check.status && mimeType === check.contentType && bodyOk };
     } catch {
       return { path: check.path, status: null, contentType: '', ok: false };
     }
