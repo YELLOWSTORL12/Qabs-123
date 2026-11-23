@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import vm from 'node:vm';
+import { renderWorkspace } from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/workspace-ui.mjs';
+
+const root = new URL('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/', import.meta.url);
+const workerFiles = ['auth.mjs','platform.mjs','commerce.mjs','native-store-commerce.mjs','entrypoint.mjs','workspace-ui.mjs'];
+
+test('all changed staging worker modules pass Node syntax parsing', async () => {
+  for (const file of workerFiles) {
+    const path = new URL(file, root);
+    const result = spawnSync(process.execPath, ['--check', path.pathname], { encoding: 'utf8' });
+    assert.equal(result.status, 0, file + ': ' + result.stderr);
+  }
+});
+
+test('rendered workspace inline script parses as JavaScript', () => {
+  const html = renderWorkspace({ email: 'test@example.invalid', role: 'customer', roles: [] }, (_title, body, script) => body + script, value => String(value));
+  const match = html.match(/<script>([\\s\\S]*?)<\\/script>/);
+  assert.ok(match, 'workspace script exists');
+  assert.doesNotThrow(() => new vm.Script(match[1]));
+});
+
+test('workspace uses existing service, store, product and order API routes', async () => {
+  const ui = await readFile(new URL('workspace-ui.mjs', root), 'utf8');
+  const platform = await readFile(new URL('platform.mjs', root), 'utf8');
+  const commerce = await readFile(new URL('commerce.mjs', root), 'utf8');
+  const native = await readFile(new URL('native-store-commerce.mjs', root), 'utf8');
+  for (const path of ['/api/platform/requests','/api/platform/admin/requests']) assert.ok(ui.includes(path));
+  assert.match(commerce, /base \\+ '\\/stores'/);
+  assert.match(commerce, /base \\+ '\\/admin\\/stores'/);
+  for (const resource of ['products','orders']) assert.ok(native.includes("resource==='" + resource + "'"));
+  assert.match(platform, /request\.status\.updated/);
+});
