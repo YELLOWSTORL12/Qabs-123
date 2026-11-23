@@ -16,6 +16,7 @@ class RoleGrantD1Mock {
     this.grants = [];
     this.auditEvents = [];
     this.store = { id: 'synthetic-store', tenant_id: 'synthetic-role-tenant', status: 'draft' };
+    this.requestRow = { id: 'synthetic-request', tenant_id: 'synthetic-role-tenant', status: 'submitted' };
   }
   prepare(sql) {
     const db = this;
@@ -38,6 +39,9 @@ class RoleGrantD1Mock {
     }
     if (sql.includes('SELECT id, tenant_id FROM staging_stores WHERE id = ?1')) {
       return params[0] === this.store.id ? this.store : null;
+    }
+    if (sql.includes('SELECT id, tenant_id FROM staging_requests WHERE id = ?1')) {
+      return params[0] === this.requestRow.id ? this.requestRow : null;
     }
     return null;
   }
@@ -67,6 +71,8 @@ class RoleGrantD1Mock {
   async run(sql, params) {
     if (sql.includes('UPDATE staging_stores SET status = ?1 WHERE id = ?2 AND tenant_id = ?3')) {
       if (this.store.id === params[1] && this.store.tenant_id === params[2]) this.store.status = params[0];
+    } else if (sql.includes('UPDATE staging_requests SET status = ?1, updated_at = ?2 WHERE id = ?3 AND tenant_id = ?4')) {
+      if (this.requestRow.id === params[2] && this.requestRow.tenant_id === params[3]) this.requestRow.status = params[0];
     } else if (sql.includes('INSERT INTO staging_user_role_grants')) {
       this.grants.push({ grant_id: params[0], user_id: params[1], role: params[2], granted_by: params[3], reason: params[5] });
     } else if (sql.includes('INSERT INTO staging_audit_events')) {
@@ -189,5 +195,25 @@ test('admin and super_admin can review store status; customer cannot change it',
   assert.equal(denied.status, 403);
   assert.deepEqual(await denied.json(), { error: 'FORBIDDEN' });
   assert.equal(customer.db.store.status, 'draft');
+  assert.equal(customer.db.auditEvents.length, 0);
+});
+
+test('admin and super_admin can update service request status with audit; customer cannot', async () => {
+  for (const role of ['admin', 'super_admin']) {
+    const actor = await setup(role);
+    const response = await actor.request('/api/platform/admin/requests/synthetic-request/status', 'POST', { status: 'approved' });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.request.id, 'synthetic-request');
+    assert.equal(body.request.status, 'approved');
+    assert.equal(actor.db.requestRow.status, 'approved');
+    assert.equal(actor.db.auditEvents.length, 1);
+  }
+
+  const customer = await setup('customer');
+  const denied = await customer.request('/api/platform/admin/requests/synthetic-request/status', 'POST', { status: 'approved' });
+  assert.equal(denied.status, 403);
+  assert.deepEqual(await denied.json(), { error: 'FORBIDDEN' });
+  assert.equal(customer.db.requestRow.status, 'submitted');
   assert.equal(customer.db.auditEvents.length, 0);
 });
