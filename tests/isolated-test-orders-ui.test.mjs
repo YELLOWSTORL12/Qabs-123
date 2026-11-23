@@ -17,3 +17,13 @@ test('isolated test UI uses same-origin APIs, explicit confirmation and safe ren
  assert.match(TEST_ORDERS_SCRIPT,/idempotency-key/);assert.match(TEST_ORDERS_SCRIPT,/confirm:true/);assert.match(TEST_ORDERS_SCRIPT,/textContent/);assert.doesNotMatch(TEST_ORDERS_SCRIPT,/innerHTML|outerHTML|insertAdjacentHTML/);
  assert.match(TEST_ORDERS_BODY,/لا تستخدم بيانات عملاء حقيقية/);
 });
+
+test('test catalog page is isolated, authenticated and renders API data as text',async()=>{
+ const {TEST_CATALOG_BODY,TEST_CATALOG_SCRIPT}=await import('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/test-catalog-ui.mjs');
+ const url='https://isolated.example.test/workspace/test-catalog';
+ assert.equal((await worker.fetch(new Request(url),env)).status,302);
+ assert.equal((await worker.fetch(new Request(url),{...env,QABS_STAGING_ENV:'production'})).status,500);
+ const ok=await worker.fetch(new Request(url,{headers:{cookie:'qabs_staging_session=synthetic'}}),env);assert.equal(ok.status,200);assert.match(await ok.text(),/إعداد متجر ومنتجات للاختبار/);
+ assert.match(TEST_CATALOG_BODY,/لن يُنشر متجر أو يُحجز نطاق أو يُفعّل دفع/);
+ assert.match(TEST_CATALOG_SCRIPT,/idempotency-key/);assert.match(TEST_CATALOG_SCRIPT,/textContent/);assert.doesNotMatch(TEST_CATALOG_SCRIPT,/innerHTML|outerHTML|insertAdjacentHTML/);
+});
