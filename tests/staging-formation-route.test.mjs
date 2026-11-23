@@ -19,7 +19,7 @@ test('formation page and its CSS/JS are served from the isolated worker with sam
   assert.match(page.headers.get('content-type') || '', /text\/html/);
   assert.match(page.headers.get('set-cookie') || '', /^__Host-qabs_csrf=/);
   const html = await page.text();
-  assert.match(html, /تأسيس شركتك الأمريكية/);
+  assert.match(html, /تأسيس الشركات الأمريكية/);
   assert.match(html, /\/studio\/formation\.css/);
   assert.match(html, /\/studio\/formation\.js/);
 
@@ -46,5 +46,5 @@ test('formation mutations are CSRF-protected before authentication or database a
 test('formation page is also reachable through the legacy workspace route', async () => {
   const response = await worker.fetch(new Request('https://staging.example.invalid/workspace/formation'), env);
   assert.equal(response.status, 200);
-  assert.match(await response.text(), /تأسيس شركتك الأمريكية/);
+  assert.match(await response.text(), /تأسيس الشركات الأمريكية/);
 });
