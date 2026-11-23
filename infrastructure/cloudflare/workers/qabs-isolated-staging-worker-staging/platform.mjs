@@ -28,7 +28,13 @@ function id(prefix) {
 function now() { return new Date().toISOString(); }
 function text(value, max) { return typeof value === 'string' && value.trim().length > 0 && value.length <= max ? value.trim() : null; }
 function validAttempt(value) { return typeof value === 'string' && /^[A-Za-z0-9._:-]{8,120}$/.test(value); }
-function sameOrigin(request) { const origin = request.headers.get('origin'); return !origin || origin === new URL(request.url).origin; }
+// Unsafe methods require an explicit same-origin header; a missing Origin is
+// not evidence of a trusted caller. Safe reads may omit it (e.g. navigation).
+function sameOrigin(request) {
+  const origin = request.headers.get('origin');
+  if (!origin) return ['GET', 'HEAD', 'OPTIONS'].includes(request.method);
+  return origin === new URL(request.url).origin;
+}
 async function body(request) { try { const value = await request.json(); return value && typeof value === 'object' && !Array.isArray(value) ? value : null; } catch { return null; } }
 export async function ensureSchema(db) { for (const statement of SCHEMA) await db.prepare(statement).run(); }
 export async function audit(db, tenantId, actorId, action, resourceType, resourceId, metadata = {}) {

@@ -30,6 +30,8 @@ test('real session code protects the isolated store and test-order journey', {sk
   assert.equal((await call(`/api/native-commerce/stores/${sid}/orders/${oid}`,{cookie:b})).status,404);
   assert.equal((await call(`/api/native-commerce/stores/${sid}/products`,{method:'POST',cookie:b,key:'cross',body:{title:'Cross tenant'}})).status,404);
   assert.equal((await call(`/api/native-commerce/stores/${sid}/products`,{method:'POST',cookie:a,key:'csrf',source:'https://attacker.example.test',body:{title:'CSRF'}})).status,403);
+  assert.equal((await call('/api/platform/requests',{method:'POST',cookie:a,source:'',body:{kind:'test',attempt_id:'attempt-123',payload:{}}})).status,403);
+  assert.equal((await call('/api/platform/staff',{method:'POST',cookie:a,source:'',body:{email:'b@example.invalid',role:'admin'}})).status,403);
   assert.equal((await call('/api/auth/logout',{method:'POST',cookie:a})).status,200);
   assert.equal((await call(`/api/native-commerce/stores/${sid}/products`,{cookie:a})).status,401);
   assert.equal((await call('/api/auth/login',{method:'POST',body:{email:'a@example.invalid',password:'incorrect-password'}})).status,401);
@@ -60,5 +62,34 @@ test('legacy staging data remains intact and old role text cannot escalate privi
   const list=await worker.fetch(new Request(origin+'/api/native-commerce/stores',{headers:{cookie}}),env);assert.equal(list.status,200);const stores=(await list.json()).stores;assert.equal(stores.length,1);assert.equal(stores[0].id,'old-store');assert.equal(stores[0].name,'Preserved draft');
   assert.equal(sql.prepare("SELECT role FROM staging_users WHERE id='old-user'").get().role,'admin');
   assert.deepEqual(sql.prepare("SELECT role FROM staging_user_role_grants WHERE user_id='old-user' AND revoked_at IS NULL").all().map(x=>x.role),['customer']);
+ } finally {sql.close();}
+});
+
+test('role changes require an existing super admin, origin, audit, and invalidate revoked sessions', {skip:!DatabaseSync}, async () => {
+ const sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');
+ const env={DB:adapter(sql),ARTIFACTS:{},QABS_STAGING_ENV:'staging',QABS_STAGING_D1_UUID:EXPECTED_D1_UUID,QABS_STAGING_D1_NAME:EXPECTED_D1_NAME,QABS_STAGING_R2_BUCKET:EXPECTED_R2_BUCKET};
+ const origin='https://isolated.example.test',password='synthetic-only-1234';
+ async function send(path,{method='GET',cookie,body,source=origin}={}) {const headers={};if(method!=='GET'&&source)headers.origin=source;if(body!==undefined)headers['content-type']='application/json';if(cookie)headers.cookie=cookie;const r=await worker.fetch(new Request(origin+path,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)})}),env);return {status:r.status,headers:r.headers,body:await r.json()};}
+ async function signup(email){const r=await send('/api/auth/signup',{method:'POST',body:{email,password}});assert.equal(r.status,200);return {id:r.body.user.id,cookie:r.headers.get('set-cookie').split(';')[0]};}
+ try {
+  const root=await signup('owner@example.invalid'),target=await signup('target@example.invalid'),other=await signup('other@example.invalid');
+  // Local synthetic bootstrap only. No live grant is inferred or performed.
+  sql.prepare("INSERT INTO staging_user_role_grants (grant_id,user_id,role,granted_at,reason) VALUES (?,?,?,?,?)").run('synthetic-root',root.id,'super_admin','2026-01-01','local fixture');
+  const path=`/api/platform/admin/users/${target.id}/roles`, grant={role:'admin',reason:'synthetic authorized test'};
+  assert.equal((await send(path,{method:'POST',cookie:target.cookie,body:grant})).status,403);
+  assert.equal((await send(path,{method:'POST',cookie:root.cookie,source:'',body:grant})).status,403);
+  assert.equal((await send(path,{method:'POST',cookie:root.cookie,source:'https://attacker.example.test',body:grant})).status,403);
+  assert.equal((await send(`/api/platform/admin/users/${root.id}/roles`,{method:'POST',cookie:root.cookie,body:grant})).body.error,'SELF_ROLE_CHANGE_FORBIDDEN');
+  sql.exec("CREATE TRIGGER fail_grant_audit BEFORE INSERT ON staging_audit_events WHEN NEW.action='platform.role.granted' BEGIN SELECT RAISE(ABORT,'synthetic audit failure'); END");
+  const failed=await send(path,{method:'POST',cookie:root.cookie,body:grant});assert.equal(failed.status,500);
+  assert.equal(sql.prepare("SELECT COUNT(*) n FROM staging_user_role_grants WHERE user_id=? AND role='admin' AND revoked_at IS NULL").get(target.id).n,0);sql.exec('DROP TRIGGER fail_grant_audit');
+  const approved=await send(path,{method:'POST',cookie:root.cookie,body:grant});assert.equal(approved.status,201);const grantId=approved.body.grant.id;
+  assert.equal((await send('/api/auth/me',{cookie:target.cookie})).body.user.role,'admin');
+  assert.equal((await send(`/api/platform/admin/users/${other.id}/roles`,{method:'POST',cookie:target.cookie,body:{role:'super_admin',reason:'not allowed'}})).status,403);
+  assert.equal((await send(path,{method:'POST',cookie:root.cookie,body:grant})).status,409);
+  const revoked=await send(path,{method:'DELETE',cookie:root.cookie,body:{grant_id:grantId,reason:'synthetic test complete'}});assert.equal(revoked.status,200);assert.equal(revoked.body.sessionsInvalidated,true);
+  assert.equal((await send('/api/auth/me',{cookie:target.cookie})).body.user,null);
+  const events=sql.prepare("SELECT action FROM staging_audit_events WHERE resource_id=? AND action IN ('platform.role.granted','platform.role.revoked') ORDER BY action").all(target.id).map(x=>x.action);
+  assert.deepEqual(events,['platform.role.granted','platform.role.revoked']);
  } finally {sql.close();}
 });
