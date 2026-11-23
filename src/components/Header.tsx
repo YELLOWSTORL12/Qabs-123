@@ -101,7 +101,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenFormationModal, onOpenStor
             <span>{isAr ? 'الاشتراكات والفوترة' : 'Billing & Plans'}</span>
           </button>
 
-          {user.role === 'super_admin' && (
+          {(user.role === 'admin' || user.role === 'super_admin') && (
           <button
             onClick={() => setMode('admin')}
             className={`whitespace-nowrap pb-1 border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
@@ -111,7 +111,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenFormationModal, onOpenStor
             }`}
           >
             <Shield className="w-3.5 h-3.5 text-[#007F8B]" />
-            <span>Super Admin</span>
+            <span>{user.role === 'super_admin' ? 'Super Admin' : (isAr ? 'الإدارة' : 'Admin')}</span>
           </button>
           )}
 
