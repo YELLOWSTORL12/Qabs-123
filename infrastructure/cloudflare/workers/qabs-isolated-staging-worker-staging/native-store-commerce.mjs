@@ -46,6 +46,7 @@ export async function nativeStoreCommerceRoute(request,env,url){
   }
   if(parts[2]!=='stores'||!storeId)return json({error:'NOT_FOUND'},404);
   if(!await store(env.DB,tenant,storeId))return json({error:'NOT_FOUND'},404);
+  const mutation = !['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase());
   if(mutation&&!WRITE_ROLES.has(member.role))return json({error:'FORBIDDEN'},403);
   const resource=parts[4]||'';
   if(resource==='products'&&request.method==='GET'){
