@@ -32,3 +32,10 @@ test('formation catalog does not publish unapproved prices or activate payment',
     assert.equal(Object.hasOwn(service, 'price_cents'), false, `${service.key} must not publish an unapproved price`);
   }
 });
+
+import { QS_JS } from '../infrastructure/cloudflare/workers/qabs-digital-portal-staging/services-ui-packed.mjs';
+
+test('formation service routes accept underscored service keys', () => {
+  assert.match(QS_JS, /\\\\\/services\\\\\/\(\[a-z_\]\+\)/);
+  for (const key of ['us_c_corp', 'uk_ltd']) assert.match(QS_JS, new RegExp('services\\\\\\\\/' + key));
+});
