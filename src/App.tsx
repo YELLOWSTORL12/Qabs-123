@@ -121,7 +121,7 @@ const MainLayout: React.FC = () => {
             <p className="mb-6 text-sm text-slate-600 dark:text-slate-300">{authStatus === 'checking' ? (language === 'ar' ? 'لن نعرض بيانات مساحة العمل قبل التحقق من الخادم.' : 'Workspace data stays hidden until the server verifies your session.') : (language === 'ar' ? 'سجّل الدخول بحسابك للوصول إلى مساحة العمل.' : 'Sign in with your account to access the workspace.')}</p>
             {authStatus === 'unauthenticated' && <button type="button" onClick={() => { setAuthMode('login'); setAuthModalOpen(true); }} className="rounded-xl bg-[#0B2A43] px-6 py-3 font-bold text-white">{language === 'ar' ? 'تسجيل الدخول' : 'Sign in'}</button>}
           </section>
-        ) : mode === 'admin' && user.role !== 'super_admin' ? (
+        ) : mode === 'admin' && !['admin', 'super_admin'].includes(user.role) ? (
           <section className="mx-auto my-16 max-w-xl rounded-2xl border border-amber-300 bg-amber-50 p-8 text-center text-amber-950" role="alert">
             <h1 className="text-2xl font-bold">{language === 'ar' ? 'غير مصرح' : 'Access denied'}</h1>
             <p className="mt-2">{language === 'ar' ? 'هذا القسم مخصص لحسابات الإدارة العليا المعتمدة.' : 'This area is restricted to authorized super administrators.'}</p>
