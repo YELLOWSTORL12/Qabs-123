@@ -50,7 +50,13 @@ test('service route isolates owners and explicitly granted execution teams', {sk
   const createdA=await call(route,api,ownerA,'/api/services/requests','POST',make('A request'));
   const createdB=await call(route,api,ownerB,'/api/services/requests','POST',make('B request'));
   const idA=createdA.payload.request.id,idB=createdB.payload.request.id;
-  assert.equal((await call(route,api,ownerA,'/api/services/requests')).payload.requests.length,1);
+  const oldA=randomUUID(),oldB=randomUUID();
+  const insertLegacy=db.prepare('INSERT INTO requests(id,owner_id,company_name,status,updated_at) VALUES(?,?,?,?,?)');
+  insertLegacy.run(oldA,ownerA.id,'Old A','draft','2026-11-20');insertLegacy.run(oldB,ownerB.id,'Old B','draft','2026-11-20');
+  const ownerList=(await call(route,api,ownerA,'/api/services/requests')).payload;
+  assert.equal(ownerList.requests.length,1);
+  assert.deepEqual(ownerList.legacyFormation.map(r=>r.id),[oldA]);
+  assert.deepEqual((await call(route,api,ownerB,'/api/services/requests')).payload.legacyFormation.map(r=>r.id),[oldB]);
   await assert.rejects(call(route,api,ownerB,`/api/services/requests/${idA}`),e=>e.status===404);
   await assert.rejects(call(route,api,ownerB,'/api/services/execution'),e=>e.status===403);
   await assert.rejects(call(route,api,admin,'/api/services/execution'),e=>e.status===403);

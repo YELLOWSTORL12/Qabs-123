@@ -6,6 +6,7 @@ type Field = [string, string, number, boolean, string];
 type Service = {key: string; ar: string; en: string; fields: Field[]};
 type ServiceRequest = {id: string; number: string; title: string; service: string; status: string; revision: number; is_owner: boolean};
 type RequestEvent = {kind: string; detail: string; created_at: string};
+type LegacyFormation = {id: string; title: string; status: string; updated_at: string};
 
 
 export function ServerServiceRequests({isAr}: {isAr: boolean}) {
@@ -15,6 +16,7 @@ export function ServerServiceRequests({isAr}: {isAr: boolean}) {
   const [labels,setLabels]=useState<Record<string,string>>({});
   const [labelsEn,setLabelsEn]=useState<Record<string,string>>({});
   const [requests,setRequests]=useState<ServiceRequest[]>([]);
+  const [legacy,setLegacy]=useState<LegacyFormation[]>([]);
   const [selected,setSelected]=useState('');
   const [title,setTitle]=useState('');
   const [editing,setEditing]=useState<{id:string;revision:number}|null>(null);
@@ -35,8 +37,8 @@ export function ServerServiceRequests({isAr}: {isAr: boolean}) {
     try {
       const result=await api.listServiceRequests(p);if(g!==generation.current)return;
       const owned=(result.requests || []).filter((r: ServiceRequest)=>r.is_owner === true);
-      setRequests(prev=>p===1?owned:[...prev,...owned]);setPage(p);setHasMore(result.hasMore===true);setError('');
-    } catch {if(g===generation.current){setError(tr('تعذر تحميل الطلبات من الخادم. حاول مجدداً بعد التحقق من الجلسة.','Could not load server requests. Check your session and retry.'));setRequests([]);setHasMore(false);}}
+      setRequests(prev=>p===1?owned:[...prev,...owned]);if(p===1)setLegacy(Array.isArray(result.legacyFormation)?result.legacyFormation:[]);setPage(p);setHasMore(result.hasMore===true);setError('');
+    } catch {if(g===generation.current){setError(tr('تعذر تحميل الطلبات من الخادم. حاول مجدداً بعد التحقق من الجلسة.','Could not load server requests. Check your session and retry.'));setRequests([]);setLegacy([]);setHasMore(false);}}
   }
   useEffect(()=>{let active=true;(async()=>{try{
     const cat=await api.listServiceCatalog();if(!active)return;
@@ -118,6 +120,11 @@ export function ServerServiceRequests({isAr}: {isAr: boolean}) {
       {['draft','needs_information'].includes(r.status)&&<button type="button" disabled={busy} onClick={()=>void editRequest(r)} className="mt-2 me-2 rounded-lg border border-slate-500 px-3 py-2 disabled:opacity-50">{tr('تعديل الطلب','Edit request')}</button>}
       {['draft','needs_information'].includes(r.status)&&<button type="button" disabled={busy} onClick={()=>void submitRequest(r)} className="mt-2 rounded-lg bg-[#0B2A43] px-3 py-2 text-white disabled:opacity-50">{tr('إرسال للمراجعة','Submit for review')}</button>}
     </li>)}</ul>:<p>{tr('لا توجد طلبات محمّلة حالياً.','No requests currently loaded.')}</p>}
+    {legacy.length>0&&<section className="rounded-lg border border-slate-300 bg-white p-3" aria-label={tr('طلبات التأسيس السابقة','Previous formation requests')}>
+      <h3 className="font-bold">{tr('طلبات التأسيس السابقة','Previous formation requests')}</h3>
+      <p className="text-sm text-slate-600">{tr('هذه طلبات سابقة غير مرتبطة بنظام الخدمات الجديد؛ تُعرض للمتابعة فقط. يعرض الخادم حتى 100 طلب سابق.','These previous requests are not linked to the new service workflow and are shown for reference only. The server returns up to 100 previous requests.')}</p>
+      <ul className="mt-2 space-y-2">{legacy.map(r=><li key={r.id} className="rounded border border-slate-200 p-2"><strong>{r.title}</strong><div className="break-all text-sm">{r.id} · {(isAr?labels:labelsEn)[r.status]||r.status}</div>{r.updated_at&&<p className="text-xs text-slate-600">{tr('آخر تحديث:','Last updated:')} <time dateTime={r.updated_at}>{r.updated_at}</time></p>}</li>)}</ul>
+    </section>}
     {hasMore&&<button type="button" onClick={()=>void loadRequests(page+1)} className="underline">{tr('تحميل المزيد','Load more')}</button>}
   </section>;
 }
