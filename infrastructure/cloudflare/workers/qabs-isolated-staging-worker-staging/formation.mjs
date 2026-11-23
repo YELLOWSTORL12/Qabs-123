@@ -124,11 +124,6 @@ export async function formationRoute(request, env, url) {
         .replace('Private encrypted upload. Save required details first.', 'Private upload is disabled in this isolated preview.')
         .replace('رفع خاص مشفّر. احفظ البيانات الإلزامية أولًا.', 'رفع الوثائق الخاصة غير مفعّل في نسخة المعاينة المعزولة.');
     }
-    if (kind === 'JS') {
-      // The recovered formation page predates the isolated portal route.
-      // Send unauthenticated customers to the actual staging login route.
-      content = content.replace("a.href='/studio'", "a.href='/login?portal=workspace'");
-    }
     const headers = new Headers({
       'content-type': kind === 'HTML' ? 'text/html; charset=utf-8' : kind === 'CSS' ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8',
       'cache-control': 'no-store',
