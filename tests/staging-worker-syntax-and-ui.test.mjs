@@ -18,9 +18,10 @@ test('all staging worker modules pass Node syntax parsing', async () => {
 
 test('rendered workspace inline script parses as JavaScript', () => {
   const html = renderWorkspace({ email: 'test@example.invalid', role: 'customer', roles: [] }, (_title, body, script) => body + script, value => String(value));
-  const match = html.match(/<script>([\\s\\S]*?)<\\/script>/);
-  assert.ok(match, 'workspace script exists');
-  assert.doesNotThrow(() => new vm.Script(match[1]));
+  const start = html.indexOf('<script>');
+  const end = html.indexOf('</script>', start);
+  assert.ok(start >= 0 && end > start, 'workspace script exists');
+  assert.doesNotThrow(() => new vm.Script(html.slice(start + 8, end)));
 });
 
 test('workspace endpoints match service, store, product and order route handlers', async () => {
