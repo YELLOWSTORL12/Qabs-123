@@ -2,9 +2,9 @@ name: QABS Platform CI & Quality Check
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, feat/phase2-services-integrations-isolated-20261124 ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main, master, feat/phase1-services-local-workflow-20261124 ]
 
 jobs:
   validate:
@@ -27,6 +27,9 @@ jobs:
 
     - name: Run automated tests
       run: npm test
+
+    - name: Build and test isolated Phase 2 Worker bundle and gate
+      run: npm run test:phase2-worker
 
     - name: Build Application Bundle
       run: npm run build
