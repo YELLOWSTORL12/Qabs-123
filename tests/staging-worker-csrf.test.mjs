@@ -8,7 +8,10 @@ const env = {
   QABS_STAGING_ENV: 'staging',
   QABS_STAGING_D1_UUID: 'bee3d2a1-def7-4e71-857e-3c21e42f809d',
   QABS_STAGING_D1_NAME: 'qabs-isolated-staging-db-20261110',
-  QABS_STAGING_R2_BUCKET: 'qabs-isolated-staging-artifacts-20261110'
+  QABS_STAGING_R2_BUCKET: 'qabs-isolated-staging-artifacts-20261110',
+  RECOVERED_FORMATION: { fetch: async request => new Response('formation:' + new URL(request.url).pathname) },
+  RECOVERED_DASHBOARD: { fetch: async request => new Response('dashboard:' + new URL(request.url).pathname) },
+  RECOVERED_COMMERCE: { fetch: async request => new Response('commerce:' + new URL(request.url).pathname) }
 };
 
 test('Worker issues secure double-submit CSRF token and rejects missing or mismatched tokens', async () => {
@@ -42,4 +45,16 @@ test('Worker issues secure double-submit CSRF token and rejects missing or misma
   }), env);
   assert.equal(accepted.status, 404);
   assert.deepEqual(await accepted.text(), 'Not Found');
+});
+
+test('single Worker delegates existing recovered Staging paths through approved service bindings', async () => {
+  for (const [path, expected] of [
+    ['/recovered-formation/studio/formation', 'formation:/recovered-formation/studio/formation'],
+    ['/recovered-dashboard/workspace', 'dashboard:/recovered-dashboard/workspace'],
+    ['/recovered-commerce/catalog', 'commerce:/recovered-commerce/catalog']
+  ]) {
+    const response = await worker.fetch(new Request('https://staging.qabs1.store' + path), env);
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), expected);
+  }
 });
