@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/entrypoint.mjs';
+
+const env = {
+  DB: {},
+  ARTIFACTS: {},
+  QABS_STAGING_ENV: 'staging',
+  QABS_STAGING_D1_UUID: 'bee3d2a1-def7-4e71-857e-3c21e42f809d',
+  QABS_STAGING_D1_NAME: 'qabs-isolated-staging-db-20261110',
+  QABS_STAGING_R2_BUCKET: 'qabs-isolated-staging-artifacts-20261110'
+};
+
+test('Worker issues secure double-submit CSRF token and rejects missing or mismatched tokens', async () => {
+  const origin = 'https://staging.qabs1.store';
+  const issued = await worker.fetch(new Request(origin + '/api/auth/csrf'), env);
+  assert.equal(issued.status, 200);
+  const payload = await issued.json();
+  assert.match(payload.csrfToken, /^[A-Za-z0-9_-]{40,}$/);
+  const setCookie = issued.headers.get('set-cookie') || '';
+  assert.match(setCookie, /^__Host-qabs_csrf=/);
+  assert.match(setCookie, /Path=\//);
+  assert.match(setCookie, /HttpOnly/);
+  assert.match(setCookie, /Secure/);
+  assert.match(setCookie, /SameSite=Strict/);
+  const cookie = setCookie.split(';', 1)[0];
+
+  const missing = await worker.fetch(new Request(origin + '/api/not-a-route', {
+    method: 'POST', headers: { Origin: origin, Cookie: cookie }
+  }), env);
+  assert.equal(missing.status, 403);
+  assert.deepEqual(await missing.json(), { error: 'CSRF_INVALID' });
+
+  const mismatch = await worker.fetch(new Request(origin + '/api/not-a-route', {
+    method: 'POST', headers: { Origin: origin, Cookie: cookie, 'X-CSRF-Token': 'wrong-token' }
+  }), env);
+  assert.equal(mismatch.status, 403);
+  assert.deepEqual(await mismatch.json(), { error: 'CSRF_INVALID' });
+
+  const accepted = await worker.fetch(new Request(origin + '/api/not-a-route', {
+    method: 'POST', headers: { Origin: origin, Cookie: cookie, 'X-CSRF-Token': payload.csrfToken }
+  }), env);
+  assert.equal(accepted.status, 404);
+  assert.deepEqual(await accepted.text(), 'Not Found');
+});
