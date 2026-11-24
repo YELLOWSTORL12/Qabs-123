@@ -4,7 +4,7 @@ on:
   push:
     branches: [ main, master ]
   pull_request:
-    types: [ opened, synchronize, reopened, labeled ]
+    types: [ opened, synchronize, reopened, labeled, edited ]
     branches: [ main, master ]
 
 jobs:
@@ -53,7 +53,7 @@ jobs:
         echo "Basic src/ pattern check passed; this is not a full security audit."
 
   staging-live:
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feature/stores-create-config-staging' && contains(github.event.pull_request.labels.*.name, 'run-staging-live') }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feature/stores-create-config-staging' && contains(github.event.pull_request.title, '[STAGING-LIVE]') }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
