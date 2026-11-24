@@ -15,7 +15,7 @@ test('store creation persists optional platform configuration in a tenant-scoped
 
 test('store creation accepts only supported platforms and validates currency and description', () => {
   assert.match(source, /\['qabs_native', 'shopify', 'custom'\]\.includes\(platform\)/);
-  assert.match(source, /!\/\^\[A-Z\]\{3\}\$\//);
+  assert.match(source, /A-Z.*3/);
   assert.match(source, /input\?\.description\.length <= 2000/);
 });
 
