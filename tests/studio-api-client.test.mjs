@@ -36,7 +36,7 @@ test('login and registration do not require an existing CSRF session', async () 
   const api = createStudioApi({ fetchImpl: async (url, options) => { calls.push({url, options}); return json(200,{ok:true}); } });
   await api.login({email:'demo@example.test',password:'not-a-real-password'});
   await api.register({email:'new@example.test',password:'not-a-real-password'});
-  assert.deepEqual(calls.map(x=>x.url), ['/studio/api/auth/login','/studio/api/auth/register']);
+  assert.deepEqual(calls.map(x=>x.url), ['/studio/api/auth/login','/studio/api/auth/signup']);
   assert.ok(calls.every(x=>!new Headers(x.options.headers).has('X-CSRF-Token')));
 });
 
@@ -114,7 +114,7 @@ test('server authentication bootstraps the same-origin profile after login', asy
   const profile = await api.me();
   assert.equal(profile.id, 'user-123');
   assert.equal(profile.email, 'owner@example.test');
-  assert.deepEqual(calls.map(call => call.url), ['/studio/api/auth/login', '/studio/api/me']);
+  assert.deepEqual(calls.map(call => call.url), ['/studio/api/auth/login', '/studio/api/auth/me']);
   assert.ok(calls.every(call => call.options.credentials === 'same-origin'));
   assert.ok(calls.every(call => !new Headers(call.options.headers).has('Authorization')));
 });
