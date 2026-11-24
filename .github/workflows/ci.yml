@@ -63,4 +63,4 @@ jobs:
         with:
           node-version: 20
       - name: Run live Staging acceptance tests
-        run: node --test tests/store-creation-staging-live.test.mjs
+        run: node --test scripts/store-creation-staging-live.mjs
