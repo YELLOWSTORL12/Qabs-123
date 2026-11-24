@@ -8,6 +8,8 @@ const SCHEMA = [
   "CREATE INDEX IF NOT EXISTS idx_staging_documents_tenant_created ON staging_documents(tenant_id, created_at DESC)",
   "CREATE TABLE IF NOT EXISTS staging_stores (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, name TEXT NOT NULL, slug TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', created_at TEXT NOT NULL, UNIQUE (tenant_id, slug))",
   "CREATE INDEX IF NOT EXISTS idx_staging_stores_tenant ON staging_stores(tenant_id)",
+  "CREATE TABLE IF NOT EXISTS staging_store_configs (store_id TEXT PRIMARY KEY REFERENCES staging_stores(id) ON DELETE CASCADE, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, platform TEXT NOT NULL DEFAULT 'qabs_native' CHECK(platform IN ('qabs_native','shopify','custom')), template_id TEXT, currency TEXT NOT NULL DEFAULT 'SAR' CHECK(length(currency)=3), description TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS idx_staging_store_configs_tenant ON staging_store_configs(tenant_id)",
   "CREATE TABLE IF NOT EXISTS staging_products (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, name TEXT NOT NULL, sku TEXT NOT NULL, price_cents INTEGER NOT NULL, stock INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE (store_id, sku))",
   "CREATE INDEX IF NOT EXISTS idx_staging_products_store ON staging_products(store_id, updated_at DESC)",
   "CREATE TABLE IF NOT EXISTS staging_orders (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, customer_email TEXT, status TEXT NOT NULL DEFAULT 'pending', total_cents INTEGER NOT NULL, currency TEXT NOT NULL DEFAULT 'USD', payload_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
@@ -120,14 +122,25 @@ export async function commerceRoute(request, env, url) {
       const input = await body(request);
       const name = text(input?.name, 160);
       const slug = text(input?.slug, 80)?.toLowerCase();
-      if (!name || !slug || !/^[a-z0-9][a-z0-9-]{1,78}[a-z0-9]$/.test(slug)) return json({ error: 'INVALID_STORE' }, 400);
+      const platform = text(input?.platform || 'qabs_native', 20);
+      const templateId = input?.template_id == null || input.template_id === '' ? null : text(input.template_id, 100);
+      const currency = text(input?.currency || 'SAR', 3)?.toUpperCase();
+      const description = typeof input?.description === 'string' && input.description.length <= 2000 ? input.description.trim() : null;
+      if (!name || !slug || !/^[a-z0-9][a-z0-9-]{1,78}[a-z0-9]$/.test(slug)
+        || !['qabs_native', 'shopify', 'custom'].includes(platform)
+        || (input?.template_id != null && input.template_id !== '' && !templateId)
+        || !currency || !/^[A-Z]{3}$/.test(currency) || description === null) return json({ error: 'INVALID_STORE' }, 400);
       const storeId = id('store');
       const createdAt = now();
-      try { await env.DB.prepare('INSERT INTO staging_stores (id, tenant_id, name, slug, status, created_at) VALUES (?1, ?2, ?3, ?4, \'draft\', ?5)').bind(storeId, tenantId, name, slug, createdAt).run(); }
-      catch (error) { if (String(error?.message || error).toLowerCase().includes('unique')) return json({ error: 'STORE_SLUG_EXISTS' }, 409); throw error; }
-      await audit(env.DB, tenantId, user.id, 'store.created', 'store', storeId, { slug });
+      try {
+        await env.DB.batch([
+          env.DB.prepare("INSERT INTO staging_stores (id, tenant_id, name, slug, status, created_at) VALUES (?1, ?2, ?3, ?4, 'draft', ?5)").bind(storeId, tenantId, name, slug, createdAt),
+          env.DB.prepare('INSERT INTO staging_store_configs (store_id, tenant_id, platform, template_id, currency, description, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)').bind(storeId, tenantId, platform, templateId, currency, description, createdAt)
+        ]);
+      } catch (error) { if (String(error?.message || error).toLowerCase().includes('unique')) return json({ error: 'STORE_SLUG_EXISTS' }, 409); throw error; }
+      await audit(env.DB, tenantId, user.id, 'store.created', 'store', storeId, { slug, platform, templateId, currency });
       const store = await storeFor(env.DB, tenantId, storeId);
-      return json({ store: publicStore(store) }, 201);
+      return json({ store: { ...publicStore(store), platform, templateId, currency, description } }, 201);
     }
     const storeMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)$'));
     const nestedMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/(products|orders)$'));
