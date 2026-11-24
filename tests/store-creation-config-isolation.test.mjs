@@ -34,7 +34,7 @@ test('store ownership comes from the authenticated tenant, never a client-suppli
 });
 
 test('new stores remain drafts and payment activation is not part of store creation', () => {
-  assert.match(source, /'draft', \?5/);
+  assert.match(source, /status TEXT NOT NULL DEFAULT 'draft'/);
   assert.match(source, /paymentEnabled: false/);
   assert.doesNotMatch(source, /UPDATE staging_stores SET status = ['"]active/);
 });
