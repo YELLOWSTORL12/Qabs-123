@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
+import { createStudioApi } from '../services/studioApi.mjs';
 import {
   LayoutDashboard,
   Store,
@@ -101,6 +102,18 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   } = useApp();
 
   const isAr = language === 'ar';
+  const studioApi = React.useMemo(() => createStudioApi(), []);
+  const [workerStores, setWorkerStores] = useState<any[]>([]);
+  const [storesLoading, setStoresLoading] = useState(false);
+  const [storeApiError, setStoreApiError] = useState<string | null>(null);
+  const [creatingWorkerStore, setCreatingWorkerStore] = useState(false);
+  const refreshWorkerStores = async () => {
+    setStoresLoading(true); setStoreApiError(null);
+    try { const result = await studioApi.listPlatformStores(); setWorkerStores(Array.isArray(result?.stores) ? result.stores : []); }
+    catch (error) { setStoreApiError(error instanceof Error ? error.message : 'STORE_LIST_FAILED'); }
+    finally { setStoresLoading(false); }
+  };
+  useEffect(() => { void refreshWorkerStores(); }, []);
   const tabSlugs: Record<ClientTab, string> = {
     overview: 'overview', my_stores: 'stores', create_store: 'create-store', store_design: 'design',
     pages: 'pages', products: 'products', inventory: 'inventory', orders: 'orders',
@@ -228,7 +241,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     { id: 'company_formation', labelAr: 'تأسيس الشركات', labelEn: 'Company Formation', descAr: 'تأسيس الكيانات وإدارة الملفات والوثائق', icon: Building2, badge: visibleCompanies.length }
   ];
 
-  const handleInlineCreateStore = (e: React.FormEvent) => {
+  const handleInlineCreateStore = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = newStoreName.trim();
     const cleanSlug = newStoreSubdomain.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
@@ -241,6 +254,20 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
       return;
     }
     const tpl = storeTemplates.find(t => t.id === newStoreTemplate) || storeTemplates[0];
+    setCreatingWorkerStore(true); setStoreApiError(null);
+    try {
+      const created = await studioApi.createPlatformStore({ name: cleanName, slug: cleanSlug });
+      const remote = created?.store;
+      if (!remote?.id || remote.status !== 'draft') throw new Error('STORE_DRAFT_CONFIRMATION_FAILED');
+      await studioApi.getPlatformStore(remote.id);
+      await refreshWorkerStores();
+      setNewStoreName(''); setNewStoreSubdomain('');
+      navigateToTab('my_stores');
+      return;
+    } catch (error) {
+      setStoreApiError(error instanceof Error ? error.message : 'STORE_CREATE_FAILED');
+      return;
+    } finally { setCreatingWorkerStore(false); }
     addStore({
       name: cleanName,
       ownerName: user.name,
@@ -735,6 +762,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                 </button>
               </div>
 
+              {storeApiError && <div role="alert" className="text-sm text-red-700 bg-red-50 rounded-lg p-3">{storeApiError}</div>}
+              {storesLoading && <div className="text-sm text-slate-500">{isAr ? 'جارٍ تحميل المتاجر من العامل...' : 'Loading stores from worker...'}</div>}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {visibleStores.map(st => {
                   const stProds = products.filter(p => p.storeId === st.id).length;
@@ -820,6 +849,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   );
                 })}
               </div>
+              {!storesLoading && visibleStores.length === 0 && <p className="text-sm text-slate-500">{isAr ? 'لا توجد متاجر في حساب العامل بعد.' : 'No worker stores found yet.'}</p>}
+              <button type="button" onClick={() => void refreshWorkerStores()} className="text-xs text-[#004457] underline">{isAr ? 'تحديث قائمة المتاجر' : 'Refresh worker stores'}</button>
             </div>
           )}
 
