@@ -35,11 +35,13 @@ const MainLayout: React.FC = () => {
 
   // Workspace deep links are supported as both /workspace/... and #/workspace/... routes.
   useEffect(() => {
-    const path = window.location.pathname.replace(/\/+$/, '') || '/';
-    const pathMatch = path.match(/^\/workspace\/(stores|create-store|[a-z-]+)$/);
-    const hashMatch = window.location.hash.match(/^#\/workspace\//);
-    if (pathMatch && !hashMatch) {
-      window.history.replaceState({ qabsWorkspace: pathMatch[1] }, '', \`#/workspace/\${pathMatch[1]}\`);
+    const path = window.location.pathname.replace(/\\/+$/, '') || '/';
+    const pathParts = path.split('/');
+    const routeTab = pathParts[1] === 'workspace' ? pathParts[2] : '';
+    const validTabs = ['stores', 'create-store', 'overview', 'design', 'pages', 'products', 'inventory', 'orders', 'customers', 'discounts', 'payments', 'shipping', 'domains', 'apps', 'analytics', 'settings', 'formation'];
+    const hashMatch = window.location.hash.startsWith('#/workspace/');
+    if (pathParts.length === 3 && validTabs.includes(routeTab) && !hashMatch) {
+      window.history.replaceState({ qabsWorkspace: routeTab }, '', '#/workspace/' + routeTab);
       setMode('portal');
       return;
     }
