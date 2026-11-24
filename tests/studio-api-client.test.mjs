@@ -160,3 +160,34 @@ test('exposes non-store formation and service workflows through the same-origin 
     assert.equal(call.options.credentials, 'same-origin');
   }
 });
+
+
+test('creates workspace store drafts through same-origin CSRF-protected endpoints', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith('/me')) return json(200, { csrfToken: 'csrf-workspace' });
+    return json(201, { ok: true });
+  }});
+  await api.projectCatalog();
+  await api.createProjectWorkspace({ name: 'QABS Workspace', display_name: 'Owner' });
+  await api.createWorkspaceStore({
+    workspace_id: '123e4567-e89b-12d3-a456-426614174000',
+    attempt_id: '123e4567-e89b-12d3-a456-426614174001',
+    name: 'Preview store',
+    description: 'Digital products',
+    template_key: 'digital-store',
+    store_setup: { kind: 'digital', language: 'ar', country: 'GB', currency: 'GBP', time_zone: 'Asia/Aden' }
+  });
+  assert.deepEqual(calls.map(call => call.url), [
+    '/studio/api/project-catalog',
+    '/studio/api/me',
+    '/studio/api/project-workspaces',
+    '/studio/api/workspace-stores'
+  ]);
+  assert.ok(calls.every(call => call.options.credentials === 'same-origin' && call.options.redirect === 'error'));
+  for (const call of calls.filter(call => call.options.method === 'POST')) {
+    assert.equal(new Headers(call.options.headers).get('X-CSRF-Token'), 'csrf-workspace');
+  }
+  assert.ok(calls.every(call => !new Headers(call.options.headers).has('Authorization')));
+});

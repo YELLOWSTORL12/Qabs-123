@@ -1,6 +1,7 @@
 import { inspectLocalWorkspace, isLocalSnapshotCurrent, writeLocalSnapshot } from '../utils/local-workspace-guard.mjs';
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { createStudioApi } from '../services/studioApi.mjs';
+import { buildWorkspaceStorePayload } from '../services/workspaceStoreModel.mjs';
 import { mapServerRole, normalizeAuthCapabilities } from '../utils/workspace-access.mjs';
 
 const studioApi = createStudioApi();
@@ -52,6 +53,38 @@ import {
   DEFAULT_STORE_SECTIONS
 } from '../data/mockData.ts';
 
+interface WorkspaceStoreRecord {
+  id: string;
+  workspace_id: string;
+  name: string;
+  description?: string;
+  created_at?: string;
+  updated_at?: string;
+  template_key?: string;
+  project_revision?: number;
+  status?: string;
+  lifecycle?: string;
+  publication_state?: string;
+  published?: boolean;
+  store_setup?: {
+    kind: 'physical' | 'digital' | 'mixed';
+    language: 'ar' | 'en';
+    country: string;
+    currency: string;
+    time_zone: string;
+    revision?: number;
+  } | null;
+}
+
+type WorkspaceStoreDraftInput = {
+  name: string;
+  activity: string;
+  country: string;
+  defaultLanguage: 'ar' | 'en' | 'both';
+  currency: string;
+  templateId?: string;
+}
+
 interface AppContextType {
   language: Language;
   setLanguage: (lang: Language) => void;
@@ -62,6 +95,10 @@ interface AppContextType {
   user: UserProfile;
   authStatus: 'checking' | 'authenticated' | 'unauthenticated';
   authCapabilities: { registration: boolean; passwordRecovery: boolean; loaded: boolean };
+  workspaceStores: WorkspaceStoreRecord[];
+  workspaceStoresStatus: 'idle' | 'loading' | 'ready' | 'error';
+  refreshWorkspaceStores: () => Promise<boolean>;
+  createWorkspaceStore: (input: WorkspaceStoreDraftInput) => Promise<boolean>;
   switchRole: (role: UserRole) => void;
   companies: CompanyFormation[];
   addCompany: (comp: Omit<CompanyFormation, 'id' | 'filingDate' | 'status' | 'documents'>) => void;
@@ -235,6 +272,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
   const [authStatus, setAuthStatus] = useState<'checking' | 'authenticated' | 'unauthenticated'>('checking');
   const [authCapabilities, setAuthCapabilities] = useState({ registration: false, passwordRecovery: false, loaded: false });
+  const [workspaceStores, setWorkspaceStores] = useState<WorkspaceStoreRecord[]>([]);
+  const [workspaceStoresStatus, setWorkspaceStoresStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const storeAttemptIdsRef = useRef(new Map<string, string>());
   const [user, setUser] = useState<UserProfile>({
     id: 'guest',
     name: 'زائر متاجر قبس',
@@ -1291,6 +1331,116 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
+  const refreshWorkspaceStores = useCallback(async (): Promise<boolean> => {
+    if (authStatus !== 'authenticated') {
+      setWorkspaceStores([]);
+      setWorkspaceStoresStatus('idle');
+      return false;
+    }
+    setWorkspaceStoresStatus('loading');
+    try {
+      const workspacePayload = await studioApi.projectWorkspaces();
+      const workspaces = Array.isArray(workspacePayload?.workspaces)
+        ? workspacePayload.workspaces.filter((workspace: any) => typeof workspace?.id === 'string')
+        : [];
+      const results = await Promise.all(workspaces.map((workspace: any) => studioApi.workspaceStores(workspace.id)));
+      const records = results.flatMap((result: any) => Array.isArray(result?.stores) ? result.stores : []);
+      setWorkspaceStores(records);
+      setWorkspaceStoresStatus('ready');
+      if (records.length > 0) setActiveStoreId(records[0].id);
+      return true;
+    } catch {
+      setWorkspaceStores([]);
+      setWorkspaceStoresStatus('error');
+      return false;
+    }
+  }, [authStatus, user.id]);
+
+  const createWorkspaceStore = async (input: WorkspaceStoreDraftInput): Promise<boolean> => {
+    if (authStatus !== 'authenticated') {
+      showToast(language === 'ar' ? 'سجّل الدخول أولاً لإنشاء مسودة متجر محفوظة على الخادم.' : 'Sign in first to create a server-side store draft.');
+      return false;
+    }
+    const name = input.name.trim();
+    const activity = input.activity.trim();
+    if (name.length < 2 || !activity) {
+      showToast(language === 'ar' ? 'أدخل اسم المتجر ونشاطه.' : 'Enter a store name and business activity.');
+      return false;
+    }
+    const attemptKey = JSON.stringify({
+      name, activity, country: input.country, defaultLanguage: input.defaultLanguage,
+      currency: input.currency, templateId: input.templateId || ''
+    });
+    const attemptId = storeAttemptIdsRef.current.get(attemptKey) || crypto.randomUUID();
+    storeAttemptIdsRef.current.set(attemptKey, attemptId);
+
+    try {
+      const [workspacePayload, catalog] = await Promise.all([
+        studioApi.projectWorkspaces(),
+        studioApi.projectCatalog()
+      ]);
+      const workspaces = Array.isArray(workspacePayload?.workspaces) ? workspacePayload.workspaces : [];
+      let workspace = workspaces.find((item: any) => ['owner', 'admin', 'editor'].includes(item?.role));
+      if (!workspace?.id) {
+        const workspaceName = String(user.companyName || user.name || 'QABS Workspace').trim().slice(0, 100);
+        const displayName = String(user.name || 'Owner').trim().slice(0, 80);
+        try {
+          const created = await studioApi.createProjectWorkspace({ name: workspaceName, display_name: displayName });
+          workspace = created?.workspace;
+        } catch (creationError) {
+          const retry = await studioApi.projectWorkspaces();
+          workspace = (Array.isArray(retry?.workspaces) ? retry.workspaces : [])
+            .find((item: any) => ['owner', 'admin', 'editor'].includes(item?.role));
+          if (!workspace?.id) throw creationError;
+        }
+      }
+      if (!workspace?.id) throw new Error('workspace_unavailable');
+
+      const templates = Array.isArray(catalog?.templates) ? catalog.templates : [];
+      const digital = /digital|software|license|برمجيات|رقمي/i.test(activity);
+      const selectedTemplate = templates.find((item: any) => item?.key === input.templateId)
+        || templates.find((item: any) => digital
+          ? /digital/i.test(String(item?.key || '') + ' ' + String(item?.en || '') + ' ' + String(item?.ar || ''))
+          : !/digital/i.test(String(item?.key || '') + ' ' + String(item?.en || '') + ' ' + String(item?.ar || '')))
+        || templates[0];
+      if (!selectedTemplate?.key) throw new Error('store_template_unavailable');
+
+      const payload = buildWorkspaceStorePayload({
+        ...input,
+        name,
+        activity,
+        workspaceId: workspace.id,
+        attemptId,
+        templateKey: selectedTemplate.key,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+      });
+      await studioApi.createWorkspaceStore(payload);
+      storeAttemptIdsRef.current.delete(attemptKey);
+      const refreshed = await refreshWorkspaceStores();
+      showToast(refreshed
+        ? (language === 'ar'
+          ? 'تم حفظ مسودة المتجر في قاعدة بيانات المعاينة. لم يُحجز نطاق ولم يُفعّل الدفع أو النشر.'
+          : 'Store draft saved to the Preview database. No domain was reserved and no payment or publishing was enabled.')
+        : (language === 'ar'
+          ? 'تم حفظ المسودة على الخادم، لكن تعذر تحديث القائمة. أعد تحميل الصفحة.'
+          : 'The draft was saved on the server, but the list could not refresh. Reload the page.'));
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'store_create_failed';
+      showToast(language === 'ar' ? `تعذر إنشاء مسودة المتجر: ${message}` : `Could not create store draft: ${message}`);
+      return false;
+    }
+  };
+
+  useEffect(() => {
+    if (authStatus === 'authenticated') {
+      void refreshWorkspaceStores();
+    } else {
+      setWorkspaceStores([]);
+      setWorkspaceStoresStatus('idle');
+    }
+  }, [authStatus, refreshWorkspaceStores]);
+
   useEffect(() => {
     let active = true;
     studioApi.me().then(profile => {
@@ -1439,6 +1589,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         user,
         authStatus,
         authCapabilities,
+        workspaceStores,
+        workspaceStoresStatus,
+        refreshWorkspaceStores,
+        createWorkspaceStore,
         switchRole,
         companies,
         addCompany,

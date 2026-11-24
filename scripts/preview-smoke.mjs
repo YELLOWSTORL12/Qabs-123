@@ -7,6 +7,8 @@ export const checks = [
   { path: '/health', status: 200, contentType: 'application/json' },
   { path: '/studio/api/config', status: 200, contentType: 'application/json' },
   { path: '/studio/api/me', status: 401, contentType: 'application/json' },
+  { path: '/studio/api/project-workspaces', status: 401, contentType: 'application/json' },
+  { path: '/studio/api/project-catalog', status: 401, contentType: 'application/json' },
   { path: '/studio/api/workspace-stores', status: 401, contentType: 'application/json' },
 ];
 
