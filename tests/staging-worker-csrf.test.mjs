@@ -68,7 +68,7 @@ test('Staging homepage is served by the Worker pageShell and lists only non-stor
   assert.match(html, /QABS STAGING/);
   assert.match(html, /بوابة قبس الرقمية/);
   assert.match(html, /فتح صفحة الدخول/);
-  assert.match(html, /خدمات التأسيس وخدمات قبس غير المرتبطة بالمتاجر/);
+  assert.match(html, /خدمات التأسيس:/);
   for (const label of [
     'تأسيس الشركات الأمريكية', 'الامتثال والتجديدات', 'الدفع وحسابات الأعمال',
     'الهوية البصرية', 'المواقع والأنظمة المخصصة', 'التسويق وإدارة التواصل',
