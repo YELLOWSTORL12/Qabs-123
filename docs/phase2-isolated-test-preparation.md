@@ -38,7 +38,7 @@ This bundles `worker.mjs` with all static imports using the repository's esbuild
 
 ## Not performed / deployment gate
 
-- **Synthetic accounts and workspace:** the seed utility is committed; execution against D1 is a separate write operation and must be confirmed from its D1 response before treating the accounts as created.
+- **Synthetic accounts and workspace:** لم يُنفّذ. The direct D1 seed write was blocked by the connected tool's safety checks. The seed utility is committed for a controlled local run; no account, workspace, or team-member rows were inserted by this task.
 - **PHASE2_TEST_GATE Cloudflare Worker Secret:** not provisioned. No preview Worker is deployed yet, and provisioning a script secret requires a target Worker script. At the separately approved deployment step, set it with `wrangler secret put PHASE2_TEST_GATE --config infrastructure/cloudflare/workers/qabs-digital-portal-staging/wrangler.phase2-preview.toml`. Use a high-entropy value (at least 32 characters), deliver it out-of-band, and do not commit it.
 - **Full bundle build:** run through CI after this commit; no local build claim is made here.
 - **Local public registration:** لم يُنفّذ. No local Wrangler/Miniflare runtime is configured in this environment. Do not enable registration on workers.dev.
