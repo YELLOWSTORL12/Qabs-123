@@ -4,15 +4,14 @@ import { readFile } from 'node:fs/promises';
 
 const banner = await readFile(new URL('../src/components/PreviewStatusBanner.tsx', import.meta.url), 'utf8');
 
-test('preview banner separates server session protection from local demo business records', () => {
-  assert.match(banner, /بيانات المتاجر والمنتجات والطلبات المعروضة تجريبية ومحفوظة محلياً/);
-  assert.match(banner, /تسجيل الدخول وحماية الجلسة منفصلان عن بيانات التشغيل/);
-  assert.match(banner, /لم يكتمل بعد ربط المنتجات والطلبات والعملاء بقاعدة بيانات خادمية موحدة/);
-  assert.match(banner, /Authentication\/session protection is separate from operational data/);
-  assert.match(banner, /Local demo records/);
+test('preview banner identifies server-backed store drafts separately from local commerce data', () => {
+  assert.match(banner, /مسودات المتاجر تُحفظ ضمن مساحات العمل في قاعدة بيانات المعاينة/);
+  assert.match(banner, /المنتجات والطلبات والعملاء ما زالت بيانات تجريبية محلية/);
+  assert.match(banner, /Store drafts are saved to Preview workspaces/);
+  assert.match(banner, /products\/orders\/customers\/invoices are not server-connected/);
 });
 
-test('preview banner does not falsely claim server authentication is absent', () => {
-  assert.doesNotMatch(banner, /لا توجد مصادقة أو قاعدة بيانات خادم/);
-  assert.doesNotMatch(banner, /no server authentication/);
+test('preview banner does not claim domains, storefront publishing, or payments are active', () => {
+  assert.match(banner, /لم يتم حجز نطاقات أو نشر واجهات متاجر/);
+  assert.match(banner, /payments remain disabled/);
 });
