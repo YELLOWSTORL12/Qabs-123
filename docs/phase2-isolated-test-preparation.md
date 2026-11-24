@@ -53,7 +53,7 @@ This bundles `worker.mjs` with all static imports using the repository's esbuild
 - The bundle test entry point is the complete `worker.mjs`; esbuild bundles its static dependency graph and records the input manifest. The test checks that `services-api.mjs` and more than 20 source inputs are included.
 - Gate integration tests exercise the Worker entry point: missing header -> 404; correct header -> application API response; Staging and production hostnames -> 404 even with a correct gate header.
 - Wrangler checks require exactly the dedicated preview profile, exact D1 name/ID, registration false, and no R2, email, or queue bindings.
-- The first CI attempt exposed a test-fixture issue: `/studio/health` is a page path that intentionally redirects to the workspace alias. The fixture was corrected to call `/studio/api/config`. Await the newer CI run before treating the tests as passing.
+- The first CI attempt exposed a test-fixture issue: `/studio/health` is a page path that intentionally redirects to the workspace alias. The fixture was corrected to call `/studio/api/config`. The subsequent full CI run completed successfully, including the dedicated Worker bundle and gate test step.
 
 ## Safe account-seed proposal — NOT EXECUTED
 
