@@ -54,7 +54,7 @@ test('preview Worker fails closed unless isolated origin and gate secret are con
 });
 
 test('phase2 gate rejects missing header before application routing', async () => {
-  const request = new Request('https://qabs-services-phase2-preview.qabs1store.workers.dev/studio/health');
+  const request = new Request('https://qabs-services-phase2-preview.qabs1store.workers.dev/studio/api/config');
   const response = await worker.fetch(request, {
     APP_ORIGIN: 'https://qabs-services-phase2-preview.qabs1store.workers.dev',
     APP_BASEPATH: '/studio',
@@ -65,7 +65,7 @@ test('phase2 gate rejects missing header before application routing', async () =
 });
 
 test('phase2 gate accepts correct header and reaches the application handler', async () => {
-  const request = new Request('https://qabs-services-phase2-preview.qabs1store.workers.dev/studio/health', {
+  const request = new Request('https://qabs-services-phase2-preview.qabs1store.workers.dev/studio/api/config', {
     headers: { 'X-QABS-Phase2-Gate': 'a'.repeat(64) },
   });
   const response = await worker.fetch(request, {
@@ -74,7 +74,9 @@ test('phase2 gate accepts correct header and reaches the application handler', a
     PHASE2_TEST_GATE: 'a'.repeat(64),
   });
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).environment, 'isolated-preview');
+  const payload = await response.json();
+  assert.equal(payload.registration, false);
+  assert.equal(payload.stage, 'isolated-preview');
 });
 
 test('phase2 gate blocks Staging and production origins even with a valid gate header', async () => {
@@ -82,7 +84,7 @@ test('phase2 gate blocks Staging and production origins even with a valid gate h
     'https://qabs-digital-portal-staging.qabs1store.workers.dev',
     'https://portal.qabs1.store',
   ]) {
-    const request = new Request(origin + '/studio/health', {
+    const request = new Request(origin + '/studio/api/config', {
       headers: { 'X-QABS-Phase2-Gate': 'a'.repeat(64) },
     });
     const response = await worker.fetch(request, {
