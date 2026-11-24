@@ -33,7 +33,7 @@ test('surfaces structured API errors', async () => {
 
 test('login and registration do not require an existing CSRF session', async () => {
   const calls = [];
-  const api = createStudioApi({ fetchImpl: async (url, options) => { calls.push({url, options}); return json(200,{ok:true}); } });
+  const api = createStudioApi({ fetchImpl: async (url, options) => { calls.push({url, options}); return url.endsWith('/csrf') ? json(200,{csrfToken:'csrf-test-only'}) : json(200,{ok:true}); } });
   await api.login({email:'demo@example.test',password:'not-a-real-password'});
   await api.register({email:'new@example.test',password:'not-a-real-password'});
   assert.deepEqual(calls.map(x=>x.url), ['/studio/api/auth/csrf','/studio/api/auth/login','/studio/api/auth/signup']);
@@ -44,7 +44,7 @@ test('password recovery uses unauthenticated same-origin endpoints', async () =>
   const calls = [];
   const api = createStudioApi({ fetchImpl: async (url, options) => {
     calls.push({ url, options });
-    return json(200, url.endsWith('/password/forgot') ? { accepted: true } : { ok: true });
+    return json(200, url.endsWith('/auth/csrf') ? { csrfToken: 'csrf-test-only' } : url.endsWith('/password/forgot') ? { accepted: true } : { ok: true });
   }});
   const result = await api.requestPasswordReset('owner@example.test');
   assert.equal(result.accepted, true);
@@ -107,6 +107,7 @@ test('server authentication bootstraps the same-origin profile after login', asy
   const calls = [];
   const api = createStudioApi({ fetchImpl: async (url, options) => {
     calls.push({ url, options });
+    if (url.endsWith('/auth/csrf')) return json(200, { csrfToken: 'csrf-login' });
     if (url.endsWith('/auth/login')) return json(200, { ok: true });
     if (url.endsWith('/me')) return json(200, { id: 'user-123', email: 'owner@example.test', role: 'client', csrf: 'csrf-after-login' });
     return json(200, { ok: true });
