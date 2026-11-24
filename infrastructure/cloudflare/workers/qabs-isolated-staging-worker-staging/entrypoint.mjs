@@ -47,7 +47,6 @@ function isSameOrigin(request) {
   return Boolean(origin) && origin === new URL(request.url).origin;
 }
 
-const FRONTEND_ORIGIN = 'https://ea74cc86.qabs-portal-preview.pages.dev';
 const CSRF_COOKIE = '__Host-qabs_csrf';
 const CSRF_HEADER = 'x-csrf-token';
 function csrfToken() {
@@ -98,21 +97,6 @@ const worker = {
     if (url.pathname.startsWith('/recovered-commerce/')) return env.RECOVERED_COMMERCE.fetch(request);
     if (url.pathname.startsWith('/studio/api/')) url.pathname = '/api' + url.pathname.slice('/studio/api'.length);
     if (request.method === 'GET' && (url.pathname === '/health' || url.pathname === '/diagnostic')) return json(diagnosticPayload());
-    if (!url.pathname.startsWith('/api/') && ['GET', 'HEAD'].includes(request.method)) {
-      const target = new URL(url.pathname + url.search, FRONTEND_ORIGIN);
-      const headers = new Headers();
-      for (const name of ['accept', 'accept-language', 'range']) {
-        const value = request.headers.get(name);
-        if (value) headers.set(name, value);
-      }
-      const upstream = await fetch(new Request(target, { method: request.method, headers, redirect: 'manual' }));
-      const responseHeaders = new Headers(upstream.headers);
-      responseHeaders.set('x-content-type-options', 'nosniff');
-      responseHeaders.set('referrer-policy', 'strict-origin-when-cross-origin');
-      responseHeaders.set('x-frame-options', 'DENY');
-      responseHeaders.set('cache-control', url.pathname === '/' ? 'no-store' : (responseHeaders.get('cache-control') || 'public, max-age=300'));
-      return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers: responseHeaders });
-    }
     if (request.method === 'GET' && url.pathname === '/api/auth/csrf') {
       const token = csrfToken();
       return json({ csrfToken: token }, 200, { 'set-cookie': csrfCookie(token) });
@@ -121,7 +105,7 @@ const worker = {
       if (!isSameOrigin(request)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
       if (!validCsrf(request)) return json({ error: 'CSRF_INVALID' }, 403);
     }
-    if (request.method === 'GET' && url.pathname === '/') return html(pageShell('قبس الرقمية — Staging', `<header class="top"><div class="brand"><span class="mark">Q</span><span>قبس الرقمية</span></div><a href="/login?portal=workspace">تسجيل الدخول</a></header><main class="wrap"><section class="card"><div class="eyebrow">QABS STAGING</div><span class="badge">تجريبي — غير مفعّل للإنتاج</span><h1 style="color:#081b36">بوابة قبس الرقمية</h1><p>نسخة اختبار معزولة للمصادقة والرحلة الأساسية. لا معاملات مالية أو بيانات إنتاج.</p><a href="/login?portal=workspace"><button type="button">فتح صفحة الدخول</button></a><div class="links"><a href="/health">Health</a><a href="/control-center/">مركز التحكم</a></div></section></main>`));
+    if (request.method === 'GET' && url.pathname === '/') return html(pageShell('قبس الرقمية — Staging', `<header class="top"><div class="brand"><span class="mark">Q</span><span>قبس الرقمية</span></div><a href="/login?portal=workspace">تسجيل الدخول</a></header><main class="wrap"><section class="card"><div class="eyebrow">QABS STAGING</div><span class="badge">تجريبي — غير مفعّل للإنتاج</span><h1 style="color:#081b36">بوابة قبس الرقمية</h1><p>نسخة اختبار معزولة للمصادقة والرحلة الأساسية. لا معاملات مالية أو بيانات إنتاج.</p><p class="meta">خدمات التأسيس وخدمات قبس غير المرتبطة بالمتاجر: <a href="/recovered-dashboard/services/formation">تأسيس الشركات</a> · <a href="/recovered-dashboard/services/compliance">الامتثال والتجديدات</a> · <a href="/recovered-dashboard/services/payments">الدفع وحسابات الأعمال</a> · <a href="/recovered-dashboard/services/branding">الهوية البصرية</a> · <a href="/recovered-dashboard/services/websites">المواقع والأنظمة المخصصة</a> · <a href="/recovered-dashboard/services/marketing">التسويق وإدارة التواصل</a> · <a href="/recovered-dashboard/services/consulting">الاستشارات وتنظيم الأعمال</a> · <a href="/recovered-dashboard/services/automation">الحلول الرقمية والأتمتة</a></p><a href="/login?portal=workspace"><button type="button">فتح صفحة الدخول</button></a><div class="links"><a href="/health">Health</a><a href="/control-center/">مركز التحكم</a></div></section></main>`));
     if (request.method === 'GET' && url.pathname === '/login') return html(loginPage());
     if (request.method === 'GET' && url.pathname === '/workspace') { const user = await currentUser(env.DB, request); return user ? html(workspacePage(user)) : redirect('/login?portal=workspace'); }
     if (url.pathname.startsWith('/api/auth/')) {
