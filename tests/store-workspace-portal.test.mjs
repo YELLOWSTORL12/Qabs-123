@@ -32,3 +32,12 @@ test('workspace does not enable publishing, domains or payment collection', () =
   assert.match(page, /الدفع: غير مفعّل/);
   assert.doesNotMatch(page, /stripe|payment_intent|checkout|activatePayment/i);
 });
+
+test('commerce API remains authenticated, same-origin and tenant scoped', () => {
+  assert.match(commerce, /if \(!sameOrigin\(request\)\)/);
+  assert.match(commerce, /if \(!user\) return json\(\{ error: 'AUTH_REQUIRED' \}, 401\)/);
+  assert.match(commerce, /const tenantId = membership\.tenant_id/);
+  assert.match(commerce, /WHERE tenant_id = \?1 ORDER BY created_at DESC/);
+  assert.match(commerce, /WHERE store_id = \?1 AND tenant_id = \?2/);
+  assert.match(commerce, /paymentEnabled: false/);
+});
