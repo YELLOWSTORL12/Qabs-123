@@ -151,7 +151,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     ? stores
     : stores.filter(store => store.ownerId === user.id || store.ownerEmail?.toLowerCase() === user.email.toLowerCase() || staff.some(member => member.status === 'active' && member.storeId === store.id && member.email.toLowerCase() === user.email.toLowerCase()));
   const visibleCompanies = user.role === 'super_admin' ? companies : companies.filter(company => company.ownerId === user.id);
-  const currentStore = visibleStores.find(s => s.id === activeStoreId) || visibleStores[0];
+  const currentStore = visibleStores.find(s => s.id === activeStoreId) || visibleStores[0] || stores[0] || ({ id: 'worker-preview-placeholder', name: isAr ? 'متجر جديد' : 'New store', ownerName: user.name, ownerEmail: user.email, activityAr: '', activityEn: '', country: 'SA', defaultLanguage: 'ar', subdomain: '', currency: 'SAR', taxRate: 15, theme: 'gold_executive', templateId: 'tpl_luxury_gold', primaryColor: '#004457', accentColor: '#C8A24A', fontFamily: 'Cairo', status: 'draft', approvalStatus: 'draft', paymentConnected: false, paymentApprovalStatus: 'unconfigured', gatewayType: 'Tap', productsCount: 0, ordersCount: 0, totalRevenue: 0, customDomain: '', domainVerified: false, domainStatus: 'pending_verification' } as any);
   const storeProducts = products.filter(p => p.storeId === currentStore?.id);
   const storeOrders = orders.filter(o => o.storeId === currentStore?.id);
   const storeCustomers = customers.filter(c => c.storeId === currentStore?.id);
@@ -337,25 +337,6 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     setProdNameAr('');
     setProdNameEn('');
   };
-
-  if (!currentStore) {
-    return (
-      <div className="max-w-3xl mx-auto px-4 py-16 text-center">
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#071D2B] p-8 space-y-4">
-          <Store className="w-12 h-12 mx-auto text-[#00A896]" />
-          <h2 className="text-xl font-black text-[#004457] dark:text-white">
-            {isAr ? 'لا توجد متاجر مرتبطة بهذا الملف التجريبي' : 'No stores are linked to this demo profile'}
-          </h2>
-          <p className="text-sm text-slate-500">
-            {isAr ? 'أنشئ متجرك الأول لبدء إدارة المنتجات والطلبات.' : 'Create your first store to manage products and orders.'}
-          </p>
-          <button type="button" onClick={onOpenStoreModal} className="rounded-xl bg-[#004457] px-5 py-3 text-sm font-bold text-white">
-            {isAr ? 'إنشاء متجر' : 'Create Store'}
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   const totalCostValue = storeProducts.reduce((acc, p) => acc + (p.costPrice || p.price * 0.5) * p.salesCount, 0);
   const totalSalesRevenue = storeOrders
