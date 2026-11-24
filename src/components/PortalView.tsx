@@ -136,7 +136,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   }, []);
 
   // Server workspace projects are authoritative when present. Local demo records remain a fallback only.
-  const serverVisibleStores = workspaceStores.map(record => mapWorkspaceStoreToInstance(record, user));
+  const serverVisibleStores = workspaceStores.map(record => mapWorkspaceStoreToInstance(record, user) as (typeof stores)[number]);
   const serverStoreIds = new Set(serverVisibleStores.map(store => store.id));
   const localVisibleStores = user.role === 'super_admin'
     ? stores
