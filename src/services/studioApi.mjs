@@ -5,21 +5,31 @@ const STORE_API_PREFIX = '/platform';
 export class StudioApiError extends Error {
   constructor(message, status, payload) { super(message); this.name = 'StudioApiError'; this.status = status; this.payload = payload; }
 }
-export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, locationLike = typeof window !== 'undefined' ? window.location : null, allowedHosts = ['portal.qabs1.store', 'qabs-pr164-frontend-preview.pages.dev', 'feature-stores-create-config.qabs-pr164-frontend-preview.pages.dev', 'localhost', '127.0.0.1'] } = {}) {
+export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, locationLike = typeof window !== 'undefined' ? window.location : null, allowedHosts = ['portal.qabs1.store', 'staging.qabs1.store', 'qabs-pr164-frontend-preview.pages.dev', 'feature-stores-create-config.qabs-pr164-frontend-preview.pages.dev', 'localhost', '127.0.0.1'] } = {}) {
   let csrfToken = null;
+  let csrfBootstrap = null;
+  async function ensureCsrf() {
+    if (csrfToken) return csrfToken;
+    if (!csrfBootstrap) csrfBootstrap = (async () => {
+      const response = await fetchImpl(`${basePath}/auth/csrf`, { method: 'GET', credentials: 'same-origin', redirect: 'error', headers: { Accept: 'application/json' } });
+      const payload = (response.headers?.get?.('content-type') || '').includes('application/json') ? await response.json() : null;
+      if (!response.ok || typeof payload?.csrfToken !== 'string') throw new StudioApiError(payload?.error || 'Studio CSRF bootstrap failed', response.status, payload);
+      csrfToken = payload.csrfToken;
+      return csrfToken;
+    })().finally(() => { csrfBootstrap = null; });
+    return csrfBootstrap;
+  }
   const previewStoreHost = ['qabs-pr164-frontend-preview.pages.dev', 'feature-stores-create-config.qabs-pr164-frontend-preview.pages.dev'].includes(locationLike?.hostname);
   const callWorker = async (path, options = {}) => request(path, options);
   async function request(path, { method = 'GET', body, headers = {} } = {}) {
     if (locationLike?.hostname && !allowedHosts.includes(locationLike.hostname)) { throw new Error('Studio API client is restricted to approved same-origin QABS hosts'); }
     const upperMethod = method.toUpperCase();
     const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(upperMethod);
-    const workerAuth = ['/auth/login', '/auth/signup', '/auth/logout'].includes(path);
-    const preSessionAuth = workerAuth || ['/auth/login', '/auth/register', '/auth/password/forgot', '/auth/password/reset'].includes(path);
+    const preSessionAuth = false;
     const requestHeaders = new Headers({ Accept: 'application/json', ...headers });
     if (body !== undefined) requestHeaders.set('Content-Type', 'application/json');
     if (mutating && !preSessionAuth && !previewStoreHost) {
-      if (!csrfToken) await me();
-      if (!csrfToken) throw new Error('Studio CSRF token unavailable; mutation blocked');
+      await ensureCsrf();
       requestHeaders.set('X-CSRF-Token', csrfToken);
     }
     const workerPath = path === '/auth/register' ? '/auth/signup' : path;
@@ -47,8 +57,8 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     getPlatformStore: id => { if (!id) throw new Error('store_id_required'); return callWorker(`${STORE_API_PREFIX}/stores/${encodeURIComponent(id)}`); },
     createPlatformStore: details => callWorker(`${STORE_API_PREFIX}/stores`, { method: 'POST', body: details }),
     me: async () => { const payload = await callWorker('/auth/me'); csrfToken = null; return payload; },
-    login: credentials => { csrfToken = null; return callWorker('/auth/login', { method: 'POST', body: credentials }); },
-    register: details => { csrfToken = null; return callWorker('/auth/signup', { method: 'POST', body: details }); },
+    login: credentials => callWorker('/auth/login', { method: 'POST', body: credentials }),
+    register: details => callWorker('/auth/signup', { method: 'POST', body: details }),
     requestPasswordReset: email => request('/auth/password/forgot', { method: 'POST', body: { email } }),
     resetPassword: ({ token, password }) => request('/auth/password/reset', { method: 'POST', body: { token, password } }),
     logout: async () => { const result = await callWorker('/auth/logout', { method: 'POST', body: {} }); csrfToken = null; return result; },
