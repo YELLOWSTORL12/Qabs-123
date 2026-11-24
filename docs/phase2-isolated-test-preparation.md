@@ -44,3 +44,32 @@ This bundles `worker.mjs` with all static imports using the repository's esbuild
 - **Local public registration:** لم يُنفّذ. No local Wrangler/Miniflare runtime is configured in this environment. Do not enable registration on workers.dev.
 - **HTTP E2E:** not run. It is intentionally deferred until after explicit approval to deploy the isolated preview and configure the gate secret.
 - No Worker deployment, PR merge, Staging/Production change, R2, email, or notification integration is part of this checkpoint.
+
+
+## Follow-up verification checkpoint (2026-11-24)
+
+- CI now invokes `npm run test:phase2-worker` after the general automated test step.
+- CI is configured to run on pushes to the Phase 2 feature branch and PRs targeting the Phase 1 branch, because PR #166 is stacked on Phase 1.
+- The bundle test entry point is the complete `worker.mjs`; esbuild bundles its static dependency graph and records the input manifest. The test checks that `services-api.mjs` and more than 20 source inputs are included.
+- Gate integration tests exercise the Worker entry point: missing header -> 404; correct header -> application API response; Staging and production hostnames -> 404 even with a correct gate header.
+- Wrangler checks require exactly the dedicated preview profile, exact D1 name/ID, registration false, and no R2, email, or queue bindings.
+- The first CI attempt exposed a test-fixture issue: `/studio/health` is a page path that intentionally redirects to the workspace alias. The fixture was corrected to call `/studio/api/config`. Await the newer CI run before treating the tests as passing.
+
+## Safe account-seed proposal — NOT EXECUTED
+
+Do not run `scripts/phase2-test-seed.mjs` from a local workstation or GitHub Actions as currently written. Its current credential output is plaintext (mode 0600 locally) and its Cloudflare D1 API batch request shape has not been validated against a live no-write request. It is a draft utility, not an approved/verified seeding mechanism.
+
+Recommended reviewed mechanism:
+1. Add a dedicated manually dispatched GitHub Actions workflow with a required protected Environment named `phase2-d1-seed`; require an authorized human reviewer before the job can access environment secrets.
+2. Use an Environment-scoped Cloudflare API token restricted to this account and D1 read/write, and hard-code/assert the exact database ID and name before any write. Never use a general account token.
+3. Run only on the Phase 2 branch, with workflow_dispatch inputs restricted to a fixed action (seed; no arbitrary SQL), concurrency locked to this D1, and no deployment permissions.
+4. Generate five random passwords inside the runner, derive hashes using the Worker-compatible PBKDF2-HMAC-SHA256 parameters, and insert using a validated D1 API operation. No passwords or hashes in stdout, step outputs, artifacts, annotations, or GitHub logs.
+5. Encrypt the generated password handoff with an operator-controlled age public key (public recipient only in a GitHub variable). Upload only the encrypted file as a short-retention artifact; the matching private key stays offline with the operator. The workflow must fail if encryption or D1 identity validation fails.
+6. Verify only non-secret facts after insertion: five account rows, one workspace, owner membership, two team memberships, zero permission grants, zero sessions, and role distribution of four clients plus one admin. Never query or emit password hashes.
+7. Require separate explicit approval before dispatching the seed workflow. This workflow is not to be added/run until the user approves the plan.
+
+This method creates no credentials now. It is intentionally separate from the later Worker deployment and from the admin permission-grant route.
+
+## Local registration
+
+`لم يُنفّذ` — no local Wrangler/Miniflare runtime is configured in the current execution environment. Public registration remains false in the workers.dev profile.
