@@ -28,6 +28,9 @@ jobs:
     - name: Run automated tests
       run: npm test
 
+    - name: Build and test isolated Phase 2 Worker bundle and gate
+      run: npm run test:phase2-worker
+
     - name: Build Application Bundle
       run: npm run build
 
