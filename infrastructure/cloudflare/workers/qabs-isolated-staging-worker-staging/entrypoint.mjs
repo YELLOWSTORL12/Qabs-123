@@ -93,6 +93,9 @@ const worker = {
   async fetch(request, env) {
     try { assertIsolatedRuntime(env); } catch (error) { return json({ status: 'blocked', error: error.message }, 500); }
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/recovered-formation/')) return env.RECOVERED_FORMATION.fetch(request);
+    if (url.pathname.startsWith('/recovered-dashboard/')) return env.RECOVERED_DASHBOARD.fetch(request);
+    if (url.pathname.startsWith('/recovered-commerce/')) return env.RECOVERED_COMMERCE.fetch(request);
     if (url.pathname.startsWith('/studio/api/')) url.pathname = '/api' + url.pathname.slice('/studio/api'.length);
     if (request.method === 'GET' && (url.pathname === '/health' || url.pathname === '/diagnostic')) return json(diagnosticPayload());
     if (!url.pathname.startsWith('/api/') && ['GET', 'HEAD'].includes(request.method)) {
