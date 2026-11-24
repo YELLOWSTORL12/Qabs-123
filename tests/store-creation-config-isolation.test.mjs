@@ -15,7 +15,7 @@ test('store configuration uses a separate tenant-scoped table with cascading own
 });
 
 test('store configuration PATCH validates only supported fields and scopes every read/write to the authenticated tenant', () => {
-  assert.match(source, /stores\/\(\[\^\/\]\+\)\/config/);
+  assert.ok(source.includes("'/stores/([^/]+)/config'"));
   assert.match(source, /if \(storeConfigMatch && request\.method === 'PATCH'\)/);
   assert.match(source, /const allowed = \['platform', 'template_id', 'currency', 'description'\]/);
   assert.match(source, /WHERE store_id = \?1 AND tenant_id = \?2/);
