@@ -119,5 +119,18 @@ test('PR #164 live Staging store creation, CSRF, and tenant isolation', async t 
     assert.equal(missingSlug.body?.error, 'INVALID_STORE');
     assert.equal(listAfterRejects.status, 200, JSON.stringify(listAfterRejects.body));
     assert.equal(listAfterRejects.body?.stores?.filter(store => store.slug === slug).length, 1);
+  console.log('STAGING_ACCEPTANCE_HTTP ' + JSON.stringify({
+    signup: { status: signupA.status, body: { ok: signupA.body?.ok === true, userCreated: Boolean(signupA.body?.user?.id) } },
+    login: { status: loginA.status, body: { ok: loginA.body?.ok === true, authenticated: Boolean(loginA.body?.user?.id) } },
+    me: { status: meA.status, body: { authenticated: Boolean(meA.body?.user?.id), role: meA.body?.user?.role || null } },
+    createStore: { status: create.status, body: { storeId: storeId || null, status: create.body?.store?.status || null, slug: create.body?.store?.slug || null } },
+    getStore: { status: read.status, body: { found: Boolean(read.body?.store?.id), status: read.body?.store?.status || null } },
+    listOwn: { status: listA.status, body: { count: listA.body?.stores?.length ?? null, containsCreatedStore: Boolean(listA.body?.stores?.some(store => store.id === storeId)) } },
+    secondUserList: { status: listB.status, body: { count: listB.body?.stores?.length ?? null } },
+    crossTenantRead: { status: crossRead.status, body: crossRead.body },
+    duplicateSlug: { status: duplicate.status, body: duplicate.body },
+    missingSlug: { status: missingSlug.status, body: missingSlug.body },
+    finalList: { status: listAfterRejects.status, body: { count: listAfterRejects.body?.stores?.length ?? null, slugCount: listAfterRejects.body?.stores?.filter(store => store.slug === slug).length ?? null } }
+  }));
   });
 });
