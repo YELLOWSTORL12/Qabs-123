@@ -26,7 +26,7 @@ The only account-seeding entry point is the manually dispatched workflow at `.gi
 4. Add the age public recipient as the environment variable `AGE_RECIPIENT`. Keep the corresponding private age identity offline and outside GitHub.
 5. The workflow has not been dispatched. A separate explicit user approval is still required before the seed is run.
 
-The GitHub Actions workflow cannot independently attest the Environment's Required Reviewer settings or inspect the token's resource policy. Those settings must be checked in GitHub and Cloudflare before dispatch. Until then, the workflow intentionally fails its environment-secret preflight.
+The GitHub Actions workflow cannot independently attest the Environment's Required Reviewer settings or inspect the token's resource policy. Those settings must be checked in GitHub and Cloudflare before dispatch. Until then, the workflow intentionally fails its environment-secret preflight. Also, GitHub requires a `workflow_dispatch` workflow file to exist on the repository's default branch before it can be manually dispatched. Because PR #166 must remain unmerged, this workflow is prepared on the Phase 2 branch but cannot be dispatched until it is made available on the default branch through a separately approved route. Do not merge this PR merely to enable dispatch.
 
 ## Seed behavior and fixed scope
 
