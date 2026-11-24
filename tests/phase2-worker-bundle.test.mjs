@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import worker from '../infrastructure/cloudflare/workers/qabs-digital-portal-staging/worker.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const workerDir = resolve(root, 'infrastructure/cloudflare/workers/qabs-digital-portal-staging');
@@ -50,4 +51,45 @@ test('preview Worker fails closed unless isolated origin and gate secret are con
   assert.match(source, /X-QABS-Phase2-Gate/);
   assert.match(source, /PHASE2_PREVIEW_ORIGIN='https:\/\/qabs-services-phase2-preview\.qabs1store\.workers\.dev'/);
   assert.match(source, /incoming\.origin!==PHASE2_PREVIEW_ORIGIN/);
+});
+
+test('phase2 gate rejects missing header before application routing', async () => {
+  const request = new Request('https://qabs-services-phase2-preview.qabs1store.workers.dev/studio/health');
+  const response = await worker.fetch(request, {
+    APP_ORIGIN: 'https://qabs-services-phase2-preview.qabs1store.workers.dev',
+    APP_BASEPATH: '/studio',
+    PHASE2_TEST_GATE: 'a'.repeat(64),
+  });
+  assert.equal(response.status, 404);
+  assert.equal(await response.text(), 'Not Found');
+});
+
+test('phase2 gate accepts correct header and reaches the application handler', async () => {
+  const request = new Request('https://qabs-services-phase2-preview.qabs1store.workers.dev/studio/health', {
+    headers: { 'X-QABS-Phase2-Gate': 'a'.repeat(64) },
+  });
+  const response = await worker.fetch(request, {
+    APP_ORIGIN: 'https://qabs-services-phase2-preview.qabs1store.workers.dev',
+    APP_BASEPATH: '/studio',
+    PHASE2_TEST_GATE: 'a'.repeat(64),
+  });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).environment, 'isolated-preview');
+});
+
+test('phase2 gate blocks Staging and production origins even with a valid gate header', async () => {
+  for (const origin of [
+    'https://qabs-digital-portal-staging.qabs1store.workers.dev',
+    'https://portal.qabs1.store',
+  ]) {
+    const request = new Request(origin + '/studio/health', {
+      headers: { 'X-QABS-Phase2-Gate': 'a'.repeat(64) },
+    });
+    const response = await worker.fetch(request, {
+      APP_ORIGIN: 'https://qabs-services-phase2-preview.qabs1store.workers.dev',
+      APP_BASEPATH: '/studio',
+      PHASE2_TEST_GATE: 'a'.repeat(64),
+    });
+    assert.equal(response.status, 404);
+  }
 });
