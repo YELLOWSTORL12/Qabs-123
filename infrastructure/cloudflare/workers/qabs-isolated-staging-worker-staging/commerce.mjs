@@ -9,7 +9,6 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS staging_stores (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, name TEXT NOT NULL, slug TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', created_at TEXT NOT NULL, UNIQUE (tenant_id, slug))",
   "CREATE INDEX IF NOT EXISTS idx_staging_stores_tenant ON staging_stores(tenant_id)",
   "CREATE TABLE IF NOT EXISTS staging_store_configs (store_id TEXT PRIMARY KEY REFERENCES staging_stores(id) ON DELETE CASCADE, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, platform TEXT NOT NULL DEFAULT 'qabs_native', template_id TEXT, currency TEXT NOT NULL DEFAULT 'USD', description TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
-  "CREATE INDEX IF NOT EXISTS idx_staging_store_configs_tenant ON staging_store_configs(tenant_id, store_id)",
   "CREATE TABLE IF NOT EXISTS staging_products (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, name TEXT NOT NULL, sku TEXT NOT NULL, price_cents INTEGER NOT NULL, stock INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE (store_id, sku))",
   "CREATE INDEX IF NOT EXISTS idx_staging_products_store ON staging_products(store_id, updated_at DESC)",
   "CREATE TABLE IF NOT EXISTS staging_orders (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, customer_email TEXT, status TEXT NOT NULL DEFAULT 'pending', total_cents INTEGER NOT NULL, currency TEXT NOT NULL DEFAULT 'USD', payload_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
@@ -284,40 +283,27 @@ export async function commerceRoute(request, env, url) {
   }
 }
 ));
-    if (storeConfigMatch && request.method === 'PATCH') {
+    if (storeConfigMatch && ['GET', 'POST', 'PATCH'].includes(request.method)) {
       const storeId = decodePart(storeConfigMatch[1]);
       const store = await storeFor(env.DB, tenantId, storeId);
       if (!store) return json({ error: 'NOT_FOUND' }, 404);
+      const current = await env.DB.prepare('SELECT store_id, platform, template_id, currency, description, created_at, updated_at FROM staging_store_configs WHERE store_id = ?1 AND tenant_id = ?2').bind(storeId, tenantId).first();
+      if (request.method === 'GET') return json({ config: current ? { storeId: current.store_id, platform: current.platform, templateId: current.template_id, currency: current.currency, description: current.description, createdAt: current.created_at, updatedAt: current.updated_at } : null });
       const input = await body(request);
-      const allowed = ['platform', 'template_id', 'currency', 'description'];
-      if (!input || Object.keys(input).length === 0 || Object.keys(input).some(key => !allowed.includes(key))) {
-        return json({ error: 'INVALID_STORE_CONFIG' }, 400);
-      }
-      const current = await env.DB.prepare(
-        'SELECT platform, template_id, currency, description, created_at FROM staging_store_configs WHERE store_id = ?1 AND tenant_id = ?2'
-      ).bind(storeId, tenantId).first();
-      const platform = Object.hasOwn(input, 'platform') ? text(input.platform, 20) : (current?.platform || 'qabs_native');
-      const templateId = Object.hasOwn(input, 'template_id')
-        ? (input.template_id === null || input.template_id === '' ? null : text(input.template_id, 100))
-        : (current?.template_id ?? null);
+      if (!input) return json({ error: 'INVALID_STORE_CONFIG' }, 400);
+      const platform = Object.hasOwn(input, 'platform') ? text(input.platform, 40) : (current?.platform || 'qabs_native');
+      const templateId = Object.hasOwn(input, 'template_id') ? (input.template_id === null || input.template_id === '' ? null : text(input.template_id, 100)) : (current?.template_id ?? null);
       const currency = Object.hasOwn(input, 'currency') ? text(input.currency, 3)?.toUpperCase() : (current?.currency || 'USD');
-      const description = Object.hasOwn(input, 'description')
-        ? (typeof input.description === 'string' && input.description.length <= 2000 ? input.description.trim() : null)
-        : (current?.description ?? '');
-      if (!['qabs_native', 'shopify', 'custom'].includes(platform)
-        || (Object.hasOwn(input, 'template_id') && input.template_id != null && input.template_id !== '' && !templateId)
-        || !currency || !/^[A-Z]{3}$/.test(currency) || description === null) {
-        return json({ error: 'INVALID_STORE_CONFIG' }, 400);
-      }
+      const description = Object.hasOwn(input, 'description') ? (typeof input.description === 'string' && input.description.length <= 2000 ? input.description.trim() : null) : (current?.description ?? '');
+      if (!['qabs_native', 'shopify', 'custom'].includes(platform) || (Object.hasOwn(input, 'template_id') && input.template_id != null && input.template_id !== '' && !templateId) || !currency || !/^[A-Z]{3}$/.test(currency) || description === null) return json({ error: 'INVALID_STORE_CONFIG' }, 400);
       const timestamp = now();
-      await env.DB.prepare(
-        'INSERT INTO staging_store_configs (store_id, tenant_id, platform, template_id, currency, description, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7) ON CONFLICT(store_id) DO UPDATE SET platform = excluded.platform, template_id = excluded.template_id, currency = excluded.currency, description = excluded.description, updated_at = excluded.updated_at WHERE staging_store_configs.tenant_id = excluded.tenant_id'
-      ).bind(storeId, tenantId, platform, templateId, currency, description, current?.created_at || timestamp).run();
+      if (current) {
+        await env.DB.prepare('UPDATE staging_store_configs SET platform = ?1, template_id = ?2, currency = ?3, description = ?4, updated_at = ?5 WHERE store_id = ?6 AND tenant_id = ?7').bind(platform, templateId, currency, description, timestamp, storeId, tenantId).run();
+      } else {
+        await env.DB.prepare('INSERT INTO staging_store_configs (store_id, tenant_id, platform, template_id, currency, description, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)').bind(storeId, tenantId, platform, templateId, currency, description, timestamp).run();
+      }
       await audit(env.DB, tenantId, user.id, 'store.config.updated', 'store', storeId, { platform, templateId, currency });
-      const updated = await env.DB.prepare(
-        'SELECT store_id, platform, template_id, currency, description, created_at, updated_at FROM staging_store_configs WHERE store_id = ?1 AND tenant_id = ?2'
-      ).bind(storeId, tenantId).first();
-      if (!updated) return json({ error: 'NOT_FOUND' }, 404);
+      const updated = await env.DB.prepare('SELECT store_id, platform, template_id, currency, description, created_at, updated_at FROM staging_store_configs WHERE store_id = ?1 AND tenant_id = ?2').bind(storeId, tenantId).first();
       return json({ config: { storeId: updated.store_id, platform: updated.platform, templateId: updated.template_id, currency: updated.currency, description: updated.description, createdAt: updated.created_at, updatedAt: updated.updated_at } });
     }
     const storeMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)
