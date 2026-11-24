@@ -1,0 +1,39 @@
+name: QABS Store Creation Isolated CI
+
+on:
+  push:
+    branches:
+      - test/stores-create-config-ci
+    paths:
+      - 'tests/store-creation-nine-checks-ci.test.mjs'
+      - '.github/workflows/store-creation-ci.yml'
+      - 'infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/**'
+      - 'package.json'
+      - 'package-lock.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  store-creation-integration:
+    name: Nine store creation and tenant-isolation checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout isolated test branch
+        uses: actions/checkout@v4
+        with:
+          ref: test/stores-create-config-ci
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install repository test dependencies
+        run: npm install --ignore-scripts --legacy-peer-deps
+
+      - name: Run nine isolated D1-compatible integration checks
+        run: node --test --test-reporter=spec tests/store-creation-nine-checks-ci.test.mjs
