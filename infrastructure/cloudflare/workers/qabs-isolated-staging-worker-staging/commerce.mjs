@@ -126,6 +126,7 @@ export async function commerceRoute(request, env, url) {
       const createdAt = now();
       try { await env.DB.prepare('INSERT INTO staging_stores (id, tenant_id, name, slug, status, created_at) VALUES (?1, ?2, ?3, ?4, \'draft\', ?5)').bind(storeId, tenantId, name, slug, createdAt).run(); }
       catch (error) { if (String(error?.message || error).toLowerCase().includes('unique')) return json({ error: 'STORE_SLUG_EXISTS' }, 409); throw error; }
+      await env.DB.prepare('INSERT INTO staging_store_configs (store_id, tenant_id, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)').bind(storeId, tenantId, createdAt).run();
       await audit(env.DB, tenantId, user.id, 'store.created', 'store', storeId, { slug });
       const store = await storeFor(env.DB, tenantId, storeId);
       return json({ store: publicStore(store) }, 201);
