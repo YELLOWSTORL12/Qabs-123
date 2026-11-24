@@ -25,6 +25,9 @@ jobs:
     - name: Run TypeScript & Lint Checks
       run: npm run lint
 
+    - name: Check Cloudflare commerce worker syntax
+      run: node --check infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/commerce.mjs
+
     - name: Run automated tests
       run: npm test
 
