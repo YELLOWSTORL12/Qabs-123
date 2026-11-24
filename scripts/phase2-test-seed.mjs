@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { createHash, pbkdf2Sync, randomBytes, randomUUID } from 'node:crypto';
+import { pbkdf2Sync, randomBytes, randomUUID } from 'node:crypto';
 import { chmodSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -87,7 +87,7 @@ await query('INSERT INTO project_workspaces(id,personal_owner_id,name,created_at
   [workspaceId, accounts[0].id, 'QABS Phase 2 Isolated Test Workspace', createdAt]);
 await query("INSERT INTO project_memberships(workspace_id,user_id,display_name,role,status) VALUES(?,?,?,'owner','active')",
   [workspaceId, accounts[0].id, 'Test Client 1']);
-for (const [index, account] of accounts.slice(2, 4).entries()) {
+for (const account of accounts.slice(2, 4)) {
   await query('INSERT INTO qs_team(workspace_id,user_id,granted_by,created_at) VALUES(?,?,?,?)',
     [workspaceId, account.id, accounts[4].id, createdAt]);
 }
