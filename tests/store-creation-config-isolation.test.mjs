@@ -14,6 +14,14 @@ test('store configuration uses a separate tenant-scoped table with cascading own
   assert.equal((source.match(/CREATE TABLE IF NOT EXISTS staging_store_configs/g) || []).length, 1);
 });
 
+test('store configuration GET is tenant-scoped and hides missing or foreign stores with NOT_FOUND', () => {
+  assert.match(source, /if \(storeConfigMatch && request\.method === 'GET'\)/);
+  assert.match(source, /const store = await storeFor\(env\.DB, tenantId, storeId\)/);
+  assert.match(source, /if \(!store\) return json\(\{ error: 'NOT_FOUND' \}, 404\)/);
+  assert.match(source, /SELECT platform, template_id, currency, description, created_at, updated_at FROM staging_store_configs WHERE store_id = \?1 AND tenant_id = \?2/);
+  assert.match(source, /if \(!config\) return json\(\{ error: 'NOT_FOUND' \}, 404\)/);
+});
+
 test('store configuration PATCH validates only supported fields and scopes every read/write to the authenticated tenant', () => {
   assert.ok(source.includes("'/stores/([^/]+)/config'"));
   assert.match(source, /if \(storeConfigMatch && request\.method === 'PATCH'\)/);
