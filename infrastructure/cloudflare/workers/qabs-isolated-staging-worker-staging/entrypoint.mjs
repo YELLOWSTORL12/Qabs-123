@@ -47,6 +47,7 @@ function isSameOrigin(request) {
   return Boolean(origin) && origin === new URL(request.url).origin;
 }
 
+const FRONTEND_ORIGIN = 'https://23166ecf.qabs-portal-preview.pages.dev';
 const CSRF_COOKIE = '__Host-qabs_csrf';
 const CSRF_HEADER = 'x-csrf-token';
 function csrfToken() {
@@ -94,6 +95,21 @@ const worker = {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/studio/api/')) url.pathname = '/api' + url.pathname.slice('/studio/api'.length);
     if (request.method === 'GET' && (url.pathname === '/health' || url.pathname === '/diagnostic')) return json(diagnosticPayload());
+    if (!url.pathname.startsWith('/api/') && ['GET', 'HEAD'].includes(request.method)) {
+      const target = new URL(url.pathname + url.search, FRONTEND_ORIGIN);
+      const headers = new Headers();
+      for (const name of ['accept', 'accept-language', 'range']) {
+        const value = request.headers.get(name);
+        if (value) headers.set(name, value);
+      }
+      const upstream = await fetch(new Request(target, { method: request.method, headers, redirect: 'manual' }));
+      const responseHeaders = new Headers(upstream.headers);
+      responseHeaders.set('x-content-type-options', 'nosniff');
+      responseHeaders.set('referrer-policy', 'strict-origin-when-cross-origin');
+      responseHeaders.set('x-frame-options', 'DENY');
+      responseHeaders.set('cache-control', url.pathname === '/' ? 'no-store' : (responseHeaders.get('cache-control') || 'public, max-age=300'));
+      return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers: responseHeaders });
+    }
     if (request.method === 'GET' && url.pathname === '/api/auth/csrf') {
       const token = csrfToken();
       return json({ csrfToken: token }, 200, { 'set-cookie': csrfCookie(token) });
