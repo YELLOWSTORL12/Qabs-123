@@ -35,7 +35,7 @@ export function storeWorkspacePage(user) {
      if(!data.stores?.length){message(stores,'لا توجد متاجر بعد. أنشئ أول متجر من النموذج أدناه.');return}
      for(const store of data.stores){
        const card=node('article',undefined,'tile'),row=node('div',undefined,'row'),title=node('strong',store.name),status=node('span',store.status==='draft'?'مسودة':store.status);
-       row.append(title,status);card.append(row,node('p','المعرف: '+store.slug,'meta'),node('p','تاريخ الإنشاء: '+new Date(store.created_at).toLocaleString('ar'),'meta'));
+       row.append(title,status);card.append(row,node('p','المعرف: '+store.slug,'meta'),node('p','تاريخ الإنشاء: '+new Date(store.createdAt).toLocaleString('ar'),'meta'));
        const open=node('button','إدارة المتجر');open.type='button';open.addEventListener('click',()=>openStore(store));card.append(open);stores.append(card);
      }
    }catch(e){message(stores,errorText(e),'error')}
@@ -48,10 +48,10 @@ export function storeWorkspacePage(user) {
      const [products,orders]=await Promise.all([api('/api/platform/stores/'+encodeURIComponent(store.id)+'/products'),api('/api/platform/stores/'+encodeURIComponent(store.id)+'/orders')]);
      const productBox=$('products');productBox.replaceChildren();
      if(!products.products?.length)productBox.append(node('p','لا توجد منتجات في هذا المتجر بعد.','meta'));
-     for(const p of products.products){const item=node('article',undefined,'tile');item.append(node('strong',p.name),node('p','SKU: '+p.sku+' · '+(Number(p.price_cents)/100).toFixed(2)+' '+p.currency,'meta'),node('p','المخزون: '+p.stock,'meta'));productBox.append(item)}
+     for(const p of products.products){const item=node('article',undefined,'tile');item.append(node('strong',p.name),node('p','SKU: '+p.sku+' · '+(Number(p.priceCents)/100).toFixed(2)+' USD','meta'),node('p','المخزون: '+p.stock,'meta'));productBox.append(item)}
      const orderBox=$('orders');orderBox.replaceChildren();
      if(!orders.orders?.length)orderBox.append(node('p','لا توجد طلبات مسجلة.','meta'));
-     for(const order of orders.orders){const item=node('article',undefined,'tile');item.append(node('strong','طلب '+order.id),node('p','الحالة: '+order.status,'meta'),node('p','الإجمالي: '+(Number(order.total_cents)/100).toFixed(2)+' '+order.currency,'meta'),node('p','الدفع: غير مفعّل','meta'));orderBox.append(item)}
+     for(const order of orders.orders){const item=node('article',undefined,'tile');item.append(node('strong','طلب '+order.id),node('p','الحالة: '+order.status,'meta'),node('p','الإجمالي: '+(Number(order.totalCents)/100).toFixed(2)+' '+order.currency,'meta'),node('p','الدفع: غير مفعّل','meta'));orderBox.append(item)}
    }catch(e){message($('products'),errorText(e),'error');message($('orders'),errorText(e),'error')}
  }
  $('create-store').addEventListener('submit',async event=>{
