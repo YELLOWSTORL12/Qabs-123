@@ -59,10 +59,10 @@ jobs:
           node scripts/phase2-test-seed.mjs
 
       - name: Upload encrypted credential handoff only
-        if: always() && hashFiles('${{ runner.temp }}/qabs-phase2-credentials.json.age') != ''
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: qabs-phase2-test-credentials-age
           path: ${{ runner.temp }}/qabs-phase2-credentials.json.age
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 1
