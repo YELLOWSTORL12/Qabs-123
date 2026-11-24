@@ -29,7 +29,7 @@ export async function onRequest({ request, env }) {
       method: request.method,
       headers,
       ...(body === undefined ? {} : { body }),
-      redirect: 'error'
+      redirect: 'manual'
     });
     const response = await binding.fetch(upstream);
     const out = new Response(response.body, response);
