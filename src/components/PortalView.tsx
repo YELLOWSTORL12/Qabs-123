@@ -109,7 +109,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   const [creatingWorkerStore, setCreatingWorkerStore] = useState(false);
   const refreshWorkerStores = async () => {
     setStoresLoading(true); setStoreApiError(null);
-    try { const result = await studioApi.listPlatformStores(); setWorkerStores(Array.isArray(result?.stores) ? result.stores : []); }
+    try { const result = await studioApi.listPlatformStores(); setWorkerStores(Array.isArray(result?.stores) ? result.stores.map((store: any) => ({ ...store, subdomain: `${store.slug}.qabs1.store`, activityAr: '', activityEn: '', currency: 'SAR', approvalStatus: store.status || 'draft' })) : []); }
     catch (error) { setStoreApiError(error instanceof Error ? error.message : 'STORE_LIST_FAILED'); }
     finally { setStoresLoading(false); }
   };
@@ -223,7 +223,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
   const sidebarItems: { id: ClientTab; labelAr: string; labelEn: string; descAr: string; icon: React.ElementType; badge?: number | string }[] = [
     { id: 'overview', labelAr: 'الرئيسية', labelEn: 'Overview', descAr: 'ملخص المبيعات والطلبات', icon: LayoutDashboard },
-    { id: 'my_stores', labelAr: 'متاجري', labelEn: 'My Stores', descAr: 'إنشاء عدة متاجر وإدارتها', icon: Store, badge: visibleStores.length },
+    { id: 'my_stores', labelAr: 'متاجري', labelEn: 'My Stores', descAr: 'إنشاء عدة متاجر وإدارتها', icon: Store, badge: workerStores.length },
     { id: 'create_store', labelAr: 'إنشاء متجر', labelEn: 'Create Store', descAr: 'الاسم والنشاط واللغة والعملة', icon: PlusCircle },
     { id: 'store_design', labelAr: 'تصميم المتجر', labelEn: 'Store Design', descAr: 'القوالب والألوان والخطوط', icon: Palette },
     { id: 'pages', labelAr: 'الصفحات', labelEn: 'Pages', descAr: 'الرئيسية، من نحن، اتصل بنا', icon: FileText, badge: currentStorePages.length },
@@ -746,7 +746,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
               {storeApiError && <div role="alert" className="text-sm text-red-700 bg-red-50 rounded-lg p-3">{storeApiError}</div>}
               {storesLoading && <div className="text-sm text-slate-500">{isAr ? 'جارٍ تحميل المتاجر من العامل...' : 'Loading stores from worker...'}</div>}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {visibleStores.map(st => {
+                {workerStores.map(st => {
                   const stProds = products.filter(p => p.storeId === st.id).length;
                   const stOrders = orders.filter(o => o.storeId === st.id).length;
                   const isCurrent = st.id === activeStoreId;
@@ -830,7 +830,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   );
                 })}
               </div>
-              {!storesLoading && visibleStores.length === 0 && <p className="text-sm text-slate-500">{isAr ? 'لا توجد متاجر في حساب العامل بعد.' : 'No worker stores found yet.'}</p>}
+              {!storesLoading && workerStores.length === 0 && <p className="text-sm text-slate-500">{isAr ? 'لا توجد متاجر في حساب العامل بعد.' : 'No worker stores found yet.'}</p>}
               <button type="button" onClick={() => void refreshWorkerStores()} className="text-xs text-[#004457] underline">{isAr ? 'تحديث قائمة المتاجر' : 'Refresh worker stores'}</button>
             </div>
           )}
