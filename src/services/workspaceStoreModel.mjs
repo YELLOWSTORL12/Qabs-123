@@ -69,6 +69,9 @@ export function mapWorkspaceStoreToInstance(record, user) {
     paymentConnected: false,
     paymentApprovalStatus: 'unconfigured',
     gatewayType: 'Tap',
+    customDomain: undefined,
+    taxRate: undefined,
+    adminFeedback: undefined,
     domainStatus: 'none',
     domainVerified: false,
     createdAt: String(record?.created_at || '').slice(0, 10) || '—'
