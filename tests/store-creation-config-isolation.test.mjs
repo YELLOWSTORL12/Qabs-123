@@ -86,32 +86,32 @@ test('D1/SQLite integration: authenticated tenants cannot read or mutate another
   const storeId = created.body.store.id;
   assert.ok(storeId);
 
-  const initialRead = await call(env, 'GET', \`/api/platform/stores/\${storeId}/config\`, cookieA);
+  const initialRead = await call(env, 'GET', `/api/platform/stores/${storeId}/config`, cookieA);
   assert.equal(initialRead.status, 200, JSON.stringify(initialRead.body));
   assert.equal(initialRead.body.config.platform, null);
 
-  const updated = await call(env, 'PATCH', \`/api/platform/stores/\${storeId}/config\`, cookieA, {
+  const updated = await call(env, 'PATCH', `/api/platform/stores/${storeId}/config`, cookieA, {
     platform: 'qabs', template_id: 'template-a', currency: 'USD',
     description: 'Tenant A original description'
   });
   assert.equal(updated.status, 200, JSON.stringify(updated.body));
   assert.equal(updated.body.config.description, 'Tenant A original description');
 
-  const readAfterUpdate = await call(env, 'GET', \`/api/platform/stores/\${storeId}/config\`, cookieA);
+  const readAfterUpdate = await call(env, 'GET', `/api/platform/stores/${storeId}/config`, cookieA);
   assert.equal(readAfterUpdate.status, 200, JSON.stringify(readAfterUpdate.body));
   assert.equal(readAfterUpdate.body.config.description, 'Tenant A original description');
 
-  const tenantBGet = await call(env, 'GET', \`/api/platform/stores/\${storeId}/config\`, cookieB);
+  const tenantBGet = await call(env, 'GET', `/api/platform/stores/${storeId}/config`, cookieB);
   assert.equal(tenantBGet.status, 404);
   assert.deepEqual(tenantBGet.body, { error: 'NOT_FOUND' });
 
-  const tenantBPatch = await call(env, 'PATCH', \`/api/platform/stores/\${storeId}/config\`, cookieB, {
+  const tenantBPatch = await call(env, 'PATCH', `/api/platform/stores/${storeId}/config`, cookieB, {
     description: 'Tenant B attempted overwrite'
   });
   assert.equal(tenantBPatch.status, 404);
   assert.deepEqual(tenantBPatch.body, { error: 'NOT_FOUND' });
 
-  const finalRead = await call(env, 'GET', \`/api/platform/stores/\${storeId}/config\`, cookieA);
+  const finalRead = await call(env, 'GET', `/api/platform/stores/${storeId}/config`, cookieA);
   assert.equal(finalRead.status, 200, JSON.stringify(finalRead.body));
   assert.equal(finalRead.body.config.platform, 'qabs');
   assert.equal(finalRead.body.config.template_id, 'template-a');
