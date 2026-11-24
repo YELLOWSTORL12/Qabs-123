@@ -2,9 +2,9 @@ name: QABS Platform CI & Quality Check
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, feat/phase2-services-integrations-isolated-20261124 ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main, master, feat/phase1-services-local-workflow-20261124 ]
 
 jobs:
   validate:
