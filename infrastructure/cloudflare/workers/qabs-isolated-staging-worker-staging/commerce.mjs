@@ -277,8 +277,7 @@ export async function commerceRoute(request, env, url) {
       await audit(env.DB, tenantId, user.id, 'staff.assigned', 'user', target.id, { role });
       return json({ staff: { userId: target.id, email: target.email, role, createdAt } }, 201);
     }
-    const storeConfigMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/config
-));
+    const storeConfigMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/config' + String.fromCharCode(36)));
     if (storeConfigMatch && request.method === 'PATCH') {
       const storeId = decodePart(storeConfigMatch[1]);
       const store = await storeFor(env.DB, tenantId, storeId);
