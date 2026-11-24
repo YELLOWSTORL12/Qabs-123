@@ -17,7 +17,7 @@ export async function onRequest({ request, env }) {
   if (!binding || typeof binding.fetch !== 'function') return Response.json({ error: 'PREVIEW_SERVICE_UNAVAILABLE' }, { status: 503 });
 
   try {
-    const workerUrl = new URL(path + incoming.search, WORKER_ORIGIN);
+    const workerUrl = new URL('/api' + path + incoming.search, WORKER_ORIGIN);
     const headers = new Headers();
     for (const name of ['accept', 'content-type', 'cookie', 'idempotency-key']) {
       const value = request.headers.get(name);
