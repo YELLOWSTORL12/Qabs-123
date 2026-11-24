@@ -10,34 +10,34 @@ const [page, entry, commerce] = await Promise.all([
 ]);
 
 test('authenticated store workspace page is routed inside the isolated staging worker', () => {
-  assert.match(entry, /import \\{ storeWorkspacePage \\} from '\\.\\/store-workspace\\.mjs'/);
-  assert.match(entry, /url\\.pathname === '\\/workspace\\/stores'/);
-  assert.match(entry, /currentUser\\(env\\.DB, request\\)/);
-  assert.match(entry, /pageShell\\('إدارة المتاجر — قبس', page\\.body, page\\.script\\)/);
-  assert.match(page, /id="dash-stores"/);
+  assert.ok(entry.includes("import { storeWorkspacePage } from './store-workspace.mjs'"));
+  assert.ok(entry.includes("url.pathname === '/workspace/stores'"));
+  assert.ok(entry.includes('currentUser(env.DB, request)'));
+  assert.ok(entry.includes("pageShell('إدارة المتاجر — قبس', page.body, page.script)"));
+  assert.ok(page.includes('id="dash-stores"'));
 });
 
 test('store creation and product/order views use existing tenant-scoped commerce endpoints', () => {
   assert.ok(page.includes('/api/platform/stores'));
   assert.ok(page.includes("encodeURIComponent(store.id)+'/products'"));
   assert.ok(page.includes("encodeURIComponent(store.id)+'/orders'"));
-  assert.match(commerce, /UNIQUE \\(tenant_id, slug\\)/);
-  assert.match(commerce, /WHERE id = \\?1 AND tenant_id = \\?2/);
-  assert.match(page, /store\\.createdAt/);
+  assert.ok(commerce.includes('UNIQUE (tenant_id, slug)'));
+  assert.ok(commerce.includes('WHERE id = ?1 AND tenant_id = ?2'));
+  assert.ok(page.includes('store.createdAt'));
 });
 
 test('workspace does not enable publishing, domains or payment collection', () => {
-  assert.match(page, /لا يوجد نشر أو تحصيل مدفوعات أو ربط نطاقات/);
-  assert.match(page, /لا يتم شراء نطاق أو تفعيل الدفع أو نشر المتجر/);
-  assert.match(page, /الدفع: غير مفعّل/);
+  assert.ok(page.includes('لا يوجد نشر أو تحصيل مدفوعات أو ربط نطاقات'));
+  assert.ok(page.includes('لا يتم شراء نطاق أو تفعيل الدفع أو نشر المتجر'));
+  assert.ok(page.includes('الدفع: غير مفعّل'));
   assert.doesNotMatch(page, /stripe|payment_intent|checkout|activatePayment/i);
 });
 
 test('commerce API remains authenticated, same-origin and tenant scoped', () => {
-  assert.match(commerce, /if \\(!sameOrigin\\(request\\)\\)/);
-  assert.match(commerce, /if \\(!user\\) return json\\(\\{ error: 'AUTH_REQUIRED' \\}, 401\\)/);
-  assert.match(commerce, /const tenantId = membership\\.tenant_id/);
-  assert.match(commerce, /WHERE tenant_id = \\?1 ORDER BY created_at DESC/);
-  assert.match(commerce, /WHERE store_id = \\?1 AND tenant_id = \\?2/);
-  assert.match(commerce, /paymentEnabled: false/);
+  assert.ok(commerce.includes('if (!sameOrigin(request))'));
+  assert.ok(commerce.includes("if (!user) return json({ error: 'AUTH_REQUIRED' }, 401)"));
+  assert.ok(commerce.includes('const tenantId = membership.tenant_id'));
+  assert.ok(commerce.includes('WHERE tenant_id = ?1 ORDER BY created_at DESC'));
+  assert.ok(commerce.includes('WHERE store_id = ?1 AND tenant_id = ?2'));
+  assert.ok(commerce.includes('paymentEnabled: false'));
 });
