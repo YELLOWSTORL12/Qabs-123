@@ -7,7 +7,7 @@ const FORBIDDEN_TEXT = /production|\bprod\b|\blive\b|fallback|default/i;
 const FORBIDDEN_KEY = /secret|token|password|credential/i;
 const ALLOWED_RUNTIME_KEYS = new Set([
   'DB', 'ARTIFACTS', 'QABS_STAGING_ENV', 'QABS_STAGING_D1_UUID',
-  'QABS_STAGING_D1_NAME', 'QABS_STAGING_R2_BUCKET', 'ENVIRONMENT',
+  'QABS_STAGING_D1_NAME', 'QABS_STAGING_R2_BUCKET', 'RECOVERED_FORMATION', 'RECOVERED_DASHBOARD', 'RECOVERED_COMMERCE', 'ENVIRONMENT',
   'environment', 'QABS_ENVIRONMENT'
 ]);
 
@@ -47,18 +47,23 @@ export function assertIsolatedManifest(manifest) {
   if (manifest.workers_dev !== true) fail('workers_dev must be true');
   if (manifest.main !== './entrypoint.mjs') fail('main must point to the isolated entrypoint');
   if ('routes' in manifest && (!Array.isArray(manifest.routes) || manifest.routes.length !== 0)) fail('routes are not allowed');
-  for (const key of ['services', 'queues', 'kv_namespaces', 'secrets', 'durable_objects']) {
+  for (const key of ['queues', 'kv_namespaces', 'secrets', 'durable_objects']) {
     if (key in manifest) fail(`${key} bindings are not allowed`);
   }
   if (!manifest.env || typeof manifest.env !== 'object' || Array.isArray(manifest.env)) fail('env.staging is required');
   const envNames = Object.keys(manifest.env);
   if (envNames.length !== 1 || envNames[0] !== 'staging') fail('only env.staging is allowed');
   const staging = manifest.env.staging;
-  assertAllowedKeys(staging, ['name', 'vars', 'd1_databases', 'r2_buckets'], 'env.staging');
+  assertAllowedKeys(staging, ['name', 'vars', 'd1_databases', 'r2_buckets', 'services'], 'env.staging');
   if (staging.name !== `${EXPECTED_WORKER_NAME}-staging`) fail('staging worker name is invalid');
   if ('routes' in staging && (!Array.isArray(staging.routes) || staging.routes.length !== 0)) fail('staging routes are not allowed');
-  for (const key of ['services', 'queues', 'kv_namespaces', 'secrets', 'durable_objects']) {
+  for (const key of ['queues', 'kv_namespaces', 'secrets', 'durable_objects']) {
     if (key in staging) fail(`staging ${key} bindings are not allowed`);
+  }
+  const expectedServices = { RECOVERED_FORMATION: 'qabs-recovered-formation-staging-20261110', RECOVERED_DASHBOARD: 'qabs-recovered-dashboard-staging-20261110', RECOVERED_COMMERCE: 'qabs-recovered-commerce-staging-20261110' };
+  if (!Array.isArray(staging.services) || staging.services.length !== 3) fail('exactly three approved Staging service bindings are required');
+  for (const binding of staging.services) {
+    if (!binding || binding.type !== 'service' || expectedServices[binding.name] !== binding.service) fail('unexpected Staging service binding');
   }
   if (!staging.vars || typeof staging.vars !== 'object' || Array.isArray(staging.vars)) fail('staging vars are required');
   const requiredVars = {
@@ -96,6 +101,9 @@ export function assertIsolatedRuntime(env) {
   if (env.QABS_STAGING_D1_NAME !== EXPECTED_D1_NAME) fail('runtime D1 name mismatch');
   if (env.QABS_STAGING_R2_BUCKET !== EXPECTED_R2_BUCKET) fail('runtime R2 bucket mismatch');
   if (!env.DB || !env.ARTIFACTS) fail('DB and ARTIFACTS bindings are both required');
+  for (const key of ['RECOVERED_FORMATION', 'RECOVERED_DASHBOARD', 'RECOVERED_COMMERCE']) {
+    if (!env[key] || typeof env[key].fetch !== 'function') fail(`${key} service binding is required`);
+  }
   for (const key of ['ENVIRONMENT', 'environment', 'QABS_ENVIRONMENT']) {
     if (key in env && env[key] !== 'staging') fail(`${key} must be staging`);
   }
