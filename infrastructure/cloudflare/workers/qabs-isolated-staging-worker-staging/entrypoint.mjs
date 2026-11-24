@@ -4,6 +4,7 @@ import {
   logOut,
   signUp,
   sessionCookie,
+  parseCookies,
   consumeAuthRateLimit
 } from './auth.mjs';
 import { platformRoute } from './platform.mjs';
