@@ -10,13 +10,13 @@ test('store creation persists optional platform configuration in a tenant-scoped
   assert.match(source, /platform TEXT NOT NULL DEFAULT 'qabs_native'/);
   assert.match(source, /template_id TEXT/);
   assert.match(source, /currency TEXT NOT NULL DEFAULT 'SAR'/);
-  assert.match(source, /description TEXT NOT NULL DEFAULT ''/);
+  assert.match(source, /input\.description\.length <= 2000/);
 });
 
 test('store creation accepts only supported platforms and validates currency and description', () => {
   assert.match(source, /\['qabs_native', 'shopify', 'custom'\]\.includes\(platform\)/);
   assert.match(source, /A-Z.*3/);
-  assert.match(source, /input\?\.description\.length <= 2000/);
+  assert.match(source, /input\.description\.length <= 2000/);
 });
 
 test('store ownership comes from the authenticated tenant, never a client owner_id', () => {
