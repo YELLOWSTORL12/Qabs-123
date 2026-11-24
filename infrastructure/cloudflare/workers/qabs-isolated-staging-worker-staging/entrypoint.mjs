@@ -55,7 +55,7 @@ function csrfToken() {
   return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
 function csrfCookie(token, maxAge = 3600) {
-  return CSRF_COOKIE + '=' + encodeURIComponent(token) + '; Max-Age=' + maxAge + '; Path=/; Secure; SameSite=Strict';
+  return CSRF_COOKIE + '=' + encodeURIComponent(token) + '; Max-Age=' + maxAge + '; Path=/; HttpOnly; Secure; SameSite=Strict';
 }
 function validCsrf(request) {
   const cookie = parseCookies(request.headers.get('cookie') || '')[CSRF_COOKIE];
