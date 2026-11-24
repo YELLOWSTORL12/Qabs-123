@@ -58,3 +58,21 @@ test('single Worker delegates existing recovered Staging paths through approved 
     assert.equal(await response.text(), expected);
   }
 });
+
+
+test('Staging homepage is served by the Worker pageShell and lists only non-store services', async () => {
+  const response = await worker.fetch(new Request('https://staging.qabs1.store/'), env);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type') || '', /text\/html/);
+  const html = await response.text();
+  assert.match(html, /QABS STAGING/);
+  assert.match(html, /بوابة قبس الرقمية/);
+  assert.match(html, /فتح صفحة الدخول/);
+  assert.match(html, /خدمات التأسيس وخدمات قبس غير المرتبطة بالمتاجر/);
+  for (const label of [
+    'تأسيس الشركات الأمريكية', 'الامتثال والتجديدات', 'الدفع وحسابات الأعمال',
+    'الهوية البصرية', 'المواقع والأنظمة المخصصة', 'التسويق وإدارة التواصل',
+    'الاستشارات وتنظيم الأعمال', 'الحلول الرقمية والأتمتة'
+  ]) assert.ok(html.includes(label), 'missing service label: ' + label);
+  assert.doesNotMatch(html, /qabs-portal-preview\.pages\.dev|FRONTEND_ORIGIN/);
+});
