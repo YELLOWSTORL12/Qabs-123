@@ -36,7 +36,11 @@ export async function onRequest({ request, env }) {
     out.headers.set('cache-control', 'no-store');
     out.headers.set('x-content-type-options', 'nosniff');
     return out;
-  } catch {
-    return Response.json({ error: 'PREVIEW_UPSTREAM_FAILED' }, { status: 502, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+  } catch (error) {
+    console.error('QABS_PR164_SERVICE_BINDING_ERROR', error?.stack || error);
+    return Response.json({
+      error: 'PREVIEW_UPSTREAM_FAILED',
+      diagnostic: String(error?.message || error).slice(0, 500)
+    }, { status: 502, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
   }
 }
