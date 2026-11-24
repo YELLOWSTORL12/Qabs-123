@@ -142,8 +142,43 @@ export async function commerceRoute(request, env, url) {
       const store = await storeFor(env.DB, tenantId, storeId);
       return json({ store: { ...publicStore(store), platform, templateId, currency, description } }, 201);
     }
-    const storeConfigMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/config
-    const nestedMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/(products|orders)$'));
+    const storeMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)$'));
+    const storeConfigMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/config$'));
+    if (storeConfigMatch && request.method === 'PATCH') {
+      const storeId = decodePart(storeConfigMatch[1]);
+      const store = await storeFor(env.DB, tenantId, storeId);
+      if (!store) return json({ error: 'NOT_FOUND' }, 404);
+      const input = await body(request);
+      if (!input || Object.keys(input).some(key => !['platform', 'template_id', 'currency', 'description'].includes(key))) {
+        return json({ error: 'INVALID_STORE_CONFIG' }, 400);
+      }
+      const current = await env.DB.prepare(
+        'SELECT store_id, tenant_id, platform, template_id, currency, description, created_at, updated_at FROM staging_store_configs WHERE store_id = ?1 AND tenant_id = ?2'
+      ).bind(storeId, tenantId).first();
+      if (!current) return json({ error: 'NOT_FOUND' }, 404);
+      const platform = Object.hasOwn(input, 'platform') ? text(input.platform, 20) : current.platform;
+      const templateId = Object.hasOwn(input, 'template_id')
+        ? (input.template_id === null || input.template_id === '' ? null : text(input.template_id, 100))
+        : current.template_id;
+      const currency = Object.hasOwn(input, 'currency') ? text(input.currency, 3)?.toUpperCase() : current.currency;
+      const description = Object.hasOwn(input, 'description')
+        ? (typeof input.description === 'string' && input.description.length <= 2000 ? input.description.trim() : null)
+        : current.description;
+      if (!['qabs_native', 'shopify', 'custom'].includes(platform)
+        || (Object.hasOwn(input, 'template_id') && input.template_id != null && input.template_id !== '' && !templateId)
+        || !currency || !/^[A-Z]{3}$/.test(currency) || description === null) {
+        return json({ error: 'INVALID_STORE_CONFIG' }, 400);
+      }
+      const updatedAt = now();
+      await env.DB.prepare(
+        'UPDATE staging_store_configs SET platform = ?1, template_id = ?2, currency = ?3, description = ?4, updated_at = ?5 WHERE store_id = ?6 AND tenant_id = ?7'
+      ).bind(platform, templateId, currency, description, updatedAt, storeId, tenantId).run();
+      await audit(env.DB, tenantId, user.id, 'store.config.updated', 'store', storeId, { platform, templateId, currency });
+      const updated = await env.DB.prepare(
+        'SELECT store_id, tenant_id, platform, template_id, currency, description, created_at, updated_at FROM staging_store_configs WHERE store_id = ?1 AND tenant_id = ?2'
+      ).bind(storeId, tenantId).first();
+      return json({ config: { storeId: updated.store_id, platform: updated.platform, templateId: updated.template_id, currency: updated.currency, description: updated.description, createdAt: updated.created_at, updatedAt: updated.updated_at } });
+    }
     if (storeMatch && request.method === 'GET') {
       const store = await storeFor(env.DB, tenantId, decodePart(storeMatch[1]));
       return store ? json({ store: publicStore(store) }) : json({ error: 'NOT_FOUND' }, 404);
