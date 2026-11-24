@@ -34,11 +34,11 @@ The current workspace-store integration PR targets that Preview branch. It does 
 
 ## Worker Builds are not the Pages deployment
 
-The React Preview is built and served by the Pages project above. Two legacy Workers Builds triggers were also watching the frontend-only branch and attempted to run `npx wrangler preview` from the repository root. The build logs showed that this command failed because the root project has no Wrangler `previews` configuration. Those triggers were not the Pages API binding and were not required to build the React Pages application.
+The React Preview is built and served by the Pages project above. Two legacy Workers Builds configurations for `qabs-digital-portal-staging` and `qabs-123` were also watching the frontend-only branch and attempted to run `npx wrangler preview` from the repository root. The build logs showed that this command failed because the root project has no Wrangler `previews` configuration. These configurations were not the Pages API binding and were not required to build the React Pages application.
 
-To prevent unrelated Worker build failures from blocking frontend Preview work, the two triggers were restricted to the reserved branch pattern `preview/worker-builds-disabled` and renamed `disabled-pages-only-preview`. This does not delete or modify either Worker script, its deployments, routes, bindings, D1 data, or R2 objects.
+The two misconfigured Workers Builds configurations and their associated triggers have been removed. **The Worker scripts and their deployed versions remain present**; this change removed only the CI/build configuration. It did not delete or modify either Worker script, its deployed traffic, routes, runtime bindings, D1 data, or R2 objects. The Pages project's `STUDIO_API` binding remains pointed at the isolated recovered-dashboard staging Worker.
 
-Do not re-enable these triggers until each Worker has a dedicated, reviewed Wrangler configuration, correct root directory, explicit Preview settings, and a deployment command that cannot publish to production.
+Do not recreate Worker Builds for these scripts until each has a dedicated, reviewed Wrangler configuration, correct root directory, explicit Preview settings, and a deployment command that cannot publish to production.
 
 ## Release checks
 
