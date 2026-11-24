@@ -35,7 +35,8 @@ const MainLayout: React.FC = () => {
 
   // Workspace deep links are supported as both /workspace/... and #/workspace/... routes.
   useEffect(() => {
-    const path = window.location.pathname.replace(/\\/+$/, '') || '/';
+    let path = window.location.pathname || '/';
+    while (path.length > 1 && path.endsWith('/')) path = path.slice(0, -1);
     const pathParts = path.split('/');
     const routeTab = pathParts[1] === 'workspace' ? pathParts[2] : '';
     const validTabs = ['stores', 'create-store', 'overview', 'design', 'pages', 'products', 'inventory', 'orders', 'customers', 'discounts', 'payments', 'shipping', 'domains', 'apps', 'analytics', 'settings', 'formation'];
