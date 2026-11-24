@@ -47,7 +47,7 @@ function isSameOrigin(request) {
   return Boolean(origin) && origin === new URL(request.url).origin;
 }
 
-const FRONTEND_ORIGIN = 'https://23166ecf.qabs-portal-preview.pages.dev';
+const FRONTEND_ORIGIN = 'https://ea74cc86.qabs-portal-preview.pages.dev';
 const CSRF_COOKIE = '__Host-qabs_csrf';
 const CSRF_HEADER = 'x-csrf-token';
 function csrfToken() {
