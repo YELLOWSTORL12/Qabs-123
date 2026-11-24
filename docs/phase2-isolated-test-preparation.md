@@ -14,17 +14,27 @@ This profile is intentionally separate from Staging and Production.
 
 The Worker entry point rejects requests unless the configured `PHASE2_TEST_GATE` secret is present and the request includes the independent `X-QABS-Phase2-Gate` header. It also checks the exact preview origin before routing. The previous redirect to the shared Staging Worker hostname is removed. The gate does not replace application cookies, CSRF validation, or reauthentication.
 
-## Seed procedure
+## Protected Phase 2 D1 seed workflow
 
-Run from the repository root with Node.js 20+ and a Cloudflare API token restricted to D1 read/write for this account:
+The only account-seeding entry point is the manually dispatched workflow at `.github/workflows/phase2-d1-seed.yml`. It is restricted in code to `feat/phase2-services-integrations-isolated-20261124`, has no arbitrary SQL input, requests only `contents: read`, and has no deployment permission. It uses the named GitHub Environment `phase2-d1-seed` and a concurrency lock.
 
-```sh
-CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=... node scripts/phase2-test-seed.mjs
-```
+**Required GitHub setup before the workflow can pass its fail-closed preflight:**
 
-The script verifies the exact database ID and name before writing. It creates two client users, two client-role users who are team members, one admin, one workspace owned by client 1, and two `qs_team` memberships. It creates no sessions and no permission grants. All five passwords are generated randomly and PBKDF2-HMAC-SHA256 hashed with 100,000 iterations, a 16-byte random salt, and a 32-byte derived key. Plaintext passwords are written only to a mode-0600 local file named `.qabs-phase2-test-credentials.json`, which is ignored by Git. The script never prints passwords or hashes.
+1. In repository Settings -> Environments, create `phase2-d1-seed` and configure at least one authorized Required Reviewer. Disable administrator bypass if available and restrict deployment branches to the Phase 2 branch.
+2. Add environment secrets `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `PHASE2_SEED_ENVIRONMENT_LOCK=QABS_PHASE2_D1_SEED_REVIEWED_AND_LOCKED`. The lock secret is an additional setup sentinel, not a substitute for GitHub's Required Reviewer protection.
+3. Create the Cloudflare token with D1 Editor/Write scope for the single resource `qabs-services-phase2-test-20261124` only. Do not grant account-wide D1 access, Workers, R2, Queues, DNS, or other permissions. Store it only as the environment secret above.
+4. Add the age public recipient as the environment variable `AGE_RECIPIENT`. Keep the corresponding private age identity offline and outside GitHub.
+5. The workflow has not been dispatched. A separate explicit user approval is still required before the seed is run.
 
-The seed script refuses to overwrite an existing credential file or seed if any of the five email identities already exist. Do not rerun after an ambiguous failure until D1 has been inspected.
+The GitHub Actions workflow cannot independently attest the Environment's Required Reviewer settings or inspect the token's resource policy. Those settings must be checked in GitHub and Cloudflare before dispatch. Until then, the workflow intentionally fails its environment-secret preflight.
+
+## Seed behavior and fixed scope
+
+The replacement `scripts/phase2-test-seed.mjs` is only intended to run from that protected workflow. It refuses other branches, checks the exact Cloudflare D1 UUID and name before any write, and refuses to proceed unless all six relevant table counts are zero. It creates exactly five synthetic users (four `client`, one `admin`), one workspace, one owner membership, and two `qs_team` memberships.
+
+Passwords are generated in the runner with Node.js `crypto.randomBytes(32)`; hashes match the Worker contract: PBKDF2-HMAC-SHA256, 100,000 iterations, 16-byte random salt, and 32-byte output. The password handoff is encrypted to the supplied age public recipient before any database writes. Only the encrypted `.age` file is uploaded as a one-day artifact. Plaintext passwords and password hashes are never printed, placed in Actions outputs, or uploaded.
+
+The post-seed verification checks five accounts, role distribution (four clients and one admin), one workspace, one owner membership, two team memberships, zero permission grants, and zero sessions. It does not create `service_requests:review` or `service_requests:read_all` grants. If an execution fails after a write, inspect D1 and the encrypted artifact before any retry; the script deliberately refuses a non-empty database.
 
 ## Build verification
 
@@ -55,20 +65,9 @@ This bundles `worker.mjs` with all static imports using the repository's esbuild
 - Wrangler checks require exactly the dedicated preview profile, exact D1 name/ID, registration false, and no R2, email, or queue bindings.
 - The first CI attempt exposed a test-fixture issue: `/studio/health` is a page path that intentionally redirects to the workspace alias. The fixture was corrected to call `/studio/api/config`. The subsequent full CI run completed successfully, including the dedicated Worker bundle and gate test step.
 
-## Safe account-seed proposal — NOT EXECUTED
+## Deferred integrations
 
-Do not run `scripts/phase2-test-seed.mjs` from a local workstation or GitHub Actions as currently written. Its current credential output is plaintext (mode 0600 locally) and its Cloudflare D1 API batch request shape has not been validated against a live no-write request. It is a draft utility, not an approved/verified seeding mechanism.
-
-Recommended reviewed mechanism:
-1. Add a dedicated manually dispatched GitHub Actions workflow with a required protected Environment named `phase2-d1-seed`; require an authorized human reviewer before the job can access environment secrets.
-2. Use an Environment-scoped Cloudflare API token restricted to this account and D1 read/write, and hard-code/assert the exact database ID and name before any write. Never use a general account token.
-3. Run only on the Phase 2 branch, with workflow_dispatch inputs restricted to a fixed action (seed; no arbitrary SQL), concurrency locked to this D1, and no deployment permissions.
-4. Generate five random passwords inside the runner, derive hashes using the Worker-compatible PBKDF2-HMAC-SHA256 parameters, and insert using a validated D1 API operation. No passwords or hashes in stdout, step outputs, artifacts, annotations, or GitHub logs.
-5. Encrypt the generated password handoff with an operator-controlled age public key (public recipient only in a GitHub variable). Upload only the encrypted file as a short-retention artifact; the matching private key stays offline with the operator. The workflow must fail if encryption or D1 identity validation fails.
-6. Verify only non-secret facts after insertion: five account rows, one workspace, owner membership, two team memberships, zero permission grants, zero sessions, and role distribution of four clients plus one admin. Never query or emit password hashes.
-7. Require separate explicit approval before dispatching the seed workflow. This workflow is not to be added/run until the user approves the plan.
-
-This method creates no credentials now. It is intentionally separate from the later Worker deployment and from the admin permission-grant route.
+R2, email, Queues, and notifications are explicitly deferred to a later phase. No external service integration, Worker deployment, Worker secret provisioning, or DNS change is part of this seed workflow.
 
 ## Local registration
 
