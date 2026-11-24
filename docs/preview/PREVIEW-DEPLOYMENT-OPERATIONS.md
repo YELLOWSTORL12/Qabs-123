@@ -30,15 +30,17 @@ Do not replace this binding with a production Worker or production database. Kee
 
 The custom domain follows the Pages project's configured production branch, `preview/qabs-auth-gate-20261123`. A feature branch that is not included in the Pages preview-branch allowlist may receive a skipped branch deployment. To update the custom Preview domain, merge a reviewed and validated Preview PR into the configured Preview production branch, then verify the resulting Pages deployment and live smoke checks.
 
-The current workspace-store integration PR targets that Preview branch. It does not target `main`.
+The workspace-store integration PR targets that Preview branch. It does not target `main`.
 
 ## Worker Builds are not the Pages deployment
 
-The React Preview is built and served by the Pages project above. Two legacy Workers Builds configurations for `qabs-digital-portal-staging` and `qabs-123` were also watching the frontend-only branch and attempted to run `npx wrangler preview` from the repository root. The build logs showed that this command failed because the root project has no Wrangler `previews` configuration. These configurations were not the Pages API binding and were not required to build the React Pages application.
+The React Preview is built and served by the Pages project above. The Workers Builds configurations for `qabs-digital-portal-staging` and `qabs-123` were also attempting to run `npx wrangler preview` from the repository root. Their build logs failed because the Wrangler configuration used by those builds does not contain the required `previews` block. These Workers are not the Pages project's `STUDIO_API` binding.
 
-The two misconfigured Workers Builds configurations and their associated triggers have been removed. **The Worker scripts and their deployed versions remain present**; this change removed only the CI/build configuration. It did not delete or modify either Worker script, its deployed traffic, routes, runtime bindings, D1 data, or R2 objects. The Pages project's `STUDIO_API` binding remains pointed at the isolated recovered-dashboard staging Worker.
+To keep unrelated Worker Preview builds from blocking the Pages-only release, `previews_enabled` is now `false` for those two Worker build configurations. Their production build commands remain `npx wrangler deploy`, and their production branch settings are unchanged. **The Worker scripts and deployed versions remain present.** No Worker source, runtime traffic, routes, bindings, D1 data, or R2 objects were deleted or changed by this adjustment.
 
-Do not recreate Worker Builds for these scripts until each has a dedicated, reviewed Wrangler configuration, correct root directory, explicit Preview settings, and a deployment command that cannot publish to production.
+The isolated API Worker used by Pages remains `qabs-recovered-dashboard-staging-20261110`; its D1 and R2 bindings remain separate from production. The separate `qabs-isolated-staging-worker-staging` deployment configuration is not the Pages API binding and must not be substituted for it.
+
+Do not re-enable Worker Preview builds for the two legacy Workers until each has a dedicated, reviewed Wrangler configuration, correct root directory, explicit Preview settings, and a deployment command that cannot publish to production.
 
 ## Release checks
 
