@@ -278,6 +278,16 @@ export async function commerceRoute(request, env, url) {
       return json({ staff: { userId: target.id, email: target.email, role, createdAt } }, 201);
     }
     const storeConfigMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/config' + String.fromCharCode(36)));
+    if (storeConfigMatch && request.method === 'GET') {
+      const storeId = decodePart(storeConfigMatch[1]);
+      const store = await storeFor(env.DB, tenantId, storeId);
+      if (!store) return json({ error: 'NOT_FOUND' }, 404);
+      const config = await env.DB.prepare(
+        'SELECT platform, template_id, currency, description, created_at, updated_at FROM staging_store_configs WHERE store_id = ?1 AND tenant_id = ?2'
+      ).bind(storeId, tenantId).first();
+      if (!config) return json({ error: 'NOT_FOUND' }, 404);
+      return json({ store: publicStore(store), config });
+    }
     if (storeConfigMatch && request.method === 'PATCH') {
       const storeId = decodePart(storeConfigMatch[1]);
       const store = await storeFor(env.DB, tenantId, storeId);
