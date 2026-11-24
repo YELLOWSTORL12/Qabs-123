@@ -3,8 +3,9 @@ import { Activity, ArrowUpRight, Database, LockKeyhole, ShieldCheck } from 'luci
 import { useApp } from '../context/AppContext.tsx';
 
 export const PreviewStatusBanner: React.FC = () => {
-  const { language, mode, setMode } = useApp();
+  const { language, mode, setMode, workspaceStores, workspaceStoresStatus } = useApp();
   const isAr = language === 'ar';
+  const serverStoreCount = workspaceStores.length;
 
   return (
     <section
@@ -24,12 +25,15 @@ export const PreviewStatusBanner: React.FC = () => {
                 <span className="text-emerald-200">{isAr ? 'نسخة معاينة' : 'Preview build'}</span>
               </div>
               <p className="mt-1 text-sm font-bold text-white">
-                {isAr ? 'بيانات المتاجر والمنتجات والطلبات المعروضة تجريبية ومحفوظة محلياً' : 'Store, product and order records shown here are demo data saved in this browser'}
+                {isAr
+                  ? (serverStoreCount > 0 ? `تم حفظ ${serverStoreCount} مسودة متجر على خادم المعاينة؛ المنتجات والطلبات والعملاء ما زالت بيانات تجريبية محلية.` : 'إنشاء مسودات المتاجر متصل بخادم المعاينة بعد تسجيل الدخول؛ المنتجات والطلبات والعملاء ما زالت بيانات تجريبية محلية.')
+                  : (serverStoreCount > 0 ? `${serverStoreCount} store draft(s) are saved on the Preview server; products, orders and customers remain local demo data.` : 'Store draft creation is connected to the Preview server after sign-in; products, orders and customers remain local demo data.')}
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
                 {isAr
-                  ? 'تسجيل الدخول وحماية الجلسة منفصلان عن بيانات التشغيل: لم يكتمل بعد ربط المنتجات والطلبات والعملاء بقاعدة بيانات خادمية موحدة. لا تستخدم هذه البيانات كبيانات عملاء حقيقية.'
-                  : 'Authentication/session protection is separate from operational data: products, orders and customers are not yet connected to a unified server database. Do not treat these records as real customer data.'}
+                  ? 'مسودات المتاجر تُحفظ ضمن مساحات العمل في قاعدة بيانات المعاينة. لم يتم حجز نطاقات أو نشر واجهات متاجر أو ربط المنتجات والطلبات والعملاء والفواتير أو تفعيل الدفع. لا تستخدم بيانات التجارة المحلية كبيانات عملاء حقيقية.'
+                  : 'Store drafts are saved to Preview workspaces. Domains are not reserved, storefronts are not published, products/orders/customers/invoices are not server-connected, and payments remain disabled. Do not treat local commerce data as real customer records.'}
+                {workspaceStoresStatus === 'error' ? (isAr ? ' تعذر تحميل قائمة المسودات الخادمية.' : ' Server draft list could not be loaded.') : ''}
               </p>
             </div>
           </div>
@@ -37,11 +41,11 @@ export const PreviewStatusBanner: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-bold">
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300/25 bg-emerald-300/10 px-2.5 py-1.5 text-emerald-100">
               <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-              {isAr ? 'نسخة تجريبية' : 'Demo build'}
+              {isAr ? 'نسخة تجريبية' : 'Preview build'}
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300/25 bg-sky-300/10 px-2.5 py-1.5 text-sky-100">
               <Database className="w-3.5 h-3.5" aria-hidden="true" />
-              {isAr ? 'بيانات تشغيل تجريبية محلية' : 'Local demo records'}
+              {isAr ? `مسودات خادمية: ${serverStoreCount}` : `Server drafts: ${serverStoreCount}`}
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#D5B46B]/35 bg-[#D5B46B]/10 px-2.5 py-1.5 text-[#F2D995]">
               <LockKeyhole className="w-3.5 h-3.5" aria-hidden="true" />
