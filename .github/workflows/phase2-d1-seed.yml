@@ -1,0 +1,68 @@
+name: Phase 2 isolated D1 seed
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qabs-phase2-d1-seed
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    name: Seed isolated Phase 2 test identities
+    if: github.ref == 'refs/heads/feat/phase2-services-integrations-isolated-20261124'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: phase2-d1-seed
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      PHASE2_SEED_ENVIRONMENT_LOCK: ${{ secrets.PHASE2_SEED_ENVIRONMENT_LOCK }}
+      AGE_RECIPIENT: ${{ vars.AGE_RECIPIENT }}
+      QABS_PHASE2_ENCRYPTED_FILE: ${{ runner.temp }}/qabs-phase2-credentials.json.age
+    steps:
+      - name: Check out the fixed Phase 2 branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/phase2-services-integrations-isolated-20261124
+          persist-credentials: false
+
+      - name: Fail closed unless environment setup was completed
+        shell: bash
+        run: |
+          set +x
+          test "${GITHUB_REF}" = "refs/heads/feat/phase2-services-integrations-isolated-20261124"
+          test -n "${CLOUDFLARE_ACCOUNT_ID}"
+          test -n "${CLOUDFLARE_API_TOKEN}"
+          test -n "${AGE_RECIPIENT}"
+          test "${PHASE2_SEED_ENVIRONMENT_LOCK}" = "QABS_PHASE2_D1_SEED_REVIEWED_AND_LOCKED"
+          command -v node >/dev/null
+          command -v npm >/dev/null
+
+      - name: Install age
+        shell: bash
+        run: |
+          set +x
+          sudo apt-get update -qq
+          sudo apt-get install -y age >/dev/null
+
+      - name: Seed and verify only the fixed D1 database
+        shell: bash
+        env:
+          GITHUB_REF: ${{ github.ref }}
+        run: |
+          set +x
+          node scripts/phase2-test-seed.mjs
+
+      - name: Upload encrypted credential handoff only
+        if: always() && hashFiles('${{ runner.temp }}/qabs-phase2-credentials.json.age') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: qabs-phase2-test-credentials-age
+          path: ${{ runner.temp }}/qabs-phase2-credentials.json.age
+          if-no-files-found: error
+          retention-days: 1
