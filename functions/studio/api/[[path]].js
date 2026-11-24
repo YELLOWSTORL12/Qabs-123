@@ -1,8 +1,8 @@
 const WORKER_ORIGIN = 'https://qabs-pr164-preview-5e10261.qabs1store.workers.dev';
 const ALLOWED = [
-  /^\\/auth\\/(?:login|signup|logout|me)$/,
-  /^\\/platform\\/stores$/,
-  /^\\/platform\\/stores\\/[A-Za-z0-9_-]+$/
+  /^\/auth\/(?:login|signup|logout|me)$/,
+  /^\/platform\/stores$/,
+  /^\/platform\/stores\/[A-Za-z0-9_-]+$/
 ];
 
 export async function onRequest({ request, env }) {
@@ -24,7 +24,6 @@ export async function onRequest({ request, env }) {
     }
     headers.set('origin', WORKER_ORIGIN);
     // Materialize the incoming body before crossing the Service Binding boundary.
-    // Passing a live Request stream here can throw in the Pages runtime.
     const body = ['GET', 'HEAD'].includes(request.method) ? undefined : await request.arrayBuffer();
     const upstream = new Request(workerUrl, {
       method: request.method,
@@ -37,8 +36,7 @@ export async function onRequest({ request, env }) {
     out.headers.set('cache-control', 'no-store');
     out.headers.set('x-content-type-options', 'nosniff');
     return out;
-  } catch (error) {
-    // Do not leak internal exception details or credentials to the browser.
+  } catch {
     return Response.json({ error: 'PREVIEW_UPSTREAM_FAILED' }, { status: 502, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
   }
 }
