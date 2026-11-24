@@ -9,6 +9,7 @@ import {
 import { platformRoute } from './platform.mjs';
 import { commerceRoute } from './commerce.mjs';
 import { nativeStoreCommerceRoute } from './native-store-commerce.mjs';
+import { storeWorkspacePage } from './store-workspace.mjs';
 import {
   EXPECTED_D1_NAME,
   EXPECTED_D1_UUID,
@@ -66,7 +67,7 @@ function loginPage() {
 }
 
 function workspacePage(user) {
-  const body = `<header class="top"><div class="brand"><span class="mark">Q</span><span>مساحة عمل قبس</span></div><button id="logout" type="button" style="width:auto;margin:0;padding:10px 16px;background:#fff;color:#081b36">تسجيل الخروج</button></header><main class="wrap workspace"><div class="eyebrow">حساب تجريبي مصادق</div><h1 style="color:#081b36">مرحبًا ${escapeHtml(user.email)}</h1><p class="meta">الدور الحالي: ${escapeHtml(user.role)} · هذه مساحة Staging معزولة.</p><div class="grid"><article class="tile"><span class="badge">غير مفعّل</span><h2>طلبات الخدمات</h2><p>ستظهر هنا الطلبات بعد ربط دورة الطلبات الآمنة.</p></article><article class="tile"><span class="badge">غير مفعّل</span><h2>المستندات</h2><p>الرفع غير مفعّل حتى يتم اعتماد تخزين خاص وروابط مؤقتة.</p></article><article class="tile"><span class="badge">غير مفعّل</span><h2>المتاجر</h2><p>إنشاء المتاجر والدفع غير مفعّلين في هذه النسخة.</p></article></div></main>`;
+  const body = `<header class="top"><div class="brand"><span class="mark">Q</span><span>مساحة عمل قبس</span></div><button id="logout" type="button" style="width:auto;margin:0;padding:10px 16px;background:#fff;color:#081b36">تسجيل الخروج</button></header><main class="wrap workspace"><div class="eyebrow">حساب تجريبي مصادق</div><h1 style="color:#081b36">مرحبًا ${escapeHtml(user.email)}</h1><p class="meta">الدور الحالي: ${escapeHtml(user.role)} · هذه مساحة Staging معزولة.</p><div class="grid"><article class="tile"><span class="badge">غير مفعّل</span><h2>طلبات الخدمات</h2><p>ستظهر هنا الطلبات بعد ربط دورة الطلبات الآمنة.</p></article><article class="tile"><span class="badge">غير مفعّل</span><h2>المستندات</h2><p>الرفع غير مفعّل حتى يتم اعتماد تخزين خاص وروابط مؤقتة.</p></article><article class="tile"><span class="badge">مسودات Staging</span><h2>المتاجر</h2><p>أنشئ متاجرك كمسودات، وأدر المنتجات والطلبات المسجلة دون نشر أو تفعيل الدفع.</p><a href="/workspace/stores#dash-stores">فتح إدارة المتاجر</a></article></div></main>`;
   const script = `<script>document.querySelector('#logout').addEventListener('click',async()=>{await window['fetch']('/api/auth/logout',{method:'POST'});location.href='/login?portal=workspace'});</script>`;
   return pageShell('مساحة عمل قبس', body, script);
 }
@@ -79,6 +80,7 @@ const worker = {
     if (request.method === 'GET' && url.pathname === '/') return html(pageShell('قبس الرقمية — Staging', `<header class="top"><div class="brand"><span class="mark">Q</span><span>قبس الرقمية</span></div><a href="/login?portal=workspace">تسجيل الدخول</a></header><main class="wrap"><section class="card"><div class="eyebrow">QABS STAGING</div><span class="badge">تجريبي — غير مفعّل للإنتاج</span><h1 style="color:#081b36">بوابة قبس الرقمية</h1><p>نسخة اختبار معزولة للمصادقة والرحلة الأساسية. لا معاملات مالية أو بيانات إنتاج.</p><a href="/login?portal=workspace"><button type="button">فتح صفحة الدخول</button></a><div class="links"><a href="/health">Health</a><a href="/control-center/">مركز التحكم</a></div></section></main>`));
     if (request.method === 'GET' && url.pathname === '/login') return html(loginPage());
     if (request.method === 'GET' && url.pathname === '/workspace') { const user = await currentUser(env.DB, request); return user ? html(workspacePage(user)) : redirect('/login?portal=workspace'); }
+    if (request.method === 'GET' && url.pathname === '/workspace/stores') { const user = await currentUser(env.DB, request); if (!user) return redirect('/login?portal=workspace'); const page = storeWorkspacePage(user); return html(pageShell('إدارة المتاجر — قبس', page.body, page.script)); }
     if (url.pathname.startsWith('/api/auth/')) {
       if (request.method === 'POST' && !isSameOrigin(request)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
       try {
