@@ -28,6 +28,9 @@ jobs:
     - name: Check Cloudflare commerce worker syntax
       run: node --check infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/commerce.mjs
 
+    - name: Run local SQLite D1 tenant-isolation integration test
+      run: node --test tests/store-creation-config-isolation.test.mjs
+
     - name: Run automated tests
       run: npm test
 
