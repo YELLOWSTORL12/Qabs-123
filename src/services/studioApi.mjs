@@ -1,24 +1,29 @@
 // Same-origin API client for the QABS portal.
 // It never stores or returns session tokens; authentication remains in secure cookies.
 const API_PREFIX = '/studio/api';
+const STORE_API_PREFIX = '/platform';
 export class StudioApiError extends Error {
   constructor(message, status, payload) { super(message); this.name = 'StudioApiError'; this.status = status; this.payload = payload; }
 }
 export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, locationLike = typeof window !== 'undefined' ? window.location : null, allowedHosts = ['portal.qabs1.store', 'localhost', '127.0.0.1'] } = {}) {
   let csrfToken = null;
+  const previewStoreHost = locationLike?.hostname?.endsWith('.pages.dev') === true;
+  const callWorker = async (path, options = {}) => request(path, options);
   async function request(path, { method = 'GET', body, headers = {} } = {}) {
     if (locationLike?.hostname && !allowedHosts.includes(locationLike.hostname)) { throw new Error('Studio API client is restricted to approved same-origin QABS hosts'); }
     const upperMethod = method.toUpperCase();
     const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(upperMethod);
-    const preSessionAuth = ['/auth/login', '/auth/register', '/auth/password/forgot', '/auth/password/reset'].includes(path);
+    const workerAuth = ['/auth/login', '/auth/signup', '/auth/logout'].includes(path);
+    const preSessionAuth = workerAuth || ['/auth/login', '/auth/register', '/auth/password/forgot', '/auth/password/reset'].includes(path);
     const requestHeaders = new Headers({ Accept: 'application/json', ...headers });
     if (body !== undefined) requestHeaders.set('Content-Type', 'application/json');
-    if (mutating && !preSessionAuth) {
+    if (mutating && !preSessionAuth && !previewStoreHost) {
       if (!csrfToken) await me();
       if (!csrfToken) throw new Error('Studio CSRF token unavailable; mutation blocked');
       requestHeaders.set('X-CSRF-Token', csrfToken);
     }
-    const response = await fetchImpl(`${basePath}${path}`, {
+    const workerPath = path === '/auth/register' ? '/auth/signup' : path;
+    const response = await fetchImpl(`${basePath}${workerPath}`, {
       method: upperMethod, credentials: 'same-origin', redirect: 'error',
       headers: requestHeaders,
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -38,12 +43,15 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
   }
   return Object.freeze({
     config: () => request('/config'),
-    me,
-    login: credentials => { csrfToken = null; return request('/auth/login', { method: 'POST', body: credentials }); },
-    register: details => { csrfToken = null; return request('/auth/register', { method: 'POST', body: details }); },
+    listPlatformStores: () => callWorker(`${STORE_API_PREFIX}/stores`),
+    getPlatformStore: id => { if (!id) throw new Error('store_id_required'); return callWorker(`${STORE_API_PREFIX}/stores/${encodeURIComponent(id)}`); },
+    createPlatformStore: details => callWorker(`${STORE_API_PREFIX}/stores`, { method: 'POST', body: details }),
+    me: async () => { const payload = await callWorker('/auth/me'); csrfToken = null; return payload; },
+    login: credentials => { csrfToken = null; return callWorker('/auth/login', { method: 'POST', body: credentials }); },
+    register: details => { csrfToken = null; return callWorker('/auth/signup', { method: 'POST', body: details }); },
     requestPasswordReset: email => request('/auth/password/forgot', { method: 'POST', body: { email } }),
     resetPassword: ({ token, password }) => request('/auth/password/reset', { method: 'POST', body: { token, password } }),
-    logout: async () => { const result = await request('/auth/logout', { method: 'POST', body: {} }); csrfToken = null; return result; },
+    logout: async () => { const result = await callWorker('/auth/logout', { method: 'POST', body: {} }); csrfToken = null; return result; },
     listRequests: () => request('/requests'),
     projectWorkspaces: () => request('/project-workspaces'),
     listStoreOptions: () => request('/workspace-store-options'),
