@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
-import { createStudioApi } from '../services/studioApi.mjs';
+import { mapWorkspaceStoreToInstance } from '../services/workspaceStoreModel.mjs';
+import { ServiceRequestsPanel } from './ServiceRequestsPanel.tsx';
 import {
   LayoutDashboard,
   Store,
@@ -60,7 +61,8 @@ type ClientTab =
   | 'apps'
   | 'analytics'
   | 'settings'
-  | 'company_formation';
+  | 'company_formation'
+  | 'service_requests';
 
 export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpenFormationModal }) => {
   const {
@@ -69,7 +71,9 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     stores,
     activeStoreId,
     setActiveStoreId,
-    addStore,
+    workspaceStores,
+    workspaceStoresStatus,
+    createWorkspaceStore,
     updateStoreDetails,
     submitStoreForApproval,
     requestPaymentActivation,
@@ -102,23 +106,11 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   } = useApp();
 
   const isAr = language === 'ar';
-  const studioApi = React.useMemo(() => createStudioApi(), []);
-  const [workerStores, setWorkerStores] = useState<any[]>([]);
-  const [storesLoading, setStoresLoading] = useState(false);
-  const [storeApiError, setStoreApiError] = useState<string | null>(null);
-  const [creatingWorkerStore, setCreatingWorkerStore] = useState(false);
-  const refreshWorkerStores = async () => {
-    setStoresLoading(true); setStoreApiError(null);
-    try { const result = await studioApi.listPlatformStores(); setWorkerStores(Array.isArray(result?.stores) ? result.stores.map((store: any) => ({ ...store, subdomain: `${store.slug}.qabs1.store`, activityAr: '', activityEn: '', currency: 'SAR', approvalStatus: store.status || 'draft' })) : []); }
-    catch (error) { setStoreApiError(error instanceof Error ? error.message : 'STORE_LIST_FAILED'); }
-    finally { setStoresLoading(false); }
-  };
-  useEffect(() => { void refreshWorkerStores(); }, []);
   const tabSlugs: Record<ClientTab, string> = {
     overview: 'overview', my_stores: 'stores', create_store: 'create-store', store_design: 'design',
     pages: 'pages', products: 'products', inventory: 'inventory', orders: 'orders',
     customers: 'customers', discounts: 'discounts', payments: 'payments', shipping: 'shipping',
-    domains: 'domains', apps: 'apps', analytics: 'analytics', settings: 'settings', company_formation: 'formation'
+    domains: 'domains', apps: 'apps', analytics: 'analytics', settings: 'settings', company_formation: 'formation', service_requests: 'service-requests'
   };
   const slugTabs = Object.fromEntries(Object.entries(tabSlugs).map(([tab, slug]) => [slug, tab])) as Record<string, ClientTab>;
   const tabFromLocation = (): ClientTab => {
@@ -145,13 +137,15 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     };
   }, []);
 
-  // UI-level demo scoping: non-admin profiles see only owned or explicitly assigned stores.
-  // This is not a security boundary; production tenant isolation requires server authorization.
-  const visibleStores = user.role === 'super_admin'
+  // Server workspace projects are authoritative when present. Local demo records remain a fallback only.
+  const serverVisibleStores = workspaceStores.map(record => mapWorkspaceStoreToInstance(record, user) as (typeof stores)[number]);
+  const serverStoreIds = new Set(serverVisibleStores.map(store => store.id));
+  const localVisibleStores = user.role === 'super_admin'
     ? stores
     : stores.filter(store => store.ownerId === user.id || store.ownerEmail?.toLowerCase() === user.email.toLowerCase() || staff.some(member => member.status === 'active' && member.storeId === store.id && member.email.toLowerCase() === user.email.toLowerCase()));
+  const visibleStores = serverVisibleStores.length > 0 ? serverVisibleStores : localVisibleStores;
   const visibleCompanies = user.role === 'super_admin' ? companies : companies.filter(company => company.ownerId === user.id);
-  const currentStore = visibleStores.find(s => s.id === activeStoreId) || visibleStores[0] || stores[0] || ({ id: 'worker-preview-placeholder', name: isAr ? 'متجر جديد' : 'New store', ownerName: user.name, ownerEmail: user.email, activityAr: '', activityEn: '', country: 'SA', defaultLanguage: 'ar', subdomain: '', currency: 'SAR', taxRate: 15, theme: 'gold_executive', templateId: 'tpl_luxury_gold', primaryColor: '#004457', accentColor: '#C8A24A', fontFamily: 'Cairo', status: 'draft', approvalStatus: 'draft', paymentConnected: false, paymentApprovalStatus: 'unconfigured', gatewayType: 'Tap', productsCount: 0, ordersCount: 0, totalRevenue: 0, customDomain: '', domainVerified: false, domainStatus: 'pending_verification' } as any);
+  const currentStore = visibleStores.find(s => s.id === activeStoreId) || visibleStores[0] || ({ id: 'worker-preview-placeholder', name: isAr ? 'متجر جديد' : 'New store', ownerName: user.name, ownerEmail: user.email, activityAr: '', activityEn: '', country: 'SA', defaultLanguage: 'ar', subdomain: '', currency: 'SAR', taxRate: 15, theme: 'gold_executive', templateId: 'tpl_luxury_gold', primaryColor: '#004457', accentColor: '#C8A24A', fontFamily: 'Cairo', status: 'draft', approvalStatus: 'draft', paymentConnected: false, paymentApprovalStatus: 'unconfigured', gatewayType: 'Tap', productsCount: 0, ordersCount: 0, totalRevenue: 0, customDomain: '', domainVerified: false, domainStatus: 'pending_verification' } as any);
   const storeProducts = products.filter(p => p.storeId === currentStore?.id);
   const storeOrders = orders.filter(o => o.storeId === currentStore?.id);
   const storeCustomers = customers.filter(c => c.storeId === currentStore?.id);
@@ -161,7 +155,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
   // Local state for Section 3: Inline Create Store form
   const [newStoreName, setNewStoreName] = useState('');
-  const [newStoreSubdomain, setNewStoreSubdomain] = useState('');
+  const [creatingStore, setCreatingStore] = useState(false);
   const [newStoreActivity, setNewStoreActivity] = useState('الأزياء والعطور والمنتجات الفاخرة');
   const [newStoreCountry, setNewStoreCountry] = useState('SA');
   const [newStoreLang, setNewStoreLang] = useState<'ar' | 'en' | 'both'>('both');
@@ -223,7 +217,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
   const sidebarItems: { id: ClientTab; labelAr: string; labelEn: string; descAr: string; icon: React.ElementType; badge?: number | string }[] = [
     { id: 'overview', labelAr: 'الرئيسية', labelEn: 'Overview', descAr: 'ملخص المبيعات والطلبات', icon: LayoutDashboard },
-    { id: 'my_stores', labelAr: 'متاجري', labelEn: 'My Stores', descAr: 'إنشاء عدة متاجر وإدارتها', icon: Store, badge: workerStores.length },
+    { id: 'my_stores', labelAr: 'متاجري', labelEn: 'My Stores', descAr: 'إنشاء عدة متاجر وإدارتها', icon: Store, badge: visibleStores.length },
     { id: 'create_store', labelAr: 'إنشاء متجر', labelEn: 'Create Store', descAr: 'الاسم والنشاط واللغة والعملة', icon: PlusCircle },
     { id: 'store_design', labelAr: 'تصميم المتجر', labelEn: 'Store Design', descAr: 'القوالب والألوان والخطوط', icon: Palette },
     { id: 'pages', labelAr: 'الصفحات', labelEn: 'Pages', descAr: 'الرئيسية، من نحن، اتصل بنا', icon: FileText, badge: currentStorePages.length },
@@ -238,61 +232,39 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     { id: 'apps', labelAr: 'التطبيقات', labelEn: 'Apps', descAr: 'تكاملات وإضافات', icon: Puzzle },
     { id: 'analytics', labelAr: 'التحليلات', labelEn: 'Analytics', descAr: 'المبيعات والأداء', icon: BarChart3 },
     { id: 'settings', labelAr: 'الإعدادات', labelEn: 'Settings', descAr: 'بيانات المتجر والصلاحيات', icon: Settings },
-    { id: 'company_formation', labelAr: 'تأسيس الشركات', labelEn: 'Company Formation', descAr: 'تأسيس الكيانات وإدارة الملفات والوثائق', icon: Building2, badge: visibleCompanies.length }
+    { id: 'company_formation', labelAr: 'تأسيس الشركات', labelEn: 'Company Formation', descAr: 'تأسيس الكيانات وإدارة الملفات والوثائق', icon: Building2, badge: visibleCompanies.length },
+    { id: 'service_requests', labelAr: 'طلبات الخدمات', labelEn: 'Service Requests', descAr: 'تقديم ومتابعة خدمات قبس', icon: FileCheck }
   ];
 
   const handleInlineCreateStore = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (creatingStore) return;
     const cleanName = newStoreName.trim();
-    const cleanSlug = newStoreSubdomain.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
-    if (cleanName.length < 2 || !/^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?$/.test(cleanSlug)) {
-      window.alert(isAr ? 'أدخل اسم متجر صحيحاً ورابطاً فرعياً من 3 إلى 32 حرفاً إنجليزياً أو رقماً.' : 'Enter a valid store name and a 3–32 character English subdomain.');
+    if (cleanName.length < 2) {
+      window.alert(isAr ? 'أدخل اسماً صحيحاً للمتجر.' : 'Enter a valid store name.');
       return;
     }
-    if (stores.some(store => store.subdomain.toLowerCase() === `${cleanSlug}.qabs1.store`)) {
-      window.alert(isAr ? 'الرابط الفرعي مستخدم بالفعل. اختر رابطاً آخر.' : 'That subdomain is already in use. Choose another.');
+    if (workspaceStores.some(store => store.name.toLowerCase() === cleanName.toLowerCase())) {
+      window.alert(isAr ? 'يوجد متجر بهذا الاسم في مساحة العمل.' : 'A store with this name already exists in the workspace.');
       return;
     }
-    const tpl = storeTemplates.find(t => t.id === newStoreTemplate) || storeTemplates[0];
-    setCreatingWorkerStore(true); setStoreApiError(null);
+    setCreatingStore(true);
+    let created = false;
     try {
-      const created = await studioApi.createPlatformStore({ name: cleanName, slug: cleanSlug });
-      const remote = created?.store;
-      if (!remote?.id || remote.status !== 'draft') throw new Error('STORE_DRAFT_CONFIRMATION_FAILED');
-      await studioApi.getPlatformStore(remote.id);
-      await refreshWorkerStores();
-      setNewStoreName(''); setNewStoreSubdomain('');
-      navigateToTab('my_stores');
-      return;
-    } catch (error) {
-      setStoreApiError(error instanceof Error ? error.message : 'STORE_CREATE_FAILED');
-      return;
-    } finally { setCreatingWorkerStore(false); }
-    addStore({
-      name: cleanName,
-      ownerName: user.name,
-      ownerEmail: user.email,
-      activityAr: newStoreActivity,
-      activityEn: newStoreActivity,
-      country: newStoreCountry,
-      defaultLanguage: newStoreLang,
-      subdomain: `${cleanSlug}.qabs1.store`,
-      currency: newStoreCurrency,
-      taxRate: newStoreCountry === 'SA' ? 15 : newStoreCountry === 'AE' ? 5 : 0,
-      theme: tpl?.theme || 'gold_executive',
-      templateId: tpl?.id || 'tpl_luxury_gold',
-      primaryColor: tpl?.primaryColor || '#004457',
-      accentColor: tpl?.accentColor || '#C8A24A',
-      fontFamily: tpl?.fontFamily || 'Cairo',
-      status: 'draft',
-      approvalStatus: 'draft',
-      paymentConnected: false,
-      paymentApprovalStatus: 'unconfigured',
-      gatewayType: 'Tap'
-    });
+      created = await createWorkspaceStore({
+        name: cleanName,
+        activity: newStoreActivity,
+        country: newStoreCountry,
+        defaultLanguage: newStoreLang,
+        currency: newStoreCurrency,
+        templateId: newStoreTemplate
+      });
+    } finally {
+      setCreatingStore(false);
+    }
+    if (!created) return;
     setNewStoreName('');
-    setNewStoreSubdomain('');
-    navigateToTab('overview');
+    navigateToTab('my_stores');
   };
 
   const handleAddProductSubmit = (e: React.FormEvent) => {
@@ -389,7 +361,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
             </div>
             <h1 className="text-xl sm:text-2xl font-black mt-1">{currentStore.name}</h1>
             <div className="flex flex-wrap items-center gap-3 text-xs text-teal-100 mt-1">
-              <span className="font-mono">{currentStore.subdomain}</span>
+              <span className="font-mono">{currentStore.subdomain || (isAr ? 'النطاق غير محجوز' : 'Domain not reserved')}</span>
               <span>•</span>
               <span>{isAr ? currentStore.activityAr : currentStore.activityEn}</span>
               <span>•</span>
@@ -409,20 +381,21 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
           >
             {visibleStores.map(s => (
               <option key={s.id} value={s.id} className="text-slate-900">
-                {s.name} ({s.subdomain})
+                {s.name} ({s.subdomain || (isAr ? 'غير محجوز' : 'not reserved')})
               </option>
             ))}
           </select>
 
           <button
             onClick={() => setMode('store_builder')}
-            className="px-4 py-2 rounded-xl bg-[#E5C158] text-slate-950 font-black text-xs hover:bg-[#d8b44c] transition-all flex items-center gap-1.5 cursor-pointer"
+            disabled={serverStoreIds.has(currentStore.id)}
+            className="px-4 py-2 rounded-xl bg-[#E5C158] text-slate-950 font-black text-xs hover:bg-[#d8b44c] transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Palette className="w-4 h-4" />
-            <span>{isAr ? 'فتح منشئ المتاجر QABS Studio' : 'Open QABS Studio'}</span>
+            <span>{serverStoreIds.has(currentStore.id) ? (isAr ? 'محرر المتجر غير مربوط بعد' : 'Store editor not connected yet') : (isAr ? 'فتح منشئ المتاجر QABS Studio' : 'Open QABS Studio')}</span>
           </button>
 
-          {currentStore.approvalStatus !== 'approved_published' &&
+          {!serverStoreIds.has(currentStore.id) && currentStore.approvalStatus !== 'approved_published' &&
             currentStore.approvalStatus !== 'pending_review' && (
               <button
                 onClick={() => submitStoreForApproval(currentStore.id)}
@@ -436,7 +409,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
       </div>
 
       {/* Admin Feedback Alert if changes requested */}
-      {currentStore.adminFeedback && (
+      {!serverStoreIds.has(currentStore.id) && currentStore.adminFeedback && (
         <div className="mb-6 p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-900 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 text-xs">
             <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
@@ -462,7 +435,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
         <aside className="lg:col-span-3">
           <div className="bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 rounded-2xl p-3 shadow-sm space-y-1">
             <div className="px-3 py-2 text-[11px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 mb-1">
-              {isAr ? 'أقسام لوحة العميل (16 قسماً)' : 'Client Store Sections (16)'}
+              {isAr ? 'أقسام لوحة العميل (16 قسماً)' : 'Client Store Sections (17)'}
             </div>
             {sidebarItems.map((item, index) => {
               const groups: Record<number, string> = { 0: isAr ? 'إدارة المتجر' : 'Store management', 7: isAr ? 'المبيعات والطلبات' : 'Sales & orders', 10: isAr ? 'التشغيل والتكاملات' : 'Operations & integrations', 15: isAr ? 'الحساب والخدمات' : 'Account & services' };
@@ -730,9 +703,11 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   </h2>
                   <p className="text-xs text-slate-500">
                     {isAr
-                      ? 'كل متجر يمتلك قاعدة منتجات وطلبات وعملاء ونطاق فرعي مستقل تماماً عن المتاجر الأخرى'
-                      : 'Each store has its own isolated products, orders, customers, and domain'}
+                      ? 'مسودات المتاجر محفوظة في مساحة العمل على خادم المعاينة؛ ربط المنتجات والطلبات والعملاء والنطاقات لم يكتمل بعد.'
+                      : 'Store drafts are saved in the Preview workspace; products, orders, customers and domains are not connected yet.'}
                   </p>
+                  {workspaceStoresStatus === 'error' && <p className="text-xs text-amber-700">{isAr ? 'تعذر تحميل مسودات الخادم؛ المعروض أدناه قد يتضمن أمثلة محلية.' : 'Server drafts could not load; the list below may contain local demo examples.'}</p>}
+                  {workspaceStoresStatus === 'ready' && workspaceStores.length === 0 && <p className="text-xs text-slate-400">{isAr ? 'لا توجد مسودات خادمية بعد؛ البطاقات المحلية أمثلة تجريبية فقط.' : 'No server drafts yet; local cards are demo examples only.'}</p>}
                 </div>
                 <button
                   onClick={() => navigateToTab('create_store')}
@@ -743,12 +718,11 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                 </button>
               </div>
 
-              {storeApiError && <div role="alert" className="text-sm text-red-700 bg-red-50 rounded-lg p-3">{storeApiError}</div>}
-              {storesLoading && <div className="text-sm text-slate-500">{isAr ? 'جارٍ تحميل المتاجر من العامل...' : 'Loading stores from worker...'}</div>}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {workerStores.map(st => {
-                  const stProds = products.filter(p => p.storeId === st.id).length;
-                  const stOrders = orders.filter(o => o.storeId === st.id).length;
+                {visibleStores.map(st => {
+                  const isServerStore = serverStoreIds.has(st.id);
+                  const stProds = isServerStore ? 0 : products.filter(p => p.storeId === st.id).length;
+                  const stOrders = isServerStore ? 0 : orders.filter(o => o.storeId === st.id).length;
                   const isCurrent = st.id === activeStoreId;
                   return (
                     <div
@@ -785,16 +759,17 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                           </span>
                         </div>
                         <div className="text-xs text-slate-500">{isAr ? st.activityAr : st.activityEn}</div>
-                        <div className="text-xs font-mono text-[#00A896]">{st.subdomain}</div>
-                        <div className="flex items-center gap-4 text-xs font-bold text-slate-700 dark:text-slate-300 pt-2 border-t border-slate-100 dark:border-slate-800">
-                          <span>
-                            {stProds} {isAr ? 'منتجات معزولة' : 'Products'}
-                          </span>
-                          <span>•</span>
-                          <span>
-                            {stOrders} {isAr ? 'طلبات' : 'Orders'}
-                          </span>
-                          <span>•</span>
+                        <div className="text-xs font-mono text-[#00A896]">{st.subdomain || (isAr ? 'النطاق غير محجوز' : 'Domain not reserved')}</div>
+                        <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-700 dark:text-slate-300 pt-2 border-t border-slate-100 dark:border-slate-800">
+                          {isServerStore ? (
+                            <span className="text-slate-500">{isAr ? 'المنتجات والطلبات غير مربوطة بعد' : 'Products and orders are not connected yet'}</span>
+                          ) : (
+                            <>
+                              <span>{stProds} {isAr ? 'منتجات تجريبية' : 'Demo products'}</span>
+                              <span>•</span>
+                              <span>{stOrders} {isAr ? 'طلبات تجريبية' : 'Demo orders'}</span>
+                            </>
+                          )}
                           <span>{st.currency}</span>
                         </div>
                       </div>
@@ -821,17 +796,16 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                             setActiveStoreId(st.id);
                             setMode('store_builder');
                           }}
-                          className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-[#004457] dark:text-teal-300 cursor-pointer"
+                          disabled={isServerStore}
+                          className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-[#004457] dark:text-teal-300 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          {isAr ? 'استوديو التصميم' : 'Studio'}
+                          {isServerStore ? (isAr ? 'المحرر غير مربوط' : 'Editor pending') : (isAr ? 'استوديو التصميم' : 'Studio')}
                         </button>
                       </div>
                     </div>
                   );
                 })}
               </div>
-              {!storesLoading && workerStores.length === 0 && <p className="text-sm text-slate-500">{isAr ? 'لا توجد متاجر في حساب العامل بعد.' : 'No worker stores found yet.'}</p>}
-              <button type="button" onClick={() => void refreshWorkerStores()} className="text-xs text-[#004457] underline">{isAr ? 'تحديث قائمة المتاجر' : 'Refresh worker stores'}</button>
             </div>
           )}
 
@@ -844,8 +818,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                 </h2>
                 <p className="text-xs text-slate-500">
                   {isAr
-                    ? 'حدد الاسم والنشاط واللغة والعملة والقالب المبدئي لمتجرك الجديد'
-                    : 'Configure store name, business activity, language, currency, and starting template'}
+                    ? 'احفظ إعدادات المتجر كمسودة في خادم المعاينة؛ لا يتم حجز نطاق أو نشر متجر أو تفعيل الدفع.'
+                    : 'Save a store setup draft to the Preview server; no domain is reserved, storefront published, or payment activated.'}
                 </p>
               </div>
 
@@ -859,15 +833,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                       type="text"
                       required
                       value={newStoreName}
-                      onChange={e => {
-                        setNewStoreName(e.target.value);
-                        setNewStoreSubdomain(
-                          e.target.value
-                            .toLowerCase()
-                            .replace(/[^a-z0-9]/g, '-')
-                            .replace(/-+/g, '-') || 'mystore'
-                        );
-                      }}
+                      onChange={e => setNewStoreName(e.target.value)}
                       placeholder={isAr ? 'مثال: دار العود الملكي' : 'e.g. Royal Oud House'}
                       className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3.5 py-2.5 text-sm"
                     />
@@ -913,7 +879,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                       onChange={e => setNewStoreLang(e.target.value as 'ar' | 'en' | 'both')}
                       className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2.5 text-xs font-bold"
                     >
-                      <option value="both">{isAr ? 'العربية والإنجليزية معاً' : 'Arabic & English'}</option>
+                      <option value="both">{isAr ? 'العربية والإنجليزية (العربية افتراضياً في المعاينة)' : 'Arabic & English (Arabic default in Preview)'}</option>
                       <option value="ar">{isAr ? 'العربية (RTL)' : 'Arabic Only'}</option>
                       <option value="en">{isAr ? 'الإنجليزية (LTR)' : 'English Only'}</option>
                     </select>
@@ -966,9 +932,10 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
                 <button
                   type="submit"
-                  className="px-6 py-3 rounded-xl bg-gradient-to-r from-[#004457] to-[#00A896] text-white font-black text-xs cursor-pointer shadow-md"
+                  disabled={creatingStore}
+                  className="px-6 py-3 rounded-xl bg-gradient-to-r from-[#004457] to-[#00A896] text-white font-black text-xs cursor-pointer shadow-md disabled:opacity-60 disabled:cursor-wait"
                 >
-                  {isAr ? 'إنشاء المتجر والانتقال لإدارته فوراً' : 'Create Store & Switch Workspace'}
+                  {creatingStore ? (isAr ? 'جارٍ حفظ المسودة...' : 'Saving draft...') : (isAr ? 'حفظ مسودة المتجر على الخادم' : 'Save Server Store Draft')}
                 </button>
               </form>
             </div>
@@ -1848,11 +1815,11 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                 <div>
                   <div className="text-xs text-slate-500">{isAr ? 'النطاق الفرعي المجاني من قبس:' : 'Default QABS Subdomain:'}</div>
                   <div className="text-sm font-mono font-black text-[#004457] dark:text-teal-300 mt-0.5">
-                    https://{currentStore.subdomain}
+                    https://{currentStore.subdomain || (isAr ? 'غير محجوز' : 'not reserved')}
                   </div>
                 </div>
                 <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
-                  {isAr ? 'SSL غير متحقق' : 'SSL not verified'}
+                  {serverStoreIds.has(currentStore.id) ? (isAr ? 'غير محجوز' : 'Not reserved') : (isAr ? 'SSL غير متحقق' : 'SSL not verified')}
                 </span>
               </div>
 
@@ -1865,19 +1832,22 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                 className="space-y-3"
               >
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                  {isAr ? 'تسجيل نطاق خاص للمتجر (دون فحص DNS)' : 'Save a custom domain (DNS not checked)'}
+                  {isAr ? 'تسجيل نطاق خاص للمتجر (غير متاح لمسودات الخادم حالياً)' : 'Custom domain registration is not connected for server drafts yet'}
                 </label>
+                {serverStoreIds.has(currentStore.id) && <p className="text-xs text-amber-700">{isAr ? 'لم يتم حجز نطاق أو تغيير DNS.' : 'No domain has been reserved and no DNS has been changed.'}</p>}
                 <div className="flex gap-2">
                   <input
                     type="text"
                     placeholder="shop.yourbrand.com"
                     value={domainInput}
+                    disabled={serverStoreIds.has(currentStore.id)}
                     onChange={e => setDomainInput(e.target.value)}
                     className="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3.5 py-2.5 text-xs font-mono"
                   />
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-xl bg-[#004457] text-white text-xs font-black cursor-pointer"
+                    disabled={serverStoreIds.has(currentStore.id)}
+                    className="px-5 py-2.5 rounded-xl bg-[#004457] text-white text-xs font-black cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isAr ? 'حفظ طلب النطاق محلياً' : 'Save Domain Request Locally'}
                   </button>
@@ -2508,7 +2478,9 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
               </div>
             </div>
           )}
-        </main>
+                  {activeTab === 'service_requests' && <ServiceRequestsPanel language={language} />}
+
+</main>
       </div>
     </div>
   );

@@ -74,7 +74,7 @@ export function parseCookies(header = '') {
 }
 
 export function sessionCookie(token, maxAge = SESSION_TTL_SECONDS) {
-  return `qabs_staging_session=${encodeURIComponent(token)}; Max-Age=${maxAge}; Path=/; HttpOnly; Secure; SameSite=Lax`;
+  return `__Host-qabs_session=${encodeURIComponent(token)}; Max-Age=${maxAge}; Path=/; HttpOnly; Secure; SameSite=Lax`;
 }
 
 export async function sha256(value) {
@@ -178,8 +178,13 @@ async function createSession(db, user) {
   return { status: 200, body: { ok: true, user: await userView(db, user) }, cookie: sessionCookie(token) };
 }
 
+export function requestSessionToken(request) {
+  const cookies = parseCookies(request.headers.get('cookie') || '');
+  return cookies['__Host-qabs_session'] || cookies.qabs_staging_session || null;
+}
+
 export async function currentUser(db, request) {
-  const token = parseCookies(request.headers.get('cookie') || '').qabs_staging_session;
+  const token = requestSessionToken(request);
   if (!token) return null;
   await ensureSchema(db);
   const tokenHash = await sha256(token);
@@ -189,12 +194,13 @@ export async function currentUser(db, request) {
 }
 
 export async function logOut(db, request) {
-  const token = parseCookies(request.headers.get('cookie') || '').qabs_staging_session;
-  if (token) {
+  const cookies = parseCookies(request.headers.get('cookie') || '');
+  const tokens = [...new Set([cookies['__Host-qabs_session'], cookies.qabs_staging_session].filter(Boolean))];
+  if (tokens.length) {
     await ensureSchema(db);
-    await db.prepare('DELETE FROM staging_sessions WHERE token_hash = ?1').bind(await sha256(token)).run();
+    for (const token of tokens) await db.prepare('DELETE FROM staging_sessions WHERE token_hash = ?1').bind(await sha256(token)).run();
   }
-  return { status: 200, body: { ok: true }, cookie: sessionCookie('', 0) };
+  return { status: 200, body: { ok: true }, cookies: [sessionCookie('', 0), 'qabs_staging_session=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax'] };
 }
 
 

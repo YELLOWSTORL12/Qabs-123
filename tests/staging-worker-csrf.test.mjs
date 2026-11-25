@@ -89,5 +89,35 @@ test('workspace exposes authenticated RTL dashboard and tenant-backed stores vie
   assert.match(source, /href="\/workspace\/stores"/);
   assert.match(source, /@media\(max-width:800px\)/);
   assert.match(source, /dir=\"rtl\"/);
-  assert.match(source, /WHERE tenant_id = \?1 ORDER BY created_at DESC/);
+  const commerceSource = await readFile(new URL('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/commerce.mjs', import.meta.url), 'utf8');
+  assert.match(commerceSource, /WHERE tenant_id = \?1 ORDER BY created_at DESC/);
+});
+
+
+test('session CSRF tokens bind to the selected session and reject another session', async () => {
+  const origin = 'https://staging.qabs1.store';
+  async function issue(cookie) {
+    const response = await worker.fetch(new Request(origin + '/api/auth/csrf', { headers: { cookie } }), env);
+    return { token: (await response.json()).csrfToken, cookie: response.headers.get('set-cookie').split(';')[0] };
+  }
+  const a = await issue('__Host-qabs_session=synthetic-a');
+  const b = await issue('__Host-qabs_session=synthetic-b');
+  assert.notEqual(a.token, b.token);
+  for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+    const request = new Request(origin + '/api/not-a-route', { method, headers: {
+      origin, cookie: '__Host-qabs_session=synthetic-b; ' + a.cookie, 'x-csrf-token': a.token
+    } });
+    assert.equal((await worker.fetch(request, env)).status, 403);
+  }
+  const accepted = await worker.fetch(new Request(origin + '/api/not-a-route', { method: 'POST', headers: {
+    origin, cookie: '__Host-qabs_session=synthetic-a; ' + a.cookie, 'x-csrf-token': a.token
+  } }), env);
+  assert.equal(accepted.status, 404);
+  const legacy = await issue('qabs_staging_session=synthetic-legacy');
+  assert.notEqual(legacy.token, a.token);
+  assert.equal((await worker.fetch(new Request(origin + '/api/not-a-route', { method: 'POST', headers: {
+    origin, cookie: 'qabs_staging_session=synthetic-legacy; ' + legacy.cookie, 'x-csrf-token': legacy.token
+  } }), env)).status, 404);
+  const both = await issue('__Host-qabs_session=synthetic-a; qabs_staging_session=synthetic-legacy');
+  assert.equal(both.token, a.token);
 });

@@ -5,7 +5,9 @@ import {
   signUp,
   sessionCookie,
   parseCookies,
-  consumeAuthRateLimit
+  consumeAuthRateLimit,
+  requestSessionToken,
+  sha256
 } from './auth.mjs';
 import { platformRoute } from './platform.mjs';
 import { commerceRoute } from './commerce.mjs';
@@ -57,10 +59,16 @@ function csrfToken() {
 function csrfCookie(token, maxAge = 3600) {
   return CSRF_COOKIE + '=' + encodeURIComponent(token) + '; Max-Age=' + maxAge + '; Path=/; HttpOnly; Secure; SameSite=Strict';
 }
-function validCsrf(request) {
+async function tokenForSession(request) {
+  const token = requestSessionToken(request);
+  return token ? sha256('qabs-csrf-v1:' + token) : null;
+}
+async function validCsrf(request) {
   const cookie = parseCookies(request.headers.get('cookie') || '')[CSRF_COOKIE];
   const header = request.headers.get(CSRF_HEADER);
-  return Boolean(cookie && header && cookie.length === header.length && cookie === header);
+  if (!cookie || !header || cookie.length !== header.length || cookie !== header) return false;
+  const expected = await tokenForSession(request);
+  return !expected || expected === header;
 }
 
 async function readJson(request) {
@@ -102,12 +110,12 @@ const worker = {
     if (url.pathname.startsWith('/studio/api/')) url.pathname = '/api' + url.pathname.slice('/studio/api'.length);
     if (request.method === 'GET' && (url.pathname === '/health' || url.pathname === '/diagnostic')) return json(diagnosticPayload());
     if (request.method === 'GET' && url.pathname === '/api/auth/csrf') {
-      const token = csrfToken();
+      const token = await tokenForSession(request) || csrfToken();
       return json({ csrfToken: token }, 200, { 'set-cookie': csrfCookie(token) });
     }
     if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
       if (!isSameOrigin(request)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-      if (!validCsrf(request)) return json({ error: 'CSRF_INVALID' }, 403);
+      if (!await validCsrf(request)) return json({ error: 'CSRF_INVALID' }, 403);
     }
     if (request.method === 'GET' && url.pathname === '/') return html(pageShell('قبس الرقمية — Staging', `<header class="top"><div class="brand"><span class="mark">Q</span><span>قبس الرقمية</span></div><a href="/login?portal=workspace">تسجيل الدخول</a></header><main class="wrap"><section class="card"><div class="eyebrow">QABS STAGING</div><span class="badge">تجريبي — غير مفعّل للإنتاج</span><h1 style="color:#081b36">بوابة قبس الرقمية</h1><p>نسخة اختبار معزولة للمصادقة والرحلة الأساسية. لا معاملات مالية أو بيانات إنتاج.</p><p class="meta">خدمات التأسيس: تأسيس الشركات الأمريكية · الامتثال والتجديدات. خدمات قبس الأخرى غير المرتبطة بالمتاجر: الدفع وحسابات الأعمال · الهوية البصرية · المواقع والأنظمة المخصصة · التسويق وإدارة التواصل · الاستشارات وتنظيم الأعمال · الحلول الرقمية والأتمتة.</p><a href="/login?portal=workspace"><button type="button">فتح صفحة الدخول</button></a><div class="links"><a href="/health">Health</a><a href="/control-center/">مركز التحكم</a></div></section></main>`));
     if (request.method === 'GET' && url.pathname === '/login') return html(loginPage());
@@ -117,7 +125,7 @@ const worker = {
       try {
         if (request.method === 'POST' && url.pathname === '/api/auth/login') { const body = await readJson(request); const limit = await consumeAuthRateLimit(env.DB, request, 'login', body.email); if (!limit.allowed) return json({ error: 'RATE_LIMITED' }, 429, { 'retry-after': String(limit.retryAfter) }); const result = await logIn(env.DB, body.email, body.password); return json(result.body, result.status, result.cookie ? { 'set-cookie': result.cookie } : {}); }
         if (request.method === 'POST' && url.pathname === '/api/auth/signup') { const body = await readJson(request); const limit = await consumeAuthRateLimit(env.DB, request, 'signup', body.email); if (!limit.allowed) return json({ error: 'RATE_LIMITED' }, 429, { 'retry-after': String(limit.retryAfter) }); const result = await signUp(env.DB, body.email, body.password); return json(result.body, result.status, result.cookie ? { 'set-cookie': result.cookie } : {}); }
-        if (request.method === 'POST' && url.pathname === '/api/auth/logout') { const result = await logOut(env.DB, request); return json(result.body, result.status, { 'set-cookie': result.cookie }); }
+        if (request.method === 'POST' && url.pathname === '/api/auth/logout') { const result = await logOut(env.DB, request); const response = json(result.body, result.status); for (const cookie of result.cookies) response.headers.append('set-cookie', cookie); return response; }
         if (request.method === 'GET' && url.pathname === '/api/auth/me') return json({ user: await currentUser(env.DB, request) });
       } catch {
         return json({ error: 'AUTH_TEMPORARILY_UNAVAILABLE' }, 500);

@@ -8,7 +8,7 @@ interface NewStoreModalProps {
 }
 
 export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose }) => {
-  const { language, addStore, storeTemplates, user } = useApp();
+  const { language, authStatus, createWorkspaceStore, setAuthModalOpen, setAuthMode, showToast, storeTemplates } = useApp();
   const isAr = language === 'ar';
 
   const [name, setName] = useState('');
@@ -19,6 +19,7 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
   const [currency, setCurrency] = useState('SAR');
   const [templateId, setTemplateId] = useState(storeTemplates[0]?.id || 'tpl_luxury_gold');
   const [gatewayType, setGatewayType] = useState<'Stripe' | 'Tap' | 'Moyasar'>('Tap');
+  const [saving, setSaving] = useState(false);
 
   if (!isOpen) return null;
 
@@ -32,35 +33,23 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
     setSubdomain(slug || `store-${Math.floor(100 + Math.random() * 900)}`);
   };
 
-  const selectedTemplate = storeTemplates.find(t => t.id === templateId) || storeTemplates[0];
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-
-    addStore({
-      name,
-      ownerName: user.name,
-      ownerEmail: user.email,
-      activityAr,
-      activityEn: activityAr,
-      country,
-      defaultLanguage,
-      subdomain: `${subdomain || 'mystore'}.qabs1.store`,
-      currency,
-      taxRate: country === 'SA' ? 15 : country === 'AE' ? 5 : 0,
-      theme: selectedTemplate?.theme || 'gold_executive',
-      templateId: selectedTemplate?.id || 'tpl_luxury_gold',
-      primaryColor: selectedTemplate?.primaryColor || '#004457',
-      accentColor: selectedTemplate?.accentColor || '#C8A24A',
-      fontFamily: selectedTemplate?.fontFamily || 'Cairo',
-      status: 'draft',
-      approvalStatus: 'draft',
-      paymentConnected: false,
-      paymentApprovalStatus: 'unconfigured',
-      gatewayType
-    });
-
+    if (!name.trim() || saving) return;
+    if (authStatus !== 'authenticated') {
+      setAuthMode('login');
+      setAuthModalOpen(true);
+      showToast(isAr ? 'سجّل الدخول أولاً لحفظ مسودة المتجر على الخادم.' : 'Sign in first to save a store draft on the server.');
+      return;
+    }
+    setSaving(true);
+    let created = false;
+    try {
+      created = await createWorkspaceStore({ name, activity: activityAr, country, defaultLanguage, currency, templateId });
+    } finally {
+      setSaving(false);
+    }
+    if (!created) return;
     onClose();
     setName('');
     setSubdomain('');
@@ -81,8 +70,8 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
               </h2>
               <p className="text-xs text-teal-100">
                 {isAr
-                  ? 'نموذج معاينة محلي فقط — لا ينشئ متجراً خادمياً أو عزلاً فعلياً للبيانات'
-                  : 'Local preview only — no server-side store or tenant isolation is created here'}
+                  ? 'حفظ مسودة متجر في خادم المعاينة — دون حجز نطاق أو تفعيل دفع'
+                  : 'Saves a store draft to the Preview server — no domain or payment activation'}
               </p>
             </div>
           </div>
@@ -141,7 +130,7 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              {isAr ? 'اقتراح نطاق فرعي (غير محجوز)' : 'Suggested Subdomain (Not Reserved)'}
+              {isAr ? 'اقتراح نطاق فرعي (غير محجوز وغير محفوظ)' : 'Suggested Subdomain (Not Reserved or Saved)'}
             </label>
             <div className="flex items-center" dir="ltr">
               <span className="px-3 py-2.5 bg-slate-100 border border-r-0 border-slate-300 rounded-l-xl text-xs text-slate-500 font-mono">
@@ -187,7 +176,7 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
                 onChange={e => setDefaultLanguage(e.target.value as 'ar' | 'en' | 'both')}
                 className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800"
               >
-                <option value="both">{isAr ? 'العربية والإنجليزية (RTL/LTR)' : 'Arabic & English (Both)'}</option>
+                <option value="both">{isAr ? 'العربية والإنجليزية (العربية افتراضياً في المعاينة)' : 'Arabic & English (Arabic default in Preview)'}</option>
                 <option value="ar">{isAr ? 'العربية فقط (RTL)' : 'Arabic Only'}</option>
                 <option value="en">{isAr ? 'الإنجليزية فقط (LTR)' : 'English Only'}</option>
               </select>
@@ -246,7 +235,7 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              {isAr ? 'بوابة الدفع المفضلة (اختيار تجريبي فقط — لا يتم الربط أو التفعيل)' : 'Preferred Gateway (Selection Only — Not Connected or Activated)'}
+              {isAr ? 'بوابة دفع مفضلة (للمناقشة فقط — لا تُحفظ ولا تُفعّل)' : 'Preferred Gateway (Preference Only — Not Saved or Activated)'}
             </label>
             <select
               value={gatewayType}
@@ -266,8 +255,8 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
                 {isAr ? 'سياسة الأمان والحوكمة في متاجر قبس:' : 'QABS Stores Governance Policy:'}
               </span>{' '}
               {isAr
-                ? 'هذا النموذج يحفظ بيانات تجريبية في المتصفح فقط. لا ينشئ متجراً على الخادم، ولا يحجز نطاقاً، ولا يربط بوابة دفع. إنشاء المتجر الفعلي وعزل بياناته يتطلبان استخدام البوابة الخلفية بعد تسجيل الدخول.'
-                : 'This local demo only saves browser-side sample data. It does not provision a server store, reserve a domain, or connect a payment gateway. Real store provisioning and tenant isolation require the authenticated portal backend.'}
+                ? 'سيتم حفظ مسودة إعداد المتجر في مساحة العمل وقاعدة بيانات المعاينة بعد تسجيل الدخول. لا يتم حجز النطاق المقترح أو نشر واجهة المتجر أو إضافة منتجات أو تفعيل بوابة دفع؛ إعداد المنتجات والطلبات والنشر ما زال غير مربوط.'
+                : 'The store setup draft is saved to your authenticated Preview workspace. The suggested domain is not reserved, and no storefront, products, orders or payment connection are created by this step.'}
             </div>
           </div>
 
@@ -281,11 +270,11 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
             </button>
             <button
               type="submit"
-              disabled={!name.trim()}
+              disabled={!name.trim() || saving}
               className="px-6 py-2.5 text-xs font-black text-white bg-gradient-to-r from-[#004457] to-[#00A896] hover:opacity-95 rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-40 flex items-center gap-2"
             >
               <Globe className="w-4 h-4" />
-              {isAr ? 'حفظ مسودة تجريبية محلية' : 'Save Local Demo Draft'}
+              {saving ? (isAr ? 'جارٍ الحفظ...' : 'Saving...') : (isAr ? 'حفظ مسودة على الخادم' : 'Save Server Draft')}
             </button>
           </div>
         </form>

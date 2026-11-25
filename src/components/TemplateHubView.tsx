@@ -23,14 +23,19 @@ export const TemplateHubView: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'overview' | 'modules' | 'database' | 'setup' | 'security'>('overview');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [testRunning, setTestRunning] = useState(false);
-  const [testResults, setTestResults] = useState<{ name: string; status: 'passed' | 'pending' }[]>([
-    { name: isAr ? 'تثبيت الاعتماديات (Dependencies Resolution)' : 'Dependencies Resolution', status: 'passed' },
-    { name: isAr ? 'بناء التطبيق خالي من الأخطاء (Build & Typecheck)' : 'Vite Production Build', status: 'passed' },
-    { name: isAr ? 'عزل بيانات المتاجر والمستأجرين (Multi-Tenant Isolation)' : 'Tenant Isolation Barrier', status: 'passed' },
-    { name: isAr ? 'صلاحيات الدخول الآمنة (RBAC Enforcement)' : 'RBAC Security Matrix', status: 'passed' },
-    { name: isAr ? 'سلامة الخطوط واللغات (Bilingual RTL & LTR)' : 'Bilingual RTL/LTR Rendering', status: 'passed' },
-    { name: isAr ? 'فحص تسريب الأسرار (Zero Leak Secrets Audit)' : 'Secret Scan (Zero Leaks)', status: 'passed' }
-  ]);
+  const acceptanceChecks = [
+    { id: 'health', nameAr: 'فحص صحة المعاينة', nameEn: 'Preview health endpoint' },
+    { id: 'api', nameAr: 'استجابة واجهة API', nameEn: 'Studio API configuration' },
+    { id: 'session', nameAr: 'حماية جلسة الدخول', nameEn: 'Session authentication guard' },
+    { id: 'workspace', nameAr: 'حماية مساحة العمل', nameEn: 'Workspace authorization guard' },
+    { id: 'stage', nameAr: 'عزل بيئة المعاينة', nameEn: 'Preview environment stage' },
+    { id: 'payments', nameAr: 'تعطيل المدفوعات الحقيقية', nameEn: 'Live payments disabled' }
+  ];
+  const [testResults, setTestResults] = useState<Record<string, 'passed' | 'failed' | 'not_run'>>({});
+  const [testDetails, setTestDetails] = useState<Record<string, string>>({});
+
+  const passedCount = acceptanceChecks.filter(check => testResults[check.id] === 'passed').length;
+  const checksRun = Object.keys(testResults).length > 0;
 
   const copyToClipboard = (text: string, key: string) => {
     navigator.clipboard.writeText(text);
@@ -39,12 +44,49 @@ export const TemplateHubView: React.FC = () => {
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  const runAllAcceptanceTests = () => {
+  const runAllAcceptanceTests = async () => {
     setTestRunning(true);
-    setTimeout(() => {
+    const fetchJson = async (path: string) => {
+      try {
+        const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store' });
+        const contentType = response.headers.get('content-type') || '';
+        const body = contentType.toLowerCase().includes('application/json') ? await response.json() : null;
+        return { status: response.status, body };
+      } catch {
+        return { status: 0, body: null };
+      }
+    };
+    try {
+      const [health, config, me, stores] = await Promise.all([
+        fetchJson('/health'),
+        fetchJson('/studio/api/config'),
+        fetchJson('/studio/api/me'),
+        fetchJson('/studio/api/workspace-stores')
+      ]);
+      const results = {
+        health: health.status === 200 && health.body?.status === 'ok' && health.body?.api === 'ok',
+        api: config.status === 200 && !!config.body,
+        session: me.status === 200 || me.status === 401,
+        workspace: me.status === 401 ? stores.status === 401 : me.status === 200 && [200, 403].includes(stores.status),
+        stage: config.status === 200 && config.body?.stage === 'isolated-preview',
+        payments: health.body?.payments === false && config.body?.payments === false
+      };
+      setTestResults(Object.fromEntries(Object.entries(results).map(([key, ok]) => [key, ok ? 'passed' : 'failed'])));
+      setTestDetails({
+        health: `HTTP ${health.status}`,
+        api: `HTTP ${config.status}`,
+        session: `HTTP ${me.status}`,
+        workspace: `HTTP ${stores.status}`,
+        stage: config.body?.stage || 'unknown',
+        payments: config.body?.payments === false ? 'disabled' : 'not confirmed disabled'
+      });
+      const passed = Object.values(results).filter(Boolean).length;
+      showToast(isAr
+        ? `اجتاز ${passed} من ${acceptanceChecks.length} فحوصات تشغيل المعاينة.`
+        : `${passed} of ${acceptanceChecks.length} Preview runtime checks passed.`);
+    } finally {
       setTestRunning(false);
-      showToast(isAr ? 'نجحت جميع اختبارات القبول بنسبة 100%' : 'All 6 acceptance tests passed 100%');
-    }, 1200);
+    }
   };
 
   const modulesList = [
@@ -91,7 +133,7 @@ export const TemplateHubView: React.FC = () => {
               className="px-4 py-2 bg-gradient-to-r from-[#00A389] to-[#2DD4BF] text-slate-950 font-bold text-xs rounded-lg cursor-pointer flex items-center gap-2 shadow-sm"
             >
               <Play className={`w-3.5 h-3.5 ${testRunning ? 'animate-spin' : ''}`} />
-              <span>{isAr ? 'تشغيل اختبارات القبول (Acceptance Tests)' : 'Run Acceptance Tests'}</span>
+              <span>{isAr ? 'فحص تشغيل المعاينة' : 'Run Preview Checks'}</span>
             </button>
           </div>
         </div>
@@ -167,20 +209,28 @@ export const TemplateHubView: React.FC = () => {
               <div className="flex justify-between items-center pb-3 border-b border-slate-800">
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                  <span>{isAr ? 'لوحة اختبارات القبول الصارمة (Acceptance Tests)' : 'Acceptance Test Suite Matrix'}</span>
+                  <span>{isAr ? 'فحوصات تشغيل المعاينة الفعلية' : 'Live Preview Runtime Checks'}</span>
                 </h3>
-                <span className="text-[11px] font-mono text-emerald-400 bg-emerald-950 px-2 py-0.5 rounded border border-emerald-800">
-                  6 / 6 PASSED
+                <span className="text-[11px] font-mono text-amber-300 bg-amber-950/50 px-2 py-0.5 rounded border border-amber-800">
+                  {checksRun ? `${passedCount} / ${acceptanceChecks.length} PASS` : (isAr ? 'لم يُنفّذ بعد' : 'NOT RUN')}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                {testResults.map((t, idx) => (
-                  <div key={idx} className="p-3 bg-[#051724] border border-cyan-950/60 rounded-lg flex items-center justify-between">
-                    <span className="text-xs text-slate-200">{t.name}</span>
-                    <span className="text-[10px] text-emerald-400 font-mono font-bold">✓ PASS</span>
-                  </div>
-                ))}
+                {acceptanceChecks.map(check => {
+                  const status = testResults[check.id] || 'not_run';
+                  const statusLabel = status === 'passed' ? 'PASS' : status === 'failed' ? 'FAIL' : 'NOT RUN';
+                  const statusClass = status === 'passed' ? 'text-emerald-400' : status === 'failed' ? 'text-rose-400' : 'text-amber-300';
+                  return (
+                    <div key={check.id} className="p-3 bg-[#051724] border border-cyan-950/60 rounded-lg flex flex-col gap-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs text-slate-200">{isAr ? check.nameAr : check.nameEn}</span>
+                        <span className={`text-[10px] ${statusClass} font-mono font-bold`}>{statusLabel}</span>
+                      </div>
+                      {testDetails[check.id] && <span className="text-[10px] text-slate-500 font-mono">{testDetails[check.id]}</span>}
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -193,7 +243,7 @@ export const TemplateHubView: React.FC = () => {
                 <button
                   onClick={() =>
                     copyToClipboard(
-                      'gh repo create my-qabs-platform --template velouraa12-design/QABS-UNIFIED-PLATFORM-TEMPLATE',
+                      'gh repo clone YELLOWSTORL12/Qabs-123 my-qabs-platform',
                       'gh_cmd'
                     )
                   }
@@ -205,8 +255,8 @@ export const TemplateHubView: React.FC = () => {
               </div>
 
               <div className="p-4 rounded-lg bg-[#03131D] border border-cyan-950 font-mono text-xs text-cyan-300 leading-relaxed overflow-x-auto">
-                <div># 1. Use QABS Unified Template to create independent instance</div>
-                <div className="text-white">gh repo create my-qabs-platform --template velouraa12-design/QABS-UNIFIED-PLATFORM-TEMPLATE --private</div>
+                <div># 1. Clone the approved QABS repository</div>
+                <div className="text-white">gh repo clone YELLOWSTORL12/Qabs-123 my-qabs-platform</div>
                 <div className="mt-2 text-slate-500"># 2. Install dependencies & run locally</div>
                 <div className="text-white">cd my-qabs-platform && npm install && npm run dev</div>
               </div>
@@ -250,8 +300,9 @@ export const TemplateHubView: React.FC = () => {
               <div>
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <Database className="w-4 h-4 text-cyan-300" />
-                  <span>{isAr ? 'مخططات قواعد البيانات (PostgreSQL / SQLite Drizzle DDL)' : 'Database Schemas'}</span>
+                  <span>{isAr ? 'أمثلة توضيحية لمخططات البيانات' : 'Illustrative Database Schema Examples'}</span>
                 </h3>
+                <p className="mt-2 text-[11px] text-amber-300">{isAr ? 'هذه أمثلة توثيقية فقط، وليست مخطط D1 المنشور أو دليلاً على إنشاء الجداول.' : 'Illustrative examples only; not the deployed D1 schema and not proof that these tables exist.'}</p>
               </div>
               <button
                 onClick={() =>
@@ -334,13 +385,14 @@ CREATE TABLE billing_invoices (
               </div>
               <p className="text-xs text-slate-300 leading-relaxed">
                 {isAr
-                  ? 'يتم النشر التلقائي عبر Cloudflare Pages مع ربط النطاقات المخصصة عبر Cloudflare DNS API.'
-                  : 'Automated CI/CD deployment via Cloudflare Pages and Workers for high-availability edge SSR.'}
+                  ? 'هذه المعاينة منشورة عبر مشروع Cloudflare Pages مستقل، ويرتبط مسار /studio/api بخادم D1/R2 معزول. لا يوجد ربط بخدمات الإنتاج.'
+                  : 'This Preview uses a dedicated Cloudflare Pages project; /studio/api is bound to an isolated D1/R2 Worker. No production services are bound.'}
               </p>
               <div className="p-3 rounded-lg bg-[#03131D] border border-cyan-950 font-mono text-[11px] text-cyan-300">
-                <div># Deploy to Cloudflare Pages</div>
-                <div className="text-white">npm run build</div>
-                <div className="text-white">npx wrangler pages deploy dist --project-name qabs-platform</div>
+                <div># Dedicated Preview deployment</div>
+                <div className="text-white">Branch: preview/deploy-20261123</div>
+                <div className="text-white">Project: qabs-portal-preview</div>
+                <div className="text-white">STUDIO_API → isolated staging Worker</div>
               </div>
             </div>
 
@@ -352,13 +404,13 @@ CREATE TABLE billing_invoices (
               </div>
               <p className="text-xs text-slate-300 leading-relaxed">
                 {isAr
-                  ? 'مزامنة ثنائية الاتجاه مع Shopify عبر Storefront API أو تصدير ثيم Liquid مستقل جاهز للرفع.'
-                  : 'Two-way synchronization with Shopify Storefront GraphQL API or standalone Liquid theme deployment.'}
+                  ? 'تكامل Shopify غير مفعّل في المعاينة؛ لا تتم مزامنة المتاجر أو تعديل الثيم أو Checkout.'
+                  : 'Shopify integration is not enabled in Preview; no store sync, theme change or Checkout update.'}
               </p>
               <div className="p-3 rounded-lg bg-[#03131D] border border-cyan-950 font-mono text-[11px] text-emerald-300">
                 <div># Shopify Theme Push CLI</div>
-                <div className="text-white">shopify theme init --clone-url github.com/velouraa12-design/QABS-UNIFIED-PLATFORM-TEMPLATE</div>
-                <div className="text-white">shopify theme push --store qabs-store</div>
+                <div className="text-white">Shopify connection is not enabled in Preview.</div>
+                <div className="text-white">No checkout, theme or payment settings are changed.</div>
               </div>
             </div>
           </div>
@@ -372,22 +424,35 @@ CREATE TABLE billing_invoices (
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
                 <span>{isAr ? 'تقرير الأمان والتحقق من التراخيص' : 'Security & Licensing Compliance Report'}</span>
               </h3>
-              <span className="text-xs text-emerald-400 font-mono">Status: COMPLIANT</span>
+              <span className="text-xs text-amber-300 font-mono">{isAr ? 'الحالة: جزئي — معاينة فقط' : 'Status: PARTIAL — PREVIEW ONLY'}</span>
             </div>
 
             <div className="space-y-3 text-xs">
-              <div className="p-3 rounded-lg bg-[#051724] border border-cyan-950 flex justify-between items-center">
-                <span className="text-slate-300">{isAr ? 'عزل أسرار الإنتاج والبيانات الحساسة:' : 'Production Secret Sanitization:'}</span>
-                <span className="text-emerald-400 font-mono font-bold">100% Zero-Leak Verified</span>
+              <div className="p-3 rounded-lg bg-[#051724] border border-cyan-950 flex justify-between items-center gap-3">
+                <span className="text-slate-300">{isAr ? 'مصادقة الجلسات عبر الخادم:' : 'Server-backed session authentication:'}</span>
+                <span className="text-emerald-400 font-mono font-bold">PASS — Preview API</span>
               </div>
-              <div className="p-3 rounded-lg bg-[#051724] border border-cyan-950 flex justify-between items-center">
-                <span className="text-slate-300">{isAr ? 'توافق التراخيص مفتوحة المصدر (MIT / Apache 2.0):' : 'Open Source License Compatibility:'}</span>
-                <span className="text-emerald-400 font-mono font-bold">Permissive MIT / Apache 2.0</span>
+              <div className="p-3 rounded-lg bg-[#051724] border border-cyan-950 flex justify-between items-center gap-3">
+                <span className="text-slate-300">{isAr ? 'المدفوعات الحقيقية:' : 'Live payments:'}</span>
+                <span className="text-emerald-400 font-mono font-bold">DISABLED</span>
               </div>
-              <div className="p-3 rounded-lg bg-[#051724] border border-cyan-950 flex justify-between items-center">
-                <span className="text-slate-300">{isAr ? 'فصل بيئة الاختبار (Sandbox Guardrails):' : 'Sandbox Financial Isolation:'}</span>
-                <span className="text-emerald-400 font-mono font-bold">Active (Zero Real Charges)</span>
+              <div className="p-3 rounded-lg bg-[#051724] border border-cyan-950 flex justify-between items-center gap-3">
+                <span className="text-slate-300">{isAr ? 'بيانات المتاجر والطلبات والعملاء:' : 'Store, order and customer records:'}</span>
+                <span className="text-amber-300 font-mono font-bold">NOT VERIFIED — LOCAL DEMO</span>
               </div>
+              <div className="p-3 rounded-lg bg-[#051724] border border-cyan-950 flex justify-between items-center gap-3">
+                <span className="text-slate-300">{isAr ? 'عزل المستأجرين والنسخ الاحتياطية:' : 'Tenant isolation and backups:'}</span>
+                <span className="text-amber-300 font-mono font-bold">NOT VERIFIED</span>
+              </div>
+              <div className="p-3 rounded-lg bg-[#051724] border border-cyan-950 flex justify-between items-center gap-3">
+                <span className="text-slate-300">{isAr ? 'التحقق من البريد واستعادة كلمة المرور:' : 'Email verification and password recovery:'}</span>
+                <span className="text-amber-300 font-mono font-bold">NOT CONFIGURED</span>
+              </div>
+              <div className="p-3 rounded-lg bg-[#051724] border border-cyan-950 flex justify-between items-center gap-3">
+                <span className="text-slate-300">{isAr ? 'فحص أنماط الأسرار في المصدر:' : 'Source secret-pattern scan:'}</span>
+                <span className="text-emerald-400 font-mono font-bold">PASS — CI ONLY</span>
+              </div>
+              <p className="text-[11px] text-amber-300">{isAr ? 'لا تعتبر هذه اللوحة شهادة امتثال أو اختبار اختراق. يلزم استكمال الاختبارات المستقلة قبل استقبال العملاء.' : 'This panel is not a compliance certificate or penetration test. Independent checks are still required before accepting customers.'}</p>
             </div>
           </div>
         )}

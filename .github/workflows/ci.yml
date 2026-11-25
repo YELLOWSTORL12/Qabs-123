@@ -2,7 +2,7 @@ name: QABS Platform CI & Quality Check
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, 'preview/**' ]
   pull_request:
     types: [ opened, synchronize, reopened, labeled, edited ]
     branches: [ main, master ]
@@ -37,6 +37,10 @@ jobs:
 
     - name: Build Application Bundle
       run: npm run build
+
+    - name: Read-only live Preview smoke checks
+      if: startsWith(github.ref, 'refs/heads/preview/')
+      run: npm run smoke:preview -- https://preview.qabs1.store
 
     - name: Basic secret pattern check (src only)
       run: |
