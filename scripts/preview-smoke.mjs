@@ -10,6 +10,7 @@ export const checks = [
   { path: '/studio/api/project-workspaces', status: 401, contentType: 'application/json' },
   { path: '/studio/api/project-catalog', status: 401, contentType: 'application/json' },
   { path: '/studio/api/workspace-stores', status: 401, contentType: 'application/json' },
+  { path: '/studio/api/services/catalog', status: 401, contentType: 'application/json' },
 ];
 
 export async function smoke(base, fetchImpl = fetch) {
