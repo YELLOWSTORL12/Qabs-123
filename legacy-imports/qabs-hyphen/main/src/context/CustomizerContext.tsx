@@ -34,14 +34,14 @@ export interface SiteContent {
 }
 
 const DEFAULT_SITE_CONTENT: SiteContent = {
-  heroBadgeAr: 'باقة انطلاقة الدفع العالمي',
-  heroBadgeEn: 'Global Payments Launch Package',
-  heroTitleAr: 'خلّ تجارتك تنطلق عالميًا مع قبس!',
-  heroTitleEn: 'Propel Your Global Commerce with QABS!',
+  heroBadgeAr: 'منصة خدمات الأعمال المتكاملة',
+  heroBadgeEn: 'All-in-One Business Services Platform',
+  heroTitleAr: 'كل خدمات أعمالك في منصة واحدة',
+  heroTitleEn: 'All Your Business Services in One Platform',
   heroSubtitleAr:
-    'بوابتك المعتمدة نحو التجارة العالمية: تأسيس شركات LLC أمريكية، استخراج الرقم الضريبي الفيدرالي EIN، تجهيز بوابات Stripe و PayPal، وفتح الحسابات البنكية الدولية.',
+    'نساعدك على تأسيس شركتك، وإدارة التزاماتها، وإنشاء متجرك الإلكتروني، وتجهيز حلول الدفع، وتطوير أعمالك.',
   heroSubtitleEn:
-    'Your sovereign gateway to global business: US LLC formation, Federal EIN issuance, Stripe & PayPal turnkey setup, and commercial fintech banking.',
+    'We help you form your company, manage compliance, build your online store, prepare payment solutions, and grow digitally.',
   heroCtaTextAr: 'ابدأ الآن — اطلب مراجعة باقتك',
   heroCtaTextEn: 'Start Now — Review Package',
   heroCtaLink: 'https://qabs1.store',
