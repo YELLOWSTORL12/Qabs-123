@@ -193,7 +193,7 @@ export const ServiceRequestsPanel: React.FC<{ language: string }> = ({ language 
 
           <label className="block space-y-1">
             <span className="text-xs font-bold text-slate-600 dark:text-slate-300">{isAr ? 'نوع الخدمة' : 'Service'}</span>
-            <select value={selectedServiceKey} onChange={event => setSelectedServiceKey(event.target.value)} disabled={loading || catalog.length === 0} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-[#C8A24A] dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+            <select value={selectedServiceKey} onChange={event => setSelectedServiceKey(event.target.value)} disabled={loading || catalog.length === 0 || editingRequestId !== null} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-[#C8A24A] dark:border-slate-700 dark:bg-slate-900 dark:text-white">
               {catalog.map(item => <option key={item.key} value={item.key}>{isAr ? item.ar : item.en}</option>)}
             </select>
           </label>
