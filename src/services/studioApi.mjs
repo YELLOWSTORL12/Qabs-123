@@ -68,6 +68,23 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     },
     submitFormationSelection: details => request('/formation-selections', { method: 'POST', body: details }),
     listServiceCatalog: () => request('/services/catalog'),
+    listServiceRequests: (filters = {}) => {
+      const params = new URLSearchParams();
+      for (const key of ['service', 'status', 'page', 'workspace_id']) {
+        const value = filters[key];
+        if (value !== undefined && value !== '') params.set(key, String(value));
+      }
+      return request(`/services/requests${params.size ? `?${params.toString()}` : ''}`);
+    },
+    createServiceRequest: details => request('/services/requests', { method: 'POST', body: details }),
+    submitServiceRequest: (requestId, revision) => {
+      if (!requestId) throw new Error('request_id_required');
+      if (!Number.isSafeInteger(revision) || revision < 0) throw new Error('request_revision_required');
+      return request(`/services/requests/${encodeURIComponent(requestId)}/submit`, {
+        method: 'POST',
+        body: { revision, confirm: true }
+      });
+    },
     // The deployed worker exposes an unfiltered admin queue and status transitions
     // on the owner-scoped request resource; do not advertise unsupported filters/routes.
     listAdminRequests: () => request('/admin/requests'),
