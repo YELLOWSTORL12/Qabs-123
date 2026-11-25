@@ -2,11 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import { useCustomizer } from '../context/CustomizerContext.tsx';
 import { AppLink } from '../context/RouterContext.tsx';
-import {
-  SERVICE_CATEGORY_LABELS,
-  getServicesByCategory
-} from '../data/pages/index.ts';
-import { ServiceCategoryId } from '../types/pages.ts';
+import { getServicesByCategory } from '../data/pages/index.ts';
 import { SUBSCRIPTION_PLANS } from '../data/mockData.ts';
 import { US_STATES_PRICING, QABS_FORMATION_PKGS } from '../data/usStatesPricing.ts';
 import { usePageSeo } from '../utils/seo.ts';
