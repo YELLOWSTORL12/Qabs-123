@@ -134,6 +134,7 @@ export const ServiceRequestsPanel: React.FC<{ language: string }> = ({ language 
     setEditingRevision(request.revision);
     setError('');
     setNotice('');
+    window.requestAnimationFrame(() => document.getElementById('service-request-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
   const handleSubmit = async (request: ServiceRequest) => {
@@ -184,7 +185,7 @@ export const ServiceRequestsPanel: React.FC<{ language: string }> = ({ language 
       {notice && <div role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">{notice}</div>}
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <form onSubmit={handleSave} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-[#071D2B] space-y-4">
+        <form id="service-request-form" onSubmit={handleSave} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-[#071D2B] space-y-4">
           <div className="flex items-center justify-between gap-3">
             <h3 className="font-black text-[#004457] dark:text-white">{isAr ? 'تقديم طلب خدمة' : 'Create a service request'}</h3>
             <span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{isAr ? 'حفظ خادمي' : 'Server-backed'}</span>
@@ -279,7 +280,7 @@ export const ServiceRequestsPanel: React.FC<{ language: string }> = ({ language 
                       </button>
                     )}
                     {canSubmit && (
-                      <button type="button" onClick={() => void handleSubmit(request)} disabled={submittingId !== null || editingRequestId === request.id} className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#C8A24A] px-3 py-2 text-xs font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-50">
+                      <button type="button" onClick={() => void handleSubmit(request)} disabled={submittingId !== null || editingRequestId !== null} className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#C8A24A] px-3 py-2 text-xs font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-50">
                         <Send className="h-3.5 w-3.5" />
                         {submittingId === request.id ? (isAr ? 'جارٍ الإرسال…' : 'Submitting…') : (isAr ? 'إرسال للمراجعة' : 'Submit for review')}
                       </button>
