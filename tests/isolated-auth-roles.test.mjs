@@ -23,7 +23,7 @@ test('new account credentials are normalized and constrained', () => {
 });
 
 test('role grant schema does not accept arbitrary role strings', () => {
-  assert.match(AUTH_SCHEMA, /CHECK\(role IN \('customer', 'admin', 'super_admin', 'support_agent', 'compliance_officer'\)\)/);
+  assert.match(AUTH_SCHEMA, /CHECK\(role IN \('customer', 'admin', 'super_admin', 'staff', 'partner', 'store_owner', 'store_staff', 'support_agent', 'compliance_officer'\)\)/);
 });
 
 test('platform role authorization accepts server-derived multi-role arrays', () => {

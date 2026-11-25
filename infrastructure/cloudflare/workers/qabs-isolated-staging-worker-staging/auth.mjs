@@ -21,7 +21,7 @@ CREATE INDEX IF NOT EXISTS idx_staging_sessions_expiry ON staging_sessions(expir
 CREATE TABLE IF NOT EXISTS staging_user_role_grants (
   grant_id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE CASCADE,
-  role TEXT NOT NULL CHECK(role IN ('customer', 'admin', 'super_admin', 'support_agent', 'compliance_officer')),
+  role TEXT NOT NULL CHECK(role IN ('customer', 'admin', 'super_admin', 'staff', 'partner', 'store_owner', 'store_staff', 'support_agent', 'compliance_officer')),
   granted_by TEXT REFERENCES staging_users(id) ON DELETE RESTRICT,
   granted_at TEXT NOT NULL,
   revoked_by TEXT REFERENCES staging_users(id) ON DELETE RESTRICT,
@@ -118,12 +118,16 @@ async function ensureSchema(db) {
 async function userView(db, row) {
   if (!row) return null;
   const result = await db.prepare(
-    "SELECT role FROM staging_user_role_grants WHERE user_id = ?1 AND revoked_at IS NULL ORDER BY CASE role WHEN 'super_admin' THEN 1 WHEN 'admin' THEN 2 WHEN 'support_agent' THEN 3 WHEN 'compliance_officer' THEN 4 ELSE 5 END"
+    "SELECT role FROM staging_user_role_grants WHERE user_id = ?1 AND revoked_at IS NULL ORDER BY CASE role WHEN 'super_admin' THEN 1 WHEN 'admin' THEN 2 WHEN 'staff' THEN 3 WHEN 'store_owner' THEN 4 WHEN 'store_staff' THEN 5 WHEN 'partner' THEN 6 WHEN 'support_agent' THEN 7 WHEN 'compliance_officer' THEN 8 ELSE 9 END"
   ).bind(row.id).all();
   const roles = (result.results || []).map(item => item.role);
   // Keep the legacy single-role field during the migration period.
   const role = roles.includes('super_admin') ? 'super_admin'
     : roles.includes('admin') ? 'admin'
+    : roles.includes('staff') ? 'staff'
+    : roles.includes('store_owner') ? 'store_owner'
+    : roles.includes('store_staff') ? 'store_staff'
+    : roles.includes('partner') ? 'partner'
     : roles.includes('support_agent') ? 'support_agent'
     : roles.includes('compliance_officer') ? 'compliance_officer'
     : 'customer';

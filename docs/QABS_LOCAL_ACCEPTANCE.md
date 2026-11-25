@@ -1,24 +1,25 @@
 # Local QABS integration acceptance — incomplete
 
-This file records synthetic local tests only. It is not deployment approval.
+These results cover synthetic local tests only, not the deployed environment. The conditional authorization to push or deploy is not effective until all acceptance gates pass.
 
-- Integration branch: `integration/qabs-unified-20261126`.
-- #157: local merge `952f59a`; after merge, build succeeded and 164 Node tests passed.
-- #160: local merge `efaa260`; after merge, build and lint succeeded and 174 Node tests passed.
-- Local browser/workerd harness: `QABS_LOCAL_TEST_PACKAGE_ROOT=/path/to/localtools node scripts/local-workerd-browser.mjs`. Install `miniflare@4` and `playwright@1` into that separate directory; set `QABS_CHROMIUM` if Chromium is not at `/usr/local/bin/chromium`. The harness uses ephemeral D1/R2, a stub outbound Worker, and browser-origin restrictions. Its compatibility date is `2026-08-06`, the latest supported by the installed workerd; the staging config declares a later date. No remote service is called by the harness.
-- This harness is deliberately nonzero while its acceptance checks fail. It does not claim exhaustive coverage of all document routes, permissions, service bindings, or side effects.
+- Branch: `integration/qabs-unified-20261126`; #167, #152, #165, #166, #161, #164 (ancestor), #157 and #160 are integrated locally.
+- Browser harness: `QABS_LOCAL_TEST_PACKAGE_ROOT=/path/to/localtools node scripts/local-workerd-browser.mjs`. It uses ephemeral local D1 and R2, a disabled outbound Worker, and browser-origin restrictions. Its compatibility date is `2026-08-06`, the latest supported by the installed workerd; staging declares a later date. The harness intentionally exits nonzero when its resource-separation check fails. It does not claim exhaustive coverage of routes, permissions, or side effects.
+- Role migration harness: `QABS_LOCAL_TEST_PACKAGE_ROOT=/path/to/localtools node scripts/local-d1-role-migration.mjs`. It runs synthetic local D1 only. Migration statements were applied together in one atomic D1 batch, preserving an existing grant, accepting the additional roles and rejecting an unknown role. Do not execute migration statements separately or apply them remotely without backup and a reviewed migration plan.
 
-## Verified on the synthetic local runtime
+## Demonstrated locally
 
-Signup, login and logout; HttpOnly session and CSRF cookies; draft store creation; clean `/workspace/stores`, legacy hash cleanup and hard reload of a nested workspace path; cross-tenant and same-tenant account store isolation; service-request replay and read; formation submission through the UI; R2 upload and owner download; same-tenant different-owner document denial; explicit admin grant and customer denial for the two global admin endpoints.
+- Signup, login and logout; HttpOnly session and CSRF cookies; draft store creation; clean `/workspace/stores`, legacy hash cleanup and hard reload of a nested workspace path.
+- Same-tenant account isolation for store list, detail, configuration, product reads and mutations; separate per-store product-creation idempotency responses and successful same-store replay.
+- Service-request replay and retrieval; a synthetic formation submission through the UI; R2 upload and owner download, and 403 for a different owner in the same tenant.
+- Customer denied global admin endpoints; explicit admin and staff grants allowed; partner, store_owner and store_staff denied those endpoints. A store_staff account with an explicit synthetic store grant can read and create products. A super_admin can create an audited staff grant. These checks do not establish exhaustive authorization across every route.
 
 ## Blocking failures and unverified requirements
 
-1. Store list, detail, configuration and native commerce now require explicit account-to-store access in addition to tenant scope. New stores atomically receive an owner grant. Existing stores without explicit grants fail closed; migration and store-staff administration remain unimplemented. Never infer owners or modify remote data without a reviewed backup and migration.
-2. `staff`, `partner`, `store_owner` and `store_staff` are rejected by the current role-grants table. The seven-role server authorization and store-specific grants are incomplete.
-3. Auth and store tables are currently in the same `DB` binding. The Worker guard and manifests still name the isolated 20261110 D1 and artifacts bucket. The phase-2 migration uses different tables (`users`, `sessions`) from the integrated Worker (`staging_users`, `staging_sessions`); changing names/bindings alone would not unify the schemas. Design and locally test the adapter/migration and separate service D1, store D1, document R2 and store-image R2 before deployment; do not copy or mutate remote data.
-4. Only the isolated commerce document path was demonstrated with tenant plus owner checks. Recovered document/file implementations require separate review and must not be treated as verified.
-5. Browser checks do not establish exact visual parity or all seven roles. The local harness blocks outbound networking; this is not proof of the remote Worker's or recovered services' deployment configuration. Revalidate all side effects and deployment bindings before seeking approval.
+1. Authentication and stores share one `DB` binding. The Worker guard and manifests still reference the isolated 20261110 D1 and artifacts bucket. The phase-2 migration uses different tables (`users`, `sessions`) from the integrated Worker (`staging_users`, `staging_sessions`); changing bindings alone would not unify the schemas. Design and locally test schema migration and separation of service D1, store D1, document R2 and store-image R2 before deployment. Do not copy or mutate remote data without backup.
+2. New stores receive an explicit owner grant. Existing stores without grants fail closed; reviewed migration and store-staff grant management are not implemented. The product idempotency key is now scoped to store: a reviewed transition for existing keys is required to avoid duplicate retry effects on existing data.
+3. Only the isolated commerce document path was demonstrated with tenant plus owner checks. Recovered document/file implementations require review and must not be treated as verified.
+4. Seven role names were exercised, but role coverage is not exhaustive and the old role-grants table needs a carefully executed migration before it can accept new roles. Global admin visibility and store-staff provisioning across every store route remain unverified.
+5. Browser checks do not establish exact visual parity. Local outbound networking is blocked; that does not prove that the remote Worker's recovered services, Resend, Cron or payment paths are disabled. Validate them before any deployment.
 6. Zapier GitHub connections and old triggers have not been changed or verified.
 
-No `git push` or deployment was performed after the user's prohibition. The remote branch is behind the local integration work.
+No push, remote resource mutation, worker backup, or deployment was performed. The remote branch remains behind the local integration work. All seven acceptance gates have not passed; do not deploy.

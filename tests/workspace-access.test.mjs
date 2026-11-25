@@ -14,6 +14,7 @@ test('legacy admin strings never become super_admin in the client', () => {
   assert.equal(mapServerRole('admin'), 'admin');
   assert.equal(mapServerRole('support_agent'), 'support_agent');
   assert.equal(mapServerRole('compliance_officer'), 'compliance_officer');
+  for (const role of ['staff','customer','partner','store_owner','store_staff']) assert.equal(mapServerRole(role), role);
   assert.equal(mapServerRole('unknown'), 'merchant');
 });
 

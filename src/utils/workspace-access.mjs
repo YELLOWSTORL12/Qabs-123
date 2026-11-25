@@ -9,10 +9,11 @@ export function canAccessAdmin(role) {
   return role === 'super_admin';
 }
 
-/** @returns {'super_admin' | 'admin' | 'support_agent' | 'compliance_officer' | 'merchant'} */
+/** Server roles are never promoted; unknown legacy values remain non-admin. */
 export function mapServerRole(role) {
   if (role === 'super_admin') return 'super_admin';
   if (role === 'admin') return 'admin';
+  if (['staff', 'customer', 'partner', 'store_owner', 'store_staff'].includes(role)) return role;
   if (role === 'support_agent') return 'support_agent';
   if (role === 'compliance_officer') return 'compliance_officer';
   // Unknown and legacy roles never gain elevated privileges in the client.

@@ -79,7 +79,7 @@ export async function platformRoute(request, env, url) {
 
     // Global service-request administration is granted only by explicit server-side role grants.
     const grantedRoles = Array.isArray(user.roles) ? user.roles : [];
-    const canAdministerRequests = grantedRoles.includes('admin') || grantedRoles.includes('super_admin');
+    const canAdministerRequests = grantedRoles.includes('admin') || grantedRoles.includes('super_admin') || grantedRoles.includes('staff');
     if (url.pathname === base + '/admin/requests' && request.method === 'GET') {
       if (!canAdministerRequests) return json({ error: 'FORBIDDEN' }, 403);
       const limit = Math.min(Math.max(Number(url.searchParams.get('limit') || 50), 1), 100);

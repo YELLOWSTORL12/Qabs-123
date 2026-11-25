@@ -43,7 +43,7 @@ async function body(request) { try { const value = await request.json(); return 
 async function ensureCommerceSchema(db) { for (const statement of SCHEMA) await db.prepare(statement).run(); }
 function roleFor(user, membership) {
   const roles = Array.isArray(user.roles) ? user.roles : [user.role];
-  return ['super_admin', 'admin', 'support_agent', 'compliance_officer'].find(role => roles.includes(role))
+  return ['super_admin', 'admin', 'staff', 'store_owner', 'store_staff', 'partner', 'support_agent', 'compliance_officer'].find(role => roles.includes(role))
     || membership?.role || user.role;
 }
 export function hasPlatformRole(user, role) {
@@ -86,7 +86,7 @@ export async function commerceRoute(request, env, url) {
 
     // Cross-tenant store review is restricted to explicit platform role grants.
     const platformRoles = Array.isArray(user.roles) ? user.roles : [];
-    const canReviewStores = platformRoles.includes('admin') || platformRoles.includes('super_admin');
+    const canReviewStores = platformRoles.includes('admin') || platformRoles.includes('super_admin') || platformRoles.includes('staff');
     if (request.method === 'GET' && url.pathname === base + '/admin/stores') {
       if (!canReviewStores) return json({ error: 'FORBIDDEN' }, 403);
       const result = await env.DB.prepare('SELECT s.id, s.tenant_id, s.name, s.slug, s.status, s.created_at, t.name AS tenant_name FROM staging_stores s JOIN staging_tenants t ON t.id = s.tenant_id ORDER BY s.created_at DESC LIMIT 100').all();
@@ -259,7 +259,7 @@ export async function commerceRoute(request, env, url) {
       const input = await body(request);
       const role = text(input?.role, 40);
       const reason = text(input?.reason, 500);
-      if (!['admin', 'super_admin', 'support_agent', 'compliance_officer'].includes(role) || !reason) return json({ error: 'INVALID_ROLE_GRANT' }, 400);
+      if (!['admin', 'super_admin', 'staff', 'partner', 'store_owner', 'store_staff', 'support_agent', 'compliance_officer'].includes(role) || !reason) return json({ error: 'INVALID_ROLE_GRANT' }, 400);
       const grantId = id('rgr');
       const timestamp = now();
       try {

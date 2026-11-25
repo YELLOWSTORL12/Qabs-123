@@ -48,7 +48,10 @@ export async function nativeStoreCommerceRoute(request,env,url){
   if(parts[2]!=='stores'||!storeId)return json({error:'NOT_FOUND'},404);
   if(!await store(env.DB,tenant,storeId,user.id))return json({error:'NOT_FOUND'},404);
   const mutation = !['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase());
-  if(mutation&&!WRITE_ROLES.has(member.role))return json({error:'FORBIDDEN'},403);
+  if(mutation&&!WRITE_ROLES.has(member.role)) {
+   const access=await env.DB.prepare('SELECT role FROM staging_store_access WHERE store_id=?1 AND tenant_id=?2 AND user_id=?3').bind(storeId,tenant,user.id).first();
+   if(access?.role!=='staff' || !user.roles?.includes('store_staff'))return json({error:'FORBIDDEN'},403);
+  }
   const resource=parts[4]||'';
   if(resource==='products'&&request.method==='GET'){
    const {limit,offset}=page(url);const q=str(url.searchParams.get('q'),100);
@@ -58,7 +61,9 @@ export async function nativeStoreCommerceRoute(request,env,url){
   if(resource==='products'&&request.method==='POST'){
    const b=await readBody(request),title=str(b?.title,180),description=typeof b?.description==='string'?b.description.slice(0,5000):'';
    if(!title)return json({error:'INVALID_PRODUCT'},400);
-   const key=str(request.headers.get('idempotency-key'),120);if(!key)return json({error:'IDEMPOTENCY_KEY_REQUIRED'},400);
+   const suppliedKey=str(request.headers.get('idempotency-key'),120);if(!suppliedKey)return json({error:'IDEMPOTENCY_KEY_REQUIRED'},400);
+   // Scope replay responses to the store so another store in this tenant cannot retrieve them.
+   const key=JSON.stringify([storeId,suppliedKey]);
    const old=await env.DB.prepare('SELECT operation,response_json FROM native_store_idempotency WHERE tenant_id=?1 AND key=?2').bind(tenant,key).first();
    if(old)return old.operation==='product.create'?new Response(old.response_json,{status:200,headers:HEADERS}):json({error:'IDEMPOTENCY_CONFLICT'},409);
    const productId=id('prd'),ts=now(),response={product:{id:productId,title,description,status:'draft',revision:1,created_at:ts,updated_at:ts}};
