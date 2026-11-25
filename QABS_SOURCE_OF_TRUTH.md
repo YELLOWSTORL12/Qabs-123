@@ -10,7 +10,7 @@
 | Customer portal and Studio route | Cloudflare Worker routes under `portal.qabs1.store` | The current UI exposes preview/planned areas; verify backend persistence per feature. |
 | Isolated staging smoke environment | Cloudflare Worker `qabs-isolated-staging-worker-staging` + D1 `qabs-isolated-staging-db-20261110` + R2 `qabs-isolated-staging-artifacts-20261110` | Non-production only. Health output is sanitized. |
 | Demo | Cloudflare Pages project `qabs-123-demo` at `demo.qabs1.store` | Demonstration environment; HTTP 200 is not a readiness proof. |
-| Main application repository | GitHub `velouraa12-design/Qabs-123` | Current repo is a Vite/React front end with local mock state. |
+| Main application repository | GitHub `YELLOWSTORL12/Qabs-123` | Current repo is a Vite/React front end with local mock state. |
 | Store/commerce data plane | Cloudflare D1 `qabs-stores-db` and related Workers | Do not merge with portal databases by name alone. |
 | Forms/notification intake | Cloudflare D1 `qabs-forms-db` and its Worker | Separate ownership until schemas and relationships are matched. |
 | Formation/portal staging data | Cloudflare D1 `qabs-digital-portal-staging-db` | Staging data plane; migration requires counts, relationship checks, and rollback. |
