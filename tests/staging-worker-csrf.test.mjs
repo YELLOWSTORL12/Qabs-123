@@ -83,11 +83,12 @@ test('workspace exposes authenticated RTL dashboard and tenant-backed stores vie
   const source = await readFile(new URL('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/entrypoint.mjs', import.meta.url), 'utf8');
   assert.match(source, /url\.pathname === '\/workspace\/stores'/);
   assert.match(source, /workspacePage\(user, true\)/);
-  assert.match(source, /fetch\("\/api\/platform\/stores"/);
-  assert.match(source, /method:"POST"/);
-  assert.match(source, /"x-csrf-token":token/);
-  assert.match(source, /href="\/workspace\/stores"/);
-  assert.match(source, /@media\(max-width:800px\)/);
+  const ui = await readFile(new URL('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/workspace-ui.mjs', import.meta.url), 'utf8');
+  assert.match(ui, /\/api\/platform\/stores/);
+  assert.match(ui, /method:'POST'/);
+  assert.match(ui, /headers\['x-csrf-token'\]=await csrfToken\(\)/);
+  assert.match(ui, /href="\/workspace\/stores"/);
+  assert.match(ui, /@media\(max-width:760px\)/);
   assert.match(source, /dir=\"rtl\"/);
   const commerceSource = await readFile(new URL('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/commerce.mjs', import.meta.url), 'utf8');
   assert.match(commerceSource, /WHERE tenant_id = \?1 ORDER BY created_at DESC/);

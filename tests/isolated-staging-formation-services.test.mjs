@@ -31,10 +31,11 @@ test('isolated staging exposes catalog, drafts and explicit submission without p
   assert.match(moduleSource, /no-store/);
 });
 
-test('isolated staging worker routes formation module and links it from workspace', () => {
+test('isolated staging worker routes formation module and links it from workspace', async () => {
   assert.match(entry, /import \{ formationServicesRoute \} from '\.\/formation-services\.mjs'/);
   assert.match(entry, /await formationServicesRoute\(request, env, url\)/);
-  assert.match(entry, /href="\/company-formation"/);
+  const ui = await (await import('node:fs/promises')).readFile(new URL('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/workspace-ui.mjs', import.meta.url), 'utf8');
+  assert.match(ui, /href="\/company-formation"/);
 });
 
 test('Wrangler config is constrained to the approved isolated staging D1 and R2', () => {

@@ -114,27 +114,28 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   };
   const slugTabs = Object.fromEntries(Object.entries(tabSlugs).map(([tab, slug]) => [slug, tab])) as Record<string, ClientTab>;
   const tabFromLocation = (): ClientTab => {
-    const match = window.location.hash.match(/^#\/workspace\/([^?]+)/);
-    return (match && slugTabs[match[1]]) || 'overview';
+    const path = window.location.pathname.replace(/\/+$/, '');
+    const slug = path.startsWith('/workspace/') ? path.slice('/workspace/'.length).split('/').pop() : 'overview';
+    return (slug && slugTabs[slug]) || 'overview';
   };
   const [activeTab, setActiveTab] = useState<ClientTab>(tabFromLocation);
   const navigateToTab = (tab: ClientTab) => {
     setActiveTab(tab);
-    const nextHash = `#/workspace/${tabSlugs[tab]}`;
-    if (window.location.hash !== nextHash) window.history.pushState({ qabsWorkspace: tab }, '', nextHash);
+    const nextPath = tab === 'overview' ? '/workspace' : `/workspace/${tabSlugs[tab]}`;
+    if (window.location.pathname !== nextPath || window.location.hash) window.history.pushState({ qabsWorkspace: tab }, '', nextPath);
   };
 
   useEffect(() => {
     const syncTab = () => setActiveTab(tabFromLocation());
     window.addEventListener('popstate', syncTab);
-    window.addEventListener('hashchange', syncTab);
-    if (!window.location.hash.startsWith('#/workspace/')) {
-      window.history.replaceState({ qabsWorkspace: 'overview' }, '', '#/workspace/overview');
+    const legacy = window.location.hash.match(/^#\/workspace\/([^?]+)/);
+    if (legacy && slugTabs[legacy[1]]) {
+      const tab = slugTabs[legacy[1]];
+      const path = tab === 'overview' ? '/workspace' : `/workspace/${tabSlugs[tab]}`;
+      window.history.replaceState({ qabsWorkspace: tab }, '', path);
+      setActiveTab(tab);
     }
-    return () => {
-      window.removeEventListener('popstate', syncTab);
-      window.removeEventListener('hashchange', syncTab);
-    };
+    return () => window.removeEventListener('popstate', syncTab);
   }, []);
 
   // Server workspace projects are authoritative when present. Local demo records remain a fallback only.
