@@ -191,3 +191,43 @@ test('creates workspace store drafts through same-origin CSRF-protected endpoint
   }
   assert.ok(calls.every(call => !new Headers(call.options.headers).has('Authorization')));
 });
+
+
+test('lists service requests with encoded filters through the same-origin API', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    return json(200, { requests: [] });
+  }});
+  await api.listServiceRequests({ service: 'formation', status: 'under_review', page: 2, workspace_id: 'workspace id' });
+  assert.equal(calls[0].url, '/studio/api/services/requests?service=formation&status=under_review&page=2&workspace_id=workspace+id');
+  assert.equal(calls[0].options.credentials, 'same-origin');
+});
+
+test('creates and submits service requests with CSRF protection', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith('/me')) return json(200, { csrfToken: 'csrf-service-test' });
+    return json(200, { request: { id: '123e4567-e89b-12d3-a456-426614174000' } });
+  }});
+  const payload = {
+    service: 'formation',
+    title: 'Example LLC formation',
+    payload: { company_name: 'Example LLC', state: 'WY', activity: 'Software services' },
+    attempt_id: '123e4567-e89b-12d3-a456-426614174001'
+  };
+  await api.createServiceRequest(payload);
+  await api.submitServiceRequest('123e4567-e89b-12d3-a456-426614174000', 1);
+  assert.deepEqual(calls.map(call => call.url), [
+    '/studio/api/me',
+    '/studio/api/services/requests',
+    '/studio/api/services/requests/123e4567-e89b-12d3-a456-426614174000/submit'
+  ]);
+  for (const call of calls.slice(1)) {
+    assert.equal(new Headers(call.options.headers).get('X-CSRF-Token'), 'csrf-service-test');
+    assert.equal(call.options.credentials, 'same-origin');
+  }
+  assert.deepEqual(JSON.parse(calls[1].options.body), payload);
+  assert.deepEqual(JSON.parse(calls[2].options.body), { revision: 1, confirm: true });
+});
