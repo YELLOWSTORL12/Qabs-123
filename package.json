@@ -10,7 +10,8 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
-    "smoke:preview": "node scripts/preview-smoke.mjs"
+    "smoke:preview": "node scripts/preview-smoke.mjs",
+    "test:phase2-worker": "node --test tests/phase2-worker-bundle.test.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

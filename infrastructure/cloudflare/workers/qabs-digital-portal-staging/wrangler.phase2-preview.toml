@@ -1,0 +1,20 @@
+name = "qabs-services-phase2-preview"
+main = "worker.mjs"
+compatibility_date = "2026-11-24"
+workers_dev = true
+preview_urls = false
+
+[vars]
+APP_ORIGIN = "https://qabs-services-phase2-preview.qabs1store.workers.dev"
+APP_BASEPATH = "/studio"
+REGISTRATION_ENABLED = "false"
+CONSOLE_ENABLED = "false"
+PROJECTS_ENABLED = "false"
+WORKSPACE_STORES_ENABLED = "false"
+SECURITY_ENROLLMENT_ENABLED = "false"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "qabs-services-phase2-test-20261124"
+database_id = "e1e71a81-32d6-43fb-9259-9fcaceeeda5f"
+migrations_dir = "migrations"

@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Private synthetic Phase 2 test credentials
+.qabs-phase2-test-credentials.json

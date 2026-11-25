@@ -6,6 +6,7 @@ const SCHEMA = [
   CREDIT_SCHEMA,
   "CREATE TABLE IF NOT EXISTS staging_documents (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, owner_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE RESTRICT, object_key TEXT NOT NULL UNIQUE, filename TEXT NOT NULL, content_type TEXT NOT NULL, size_bytes INTEGER NOT NULL, created_at TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS idx_staging_documents_tenant_created ON staging_documents(tenant_id, created_at DESC)",
+  "CREATE INDEX IF NOT EXISTS idx_staging_documents_tenant_owner_created ON staging_documents(tenant_id, owner_id, created_at DESC)",
   "CREATE TABLE IF NOT EXISTS staging_stores (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, name TEXT NOT NULL, slug TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', created_at TEXT NOT NULL, UNIQUE (tenant_id, slug))",
   "CREATE INDEX IF NOT EXISTS idx_staging_stores_tenant ON staging_stores(tenant_id)",
   "CREATE TABLE IF NOT EXISTS staging_store_configs (store_id TEXT PRIMARY KEY REFERENCES staging_stores(id) ON DELETE CASCADE, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, platform TEXT, template_id TEXT, currency TEXT, description TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
@@ -82,7 +83,7 @@ export async function commerceRoute(request, env, url) {
     const tenantId = membership.tenant_id;
 
     if (request.method === 'GET' && url.pathname === base + '/documents') {
-      const result = await env.DB.prepare('SELECT id, filename, content_type, size_bytes, created_at FROM staging_documents WHERE tenant_id = ?1 ORDER BY created_at DESC LIMIT 100').bind(tenantId).all();
+      const result = await env.DB.prepare('SELECT id, filename, content_type, size_bytes, created_at FROM staging_documents WHERE tenant_id = ?1 AND owner_id = ?2 ORDER BY created_at DESC LIMIT 100').bind(tenantId, user.id).all();
       return json({ documents: (result.results || []).map(row => ({ id: row.id, filename: row.filename, contentType: row.content_type, sizeBytes: row.size_bytes, createdAt: row.created_at })) });
     }
     if (request.method === 'POST' && url.pathname === base + '/documents') {
@@ -95,7 +96,7 @@ export async function commerceRoute(request, env, url) {
       const documentId = id('doc');
       const filename = safeFileName(file.name);
       const contentType = text(file.type, 160) || 'application/octet-stream';
-      const key = `${tenantId}/${documentId}/${filename}`;
+      const key = `${tenantId}/${user.id}/${documentId}/${filename}`;
       await env.ARTIFACTS.put(key, await file.arrayBuffer(), { httpMetadata: { contentType } });
       const createdAt = now();
       await env.DB.prepare('INSERT INTO staging_documents (id, tenant_id, owner_id, object_key, filename, content_type, size_bytes, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)').bind(documentId, tenantId, user.id, key, filename, contentType, size, createdAt).run();
@@ -106,8 +107,8 @@ export async function commerceRoute(request, env, url) {
     if (request.method === 'GET' && documentMatch) {
       if (!env.ARTIFACTS) return json({ error: 'ARTIFACTS_UNAVAILABLE' }, 503);
       const documentId = decodePart(documentMatch[1]);
-      const row = await env.DB.prepare('SELECT object_key, filename, content_type, size_bytes FROM staging_documents WHERE id = ?1 AND tenant_id = ?2').bind(documentId, tenantId).first();
-      if (!row) return json({ error: 'NOT_FOUND' }, 404);
+      const row = await env.DB.prepare('SELECT object_key, filename, content_type, size_bytes FROM staging_documents WHERE id = ?1 AND tenant_id = ?2 AND owner_id = ?3').bind(documentId, tenantId, user.id).first();
+      if (!row) return json({ error: 'FORBIDDEN' }, 403);
       const object = await env.ARTIFACTS.get(row.object_key);
       if (!object) return json({ error: 'ARTIFACT_NOT_FOUND' }, 404);
       return new Response(object.body, { headers: { 'cache-control': 'no-store', 'content-type': row.content_type, 'content-length': String(row.size_bytes), 'content-disposition': `attachment; filename="${row.filename}"`, 'x-content-type-options': 'nosniff' } });
