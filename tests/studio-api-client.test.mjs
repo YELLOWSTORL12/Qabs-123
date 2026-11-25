@@ -231,3 +231,22 @@ test('creates and submits service requests with CSRF protection', async () => {
   assert.deepEqual(JSON.parse(calls[1].options.body), payload);
   assert.deepEqual(JSON.parse(calls[2].options.body), { revision: 1, confirm: true });
 });
+
+
+test('updates service request drafts with the current revision and CSRF token', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith('/me')) return json(200, { csrfToken: 'csrf-service-edit' });
+    return json(200, { saved: true });
+  }});
+  const details = { revision: 3, title: 'Updated LLC request', payload: { company_name: 'Updated LLC', state: 'WY', activity: 'Updated activity' } };
+  await api.updateServiceRequest('123e4567-e89b-12d3-a456-426614174000', details);
+  assert.deepEqual(calls.map(call => call.url), [
+    '/studio/api/me',
+    '/studio/api/services/requests/123e4567-e89b-12d3-a456-426614174000'
+  ]);
+  assert.equal(calls[1].options.method, 'PUT');
+  assert.equal(new Headers(calls[1].options.headers).get('X-CSRF-Token'), 'csrf-service-edit');
+  assert.deepEqual(JSON.parse(calls[1].options.body), details);
+});

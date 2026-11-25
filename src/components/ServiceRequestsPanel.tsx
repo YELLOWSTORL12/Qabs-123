@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { FileCheck, RefreshCw, Send, ShieldCheck, Clock3 } from 'lucide-react';
+import { FileCheck, RefreshCw, Send, ShieldCheck, Clock3, Pencil } from 'lucide-react';
 import { createStudioApi } from '../services/studioApi.mjs';
 
 type ServiceField = [string, string, number, boolean, string];
@@ -43,6 +43,8 @@ export const ServiceRequestsPanel: React.FC<{ language: string }> = ({ language 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [submittingId, setSubmittingId] = useState<string | null>(null);
+  const [editingRequestId, setEditingRequestId] = useState<string | null>(null);
+  const [editingRevision, setEditingRevision] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -72,12 +74,12 @@ export const ServiceRequestsPanel: React.FC<{ language: string }> = ({ language 
   useEffect(() => { void refresh(); }, [refresh]);
 
   useEffect(() => {
-    if (!selectedService) return;
+    if (!selectedService || editingRequestId) return;
     setTitle(isAr ? selectedService.ar : selectedService.en);
     setValues({});
-  }, [selectedServiceKey, catalog, isAr]);
+  }, [selectedServiceKey, catalog, isAr, editingRequestId]);
 
-  const handleCreate = async (event: React.FormEvent) => {
+  const handleSave = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selectedService || saving) return;
     const payload = Object.fromEntries(selectedService.fields.map(([key]) => [key, (values[key] || '').trim()]));
@@ -94,15 +96,24 @@ export const ServiceRequestsPanel: React.FC<{ language: string }> = ({ language 
     setError('');
     setNotice('');
     try {
-      await api.createServiceRequest({
-        service: selectedService.key,
-        title: title.trim(),
-        payload,
-        attempt_id: crypto.randomUUID()
-      });
-      setNotice(isAr
-        ? 'حُفظ الطلب في قاعدة بيانات المعاينة كمسودة. لم يتم تحصيل مبلغ أو تنفيذ إجراء خارجي.'
-        : 'The request was saved as a draft in the Preview database. No payment or external action was performed.');
+      if (editingRequestId && editingRevision !== null) {
+        await api.updateServiceRequest(editingRequestId, { revision: editingRevision, title: title.trim(), payload });
+        setNotice(isAr
+          ? 'تم تحديث المسودة على الخادم. يمكنك إرسالها للمراجعة بعد اكتمال البيانات.'
+          : 'The server draft was updated. You can submit it for review when the details are complete.');
+      } else {
+        await api.createServiceRequest({
+          service: selectedService.key,
+          title: title.trim(),
+          payload,
+          attempt_id: crypto.randomUUID()
+        });
+        setNotice(isAr
+          ? 'حُفظ الطلب في قاعدة بيانات المعاينة كمسودة. لم يتم تحصيل مبلغ أو تنفيذ إجراء خارجي.'
+          : 'The request was saved as a draft in the Preview database. No payment or external action was performed.');
+      }
+      setEditingRequestId(null);
+      setEditingRevision(null);
       setValues({});
       await refresh();
     } catch {
@@ -112,6 +123,18 @@ export const ServiceRequestsPanel: React.FC<{ language: string }> = ({ language 
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleEdit = (request: ServiceRequest) => {
+    if (submittingId || saving || !['draft', 'needs_information'].includes(request.status)) return;
+    setSelectedServiceKey(request.service);
+    setTitle(request.title);
+    setValues(Object.fromEntries(Object.entries(request.payload || {}).map(([key, value]) => [key, String(value ?? '')])));
+    setEditingRequestId(request.id);
+    setEditingRevision(request.revision);
+    setError('');
+    setNotice('');
+    window.requestAnimationFrame(() => document.getElementById('service-request-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
   const handleSubmit = async (request: ServiceRequest) => {
@@ -162,7 +185,7 @@ export const ServiceRequestsPanel: React.FC<{ language: string }> = ({ language 
       {notice && <div role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">{notice}</div>}
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <form onSubmit={handleCreate} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-[#071D2B] space-y-4">
+        <form id="service-request-form" onSubmit={handleSave} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-[#071D2B] space-y-4">
           <div className="flex items-center justify-between gap-3">
             <h3 className="font-black text-[#004457] dark:text-white">{isAr ? 'تقديم طلب خدمة' : 'Create a service request'}</h3>
             <span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{isAr ? 'حفظ خادمي' : 'Server-backed'}</span>
@@ -170,7 +193,7 @@ export const ServiceRequestsPanel: React.FC<{ language: string }> = ({ language 
 
           <label className="block space-y-1">
             <span className="text-xs font-bold text-slate-600 dark:text-slate-300">{isAr ? 'نوع الخدمة' : 'Service'}</span>
-            <select value={selectedServiceKey} onChange={event => setSelectedServiceKey(event.target.value)} disabled={loading || catalog.length === 0} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-[#C8A24A] dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+            <select value={selectedServiceKey} onChange={event => setSelectedServiceKey(event.target.value)} disabled={loading || catalog.length === 0 || editingRequestId !== null} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-[#C8A24A] dark:border-slate-700 dark:bg-slate-900 dark:text-white">
               {catalog.map(item => <option key={item.key} value={item.key}>{isAr ? item.ar : item.en}</option>)}
             </select>
           </label>
@@ -200,8 +223,13 @@ export const ServiceRequestsPanel: React.FC<{ language: string }> = ({ language 
 
           <button type="submit" disabled={saving || loading || !selectedService} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B2A43] px-4 py-3 text-sm font-black text-white transition hover:bg-[#123b5b] disabled:cursor-not-allowed disabled:opacity-50">
             <FileCheck className="h-4 w-4" />
-            {saving ? (isAr ? 'جارٍ الحفظ…' : 'Saving…') : (isAr ? 'حفظ الطلب كمسودة' : 'Save request as draft')}
+            {saving ? (isAr ? 'جارٍ الحفظ…' : 'Saving…') : editingRequestId ? (isAr ? 'حفظ التعديلات' : 'Save changes') : (isAr ? 'حفظ الطلب كمسودة' : 'Save request as draft')}
           </button>
+          {editingRequestId && (
+            <button type="button" onClick={() => { setEditingRequestId(null); setEditingRevision(null); setValues({}); setError(''); }} disabled={saving} className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-600 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300">
+              {isAr ? 'إلغاء التعديل' : 'Cancel editing'}
+            </button>
+          )}
           <p className="text-[11px] leading-5 text-slate-500">
             {isAr ? 'لا ترفق كلمات مرور أو مفاتيح API أو أرقاماً ضريبية أو مستندات هوية حساسة.' : 'Do not enter passwords, API keys, tax identifiers or sensitive identity documents.'}
           </p>
@@ -245,8 +273,14 @@ export const ServiceRequestsPanel: React.FC<{ language: string }> = ({ language 
                     {Object.entries(request.payload || {}).slice(0, 3).map(([key, value]) => (
                       <p key={key} className="mt-2 break-words text-[11px] text-slate-500">{key}: {String(value)}</p>
                     ))}
+                    {(request.status === 'draft' || request.status === 'needs_information') && (
+                      <button type="button" onClick={() => handleEdit(request)} disabled={saving || submittingId !== null} className="mt-3 mr-2 inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-200">
+                        <Pencil className="h-3.5 w-3.5" />
+                        {editingRequestId === request.id ? (isAr ? 'قيد التعديل' : 'Editing') : (isAr ? 'تعديل' : 'Edit')}
+                      </button>
+                    )}
                     {canSubmit && (
-                      <button type="button" onClick={() => void handleSubmit(request)} disabled={submittingId !== null} className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#C8A24A] px-3 py-2 text-xs font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-50">
+                      <button type="button" onClick={() => void handleSubmit(request)} disabled={submittingId !== null || editingRequestId !== null} className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#C8A24A] px-3 py-2 text-xs font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-50">
                         <Send className="h-3.5 w-3.5" />
                         {submittingId === request.id ? (isAr ? 'جارٍ الإرسال…' : 'Submitting…') : (isAr ? 'إرسال للمراجعة' : 'Submit for review')}
                       </button>
