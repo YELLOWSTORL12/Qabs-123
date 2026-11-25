@@ -49,7 +49,7 @@ test('Worker issues secure double-submit CSRF token and rejects missing or misma
 
 test('single Worker delegates existing recovered Staging paths through approved service bindings', async () => {
   for (const [path, expected] of [
-    ['/recovered-formation/studio/formation', 'formation:/recovered-formation/studio/formation'],
+    ['/recovered-formation/other', 'formation:/recovered-formation/other'],
     ['/recovered-dashboard/workspace', 'dashboard:/recovered-dashboard/workspace'],
     ['/recovered-commerce/catalog', 'commerce:/recovered-commerce/catalog']
   ]) {

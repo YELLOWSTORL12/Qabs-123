@@ -1,0 +1,47 @@
+{
+  "name": "qabs-isolated-staging-worker",
+  "main": "./entrypoint.mjs",
+  "compatibility_date": "2026-11-12",
+  "workers_dev": true,
+  "env": {
+    "staging": {
+      "name": "qabs-isolated-staging-worker-staging",
+      "vars": {
+        "QABS_STAGING_ENV": "staging",
+        "QABS_STAGING_D1_UUID": "bee3d2a1-def7-4e71-857e-3c21e42f809d",
+        "QABS_STAGING_D1_NAME": "qabs-isolated-staging-db-20261110",
+        "QABS_STAGING_R2_BUCKET": "qabs-isolated-staging-artifacts-20261110"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_id": "bee3d2a1-def7-4e71-857e-3c21e42f809d",
+          "database_name": "qabs-isolated-staging-db-20261110"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "ARTIFACTS",
+          "bucket_name": "qabs-isolated-staging-artifacts-20261110"
+        }
+      ],
+      "services": [
+        {
+          "type": "service",
+          "name": "RECOVERED_FORMATION",
+          "service": "qabs-recovered-formation-staging-20261110"
+        },
+        {
+          "type": "service",
+          "name": "RECOVERED_DASHBOARD",
+          "service": "qabs-recovered-dashboard-staging-20261110"
+        },
+        {
+          "type": "service",
+          "name": "RECOVERED_COMMERCE",
+          "service": "qabs-recovered-commerce-staging-20261110"
+        }
+      ]
+    }
+  }
+}

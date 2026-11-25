@@ -12,6 +12,7 @@ import {
 import { platformRoute } from './platform.mjs';
 import { commerceRoute } from './commerce.mjs';
 import { nativeStoreCommerceRoute } from './native-store-commerce.mjs';
+import { formationServicesRoute } from './formation-services.mjs';
 import {
   EXPECTED_D1_NAME,
   EXPECTED_D1_UUID,
@@ -92,7 +93,7 @@ function loginPage() {
 
 function workspacePage(user, storesPage = false) {
   const email = escapeHtml(user.email);
-  const nav = '<aside class="sidebar"><a class="navlink '+(storesPage?'':'active')+'" href="/workspace">⌂ الرئيسية</a><a class="navlink '+(storesPage?'active':'')+'" href="/workspace/stores">▦ متاجري</a><a class="navlink" href="/recovered-formation/studio/formation">◈ تأسيس الشركات</a><a class="navlink" href="/workspace#services">✦ خدمات قبس</a></aside>';
+  const nav = '<aside class="sidebar"><a class="navlink '+(storesPage?'':'active')+'" href="/workspace">⌂ الرئيسية</a><a class="navlink '+(storesPage?'active':'')+'" href="/workspace/stores">▦ متاجري</a><a class="navlink" href="/company-formation">◈ تأسيس الشركات</a><a class="navlink" href="/workspace#services">✦ خدمات قبس</a></aside>';
   const dashboard = '<section class="welcome"><div class="eyebrow">مساحة أعمالك في قبس</div><h1>أهلًا بك، '+email+'</h1><p>تابع متاجرك وخدماتك وطلباتك في مكان واحد.</p></section><h2 style="color:var(--navy);margin-top:28px">ابدأ من هنا</h2><section class="actions"><a class="action" href="/workspace/stores">▦<strong>متاجري</strong><span>عرض المتاجر وإنشاء متجر جديد</span></a><a class="action" href="/recovered-formation/studio/formation">◈<strong>تأسيس الشركات</strong><span>خدمات التأسيس والامتثال والتجديدات</span></a><a class="action" href="/workspace#services">✦<strong>خدمات قبس</strong><span>الهوية والتقنية والتسويق والاستشارات</span></a></section><section class="panel"><strong>مساحة آمنة</strong><p class="meta">الدور: '+escapeHtml(user.role)+' · البيانات مرتبطة بحسابك الحالي.</p></section>';
   const stores = '<h2 style="color:var(--navy)">متاجري</h2><section class="panel"><div id="storeNotice" class="meta" role="status">جارٍ تحميل المتاجر...</div><div id="storeList"></div><button id="showCreate" class="primary" type="button" style="width:auto">+ إنشاء متجر</button><form id="createStore" hidden><div class="fieldrow"><input name="name" maxlength="160" placeholder="اسم المتجر" required><input name="slug" maxlength="80" placeholder="store-name" pattern="[a-zA-Z0-9][a-zA-Z0-9-]{0,78}[a-zA-Z0-9]" required><button class="primary" type="submit">حفظ كمسودة</button></div></form></section>';
   const body = '<header class="top"><div class="brand"><span class="mark">Q</span><span>مساحة عمل قبس</span></div><div class="row"><span style="color:#fff;font-size:13px">'+email+'</span><button id="logout" type="button" style="width:auto;margin:0;background:#fff;color:#081b36">خروج</button></div></header><div class="app">'+nav+'<main class="main">'+(storesPage?stores:dashboard)+'</main></div>';
@@ -104,7 +105,7 @@ const worker = {
   async fetch(request, env) {
     try { assertIsolatedRuntime(env); } catch (error) { return json({ status: 'blocked', error: error.message }, 500); }
     const url = new URL(request.url);
-    if (url.pathname.startsWith('/recovered-formation/')) return env.RECOVERED_FORMATION.fetch(request);
+    if (url.pathname.startsWith('/recovered-formation/') && url.pathname !== '/recovered-formation/studio/formation') return env.RECOVERED_FORMATION.fetch(request);
     if (url.pathname.startsWith('/recovered-dashboard/')) return env.RECOVERED_DASHBOARD.fetch(request);
     if (url.pathname.startsWith('/recovered-commerce/')) return env.RECOVERED_COMMERCE.fetch(request);
     if (url.pathname.startsWith('/studio/api/')) url.pathname = '/api' + url.pathname.slice('/studio/api'.length);
@@ -121,6 +122,8 @@ const worker = {
     if (request.method === 'GET' && url.pathname === '/login') return html(loginPage());
     if (request.method === 'GET' && url.pathname === '/workspace') { const user = await currentUser(env.DB, request); return user ? html(workspacePage(user, false)) : redirect('/login?portal=workspace'); }
     if (request.method === 'GET' && url.pathname === '/workspace/stores') { const user = await currentUser(env.DB, request); return user ? html(workspacePage(user, true)) : redirect('/login?portal=workspace'); }
+    const formationServicesResult = await formationServicesRoute(request, env, url);
+    if (formationServicesResult) return formationServicesResult;
     if (url.pathname.startsWith('/api/auth/')) {
       try {
         if (request.method === 'POST' && url.pathname === '/api/auth/login') { const body = await readJson(request); const limit = await consumeAuthRateLimit(env.DB, request, 'login', body.email); if (!limit.allowed) return json({ error: 'RATE_LIMITED' }, 429, { 'retry-after': String(limit.retryAfter) }); const result = await logIn(env.DB, body.email, body.password); return json(result.body, result.status, result.cookie ? { 'set-cookie': result.cookie } : {}); }
