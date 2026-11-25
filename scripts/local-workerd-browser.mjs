@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 const basepath=resolve(dirname(fileURLToPath(import.meta.url)), '../infrastructure/cloudflare/workers')+'/';
 const mf=new Miniflare({host:'127.0.0.1',port:0,workers:[{name:'qabs',modules:true,scriptPath:basepath+'qabs-isolated-staging-worker-staging/entrypoint.mjs',modulesRoot:basepath,compatibilityDate:'2026-08-06',bindings:{QABS_STAGING_ENV:'staging',QABS_STAGING_D1_UUID:'bee3d2a1-def7-4e71-857e-3c21e42f809d',QABS_STAGING_D1_NAME:'qabs-isolated-staging-db-20261110',QABS_STAGING_R2_BUCKET:'qabs-isolated-staging-artifacts-20261110'},d1Databases:{DB:'synthetic-local-only'},r2Buckets:{ARTIFACTS:'synthetic-documents-only'},serviceBindings:{RECOVERED_FORMATION:'disabled',RECOVERED_DASHBOARD:'disabled',RECOVERED_COMMERCE:'disabled'},outboundService:'disabled'}, {name:'disabled',modules:true,compatibilityDate:'2026-08-06',script:"export default {fetch(){return new Response('Network disabled',{status:503})}}"}]});
 let browser;
+const acceptanceFailures = [];
 try {
  const base=(await mf.ready).origin; const db=await mf.getD1Database('DB','qabs'); const bucket=await mf.getR2Bucket('ARTIFACTS','qabs');
  browser=await chromium.launch({headless:true,executablePath:process.env.QABS_CHROMIUM || '/usr/local/bin/chromium',args:['--no-sandbox']}); const context=await browser.newContext(); await context.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());const page=await context.newPage();page.on('pageerror',e=>console.error('PAGEERROR',e.message)); page.on('dialog',async d=>{console.error('DIALOG',d.message());await d.dismiss()});
@@ -31,6 +32,22 @@ try {
  const contextB=await browser.newContext();await contextB.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());const pageB=await contextB.newPage();await pageB.goto(base+'/login');await pageB.fill('#email','local-b@example.invalid');await pageB.fill('#password','Synthetic-Password-B123!');await pageB.click('#signup');await pageB.waitForURL(base+'/workspace',{timeout:15000});await pageB.goto(base+'/workspace/stores');await pageB.waitForFunction(()=>!document.querySelector('#stores-list').textContent.includes('جارٍ تحميل'));assert.ok(!(await pageB.locator('#stores-list').innerText()).includes('Synthetic A Store'));console.log('different tenant cannot see store: pass');
  const a=await db.prepare('SELECT id FROM staging_users WHERE email = ?1').bind('local-a@example.invalid').first();const b=await db.prepare('SELECT id FROM staging_users WHERE email = ?1').bind('local-b@example.invalid').first();const tenant=await db.prepare('SELECT tenant_id FROM staging_tenant_members WHERE user_id = ?1').bind(a.id).first();await db.prepare('UPDATE staging_tenant_members SET tenant_id = ?1 WHERE user_id = ?2').bind(tenant.tenant_id,b.id).run();
  const denied=await pageB.evaluate(async id=>{const r=await fetch('/api/platform/documents/'+id);return {status:r.status,body:await r.text()};},documentA.id);assert.equal(denied.status,403);console.log('same tenant different owner document access',denied.status);
+ // A second account in the same tenant must not implicitly inherit every store.
+ const sameTenantStores=await pageB.evaluate(()=>fetch('/api/platform/stores').then(r=>r.json()));
+ if(sameTenantStores.stores.some(x=>x.slug==='synthetic-a-store')) { acceptanceFailures.push('STORE_ACCOUNT_ISOLATION: same-tenant non-owner can see the store'); console.error('FAIL STORE_ACCOUNT_ISOLATION: same-tenant non-owner can see the store'); }
+ else console.log('same tenant different account store isolation: pass');
+ // Explicit admin grants, not a UI role toggle, determine global access.
+ const customerAdmin=await pageB.evaluate(async()=>[await fetch('/api/platform/admin/requests').then(r=>r.status),await fetch('/api/platform/admin/stores').then(r=>r.status)]);assert.deepEqual(customerAdmin,[403,403]);
+ await db.prepare("INSERT INTO staging_user_role_grants(grant_id,user_id,role,granted_at,reason) VALUES (?1,?2,'admin',?3,'synthetic local test')").bind('synthetic-admin-grant',a.id,new Date().toISOString()).run();
+ const adminAccess=await page.evaluate(async()=>[await fetch('/api/platform/admin/requests').then(r=>r.status),await fetch('/api/platform/admin/stores').then(r=>r.status)]);assert.deepEqual(adminAccess,[200,200]);console.log('server admin grant and customer denial: pass');
+ for(const role of ['staff','partner','store_owner','store_staff']){
+   try {await db.prepare('INSERT INTO staging_user_role_grants(grant_id,user_id,role,granted_at,reason) VALUES (?1,?2,?3,?4,?5)').bind('synthetic-'+role,b.id,role,new Date().toISOString(),'synthetic local test').run();}
+   catch {acceptanceFailures.push('ROLE_UNSUPPORTED: '+role);console.error('FAIL ROLE_UNSUPPORTED:',role);}
+ }
+ const appTables=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('staging_users','staging_stores') ORDER BY name").all();
+ if(appTables.results.length===2){acceptanceFailures.push('RESOURCE_SEPARATION: auth and store tables share the worker DB');console.error('FAIL RESOURCE_SEPARATION: auth and store tables share the worker DB');}
+
  await page.goto(base+'/workspace');await page.click('#logout');await page.waitForURL(/\/login/);await page.fill('#email','local-a@example.invalid');await page.fill('#password','Synthetic-Password-A123!');await page.click('#submit');await page.waitForURL(base+'/workspace',{timeout:15000});console.log('logout and login: pass');await contextB.close();
  console.log('db tables',(await db.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all()).results.length);console.log('local bucket objects',(await bucket.list()).objects.length);
+ if(acceptanceFailures.length){console.error('ACCEPTANCE INCOMPLETE:',acceptanceFailures.join('; '));process.exitCode=1;} else console.log('Acceptance checks completed');
 } catch(e){console.error('FAILED',e.stack);process.exitCode=1;} finally{if(browser)await browser.close();await mf.dispose();}
