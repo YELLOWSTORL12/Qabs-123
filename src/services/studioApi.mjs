@@ -77,6 +77,10 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
       return request(`/services/requests${params.size ? `?${params.toString()}` : ''}`);
     },
     createServiceRequest: details => request('/services/requests', { method: 'POST', body: details }),
+    updateServiceRequest: (requestId, details) => {
+      if (!requestId) throw new Error('request_id_required');
+      return request(`/services/requests/${encodeURIComponent(requestId)}`, { method: 'PUT', body: details });
+    },
     submitServiceRequest: (requestId, revision) => {
       if (!requestId) throw new Error('request_id_required');
       if (!Number.isSafeInteger(revision) || revision < 0) throw new Error('request_revision_required');
