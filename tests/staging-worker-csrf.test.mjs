@@ -76,3 +76,18 @@ test('Staging homepage is served by the Worker pageShell and lists only non-stor
   ]) assert.ok(html.includes(label), 'missing service label: ' + label);
   assert.doesNotMatch(html, /qabs-portal-preview\.pages\.dev|FRONTEND_ORIGIN/);
 });
+
+
+test('workspace exposes authenticated RTL dashboard and tenant-backed stores view', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/entrypoint.mjs', import.meta.url), 'utf8');
+  assert.match(source, /url\.pathname === '\/workspace\/stores'/);
+  assert.match(source, /workspacePage\(user, true\)/);
+  assert.match(source, /fetch\("\/api\/platform\/stores"/);
+  assert.match(source, /method:"POST"/);
+  assert.match(source, /"x-csrf-token":token/);
+  assert.match(source, /href="\/workspace\/stores"/);
+  assert.match(source, /@media\(max-width:800px\)/);
+  assert.match(source, /dir=\"rtl\"/);
+  assert.match(source, /WHERE tenant_id = \?1 ORDER BY created_at DESC/);
+});
