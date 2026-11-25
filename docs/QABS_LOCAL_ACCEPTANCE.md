@@ -10,11 +10,11 @@ This file records synthetic local tests only. It is not deployment approval.
 
 ## Verified on the synthetic local runtime
 
-Signup, login and logout; HttpOnly session and CSRF cookies; draft store creation; clean `/workspace/stores`, legacy hash cleanup and hard reload of a nested workspace path; cross-tenant store visibility; service-request replay and read; formation submission through the UI; R2 upload and owner download; same-tenant different-owner document denial; explicit admin grant and customer denial for the two global admin endpoints.
+Signup, login and logout; HttpOnly session and CSRF cookies; draft store creation; clean `/workspace/stores`, legacy hash cleanup and hard reload of a nested workspace path; cross-tenant and same-tenant account store isolation; service-request replay and read; formation submission through the UI; R2 upload and owner download; same-tenant different-owner document denial; explicit admin grant and customer denial for the two global admin endpoints.
 
 ## Blocking failures and unverified requirements
 
-1. A non-owner account in the same tenant can currently list another account's store. Store access is scoped by tenant, not by an explicit store grant. Fix list, detail, native commerce and write paths together; use explicit owner/staff grants and a fail-closed migration for existing stores, never infer owners.
+1. Store list, detail, configuration and native commerce now require explicit account-to-store access in addition to tenant scope. New stores atomically receive an owner grant. Existing stores without explicit grants fail closed; migration and store-staff administration remain unimplemented. Never infer owners or modify remote data without a reviewed backup and migration.
 2. `staff`, `partner`, `store_owner` and `store_staff` are rejected by the current role-grants table. The seven-role server authorization and store-specific grants are incomplete.
 3. Auth and store tables are currently in the same `DB` binding. The Worker guard and manifests still name the isolated 20261110 D1 and artifacts bucket. The phase-2 migration uses different tables (`users`, `sessions`) from the integrated Worker (`staging_users`, `staging_sessions`); changing names/bindings alone would not unify the schemas. Design and locally test the adapter/migration and separate service D1, store D1, document R2 and store-image R2 before deployment; do not copy or mutate remote data.
 4. Only the isolated commerce document path was demonstrated with tenant plus owner checks. Recovered document/file implementations require separate review and must not be treated as verified.

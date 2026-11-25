@@ -3,6 +3,7 @@ import { isSameOriginMutation } from './request-security.mjs';
 import { ensureSchema, tenantFor, audit } from './platform.mjs';
 
 const TABLES = [
+  "CREATE TABLE IF NOT EXISTS staging_store_access (store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE CASCADE, role TEXT NOT NULL CHECK(role IN ('owner','staff')), created_at TEXT NOT NULL, PRIMARY KEY(store_id,user_id))",
   "CREATE TABLE IF NOT EXISTS native_store_products (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','active','archived')), revision INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS idx_native_products_store ON native_store_products(tenant_id,store_id,updated_at DESC)",
   "CREATE TABLE IF NOT EXISTS native_store_variants (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, product_id TEXT NOT NULL REFERENCES native_store_products(id) ON DELETE CASCADE, sku TEXT NOT NULL, price_cents INTEGER NOT NULL CHECK(price_cents>=0), currency TEXT NOT NULL CHECK(length(currency)=3), revision INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(store_id,sku))",
@@ -28,7 +29,7 @@ const now=()=>new Date().toISOString();
 const str=(v,n)=>typeof v==='string'&&v.trim()&&v.trim().length<=n?v.trim():null;
 async function readBody(req){try{const v=await req.json();return v&&typeof v==='object'&&!Array.isArray(v)?v:null}catch{return null}}
 async function schema(db){for(const sql of TABLES)await db.prepare(sql).run()}
-async function store(db,tenant,storeId){return db.prepare('SELECT id FROM staging_stores WHERE id=?1 AND tenant_id=?2').bind(storeId,tenant).first()}
+async function store(db,tenant,storeId,userId){return db.prepare('SELECT id FROM staging_stores WHERE id=?1 AND tenant_id=?2 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id=staging_stores.id AND a.tenant_id=staging_stores.tenant_id AND a.user_id=?3)').bind(storeId,tenant,userId).first()}
 async function log(db,tenant,storeId,user,action,type,rid,meta={}){await db.prepare('INSERT INTO native_store_audit_events(id,tenant_id,store_id,actor_id,action,resource_type,resource_id,metadata_json,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)').bind(id('evt'),tenant,storeId,user,action,type,rid||null,JSON.stringify(meta),now()).run()}
 function page(url){const limit=Math.min(Math.max(Number(url.searchParams.get('limit')||25),1),100);const offset=Math.max(Number(url.searchParams.get('offset')||0),0);return {limit,offset}}
 export async function nativeStoreCommerceRoute(request,env,url){
@@ -41,11 +42,11 @@ export async function nativeStoreCommerceRoute(request,env,url){
   const member=await tenantFor(env.DB,user);if(!member)return json({error:'TENANT_UNAVAILABLE'},503);
   const tenant=member.tenant_id,parts=url.pathname.split('/').filter(Boolean),storeId=decodeURIComponent(parts[3]||'');
   if(parts[2]==='stores'&&parts.length===3&&request.method==='GET'){
-   const result=await env.DB.prepare('SELECT id,name,slug,status,created_at FROM staging_stores WHERE tenant_id=?1 ORDER BY created_at DESC LIMIT ?2 OFFSET ?3').bind(tenant,page(url).limit,page(url).offset).all();
+   const result=await env.DB.prepare('SELECT id,name,slug,status,created_at FROM staging_stores WHERE tenant_id=?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id=staging_stores.id AND a.tenant_id=staging_stores.tenant_id AND a.user_id=?4) ORDER BY created_at DESC LIMIT ?2 OFFSET ?3').bind(tenant,page(url).limit,page(url).offset,user.id).all();
    return json({stores:result.results||[]});
   }
   if(parts[2]!=='stores'||!storeId)return json({error:'NOT_FOUND'},404);
-  if(!await store(env.DB,tenant,storeId))return json({error:'NOT_FOUND'},404);
+  if(!await store(env.DB,tenant,storeId,user.id))return json({error:'NOT_FOUND'},404);
   const mutation = !['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase());
   if(mutation&&!WRITE_ROLES.has(member.role))return json({error:'FORBIDDEN'},403);
   const resource=parts[4]||'';

@@ -20,6 +20,7 @@ class PlatformCommerceD1Mock {
       ['user-b', { tenant_id: 'tenant-b', role: 'owner', name: 'Tenant B' }]
     ]);
     this.stores = [];
+    this.storeAccess = [];
     this.products = [];
     this.orders = [];
     this.auditEvents = [];
@@ -43,7 +44,7 @@ class PlatformCommerceD1Mock {
       return this.memberships.get(params[0]) || null;
     }
     if (sql.includes('FROM staging_stores WHERE id = ?1 AND tenant_id = ?2')) {
-      return this.stores.find(row => row.id === params[0] && row.tenant_id === params[1]) || null;
+      return this.stores.find(row => row.id === params[0] && row.tenant_id === params[1] && this.storeAccess.some(a => a.store_id === row.id && a.tenant_id === row.tenant_id && a.user_id === params[2])) || null;
     }
     if (sql.includes('FROM staging_products WHERE id = ?1')) {
       return this.products.find(row => row.id === params[0]) || null;
@@ -56,7 +57,7 @@ class PlatformCommerceD1Mock {
   async all(sql, params) {
     if (sql.includes('FROM staging_user_role_grants')) return { results: [{ role: 'customer' }] };
     if (sql.includes('FROM staging_stores WHERE tenant_id = ?1')) {
-      return { results: this.stores.filter(row => row.tenant_id === params[0]) };
+      return { results: this.stores.filter(row => row.tenant_id === params[0] && this.storeAccess.some(a => a.store_id === row.id && a.tenant_id === row.tenant_id && a.user_id === params[1])) };
     }
     if (sql.includes('FROM staging_products WHERE store_id = ?1 AND tenant_id = ?2')) {
       return { results: this.products.filter(row => row.store_id === params[0] && row.tenant_id === params[1]) };
@@ -70,6 +71,8 @@ class PlatformCommerceD1Mock {
     if (sql.includes('INSERT INTO staging_stores')) {
       const [id, tenant_id, name, slug, created_at] = params;
       this.stores.push({ id, tenant_id, name, slug, status: 'draft', created_at });
+    } else if (sql.includes('INSERT INTO staging_store_access')) {
+      const [store_id, tenant_id, user_id] = params; this.storeAccess.push({store_id, tenant_id, user_id});
     } else if (sql.includes('INSERT INTO staging_products')) {
       const [id, tenant_id, store_id, name, sku, price_cents, stock, timestamp] = params;
       this.products.push({ id, tenant_id, store_id, name, sku, price_cents, stock, created_at: timestamp, updated_at: timestamp });

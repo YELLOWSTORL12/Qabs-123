@@ -10,6 +10,8 @@ const SCHEMA = [
   "CREATE INDEX IF NOT EXISTS idx_staging_documents_tenant_owner_created ON staging_documents(tenant_id, owner_id, created_at DESC)",
   "CREATE TABLE IF NOT EXISTS staging_stores (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, name TEXT NOT NULL, slug TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', created_at TEXT NOT NULL, UNIQUE (tenant_id, slug))",
   "CREATE INDEX IF NOT EXISTS idx_staging_stores_tenant ON staging_stores(tenant_id)",
+  "CREATE TABLE IF NOT EXISTS staging_store_access (store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE CASCADE, role TEXT NOT NULL CHECK(role IN ('owner','staff')), created_at TEXT NOT NULL, PRIMARY KEY(store_id, user_id))",
+  "CREATE INDEX IF NOT EXISTS idx_staging_store_access_user ON staging_store_access(tenant_id,user_id,store_id)",
   "CREATE TABLE IF NOT EXISTS staging_store_configs (store_id TEXT PRIMARY KEY REFERENCES staging_stores(id) ON DELETE CASCADE, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, platform TEXT, template_id TEXT, currency TEXT, description TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS staging_products (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, name TEXT NOT NULL, sku TEXT NOT NULL, price_cents INTEGER NOT NULL, stock INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE (store_id, sku))",
   "CREATE INDEX IF NOT EXISTS idx_staging_products_store ON staging_products(store_id, updated_at DESC)",
@@ -54,8 +56,8 @@ export function isAdmin(user, membership) {
 function safeFileName(name) { return String(name || 'upload.bin').replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 120) || 'upload.bin'; }
 function decodePart(value) { try { return decodeURIComponent(value); } catch { return value; } }
 
-async function storeFor(db, tenantId, storeId) {
-  return db.prepare('SELECT id, tenant_id, name, slug, status, created_at FROM staging_stores WHERE id = ?1 AND tenant_id = ?2').bind(storeId, tenantId).first();
+async function storeFor(db, tenantId, storeId, userId) {
+  return db.prepare('SELECT id, tenant_id, name, slug, status, created_at FROM staging_stores WHERE id = ?1 AND tenant_id = ?2 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_stores.id AND a.tenant_id = staging_stores.tenant_id AND a.user_id = ?3)').bind(storeId, tenantId, userId).first();
 }
 function publicStore(row) { return row && { id: row.id, tenantId: row.tenant_id, name: row.name, slug: row.slug, status: row.status, createdAt: row.created_at }; }
 function publicProduct(row) { return row && { id: row.id, tenantId: row.tenant_id, storeId: row.store_id, name: row.name, sku: row.sku, priceCents: row.price_cents, stock: row.stock, createdAt: row.created_at, updatedAt: row.updated_at }; }
@@ -140,7 +142,7 @@ export async function commerceRoute(request, env, url) {
     }
 
     if (request.method === 'GET' && url.pathname === base + '/stores') {
-      const result = await env.DB.prepare('SELECT id, tenant_id, name, slug, status, created_at FROM staging_stores WHERE tenant_id = ?1 ORDER BY created_at DESC').bind(tenantId).all();
+      const result = await env.DB.prepare('SELECT id, tenant_id, name, slug, status, created_at FROM staging_stores WHERE tenant_id = ?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_stores.id AND a.tenant_id = staging_stores.tenant_id AND a.user_id = ?2) ORDER BY created_at DESC').bind(tenantId, user.id).all();
       return json({ stores: (result.results || []).map(publicStore) });
     }
     if (request.method === 'POST' && url.pathname === base + '/stores') {
@@ -150,23 +152,26 @@ export async function commerceRoute(request, env, url) {
       if (!name || !slug || !/^[a-z0-9][a-z0-9-]{1,78}[a-z0-9]$/.test(slug)) return json({ error: 'INVALID_STORE' }, 400);
       const storeId = id('store');
       const createdAt = now();
-      try { await env.DB.prepare('INSERT INTO staging_stores (id, tenant_id, name, slug, status, created_at) VALUES (?1, ?2, ?3, ?4, \'draft\', ?5)').bind(storeId, tenantId, name, slug, createdAt).run(); }
+      try { await env.DB.batch([
+        env.DB.prepare("INSERT INTO staging_stores (id, tenant_id, name, slug, status, created_at) VALUES (?1, ?2, ?3, ?4, 'draft', ?5)").bind(storeId, tenantId, name, slug, createdAt),
+        env.DB.prepare("INSERT INTO staging_store_access (store_id, tenant_id, user_id, role, created_at) VALUES (?1, ?2, ?3, 'owner', ?4)").bind(storeId, tenantId, user.id, createdAt),
+        env.DB.prepare('INSERT INTO staging_store_configs (store_id, tenant_id, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)').bind(storeId, tenantId, createdAt)
+      ]); }
       catch (error) { if (String(error?.message || error).toLowerCase().includes('unique')) return json({ error: 'STORE_SLUG_EXISTS' }, 409); throw error; }
-      await env.DB.prepare('INSERT INTO staging_store_configs (store_id, tenant_id, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)').bind(storeId, tenantId, createdAt).run();
       await audit(env.DB, tenantId, user.id, 'store.created', 'store', storeId, { slug });
-      const store = await storeFor(env.DB, tenantId, storeId);
+      const store = await storeFor(env.DB, tenantId, storeId, user.id);
       return json({ store: publicStore(store) }, 201);
     }
     const storeMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)$'));
     const nestedMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/(products|orders)$'));
     if (storeMatch && request.method === 'GET') {
-      const store = await storeFor(env.DB, tenantId, decodePart(storeMatch[1]));
+      const store = await storeFor(env.DB, tenantId, decodePart(storeMatch[1]), user.id);
       return store ? json({ store: publicStore(store) }) : json({ error: 'NOT_FOUND' }, 404);
     }
     if (nestedMatch) {
       const storeId = decodePart(nestedMatch[1]);
       const collection = nestedMatch[2];
-      const store = await storeFor(env.DB, tenantId, storeId);
+      const store = await storeFor(env.DB, tenantId, storeId, user.id);
       if (!store) return json({ error: 'NOT_FOUND' }, 404);
       if (request.method === 'GET' && collection === 'products') {
         const result = await env.DB.prepare('SELECT id, tenant_id, store_id, name, sku, price_cents, stock, created_at, updated_at FROM staging_products WHERE store_id = ?1 AND tenant_id = ?2 ORDER BY updated_at DESC').bind(storeId, tenantId).all();
@@ -224,9 +229,9 @@ export async function commerceRoute(request, env, url) {
     if (request.method === 'GET' && url.pathname === base + '/admin/summary') {
       if (!isAdmin(user, membership)) return json({ error: 'FORBIDDEN' }, 403);
       const [stores, products, orders, documents, tickets, usage] = await Promise.all([
-        env.DB.prepare('SELECT COUNT(*) AS count FROM staging_stores WHERE tenant_id = ?1').bind(tenantId).first(),
-        env.DB.prepare('SELECT COUNT(*) AS count FROM staging_products WHERE tenant_id = ?1').bind(tenantId).first(),
-        env.DB.prepare('SELECT COUNT(*) AS count FROM staging_orders WHERE tenant_id = ?1').bind(tenantId).first(),
+        env.DB.prepare('SELECT COUNT(*) AS count FROM staging_stores WHERE tenant_id = ?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_stores.id AND a.tenant_id = staging_stores.tenant_id AND a.user_id = ?2)').bind(tenantId, user.id).first(),
+        env.DB.prepare('SELECT COUNT(*) AS count FROM staging_products WHERE tenant_id = ?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_products.store_id AND a.tenant_id = staging_products.tenant_id AND a.user_id = ?2)').bind(tenantId, user.id).first(),
+        env.DB.prepare('SELECT COUNT(*) AS count FROM staging_orders WHERE tenant_id = ?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_orders.store_id AND a.tenant_id = staging_orders.tenant_id AND a.user_id = ?2)').bind(tenantId, user.id).first(),
         env.DB.prepare('SELECT COUNT(*) AS count FROM staging_documents WHERE tenant_id = ?1 AND owner_id = ?2').bind(tenantId, user.id).first(),
         env.DB.prepare('SELECT COUNT(*) AS count FROM staging_requests WHERE tenant_id = ?1').bind(tenantId).first(),
         env.DB.prepare('SELECT COALESCE(SUM(units), 0) AS units FROM staging_ai_usage WHERE tenant_id = ?1').bind(tenantId).first()
@@ -307,7 +312,7 @@ export async function commerceRoute(request, env, url) {
     const storeConfigMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/config' + String.fromCharCode(36)));
     if (storeConfigMatch && request.method === 'GET') {
       const storeId = decodePart(storeConfigMatch[1]);
-      const store = await storeFor(env.DB, tenantId, storeId);
+      const store = await storeFor(env.DB, tenantId, storeId, user.id);
       if (!store) return json({ error: 'NOT_FOUND' }, 404);
       const config = await env.DB.prepare(
         'SELECT platform, template_id, currency, description, created_at, updated_at FROM staging_store_configs WHERE store_id = ?1 AND tenant_id = ?2'
@@ -317,7 +322,7 @@ export async function commerceRoute(request, env, url) {
     }
     if (storeConfigMatch && request.method === 'PATCH') {
       const storeId = decodePart(storeConfigMatch[1]);
-      const store = await storeFor(env.DB, tenantId, storeId);
+      const store = await storeFor(env.DB, tenantId, storeId, user.id);
       if (!store) return json({ error: 'NOT_FOUND' }, 404);
       const input = await body(request);
       const allowed = ['platform', 'template_id', 'currency', 'description'];

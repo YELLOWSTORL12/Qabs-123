@@ -45,13 +45,14 @@ class InventoryD1 {
  async close(){await this.request({op:'close'});this.proc.stdin.end();}
 }
 async function setupInventory(){
- const db=new InventoryD1();await db.exec(AUTH_SCHEMA);await ensureSchema(db);await db.exec("CREATE TABLE staging_stores(id TEXT PRIMARY KEY,tenant_id TEXT NOT NULL REFERENCES staging_tenants(id),name TEXT,slug TEXT,status TEXT,created_at TEXT)");
+ const db=new InventoryD1();await db.exec(AUTH_SCHEMA);await ensureSchema(db);await db.exec("CREATE TABLE staging_stores(id TEXT PRIMARY KEY,tenant_id TEXT NOT NULL REFERENCES staging_tenants(id),name TEXT,slug TEXT,status TEXT,created_at TEXT)");await db.exec("CREATE TABLE staging_store_access(store_id TEXT NOT NULL,tenant_id TEXT NOT NULL,user_id TEXT NOT NULL,role TEXT NOT NULL,created_at TEXT NOT NULL,PRIMARY KEY(store_id,user_id))");
  for(const [suffix,role] of [['a','owner'],['b','owner'],['s','support']]){
   const created='2026-01-01T00:00:00Z';await db.prepare('INSERT INTO staging_users VALUES (?,?,?,?,?)').bind('user-'+suffix,suffix+'@example.invalid','not-used','customer',created).run();
   await db.prepare('INSERT INTO staging_sessions VALUES (?,?,?,?)').bind(await sha256('token-'+suffix),'user-'+suffix,Math.floor(Date.now()/1000)+3600,created).run();
   await db.prepare('INSERT INTO staging_tenants VALUES (?,?,?)').bind('tenant-'+suffix,'Tenant '+suffix,created).run();
   await db.prepare('INSERT INTO staging_tenant_members VALUES (?,?,?,?)').bind('tenant-'+suffix,'user-'+suffix,role,created).run();
   await db.prepare('INSERT INTO staging_stores VALUES (?,?,?,?,?,?)').bind('store-'+suffix,'tenant-'+suffix,'store','store-'+suffix,'draft',created).run();
+  await db.prepare('INSERT INTO staging_store_access VALUES (?,?,?,?,?)').bind('store-'+suffix,'tenant-'+suffix,'user-'+suffix,'owner',created).run();
  }
  const call=async(user,store,path,method='GET',data)=>{const url='https://test.example.invalid/api/native-commerce/stores/'+store+'/'+path;let h={cookie:'qabs_staging_session=token-'+user,origin:'https://test.example.invalid','content-type':'application/json','idempotency-key':crypto.randomUUID()};let req=new Request(url,{method,headers:h,...(data?{body:JSON.stringify(data)}:{})});const r=await nativeStoreCommerceRoute(req,{DB:db},new URL(url));return {status:r.status,body:await r.json()};};
  return {db,call};

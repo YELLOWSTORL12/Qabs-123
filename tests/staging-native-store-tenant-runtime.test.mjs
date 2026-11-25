@@ -51,7 +51,7 @@ class NativeCommerceD1Mock {
     }
     if (sql.includes('SELECT id FROM staging_stores WHERE id=?1 AND tenant_id=?2')) {
       const store = this.stores.get(params[0]);
-      return store && store.tenant_id === params[1] ? { id: store.id } : null;
+      return store && store.tenant_id === params[1] && params[2] === 'user-' + store.id.slice(-1) ? { id: store.id } : null;
     }
     if (sql.includes('SELECT operation,response_json FROM native_store_idempotency')) {
       return this.idempotency.get(params[1]) || null;
