@@ -304,13 +304,13 @@ export const LandingView: React.FC<LandingViewProps> = ({
 
               {/* Primary Hero Actions */}
               <div className="flex flex-wrap items-center gap-3 pt-2">
-                <a
-                  href="#formation-calculator"
+                <AppLink
+                  to="/order/company-formation"
                   className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-[#14243E] via-[#004457] to-[#006D77] text-white font-black text-xs sm:text-sm shadow-lg hover:opacity-95 transition-all flex items-center gap-2 cursor-pointer"
                 >
-                  <Calculator className="w-4 h-4 text-[#D5B46B]" />
-                  <span>{isAr ? 'احسب تكلفة تأسيس شركتك الآن' : 'Calculate Formation Price'}</span>
-                </a>
+                  <ArrowRight className="w-4 h-4 text-[#D5B46B] rtl:rotate-180" />
+                  <span>{isAr ? 'اطلب خدمة الآن' : 'Request a Service'}</span>
+                </AppLink>
 
                 <button
                   type="button"
@@ -1010,15 +1010,15 @@ export const LandingView: React.FC<LandingViewProps> = ({
         </div>
       </section>
 
-      {/* 5B. INDEPENDENT SERVICES DIRECTORY (20 DEDICATED SERVICE PAGES) */}
+      {/* 5B. CLEAR SERVICE DIRECTORY */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <span className="text-xs font-black text-[#92743A] dark:text-[#D5B46B]">
-              {isAr ? 'الصفحات المستقلة للخدمات' : 'Dedicated Service Pages'}
+              {isAr ? 'خدمات قبس' : 'QABS Services'}
             </span>
             <h2 className="text-2xl font-black text-[#14243E] dark:text-white mt-1">
-              {isAr ? 'تصفح جميع خدمات قبس عبر صفحاتها المستقلة' : 'Explore All 20 Independent QABS Service Pages'}
+              {isAr ? 'اختر الخدمة المناسبة لاحتياجات أعمالك' : 'Choose the service that fits your business'}
             </h2>
           </div>
           <AppLink
@@ -1029,16 +1029,35 @@ export const LandingView: React.FC<LandingViewProps> = ({
           </AppLink>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-          {(['formation', 'compliance', 'stores', 'payments', 'digital'] as ServiceCategoryId[]).map(catId => {
-            const items = getServicesByCategory(catId);
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {([
+            {
+              id: 'formation-compliance',
+              titleAr: 'تأسيس الشركات والامتثال',
+              titleEn: 'Company Formation & Compliance',
+              items: [...getServicesByCategory('formation'), ...getServicesByCategory('compliance')]
+            },
+            {
+              id: 'stores-payments',
+              titleAr: 'المتاجر الإلكترونية وحلول الدفع',
+              titleEn: 'Online Stores & Payment Solutions',
+              items: [...getServicesByCategory('stores'), ...getServicesByCategory('payments')]
+            },
+            {
+              id: 'digital',
+              titleAr: 'الخدمات الرقمية',
+              titleEn: 'Digital Services',
+              items: getServicesByCategory('digital')
+            }
+          ]).map(group => {
+            const items = group.items;
             return (
               <div
-                key={catId}
+                key={group.id}
                 className="rounded-2xl bg-white dark:bg-[#071D2B] border border-[#EAE6DC] dark:border-slate-800 p-5 space-y-3"
               >
                 <h3 className="text-xs font-black text-[#14243E] dark:text-[#D5B46B] border-b border-[#EAE6DC] dark:border-slate-800 pb-2">
-                  {isAr ? SERVICE_CATEGORY_LABELS[catId].ar : SERVICE_CATEGORY_LABELS[catId].en}
+                  {isAr ? group.titleAr : group.titleEn}
                 </h3>
                 <ul className="space-y-2 text-xs">
                   {items.map(svc => (
