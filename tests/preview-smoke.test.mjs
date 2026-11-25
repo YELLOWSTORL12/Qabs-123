@@ -13,7 +13,7 @@ test('checks only safe GETs without credentials or redirects', async () => {
       : check.path === '/studio/api/config' ? { stage: 'isolated-preview', payments: false } : {};
     return response(check.status, `${check.contentType}; charset=utf-8`, payload);
   });
-  assert.equal(result.length, 7);
+  assert.equal(result.length, 8);
   assert.ok(result.every(x => x.ok));
   assert.ok(calls.every(c => c.options.method === 'GET' && c.options.redirect === 'manual' && !('body' in c.options) && !('credentials' in c.options)));
 });
