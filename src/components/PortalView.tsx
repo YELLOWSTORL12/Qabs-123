@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import { mapWorkspaceStoreToInstance } from '../services/workspaceStoreModel.mjs';
+import { ServiceRequestsPanel } from './ServiceRequestsPanel.tsx';
 import {
   LayoutDashboard,
   Store,
@@ -60,7 +61,8 @@ type ClientTab =
   | 'apps'
   | 'analytics'
   | 'settings'
-  | 'company_formation';
+  | 'company_formation'
+  | 'service_requests';
 
 export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpenFormationModal }) => {
   const {
@@ -108,7 +110,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     overview: 'overview', my_stores: 'stores', create_store: 'create-store', store_design: 'design',
     pages: 'pages', products: 'products', inventory: 'inventory', orders: 'orders',
     customers: 'customers', discounts: 'discounts', payments: 'payments', shipping: 'shipping',
-    domains: 'domains', apps: 'apps', analytics: 'analytics', settings: 'settings', company_formation: 'formation'
+    domains: 'domains', apps: 'apps', analytics: 'analytics', settings: 'settings', company_formation: 'formation', service_requests: 'service-requests'
   };
   const slugTabs = Object.fromEntries(Object.entries(tabSlugs).map(([tab, slug]) => [slug, tab])) as Record<string, ClientTab>;
   const tabFromLocation = (): ClientTab => {
@@ -230,7 +232,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     { id: 'apps', labelAr: 'التطبيقات', labelEn: 'Apps', descAr: 'تكاملات وإضافات', icon: Puzzle },
     { id: 'analytics', labelAr: 'التحليلات', labelEn: 'Analytics', descAr: 'المبيعات والأداء', icon: BarChart3 },
     { id: 'settings', labelAr: 'الإعدادات', labelEn: 'Settings', descAr: 'بيانات المتجر والصلاحيات', icon: Settings },
-    { id: 'company_formation', labelAr: 'تأسيس الشركات', labelEn: 'Company Formation', descAr: 'تأسيس الكيانات وإدارة الملفات والوثائق', icon: Building2, badge: visibleCompanies.length }
+    { id: 'company_formation', labelAr: 'تأسيس الشركات', labelEn: 'Company Formation', descAr: 'تأسيس الكيانات وإدارة الملفات والوثائق', icon: Building2, badge: visibleCompanies.length },
+    { id: 'service_requests', labelAr: 'طلبات الخدمات', labelEn: 'Service Requests', descAr: 'تقديم ومتابعة خدمات قبس', icon: FileCheck }
   ];
 
   const handleInlineCreateStore = async (e: React.FormEvent) => {
@@ -307,7 +310,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     setProdNameEn('');
   };
 
-  if (!currentStore) {
+  if (!currentStore && activeTab !== 'service_requests' && activeTab !== 'company_formation') {
     return (
       <div className="max-w-3xl mx-auto px-4 py-16 text-center">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#071D2B] p-8 space-y-4">
@@ -451,7 +454,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
         <aside className="lg:col-span-3">
           <div className="bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 rounded-2xl p-3 shadow-sm space-y-1">
             <div className="px-3 py-2 text-[11px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 mb-1">
-              {isAr ? 'أقسام لوحة العميل (16 قسماً)' : 'Client Store Sections (16)'}
+              {isAr ? 'أقسام لوحة العميل (16 قسماً)' : 'Client Store Sections (17)'}
             </div>
             {sidebarItems.map((item, index) => {
               const groups: Record<number, string> = { 0: isAr ? 'إدارة المتجر' : 'Store management', 7: isAr ? 'المبيعات والطلبات' : 'Sales & orders', 10: isAr ? 'التشغيل والتكاملات' : 'Operations & integrations', 15: isAr ? 'الحساب والخدمات' : 'Account & services' };
@@ -2494,7 +2497,9 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
               </div>
             </div>
           )}
-        </main>
+                  {activeTab === 'service_requests' && <ServiceRequestsPanel language={language} />}
+
+</main>
       </div>
     </div>
   );
