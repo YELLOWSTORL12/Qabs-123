@@ -57,7 +57,7 @@ function safeFileName(name) { return String(name || 'upload.bin').replace(/[^A-Z
 function decodePart(value) { try { return decodeURIComponent(value); } catch { return value; } }
 
 async function storeFor(db, tenantId, storeId, userId) {
-  return db.prepare('SELECT id, tenant_id, name, slug, status, created_at FROM staging_stores WHERE id = ?1 AND tenant_id = ?2 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_stores.id AND a.tenant_id = staging_stores.tenant_id AND a.user_id = ?3)').bind(storeId, tenantId, userId).first();
+  return db.prepare('SELECT id, tenant_id, name, slug, status, created_at FROM staging_stores WHERE id = ?1 AND tenant_id = ?2 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_stores.id AND a.tenant_id = staging_stores.tenant_id AND a.user_id = ?3 AND (a.role = \'owner\' OR (a.role = \'staff\' AND EXISTS (SELECT 1 FROM staging_user_role_grants r WHERE r.user_id = a.user_id AND r.role = \'store_staff\' AND r.revoked_at IS NULL))))').bind(storeId, tenantId, userId).first();
 }
 function publicStore(row) { return row && { id: row.id, tenantId: row.tenant_id, name: row.name, slug: row.slug, status: row.status, createdAt: row.created_at }; }
 function publicProduct(row) { return row && { id: row.id, tenantId: row.tenant_id, storeId: row.store_id, name: row.name, sku: row.sku, priceCents: row.price_cents, stock: row.stock, createdAt: row.created_at, updatedAt: row.updated_at }; }
@@ -142,7 +142,7 @@ export async function commerceRoute(request, env, url) {
     }
 
     if (request.method === 'GET' && url.pathname === base + '/stores') {
-      const result = await env.DB.prepare('SELECT id, tenant_id, name, slug, status, created_at FROM staging_stores WHERE tenant_id = ?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_stores.id AND a.tenant_id = staging_stores.tenant_id AND a.user_id = ?2) ORDER BY created_at DESC').bind(tenantId, user.id).all();
+      const result = await env.DB.prepare('SELECT id, tenant_id, name, slug, status, created_at FROM staging_stores WHERE tenant_id = ?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_stores.id AND a.tenant_id = staging_stores.tenant_id AND a.user_id = ?2 AND (a.role = \'owner\' OR (a.role = \'staff\' AND EXISTS (SELECT 1 FROM staging_user_role_grants r WHERE r.user_id = a.user_id AND r.role = \'store_staff\' AND r.revoked_at IS NULL)))) ORDER BY created_at DESC').bind(tenantId, user.id).all();
       return json({ stores: (result.results || []).map(publicStore) });
     }
     if (request.method === 'POST' && url.pathname === base + '/stores') {
@@ -229,9 +229,9 @@ export async function commerceRoute(request, env, url) {
     if (request.method === 'GET' && url.pathname === base + '/admin/summary') {
       if (!isAdmin(user, membership)) return json({ error: 'FORBIDDEN' }, 403);
       const [stores, products, orders, documents, tickets, usage] = await Promise.all([
-        env.DB.prepare('SELECT COUNT(*) AS count FROM staging_stores WHERE tenant_id = ?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_stores.id AND a.tenant_id = staging_stores.tenant_id AND a.user_id = ?2)').bind(tenantId, user.id).first(),
-        env.DB.prepare('SELECT COUNT(*) AS count FROM staging_products WHERE tenant_id = ?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_products.store_id AND a.tenant_id = staging_products.tenant_id AND a.user_id = ?2)').bind(tenantId, user.id).first(),
-        env.DB.prepare('SELECT COUNT(*) AS count FROM staging_orders WHERE tenant_id = ?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_orders.store_id AND a.tenant_id = staging_orders.tenant_id AND a.user_id = ?2)').bind(tenantId, user.id).first(),
+        env.DB.prepare('SELECT COUNT(*) AS count FROM staging_stores WHERE tenant_id = ?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_stores.id AND a.tenant_id = staging_stores.tenant_id AND a.user_id = ?2 AND (a.role = \'owner\' OR (a.role = \'staff\' AND EXISTS (SELECT 1 FROM staging_user_role_grants r WHERE r.user_id = a.user_id AND r.role = \'store_staff\' AND r.revoked_at IS NULL))))').bind(tenantId, user.id).first(),
+        env.DB.prepare('SELECT COUNT(*) AS count FROM staging_products WHERE tenant_id = ?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_products.store_id AND a.tenant_id = staging_products.tenant_id AND a.user_id = ?2 AND (a.role = \'owner\' OR (a.role = \'staff\' AND EXISTS (SELECT 1 FROM staging_user_role_grants r WHERE r.user_id = a.user_id AND r.role = \'store_staff\' AND r.revoked_at IS NULL))))').bind(tenantId, user.id).first(),
+        env.DB.prepare('SELECT COUNT(*) AS count FROM staging_orders WHERE tenant_id = ?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_orders.store_id AND a.tenant_id = staging_orders.tenant_id AND a.user_id = ?2 AND (a.role = \'owner\' OR (a.role = \'staff\' AND EXISTS (SELECT 1 FROM staging_user_role_grants r WHERE r.user_id = a.user_id AND r.role = \'store_staff\' AND r.revoked_at IS NULL))))').bind(tenantId, user.id).first(),
         env.DB.prepare('SELECT COUNT(*) AS count FROM staging_documents WHERE tenant_id = ?1 AND owner_id = ?2').bind(tenantId, user.id).first(),
         env.DB.prepare('SELECT COUNT(*) AS count FROM staging_requests WHERE tenant_id = ?1').bind(tenantId).first(),
         env.DB.prepare('SELECT COALESCE(SUM(units), 0) AS units FROM staging_ai_usage WHERE tenant_id = ?1').bind(tenantId).first()
@@ -308,6 +308,41 @@ export async function commerceRoute(request, env, url) {
       catch (error) { if (String(error?.message || error).toLowerCase().includes('unique')) return json({ error: 'STAFF_ALREADY_ASSIGNED' }, 409); throw error; }
       await audit(env.DB, tenantId, user.id, 'staff.assigned', 'user', target.id, { role });
       return json({ staff: { userId: target.id, email: target.email, role, createdAt } }, 201);
+    }
+    // Only an explicit store owner may grant/revoke staff access to that same store.
+    // A tenant membership or a platform role alone never confers store ownership.
+    const storeStaffMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/staff/([^/]+)$'));
+    if (storeStaffMatch && ['POST', 'DELETE'].includes(request.method)) {
+      const storeId = decodePart(storeStaffMatch[1]);
+      const targetId = decodePart(storeStaffMatch[2]);
+      if (targetId === user.id) return json({ error: 'SELF_ACCESS_CHANGE_FORBIDDEN' }, 403);
+      const owner = await env.DB.prepare("SELECT 1 AS allowed FROM staging_store_access WHERE store_id = ?1 AND tenant_id = ?2 AND user_id = ?3 AND role = 'owner'").bind(storeId, tenantId, user.id).first();
+      if (!owner) return json({ error: 'NOT_FOUND' }, 404);
+      const timestamp = now();
+      if (request.method === 'POST') {
+        const input = await body(request);
+        const reason = text(input?.reason, 500);
+        if (!reason) return json({ error: 'REASON_REQUIRED' }, 400);
+        try {
+          const result = await env.DB.batch([
+            env.DB.prepare("INSERT INTO staging_store_access(store_id,tenant_id,user_id,role,created_at) SELECT ?1,?2,?3,'staff',?4 WHERE EXISTS (SELECT 1 FROM staging_store_access WHERE store_id=?1 AND tenant_id=?2 AND user_id=?5 AND role='owner') AND EXISTS (SELECT 1 FROM staging_tenant_members WHERE tenant_id=?2 AND user_id=?3) AND EXISTS (SELECT 1 FROM staging_user_role_grants WHERE user_id=?3 AND role='store_staff' AND revoked_at IS NULL)").bind(storeId, tenantId, targetId, timestamp, user.id),
+            env.DB.prepare("INSERT INTO staging_audit_events(id,tenant_id,actor_id,action,resource_type,resource_id,metadata_json,created_at) SELECT ?1,?2,?3,'store.staff.granted','store',?4,?5,?6 WHERE changes()=1").bind(id('aud'), tenantId, user.id, storeId, JSON.stringify({targetId,reason}), timestamp)
+          ]);
+          if (!result[0].meta?.changes) return json({ error: 'STAFF_NOT_ELIGIBLE' }, 403);
+        } catch (error) {
+          if (String(error?.message || error).toLowerCase().includes('unique')) return json({ error: 'ACCESS_ALREADY_EXISTS' }, 409);
+          throw error;
+        }
+        return json({ access: { storeId, userId: targetId, role: 'staff', createdAt: timestamp } }, 201);
+      }
+      const input = await body(request);
+      const reason = text(input?.reason, 500);
+      if (!reason) return json({ error: 'REASON_REQUIRED' }, 400);
+      const result = await env.DB.batch([
+        env.DB.prepare("DELETE FROM staging_store_access WHERE store_id=?1 AND tenant_id=?2 AND user_id=?3 AND role='staff' AND EXISTS (SELECT 1 FROM staging_store_access WHERE store_id=?1 AND tenant_id=?2 AND user_id=?4 AND role='owner')").bind(storeId, tenantId, targetId, user.id),
+        env.DB.prepare("INSERT INTO staging_audit_events(id,tenant_id,actor_id,action,resource_type,resource_id,metadata_json,created_at) SELECT ?1,?2,?3,'store.staff.revoked','store',?4,?5,?6 WHERE changes()=1").bind(id('aud'), tenantId, user.id, storeId, JSON.stringify({targetId,reason}), timestamp)
+      ]);
+      return result[0].meta?.changes ? json({ revoked: true, storeId, userId: targetId }) : json({ error: 'STAFF_ACCESS_NOT_FOUND' }, 404);
     }
     const storeConfigMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/config' + String.fromCharCode(36)));
     if (storeConfigMatch && request.method === 'GET') {

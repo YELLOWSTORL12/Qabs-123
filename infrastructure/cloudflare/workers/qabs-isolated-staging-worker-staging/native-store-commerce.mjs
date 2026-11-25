@@ -29,7 +29,7 @@ const now=()=>new Date().toISOString();
 const str=(v,n)=>typeof v==='string'&&v.trim()&&v.trim().length<=n?v.trim():null;
 async function readBody(req){try{const v=await req.json();return v&&typeof v==='object'&&!Array.isArray(v)?v:null}catch{return null}}
 async function schema(db){for(const sql of TABLES)await db.prepare(sql).run()}
-async function store(db,tenant,storeId,userId){return db.prepare('SELECT id FROM staging_stores WHERE id=?1 AND tenant_id=?2 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id=staging_stores.id AND a.tenant_id=staging_stores.tenant_id AND a.user_id=?3)').bind(storeId,tenant,userId).first()}
+async function store(db,tenant,storeId,userId){return db.prepare('SELECT id FROM staging_stores WHERE id=?1 AND tenant_id=?2 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id=staging_stores.id AND a.tenant_id=staging_stores.tenant_id AND a.user_id=?3 AND (a.role = \'owner\' OR (a.role = \'staff\' AND EXISTS (SELECT 1 FROM staging_user_role_grants r WHERE r.user_id = a.user_id AND r.role = \'store_staff\' AND r.revoked_at IS NULL))))').bind(storeId,tenant,userId).first()}
 async function log(db,tenant,storeId,user,action,type,rid,meta={}){await db.prepare('INSERT INTO native_store_audit_events(id,tenant_id,store_id,actor_id,action,resource_type,resource_id,metadata_json,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)').bind(id('evt'),tenant,storeId,user,action,type,rid||null,JSON.stringify(meta),now()).run()}
 function page(url){const limit=Math.min(Math.max(Number(url.searchParams.get('limit')||25),1),100);const offset=Math.max(Number(url.searchParams.get('offset')||0),0);return {limit,offset}}
 export async function nativeStoreCommerceRoute(request,env,url){
@@ -42,7 +42,7 @@ export async function nativeStoreCommerceRoute(request,env,url){
   const member=await tenantFor(env.DB,user);if(!member)return json({error:'TENANT_UNAVAILABLE'},503);
   const tenant=member.tenant_id,parts=url.pathname.split('/').filter(Boolean),storeId=decodeURIComponent(parts[3]||'');
   if(parts[2]==='stores'&&parts.length===3&&request.method==='GET'){
-   const result=await env.DB.prepare('SELECT id,name,slug,status,created_at FROM staging_stores WHERE tenant_id=?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id=staging_stores.id AND a.tenant_id=staging_stores.tenant_id AND a.user_id=?4) ORDER BY created_at DESC LIMIT ?2 OFFSET ?3').bind(tenant,page(url).limit,page(url).offset,user.id).all();
+   const result=await env.DB.prepare('SELECT id,name,slug,status,created_at FROM staging_stores WHERE tenant_id=?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id=staging_stores.id AND a.tenant_id=staging_stores.tenant_id AND a.user_id=?4 AND (a.role = \'owner\' OR (a.role = \'staff\' AND EXISTS (SELECT 1 FROM staging_user_role_grants r WHERE r.user_id = a.user_id AND r.role = \'store_staff\' AND r.revoked_at IS NULL)))) ORDER BY created_at DESC LIMIT ?2 OFFSET ?3').bind(tenant,page(url).limit,page(url).offset,user.id).all();
    return json({stores:result.results||[]});
   }
   if(parts[2]!=='stores'||!storeId)return json({error:'NOT_FOUND'},404);
