@@ -6,10 +6,17 @@ on:
   pull_request:
     types: [ opened, synchronize, reopened, labeled, edited ]
     branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      staging_base_url:
+        description: "Deployed isolated Staging URL to verify with real desktop/mobile browsers"
+        required: true
+        default: "https://staging.qabs1.store"
+        type: string
 
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
     - name: Checkout Repository

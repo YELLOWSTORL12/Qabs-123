@@ -121,3 +121,15 @@ test('session CSRF tokens bind to the selected session and reject another sessio
   const both = await issue('__Host-qabs_session=synthetic-a; qabs_staging_session=synthetic-legacy');
   assert.equal(both.token, a.token);
 });
+
+
+test('recovered service mutations cannot bypass the isolated worker origin and CSRF guard', async () => {
+  for (const path of ['/recovered-formation/api/test', '/recovered-dashboard/api/test', '/recovered-commerce/api/test']) {
+    const response = await worker.fetch(new Request('https://staging.qabs1.store' + path, { method: 'POST', headers: { origin: 'https://attacker.example' } }), env);
+    assert.equal(response.status, 403, path);
+    assert.deepEqual(await response.json(), { error: 'ORIGIN_NOT_ALLOWED' });
+    const missing = await worker.fetch(new Request('https://staging.qabs1.store' + path, { method: 'POST', headers: { origin: 'https://staging.qabs1.store' } }), env);
+    assert.equal(missing.status, 403, path);
+    assert.deepEqual(await missing.json(), { error: 'CSRF_INVALID' });
+  }
+});

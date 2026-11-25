@@ -1,4 +1,5 @@
 import { currentUser } from './auth.mjs';
+import { isSameOriginMutation } from './request-security.mjs';
 import { audit, ensureSchema, tenantFor } from './platform.mjs';
 import { CREDIT_SCHEMA, consumeCredits } from './credits.mjs';
 
@@ -36,7 +37,6 @@ function id(prefix) {
 }
 function now() { return new Date().toISOString(); }
 function text(value, max) { return typeof value === 'string' && value.trim() && value.length <= max ? value.trim() : null; }
-function sameOrigin(request) { const origin = request.headers.get('origin'); return !origin || origin === new URL(request.url).origin; }
 async function body(request) { try { const value = await request.json(); return value && typeof value === 'object' && !Array.isArray(value) ? value : null; } catch { return null; } }
 async function ensureCommerceSchema(db) { for (const statement of SCHEMA) await db.prepare(statement).run(); }
 function roleFor(user, membership) {
@@ -71,7 +71,7 @@ async function billingSummary(db, tenantId) {
 export async function commerceRoute(request, env, url) {
   const base = '/api/platform';
   if (!url.pathname.startsWith(base + '/')) return null;
-  if (!sameOrigin(request)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
+  if (!isSameOriginMutation(request)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   if (!env.DB) return json({ error: 'DATABASE_UNAVAILABLE' }, 503);
   try {
     const user = await currentUser(env.DB, request);
@@ -81,6 +81,31 @@ export async function commerceRoute(request, env, url) {
     const membership = await tenantFor(env.DB, user);
     if (!membership) return json({ error: 'TENANT_UNAVAILABLE' }, 503);
     const tenantId = membership.tenant_id;
+
+    // Cross-tenant store review is restricted to explicit platform role grants.
+    const platformRoles = Array.isArray(user.roles) ? user.roles : [];
+    const canReviewStores = platformRoles.includes('admin') || platformRoles.includes('super_admin');
+    if (request.method === 'GET' && url.pathname === base + '/admin/stores') {
+      if (!canReviewStores) return json({ error: 'FORBIDDEN' }, 403);
+      const result = await env.DB.prepare('SELECT s.id, s.tenant_id, s.name, s.slug, s.status, s.created_at, t.name AS tenant_name FROM staging_stores s JOIN staging_tenants t ON t.id = s.tenant_id ORDER BY s.created_at DESC LIMIT 100').all();
+      return json({ stores: result.results || [] });
+    }
+    const reviewStoreMatch = url.pathname.match(new RegExp('^' + base + '/admin/stores/([^/]+)/status$'));
+    if (reviewStoreMatch && request.method === 'POST') {
+      if (!canReviewStores) return json({ error: 'FORBIDDEN' }, 403);
+      const storeId = decodePart(reviewStoreMatch[1]);
+      const input = await body(request);
+      const status = text(input?.status, 30);
+      if (!['draft', 'in_review', 'approved', 'rejected', 'suspended'].includes(status)) return json({ error: 'INVALID_STATUS' }, 400);
+      const store = await env.DB.prepare('SELECT id, tenant_id FROM staging_stores WHERE id = ?1').bind(storeId).first();
+      if (!store) return json({ error: 'NOT_FOUND' }, 404);
+      const timestamp = now();
+      await env.DB.batch([
+        env.DB.prepare('UPDATE staging_stores SET status = ?1 WHERE id = ?2 AND tenant_id = ?3').bind(status, storeId, store.tenant_id),
+        env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, ?2, ?3, 'store.review.status.updated', 'store', ?4, ?5, ?6)").bind(id('aud'), store.tenant_id, user.id, storeId, JSON.stringify({ status, source: 'platform_store_review' }), timestamp)
+      ]);
+      return json({ store: { id: storeId, tenantId: store.tenant_id, status, updatedAt: timestamp } });
+    }
 
     if (request.method === 'GET' && url.pathname === base + '/documents') {
       const result = await env.DB.prepare('SELECT id, filename, content_type, size_bytes, created_at FROM staging_documents WHERE tenant_id = ?1 AND owner_id = ?2 ORDER BY created_at DESC LIMIT 100').bind(tenantId, user.id).all();
@@ -202,7 +227,7 @@ export async function commerceRoute(request, env, url) {
         env.DB.prepare('SELECT COUNT(*) AS count FROM staging_stores WHERE tenant_id = ?1').bind(tenantId).first(),
         env.DB.prepare('SELECT COUNT(*) AS count FROM staging_products WHERE tenant_id = ?1').bind(tenantId).first(),
         env.DB.prepare('SELECT COUNT(*) AS count FROM staging_orders WHERE tenant_id = ?1').bind(tenantId).first(),
-        env.DB.prepare('SELECT COUNT(*) AS count FROM staging_documents WHERE tenant_id = ?1').bind(tenantId).first(),
+        env.DB.prepare('SELECT COUNT(*) AS count FROM staging_documents WHERE tenant_id = ?1 AND owner_id = ?2').bind(tenantId, user.id).first(),
         env.DB.prepare('SELECT COUNT(*) AS count FROM staging_requests WHERE tenant_id = ?1').bind(tenantId).first(),
         env.DB.prepare('SELECT COALESCE(SUM(units), 0) AS units FROM staging_ai_usage WHERE tenant_id = ?1').bind(tenantId).first()
       ]);

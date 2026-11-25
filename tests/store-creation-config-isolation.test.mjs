@@ -49,7 +49,7 @@ function createD1(db) {
 function request(method, path, cookie, payload) {
   return new Request('https://qabs.test' + path, {
     method,
-    headers: { cookie, ...(payload ? { 'content-type': 'application/json' } : {}) },
+    headers: { cookie, origin: 'https://qabs.test', ...(payload ? { 'content-type': 'application/json' } : {}) },
     ...(payload ? { body: JSON.stringify(payload) } : {})
   });
 }

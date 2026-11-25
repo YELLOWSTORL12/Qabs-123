@@ -13,6 +13,8 @@ import { platformRoute } from './platform.mjs';
 import { commerceRoute } from './commerce.mjs';
 import { nativeStoreCommerceRoute } from './native-store-commerce.mjs';
 import { formationServicesRoute } from './formation-services.mjs';
+import { renderWorkspace } from './workspace-ui.mjs';
+import { formationRoute } from './formation.mjs';
 import {
   EXPECTED_D1_NAME,
   EXPECTED_D1_UUID,
@@ -23,7 +25,7 @@ import {
 
 export function diagnosticPayload() {
   return {
-    status: 'ok', environment: 'staging', worker: EXPECTED_WORKER_NAME,
+    status: 'ok', environment: 'staging', worker: `${EXPECTED_WORKER_NAME}-staging`,
     bindings: { DB: 'configured', ARTIFACTS: 'configured' },
     data: 'not-read', secrets: 'not-read', routes: 'none', serviceBindings: 'none'
   };
@@ -34,7 +36,7 @@ function json(payload, status = 200, extraHeaders = {}) {
 }
 
 function html(body, status = 200, extraHeaders = {}) {
-  return new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff', ...extraHeaders } });
+  return new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff', ...extraHeaders } });
 }
 
 function redirect(location, headers = {}) {
@@ -65,9 +67,11 @@ async function tokenForSession(request) {
   return token ? sha256('qabs-csrf-v1:' + token) : null;
 }
 async function validCsrf(request) {
-  const cookie = parseCookies(request.headers.get('cookie') || '')[CSRF_COOKIE];
+  const rawCookies = request.headers.get('cookie') || '';
+  if (rawCookies.split(';').filter(part => part.trim().startsWith(CSRF_COOKIE + '=')).length !== 1) return false;
+  const cookie = parseCookies(rawCookies)[CSRF_COOKIE];
   const header = request.headers.get(CSRF_HEADER);
-  if (!cookie || !header || cookie.length !== header.length || cookie !== header) return false;
+  if (!cookie || !header || !/^[A-Za-z0-9_-]{40,128}$/.test(header) || cookie.length !== header.length || cookie !== header) return false;
   const expected = await tokenForSession(request);
   return !expected || expected === header;
 }
@@ -87,14 +91,14 @@ function pageShell(title, body, script = '') {
 
 function loginPage() {
   const body = `<header class="top"><div class="brand"><span class="mark">Q</span><span>قبس الرقمية</span></div><a href="/">الصفحة الرئيسية</a></header><main class="wrap"><section class="card"><div class="hero"><div class="eyebrow">QABS DIGITAL PORTAL</div><h1>مرحبًا بعودتك</h1><p>سجّل الدخول إلى مساحة أعمالك لمتابعة الخدمات والطلبات بطريقة أوضح.</p></div><div id="notice" class="notice info">بيئة Staging للاختبار فقط — لا تستخدم بيانات حساسة.</div><form id="login"><label class="label" for="email">البريد الإلكتروني</label><input id="email" name="email" type="email" autocomplete="username" required><label class="label" for="password">كلمة المرور</label><input id="password" name="password" type="password" autocomplete="current-password" minlength="12" required><button id="submit" type="submit">تسجيل الدخول</button></form><button id="signup" class="secondary" type="button">إنشاء حساب تجريبي</button><div class="links"><a href="/">العودة للرئيسية</a><span>جلسة آمنة مؤقتة</span></div><p class="meta">لا يتم تفعيل الدفع أو تنفيذ الطلبات من خلال هذه النسخة. الحسابات هنا مخصصة لاختبار المصادقة وعزل الصلاحيات.</p></section></main>`;
-  const script = `<script>(()=>{const form=document.querySelector('#login'),notice=document.querySelector('#notice'),submit=document.querySelector('#submit'),signup=document.querySelector('#signup');const message=(text,kind='info')=>{notice.textContent=text;notice.className='notice '+kind};async function post(path,payload){const c=await window['fetch']('/api/auth/csrf',{credentials:'same-origin'});const t=await c.json();if(!c.ok||!t.csrfToken)throw new Error('CSRF_UNAVAILABLE');const r=await window['fetch'](path,{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-csrf-token':t.csrfToken},body:JSON.stringify(payload)});let b={};try{b=await r.json()}catch{}if(!r.ok)throw new Error(b.error||'تعذر إتمام العملية');return b}form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;message('جارٍ التحقق من بيانات الدخول...');try{await post('/api/auth/login',{email:form.email.value,password:form.password.value});location.href='/workspace'}catch(err){message('البريد أو كلمة المرور غير صحيحة.', 'error')}finally{submit.disabled=false}});signup.addEventListener('click',async()=>{if(!form.reportValidity()){message('أدخل بريدًا صحيحًا وكلمة مرور من ١٢ حرفًا على الأقل.','error');return}const email=form.email.value,password=form.password.value;signup.disabled=true;try{await post('/api/auth/signup',{email,password});location.href='/workspace'}catch(err){const messages={ACCOUNT_EXISTS:'الحساب موجود؛ استخدم تسجيل الدخول.',INVALID_EMAIL:'أدخل بريدًا إلكترونيًا صحيحًا.',INVALID_PASSWORD:'كلمة المرور يجب أن تكون ١٢ حرفًا على الأقل.'};message(messages[err.message]||'تعذر إنشاء الحساب التجريبي.','error')}finally{signup.disabled=false}})})();</script>`;
+  const script = `<script>(()=>{const form=document.querySelector('#login'),emailInput=document.querySelector('#email'),passwordInput=document.querySelector('#password'),notice=document.querySelector('#notice'),submit=document.querySelector('#submit'),signup=document.querySelector('#signup');const message=(text,kind='info')=>{notice.textContent=text;notice.className='notice '+kind};async function post(path,payload){const c=await window['fetch']('/api/auth/csrf',{credentials:'same-origin'});const t=await c.json();if(!c.ok||!t.csrfToken)throw new Error('CSRF_UNAVAILABLE');const r=await window['fetch'](path,{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-csrf-token':t.csrfToken},body:JSON.stringify(payload)});let b={};try{b=await r.json()}catch{}if(!r.ok)throw new Error(b.error||'تعذر إتمام العملية');return b}form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;message('جارٍ التحقق من بيانات الدخول...');try{await post('/api/auth/login',{email:emailInput.value,password:passwordInput.value});location.href='/workspace'}catch(err){message('البريد أو كلمة المرور غير صحيحة.', 'error')}finally{submit.disabled=false}});signup.addEventListener('click',async()=>{if(!form.reportValidity()){message('أدخل بريدًا صحيحًا وكلمة مرور من ١٢ حرفًا على الأقل.','error');return}const email=emailInput.value,password=passwordInput.value;signup.disabled=true;try{await post('/api/auth/signup',{email,password});location.href='/workspace'}catch(err){const messages={ACCOUNT_EXISTS:'الحساب موجود؛ استخدم تسجيل الدخول.',INVALID_EMAIL:'أدخل بريدًا إلكترونيًا صحيحًا.',INVALID_PASSWORD:'كلمة المرور يجب أن تكون ١٢ حرفًا على الأقل.'};message(messages[err.message]||'تعذر إنشاء الحساب التجريبي.','error')}finally{signup.disabled=false}})})();</script>`;
   return pageShell('تسجيل الدخول إلى قبس', body, script);
 }
 
 function workspacePage(user, storesPage = false) {
   const email = escapeHtml(user.email);
-  const nav = '<aside class="sidebar"><a class="navlink '+(storesPage?'':'active')+'" href="/workspace">⌂ الرئيسية</a><a class="navlink '+(storesPage?'active':'')+'" href="/workspace/stores">▦ متاجري</a><a class="navlink" href="/company-formation">◈ تأسيس الشركات</a><a class="navlink" href="/workspace#services">✦ خدمات قبس</a></aside>';
-  const dashboard = '<section class="welcome"><div class="eyebrow">مساحة أعمالك في قبس</div><h1>أهلًا بك، '+email+'</h1><p>تابع متاجرك وخدماتك وطلباتك في مكان واحد.</p></section><h2 style="color:var(--navy);margin-top:28px">ابدأ من هنا</h2><section class="actions"><a class="action" href="/workspace/stores">▦<strong>متاجري</strong><span>عرض المتاجر وإنشاء متجر جديد</span></a><a class="action" href="/recovered-formation/studio/formation">◈<strong>تأسيس الشركات</strong><span>خدمات التأسيس والامتثال والتجديدات</span></a><a class="action" href="/workspace#services">✦<strong>خدمات قبس</strong><span>الهوية والتقنية والتسويق والاستشارات</span></a></section><section class="panel"><strong>مساحة آمنة</strong><p class="meta">الدور: '+escapeHtml(user.role)+' · البيانات مرتبطة بحسابك الحالي.</p></section>';
+  const nav = '<aside class="sidebar"><a class="navlink '+(storesPage?'':'active')+'" href="/workspace">⌂ الرئيسية</a><a class="navlink '+(storesPage?'active':'')+'" href="/workspace/stores">▦ متاجري</a><a class="navlink" href="/company-formation">◈ تأسيس الشركات</a><a class="navlink" href="/workspace/workflows">✦ خدمات قبس</a></aside>';
+  const dashboard = '<section class="welcome"><div class="eyebrow">مساحة أعمالك في قبس</div><h1>أهلًا بك، '+email+'</h1><p>تابع متاجرك وخدماتك وطلباتك في مكان واحد.</p></section><h2 style="color:var(--navy);margin-top:28px">ابدأ من هنا</h2><section class="actions"><a class="action" href="/workspace/stores">▦<strong>متاجري</strong><span>عرض المتاجر وإنشاء متجر جديد</span></a><a class="action" href="/recovered-formation/studio/formation">◈<strong>تأسيس الشركات</strong><span>خدمات التأسيس والامتثال والتجديدات</span></a><a class="action" href="/workspace/workflows">✦<strong>خدمات قبس</strong><span>الهوية والتقنية والتسويق والاستشارات</span></a></section><section class="panel"><strong>مساحة آمنة</strong><p class="meta">الدور: '+escapeHtml(user.role)+' · البيانات مرتبطة بحسابك الحالي.</p></section>';
   const stores = '<h2 style="color:var(--navy)">متاجري</h2><section class="panel"><div id="storeNotice" class="meta" role="status">جارٍ تحميل المتاجر...</div><div id="storeList"></div><button id="showCreate" class="primary" type="button" style="width:auto">+ إنشاء متجر</button><form id="createStore" hidden><div class="fieldrow"><input name="name" maxlength="160" placeholder="اسم المتجر" required><input name="slug" maxlength="80" placeholder="store-name" pattern="[a-zA-Z0-9][a-zA-Z0-9-]{0,78}[a-zA-Z0-9]" required><button class="primary" type="submit">حفظ كمسودة</button></div></form></section>';
   const body = '<header class="top"><div class="brand"><span class="mark">Q</span><span>مساحة عمل قبس</span></div><div class="row"><span style="color:#fff;font-size:13px">'+email+'</span><button id="logout" type="button" style="width:auto;margin:0;background:#fff;color:#081b36">خروج</button></div></header><div class="app">'+nav+'<main class="main">'+(storesPage?stores:dashboard)+'</main></div>';
   const script = '<script>(function(){async function csrf(){var r=await fetch("/api/auth/csrf",{credentials:"same-origin"}),b=await r.json();if(!r.ok||!b.csrfToken)throw Error("CSRF_UNAVAILABLE");return b.csrfToken}document.querySelector("#logout").addEventListener("click",async function(){try{var t=await csrf();await fetch("/api/auth/logout",{method:"POST",credentials:"same-origin",headers:{"x-csrf-token":t}})}finally{location.href="/login?portal=workspace"}});'+(storesPage?'var note=document.querySelector("#storeNotice"),list=document.querySelector("#storeList"),form=document.querySelector("#createStore"),toggle=document.querySelector("#showCreate");function render(items){list.replaceChildren();if(!items.length){var empty=document.createElement("div");empty.className="empty";empty.textContent="لا توجد متاجر في حسابك حتى الآن.";list.append(empty);return}items.forEach(function(x){var row=document.createElement("article"),info=document.createElement("div"),h=document.createElement("h3"),p=document.createElement("p"),st=document.createElement("span");row.className="storeitem";h.textContent=x.name;p.textContent="/"+x.slug;st.className="status";st.textContent=x.status==="draft"?"مسودة":x.status;info.append(h,p);row.append(info,st);list.append(row)})}async function load(){note.textContent="جارٍ تحميل المتاجر...";try{var r=await fetch("/api/platform/stores",{credentials:"same-origin"}),b=await r.json();if(!r.ok)throw Error(b.error||"failed");render(Array.isArray(b.stores)?b.stores:[]);note.textContent=""}catch(e){note.textContent="تعذر تحميل المتاجر. حاول تحديث الصفحة.";note.className="notice error"}}toggle.addEventListener("click",function(){form.hidden=!form.hidden});form.addEventListener("submit",async function(e){e.preventDefault();var btn=form.querySelector("button");btn.disabled=true;try{var token=await csrf(),r=await fetch("/api/platform/stores",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json","x-csrf-token":token},body:JSON.stringify({name:form.name.value.trim(),slug:form.slug.value.trim().toLowerCase()})}),b=await r.json();if(!r.ok)throw Error(b.error||"failed");form.reset();form.hidden=true;await load();note.textContent="تم حفظ المتجر كمسودة.";note.className="notice ok"}catch(e){note.textContent=e.message==="STORE_SLUG_EXISTS"?"الرابط مستخدم بالفعل.":e.message==="INVALID_STORE"?"تحقق من اسم المتجر والرابط.":"تعذر إنشاء المتجر.";note.className="notice error"}finally{btn.disabled=false}});load();':'')+'})();</script>';
@@ -105,9 +109,6 @@ const worker = {
   async fetch(request, env) {
     try { assertIsolatedRuntime(env); } catch (error) { return json({ status: 'blocked', error: error.message }, 500); }
     const url = new URL(request.url);
-    if (url.pathname.startsWith('/recovered-formation/') && url.pathname !== '/recovered-formation/studio/formation') return env.RECOVERED_FORMATION.fetch(request);
-    if (url.pathname.startsWith('/recovered-dashboard/')) return env.RECOVERED_DASHBOARD.fetch(request);
-    if (url.pathname.startsWith('/recovered-commerce/')) return env.RECOVERED_COMMERCE.fetch(request);
     if (url.pathname.startsWith('/studio/api/')) url.pathname = '/api' + url.pathname.slice('/studio/api'.length);
     if (request.method === 'GET' && (url.pathname === '/health' || url.pathname === '/diagnostic')) return json(diagnosticPayload());
     if (request.method === 'GET' && url.pathname === '/api/auth/csrf') {
@@ -118,12 +119,18 @@ const worker = {
       if (!isSameOrigin(request)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
       if (!await validCsrf(request)) return json({ error: 'CSRF_INVALID' }, 403);
     }
+    if (url.pathname.startsWith('/recovered-formation/') && url.pathname !== '/recovered-formation/studio/formation') return env.RECOVERED_FORMATION.fetch(request);
+    if (url.pathname.startsWith('/recovered-dashboard/')) return env.RECOVERED_DASHBOARD.fetch(request);
+    if (url.pathname.startsWith('/recovered-commerce/')) return env.RECOVERED_COMMERCE.fetch(request);
     if (request.method === 'GET' && url.pathname === '/') return html(pageShell('قبس الرقمية — Staging', `<header class="top"><div class="brand"><span class="mark">Q</span><span>قبس الرقمية</span></div><a href="/login?portal=workspace">تسجيل الدخول</a></header><main class="wrap"><section class="card"><div class="eyebrow">QABS STAGING</div><span class="badge">تجريبي — غير مفعّل للإنتاج</span><h1 style="color:#081b36">بوابة قبس الرقمية</h1><p>نسخة اختبار معزولة للمصادقة والرحلة الأساسية. لا معاملات مالية أو بيانات إنتاج.</p><p class="meta">خدمات التأسيس: تأسيس الشركات الأمريكية · الامتثال والتجديدات. خدمات قبس الأخرى غير المرتبطة بالمتاجر: الدفع وحسابات الأعمال · الهوية البصرية · المواقع والأنظمة المخصصة · التسويق وإدارة التواصل · الاستشارات وتنظيم الأعمال · الحلول الرقمية والأتمتة.</p><a href="/login?portal=workspace"><button type="button">فتح صفحة الدخول</button></a><div class="links"><a href="/health">Health</a><a href="/control-center/">مركز التحكم</a></div></section></main>`));
     if (request.method === 'GET' && url.pathname === '/login') return html(loginPage());
     if (request.method === 'GET' && url.pathname === '/workspace') { const user = await currentUser(env.DB, request); return user ? html(workspacePage(user, false)) : redirect('/login?portal=workspace'); }
     if (request.method === 'GET' && url.pathname === '/workspace/stores') { const user = await currentUser(env.DB, request); return user ? html(workspacePage(user, true)) : redirect('/login?portal=workspace'); }
+    if (request.method === 'GET' && url.pathname === '/workspace/workflows') { const user = await currentUser(env.DB, request); return user ? html(renderWorkspace(user, pageShell, escapeHtml)) : redirect('/login?portal=workspace'); }
     const formationServicesResult = await formationServicesRoute(request, env, url);
     if (formationServicesResult) return formationServicesResult;
+    const formationResult = await formationRoute(request, env, url);
+    if (formationResult) return formationResult;
     if (url.pathname.startsWith('/api/auth/')) {
       try {
         if (request.method === 'POST' && url.pathname === '/api/auth/login') { const body = await readJson(request); const limit = await consumeAuthRateLimit(env.DB, request, 'login', body.email); if (!limit.allowed) return json({ error: 'RATE_LIMITED' }, 429, { 'retry-after': String(limit.retryAfter) }); const result = await logIn(env.DB, body.email, body.password); return json(result.body, result.status, result.cookie ? { 'set-cookie': result.cookie } : {}); }
