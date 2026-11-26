@@ -1,3 +1,4 @@
+import { STORE_BASE_TABLES, ensureStandaloneStoreSchema, standaloneVisibleStore } from './store-schema.mjs';
 import { currentUser } from './auth.mjs';
 import { isSameOriginMutation } from './request-security.mjs';
 import { audit, ensureSchema, tenantFor } from './platform.mjs';
@@ -26,7 +27,7 @@ const SCHEMA = [
 ];
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
-const ADMIN_ROLES = new Set(['admin', 'operations', 'super_admin']);
+const ADMIN_ROLES = new Set(['admin', 'operations', 'super_admin', 'staff']);
 const STAFF_ROLES = new Set(['admin', 'operations', 'finance', 'support', 'customer']);
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
@@ -40,7 +41,7 @@ function id(prefix) {
 function now() { return new Date().toISOString(); }
 function text(value, max) { return typeof value === 'string' && value.trim() && value.length <= max ? value.trim() : null; }
 async function body(request) { try { const value = await request.json(); return value && typeof value === 'object' && !Array.isArray(value) ? value : null; } catch { return null; } }
-async function ensureCommerceSchema(db) { for (const statement of SCHEMA) await db.prepare(statement).run(); }
+async function ensureCommerceSchema(db, split = false) { for (const statement of SCHEMA) if (!split || !STORE_BASE_TABLES.includes(statement)) await db.prepare(statement).run(); }
 function roleFor(user, membership) {
   const roles = Array.isArray(user.roles) ? user.roles : [user.role];
   return ['super_admin', 'admin', 'staff', 'store_owner', 'store_staff', 'partner', 'support_agent', 'compliance_officer'].find(role => roles.includes(role))
@@ -74,22 +75,32 @@ export async function commerceRoute(request, env, url) {
   const base = '/api/platform';
   if (!url.pathname.startsWith(base + '/')) return null;
   if (!isSameOriginMutation(request)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  if (!env.DB) return json({ error: 'DATABASE_UNAVAILABLE' }, 503);
+  // The shared DB path is legacy-only and must be forbidden by the runtime guard.
+  const splitMode = Boolean(env.AUTH_DB || env.SERVICES_DB || env.STORES_DB);
+  const authDb = splitMode ? env.AUTH_DB : env.DB, serviceDb = splitMode ? env.SERVICES_DB : env.DB, storeDb = splitMode ? env.STORES_DB : env.DB;
+  if (!authDb || !serviceDb || !storeDb) return json({ error: 'DATABASE_UNAVAILABLE' }, 503);
   try {
-    const user = await currentUser(env.DB, request);
+    const user = await currentUser(authDb, request);
     if (!user) return json({ error: 'AUTH_REQUIRED' }, 401);
-    await ensureSchema(env.DB);
-    await ensureCommerceSchema(env.DB);
-    const membership = await tenantFor(env.DB, user);
+    await ensureSchema(serviceDb);
+    await ensureCommerceSchema(serviceDb, splitMode);
+    if (splitMode) await ensureStandaloneStoreSchema(storeDb);
+    const membership = await tenantFor(serviceDb, user);
     if (!membership) return json({ error: 'TENANT_UNAVAILABLE' }, 503);
     const tenantId = membership.tenant_id;
+    const scopedStore = storeId => splitMode ? standaloneVisibleStore(storeDb, tenantId, storeId, user) : storeFor(storeDb, tenantId, storeId, user.id);
 
     // Cross-tenant store review is restricted to explicit platform role grants.
     const platformRoles = Array.isArray(user.roles) ? user.roles : [];
     const canReviewStores = platformRoles.includes('admin') || platformRoles.includes('super_admin') || platformRoles.includes('staff');
     if (request.method === 'GET' && url.pathname === base + '/admin/stores') {
       if (!canReviewStores) return json({ error: 'FORBIDDEN' }, 403);
-      const result = await env.DB.prepare('SELECT s.id, s.tenant_id, s.name, s.slug, s.status, s.created_at, t.name AS tenant_name FROM staging_stores s JOIN staging_tenants t ON t.id = s.tenant_id ORDER BY s.created_at DESC LIMIT 100').all();
+      if (splitMode) {
+        const result = await storeDb.prepare('SELECT id, tenant_id, name, slug, status, created_at FROM staging_stores ORDER BY created_at DESC LIMIT 100').all();
+        const stores = await Promise.all((result.results || []).map(async row => ({...row, tenant_name: (await serviceDb.prepare('SELECT name FROM staging_tenants WHERE id=?1').bind(row.tenant_id).first())?.name || null})));
+        return json({ stores });
+      }
+      const result = await storeDb.prepare('SELECT s.id, s.tenant_id, s.name, s.slug, s.status, s.created_at, t.name AS tenant_name FROM staging_stores s JOIN staging_tenants t ON t.id = s.tenant_id ORDER BY s.created_at DESC LIMIT 100').all();
       return json({ stores: result.results || [] });
     }
     const reviewStoreMatch = url.pathname.match(new RegExp('^' + base + '/admin/stores/([^/]+)/status$'));
@@ -99,18 +110,18 @@ export async function commerceRoute(request, env, url) {
       const input = await body(request);
       const status = text(input?.status, 30);
       if (!['draft', 'in_review', 'approved', 'rejected', 'suspended'].includes(status)) return json({ error: 'INVALID_STATUS' }, 400);
-      const store = await env.DB.prepare('SELECT id, tenant_id FROM staging_stores WHERE id = ?1').bind(storeId).first();
+      const store = await storeDb.prepare('SELECT id, tenant_id FROM staging_stores WHERE id = ?1').bind(storeId).first();
       if (!store) return json({ error: 'NOT_FOUND' }, 404);
       const timestamp = now();
-      await env.DB.batch([
-        env.DB.prepare('UPDATE staging_stores SET status = ?1 WHERE id = ?2 AND tenant_id = ?3').bind(status, storeId, store.tenant_id),
-        env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, ?2, ?3, 'store.review.status.updated', 'store', ?4, ?5, ?6)").bind(id('aud'), store.tenant_id, user.id, storeId, JSON.stringify({ status, source: 'platform_store_review' }), timestamp)
+      await storeDb.batch([
+        storeDb.prepare('UPDATE staging_stores SET status = ?1 WHERE id = ?2 AND tenant_id = ?3').bind(status, storeId, store.tenant_id),
+        storeDb.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, ?2, ?3, 'store.review.status.updated', 'store', ?4, ?5, ?6)").bind(id('aud'), store.tenant_id, user.id, storeId, JSON.stringify({ status, source: 'platform_store_review' }), timestamp)
       ]);
       return json({ store: { id: storeId, tenantId: store.tenant_id, status, updatedAt: timestamp } });
     }
 
     if (request.method === 'GET' && url.pathname === base + '/documents') {
-      const result = await env.DB.prepare('SELECT id, filename, content_type, size_bytes, created_at FROM staging_documents WHERE tenant_id = ?1 AND owner_id = ?2 ORDER BY created_at DESC LIMIT 100').bind(tenantId, user.id).all();
+      const result = await serviceDb.prepare('SELECT id, filename, content_type, size_bytes, created_at FROM staging_documents WHERE tenant_id = ?1 AND owner_id = ?2 ORDER BY created_at DESC LIMIT 100').bind(tenantId, user.id).all();
       return json({ documents: (result.results || []).map(row => ({ id: row.id, filename: row.filename, contentType: row.content_type, sizeBytes: row.size_bytes, createdAt: row.created_at })) });
     }
     if (request.method === 'POST' && url.pathname === base + '/documents') {
@@ -126,15 +137,15 @@ export async function commerceRoute(request, env, url) {
       const key = `${tenantId}/${user.id}/${documentId}/${filename}`;
       await env.DOCUMENTS_R2.put(key, await file.arrayBuffer(), { httpMetadata: { contentType } });
       const createdAt = now();
-      await env.DB.prepare('INSERT INTO staging_documents (id, tenant_id, owner_id, object_key, filename, content_type, size_bytes, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)').bind(documentId, tenantId, user.id, key, filename, contentType, size, createdAt).run();
-      await audit(env.DB, tenantId, user.id, 'document.created', 'document', documentId, { contentType, size });
+      await serviceDb.prepare('INSERT INTO staging_documents (id, tenant_id, owner_id, object_key, filename, content_type, size_bytes, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)').bind(documentId, tenantId, user.id, key, filename, contentType, size, createdAt).run();
+      await audit(serviceDb, tenantId, user.id, 'document.created', 'document', documentId, { contentType, size });
       return json({ document: { id: documentId, filename, contentType, sizeBytes: size, createdAt } }, 201);
     }
     const documentMatch = url.pathname.match(new RegExp('^' + base + '/documents/([^/]+)$'));
     if (request.method === 'GET' && documentMatch) {
       if (!env.DOCUMENTS_R2) return json({ error: 'DOCUMENTS_R2_UNAVAILABLE' }, 503);
       const documentId = decodePart(documentMatch[1]);
-      const row = await env.DB.prepare('SELECT object_key, filename, content_type, size_bytes FROM staging_documents WHERE id = ?1 AND tenant_id = ?2 AND owner_id = ?3').bind(documentId, tenantId, user.id).first();
+      const row = await serviceDb.prepare('SELECT object_key, filename, content_type, size_bytes FROM staging_documents WHERE id = ?1 AND tenant_id = ?2 AND owner_id = ?3').bind(documentId, tenantId, user.id).first();
       if (!row) return json({ error: 'FORBIDDEN' }, 403);
       const object = await env.DOCUMENTS_R2.get(row.object_key);
       if (!object) return json({ error: 'ARTIFACT_NOT_FOUND' }, 404);
@@ -142,7 +153,7 @@ export async function commerceRoute(request, env, url) {
     }
 
     if (request.method === 'GET' && url.pathname === base + '/stores') {
-      const result = await env.DB.prepare('SELECT id, tenant_id, name, slug, status, created_at FROM staging_stores WHERE tenant_id = ?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_stores.id AND a.tenant_id = staging_stores.tenant_id AND a.user_id = ?2 AND (a.role = \'owner\' OR (a.role = \'staff\' AND EXISTS (SELECT 1 FROM staging_user_role_grants r WHERE r.user_id = a.user_id AND r.role = \'store_staff\' AND r.revoked_at IS NULL)))) ORDER BY created_at DESC').bind(tenantId, user.id).all();
+      const result = splitMode ? await storeDb.prepare("SELECT id,tenant_id,name,slug,status,created_at FROM staging_stores WHERE tenant_id=?1 AND EXISTS(SELECT 1 FROM staging_store_access a WHERE a.store_id=staging_stores.id AND a.tenant_id=staging_stores.tenant_id AND a.user_id=?2 AND (a.role='owner' OR (a.role='staff' AND ?3=1))) ORDER BY created_at DESC").bind(tenantId,user.id,user.roles?.includes('store_staff')?1:0).all() : await storeDb.prepare('SELECT id, tenant_id, name, slug, status, created_at FROM staging_stores WHERE tenant_id = ?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_stores.id AND a.tenant_id = staging_stores.tenant_id AND a.user_id = ?2 AND (a.role = \'owner\' OR (a.role = \'staff\' AND EXISTS (SELECT 1 FROM staging_user_role_grants r WHERE r.user_id = a.user_id AND r.role = \'store_staff\' AND r.revoked_at IS NULL)))) ORDER BY created_at DESC').bind(tenantId, user.id).all();
       return json({ stores: (result.results || []).map(publicStore) });
     }
     if (request.method === 'POST' && url.pathname === base + '/stores') {
@@ -152,29 +163,29 @@ export async function commerceRoute(request, env, url) {
       if (!name || !slug || !/^[a-z0-9][a-z0-9-]{1,78}[a-z0-9]$/.test(slug)) return json({ error: 'INVALID_STORE' }, 400);
       const storeId = id('store');
       const createdAt = now();
-      try { await env.DB.batch([
-        env.DB.prepare("INSERT INTO staging_stores (id, tenant_id, name, slug, status, created_at) VALUES (?1, ?2, ?3, ?4, 'draft', ?5)").bind(storeId, tenantId, name, slug, createdAt),
-        env.DB.prepare("INSERT INTO staging_store_access (store_id, tenant_id, user_id, role, created_at) VALUES (?1, ?2, ?3, 'owner', ?4)").bind(storeId, tenantId, user.id, createdAt),
-        env.DB.prepare('INSERT INTO staging_store_configs (store_id, tenant_id, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)').bind(storeId, tenantId, createdAt)
+      try { await storeDb.batch([
+        storeDb.prepare("INSERT INTO staging_stores (id, tenant_id, name, slug, status, created_at) VALUES (?1, ?2, ?3, ?4, 'draft', ?5)").bind(storeId, tenantId, name, slug, createdAt),
+        storeDb.prepare("INSERT INTO staging_store_access (store_id, tenant_id, user_id, role, created_at) VALUES (?1, ?2, ?3, 'owner', ?4)").bind(storeId, tenantId, user.id, createdAt),
+        storeDb.prepare('INSERT INTO staging_store_configs (store_id, tenant_id, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)').bind(storeId, tenantId, createdAt)
       ]); }
       catch (error) { if (String(error?.message || error).toLowerCase().includes('unique')) return json({ error: 'STORE_SLUG_EXISTS' }, 409); throw error; }
-      await audit(env.DB, tenantId, user.id, 'store.created', 'store', storeId, { slug });
-      const store = await storeFor(env.DB, tenantId, storeId, user.id);
+      await audit(storeDb, tenantId, user.id, 'store.created', 'store', storeId, { slug });
+      const store = await scopedStore(storeId);
       return json({ store: publicStore(store) }, 201);
     }
     const storeMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)$'));
     const nestedMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/(products|orders)$'));
     if (storeMatch && request.method === 'GET') {
-      const store = await storeFor(env.DB, tenantId, decodePart(storeMatch[1]), user.id);
+      const store = await scopedStore(decodePart(storeMatch[1]));
       return store ? json({ store: publicStore(store) }) : json({ error: 'NOT_FOUND' }, 404);
     }
     if (nestedMatch) {
       const storeId = decodePart(nestedMatch[1]);
       const collection = nestedMatch[2];
-      const store = await storeFor(env.DB, tenantId, storeId, user.id);
+      const store = await scopedStore(storeId);
       if (!store) return json({ error: 'NOT_FOUND' }, 404);
       if (request.method === 'GET' && collection === 'products') {
-        const result = await env.DB.prepare('SELECT id, tenant_id, store_id, name, sku, price_cents, stock, created_at, updated_at FROM staging_products WHERE store_id = ?1 AND tenant_id = ?2 ORDER BY updated_at DESC').bind(storeId, tenantId).all();
+        const result = await storeDb.prepare('SELECT id, tenant_id, store_id, name, sku, price_cents, stock, created_at, updated_at FROM staging_products WHERE store_id = ?1 AND tenant_id = ?2 ORDER BY updated_at DESC').bind(storeId, tenantId).all();
         return json({ products: (result.results || []).map(publicProduct) });
       }
       if (request.method === 'POST' && collection === 'products') {
@@ -183,14 +194,14 @@ export async function commerceRoute(request, env, url) {
         const priceCents = Number(input?.price_cents); const stock = Number(input?.stock ?? 0);
         if (!name || !sku || !Number.isInteger(priceCents) || priceCents < 0 || !Number.isInteger(stock) || stock < 0 || stock > 100000000) return json({ error: 'INVALID_PRODUCT' }, 400);
         const productId = id('prod'); const timestamp = now();
-        try { await env.DB.prepare('INSERT INTO staging_products (id, tenant_id, store_id, name, sku, price_cents, stock, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)').bind(productId, tenantId, storeId, name, sku, priceCents, stock, timestamp).run(); }
+        try { await storeDb.prepare('INSERT INTO staging_products (id, tenant_id, store_id, name, sku, price_cents, stock, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)').bind(productId, tenantId, storeId, name, sku, priceCents, stock, timestamp).run(); }
         catch (error) { if (String(error?.message || error).toLowerCase().includes('unique')) return json({ error: 'PRODUCT_SKU_EXISTS' }, 409); throw error; }
-        await audit(env.DB, tenantId, user.id, 'product.created', 'product', productId, { storeId });
-        const product = await env.DB.prepare('SELECT id, tenant_id, store_id, name, sku, price_cents, stock, created_at, updated_at FROM staging_products WHERE id = ?1').bind(productId).first();
+        await audit(storeDb, tenantId, user.id, 'product.created', 'product', productId, { storeId });
+        const product = await storeDb.prepare('SELECT id, tenant_id, store_id, name, sku, price_cents, stock, created_at, updated_at FROM staging_products WHERE id = ?1').bind(productId).first();
         return json({ product: publicProduct(product) }, 201);
       }
       if (request.method === 'GET' && collection === 'orders') {
-        const result = await env.DB.prepare('SELECT id, tenant_id, store_id, customer_email, status, total_cents, currency, payload_json, created_at, updated_at FROM staging_orders WHERE store_id = ?1 AND tenant_id = ?2 ORDER BY created_at DESC LIMIT 100').bind(storeId, tenantId).all();
+        const result = await storeDb.prepare('SELECT id, tenant_id, store_id, customer_email, status, total_cents, currency, payload_json, created_at, updated_at FROM staging_orders WHERE store_id = ?1 AND tenant_id = ?2 ORDER BY created_at DESC LIMIT 100').bind(storeId, tenantId).all();
         return json({ orders: (result.results || []).map(publicOrder) });
       }
       if (request.method === 'POST' && collection === 'orders') {
@@ -198,19 +209,19 @@ export async function commerceRoute(request, env, url) {
         const currency = text(input?.currency, 8)?.toUpperCase(); const customerEmail = text(input?.customer_email, 254);
         if (!Number.isInteger(totalCents) || totalCents < 0 || !currency || !/^[A-Z]{3}$/.test(currency)) return json({ error: 'INVALID_ORDER' }, 400);
         const orderId = id('ord'); const timestamp = now(); const payload = input?.payload && typeof input.payload === 'object' ? input.payload : {};
-        await env.DB.prepare('INSERT INTO staging_orders (id, tenant_id, store_id, customer_email, status, total_cents, currency, payload_json, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, \'pending\', ?5, ?6, ?7, ?8, ?8)').bind(orderId, tenantId, storeId, customerEmail, totalCents, currency, JSON.stringify(payload), timestamp).run();
-        await audit(env.DB, tenantId, user.id, 'order.created', 'order', orderId, { storeId, paymentEnabled: false });
-        const order = await env.DB.prepare('SELECT id, tenant_id, store_id, customer_email, status, total_cents, currency, payload_json, created_at, updated_at FROM staging_orders WHERE id = ?1').bind(orderId).first();
+        await storeDb.prepare('INSERT INTO staging_orders (id, tenant_id, store_id, customer_email, status, total_cents, currency, payload_json, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, \'pending\', ?5, ?6, ?7, ?8, ?8)').bind(orderId, tenantId, storeId, customerEmail, totalCents, currency, JSON.stringify(payload), timestamp).run();
+        await audit(storeDb, tenantId, user.id, 'order.created', 'order', orderId, { storeId, paymentEnabled: false });
+        const order = await storeDb.prepare('SELECT id, tenant_id, store_id, customer_email, status, total_cents, currency, payload_json, created_at, updated_at FROM staging_orders WHERE id = ?1').bind(orderId).first();
         return json({ order: publicOrder(order), paymentEnabled: false }, 201);
       }
     }
 
     if (request.method === 'GET' && url.pathname === base + '/billing/summary') {
-      let sub = await env.DB.prepare('SELECT id FROM staging_subscriptions WHERE tenant_id = ?1').bind(tenantId).first();
-      if (!sub) { const timestamp = now(); await env.DB.prepare('INSERT OR IGNORE INTO staging_subscriptions (id, tenant_id, plan, interval, status, payment_enabled, created_at, updated_at) VALUES (?1, ?2, \'staging\', \'monthly\', \'trialing\', 0, ?3, ?3)').bind(id('sub'), tenantId, timestamp).run(); }
-      const credits = await env.DB.prepare('SELECT tenant_id FROM staging_credits WHERE tenant_id = ?1').bind(tenantId).first();
-      if (!credits) await env.DB.prepare('INSERT OR IGNORE INTO staging_credits (tenant_id, balance_units, updated_at) VALUES (?1, 1000, ?2)').bind(tenantId, now()).run();
-      return json(await billingSummary(env.DB, tenantId));
+      let sub = await serviceDb.prepare('SELECT id FROM staging_subscriptions WHERE tenant_id = ?1').bind(tenantId).first();
+      if (!sub) { const timestamp = now(); await serviceDb.prepare('INSERT OR IGNORE INTO staging_subscriptions (id, tenant_id, plan, interval, status, payment_enabled, created_at, updated_at) VALUES (?1, ?2, \'staging\', \'monthly\', \'trialing\', 0, ?3, ?3)').bind(id('sub'), tenantId, timestamp).run(); }
+      const credits = await serviceDb.prepare('SELECT tenant_id FROM staging_credits WHERE tenant_id = ?1').bind(tenantId).first();
+      if (!credits) await serviceDb.prepare('INSERT OR IGNORE INTO staging_credits (tenant_id, balance_units, updated_at) VALUES (?1, 1000, ?2)').bind(tenantId, now()).run();
+      return json(await billingSummary(serviceDb, tenantId));
     }
     const creditOperation = url.pathname === base + '/billing/credits/consume';
     const aiOperation = url.pathname === base + '/ai/usage';
@@ -218,7 +229,7 @@ export async function commerceRoute(request, env, url) {
       const input = await body(request);
       const kind = aiOperation ? 'ai' : 'credit';
       const detail = aiOperation ? (text(input?.model, 80) || 'qabs-ai-staging') : (text(input?.reason, 160) || 'usage');
-      const outcome = await consumeCredits(env.DB, {
+      const outcome = await consumeCredits(serviceDb, {
         tenantId, userId: user.id, requestKey: request.headers.get('Idempotency-Key'), kind,
         units: Number(input?.units), detail, operationId: id(aiOperation ? 'aiu' : 'credit'),
         auditId: id('aud'), timestamp: now()
@@ -229,14 +240,14 @@ export async function commerceRoute(request, env, url) {
     if (request.method === 'GET' && url.pathname === base + '/admin/summary') {
       if (!isAdmin(user, membership)) return json({ error: 'FORBIDDEN' }, 403);
       const [stores, products, orders, documents, tickets, usage] = await Promise.all([
-        env.DB.prepare('SELECT COUNT(*) AS count FROM staging_stores WHERE tenant_id = ?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_stores.id AND a.tenant_id = staging_stores.tenant_id AND a.user_id = ?2 AND (a.role = \'owner\' OR (a.role = \'staff\' AND EXISTS (SELECT 1 FROM staging_user_role_grants r WHERE r.user_id = a.user_id AND r.role = \'store_staff\' AND r.revoked_at IS NULL))))').bind(tenantId, user.id).first(),
-        env.DB.prepare('SELECT COUNT(*) AS count FROM staging_products WHERE tenant_id = ?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_products.store_id AND a.tenant_id = staging_products.tenant_id AND a.user_id = ?2 AND (a.role = \'owner\' OR (a.role = \'staff\' AND EXISTS (SELECT 1 FROM staging_user_role_grants r WHERE r.user_id = a.user_id AND r.role = \'store_staff\' AND r.revoked_at IS NULL))))').bind(tenantId, user.id).first(),
-        env.DB.prepare('SELECT COUNT(*) AS count FROM staging_orders WHERE tenant_id = ?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_orders.store_id AND a.tenant_id = staging_orders.tenant_id AND a.user_id = ?2 AND (a.role = \'owner\' OR (a.role = \'staff\' AND EXISTS (SELECT 1 FROM staging_user_role_grants r WHERE r.user_id = a.user_id AND r.role = \'store_staff\' AND r.revoked_at IS NULL))))').bind(tenantId, user.id).first(),
-        env.DB.prepare('SELECT COUNT(*) AS count FROM staging_documents WHERE tenant_id = ?1 AND owner_id = ?2').bind(tenantId, user.id).first(),
-        env.DB.prepare('SELECT COUNT(*) AS count FROM staging_requests WHERE tenant_id = ?1').bind(tenantId).first(),
-        env.DB.prepare('SELECT COALESCE(SUM(units), 0) AS units FROM staging_ai_usage WHERE tenant_id = ?1').bind(tenantId).first()
+        splitMode ? storeDb.prepare("SELECT COUNT(*) AS count FROM staging_stores WHERE tenant_id=?1 AND EXISTS(SELECT 1 FROM staging_store_access a WHERE a.store_id=staging_stores.id AND a.tenant_id=staging_stores.tenant_id AND a.user_id=?2 AND (a.role='owner' OR (a.role='staff' AND ?3=1)))").bind(tenantId,user.id,user.roles?.includes('store_staff')?1:0).first() : storeDb.prepare('SELECT COUNT(*) AS count FROM staging_stores WHERE tenant_id = ?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_stores.id AND a.tenant_id = staging_stores.tenant_id AND a.user_id = ?2 AND (a.role = \'owner\' OR (a.role = \'staff\' AND EXISTS (SELECT 1 FROM staging_user_role_grants r WHERE r.user_id = a.user_id AND r.role = \'store_staff\' AND r.revoked_at IS NULL))))').bind(tenantId, user.id).first(),
+        splitMode ? storeDb.prepare("SELECT COUNT(*) AS count FROM staging_products WHERE tenant_id=?1 AND EXISTS(SELECT 1 FROM staging_store_access a WHERE a.store_id=staging_products.store_id AND a.tenant_id=staging_products.tenant_id AND a.user_id=?2 AND (a.role='owner' OR (a.role='staff' AND ?3=1)))").bind(tenantId,user.id,user.roles?.includes('store_staff')?1:0).first() : storeDb.prepare('SELECT COUNT(*) AS count FROM staging_products WHERE tenant_id = ?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_products.store_id AND a.tenant_id = staging_products.tenant_id AND a.user_id = ?2 AND (a.role = \'owner\' OR (a.role = \'staff\' AND EXISTS (SELECT 1 FROM staging_user_role_grants r WHERE r.user_id = a.user_id AND r.role = \'store_staff\' AND r.revoked_at IS NULL))))').bind(tenantId, user.id).first(),
+        splitMode ? storeDb.prepare("SELECT COUNT(*) AS count FROM staging_orders WHERE tenant_id=?1 AND EXISTS(SELECT 1 FROM staging_store_access a WHERE a.store_id=staging_orders.store_id AND a.tenant_id=staging_orders.tenant_id AND a.user_id=?2 AND (a.role='owner' OR (a.role='staff' AND ?3=1)))").bind(tenantId,user.id,user.roles?.includes('store_staff')?1:0).first() : storeDb.prepare('SELECT COUNT(*) AS count FROM staging_orders WHERE tenant_id = ?1 AND EXISTS (SELECT 1 FROM staging_store_access a WHERE a.store_id = staging_orders.store_id AND a.tenant_id = staging_orders.tenant_id AND a.user_id = ?2 AND (a.role = \'owner\' OR (a.role = \'staff\' AND EXISTS (SELECT 1 FROM staging_user_role_grants r WHERE r.user_id = a.user_id AND r.role = \'store_staff\' AND r.revoked_at IS NULL))))').bind(tenantId, user.id).first(),
+        serviceDb.prepare('SELECT COUNT(*) AS count FROM staging_documents WHERE tenant_id = ?1 AND owner_id = ?2').bind(tenantId, user.id).first(),
+        serviceDb.prepare('SELECT COUNT(*) AS count FROM staging_requests WHERE tenant_id = ?1').bind(tenantId).first(),
+        serviceDb.prepare('SELECT COALESCE(SUM(units), 0) AS units FROM staging_ai_usage WHERE tenant_id = ?1').bind(tenantId).first()
       ]);
-      return json({ role: roleFor(user, membership), counts: { stores: stores.count, products: products.count, orders: orders.count, documents: documents.count, requests: tickets.count, aiUnits: usage.units }, billing: await billingSummary(env.DB, tenantId) });
+      return json({ role: roleFor(user, membership), counts: { stores: stores.count, products: products.count, orders: orders.count, documents: documents.count, requests: tickets.count, aiUnits: usage.units }, billing: await billingSummary(serviceDb, tenantId) });
     }
 
     // Platform-wide role grants are separate from tenant staff memberships.
@@ -245,16 +256,16 @@ export async function commerceRoute(request, env, url) {
     if (roleGrantMatch && request.method === 'GET') {
       if (!hasPlatformRole(user, 'super_admin')) return json({ error: 'FORBIDDEN' }, 403);
       const targetId = decodePart(roleGrantMatch[1]);
-      const target = await env.DB.prepare('SELECT id, email FROM staging_users WHERE id = ?1').bind(targetId).first();
+      const target = await serviceDb.prepare('SELECT id, email FROM staging_users WHERE id = ?1').bind(targetId).first();
       if (!target) return json({ error: 'USER_NOT_FOUND' }, 404);
-      const grants = await env.DB.prepare('SELECT grant_id, role, granted_by, granted_at, revoked_by, revoked_at, reason FROM staging_user_role_grants WHERE user_id = ?1 ORDER BY granted_at DESC').bind(targetId).all();
+      const grants = await serviceDb.prepare('SELECT grant_id, role, granted_by, granted_at, revoked_by, revoked_at, reason FROM staging_user_role_grants WHERE user_id = ?1 ORDER BY granted_at DESC').bind(targetId).all();
       return json({ user: target, grants: grants.results || [] });
     }
     if (roleGrantMatch && request.method === 'POST') {
       if (!hasPlatformRole(user, 'super_admin')) return json({ error: 'FORBIDDEN' }, 403);
       const targetId = decodePart(roleGrantMatch[1]);
       if (targetId === user.id) return json({ error: 'SELF_ROLE_CHANGE_FORBIDDEN' }, 403);
-      const target = await env.DB.prepare('SELECT id, email FROM staging_users WHERE id = ?1').bind(targetId).first();
+      const target = await serviceDb.prepare('SELECT id, email FROM staging_users WHERE id = ?1').bind(targetId).first();
       if (!target) return json({ error: 'USER_NOT_FOUND' }, 404);
       const input = await body(request);
       const role = text(input?.role, 40);
@@ -263,9 +274,9 @@ export async function commerceRoute(request, env, url) {
       const grantId = id('rgr');
       const timestamp = now();
       try {
-        await env.DB.batch([
-          env.DB.prepare("INSERT INTO staging_user_role_grants (grant_id, user_id, role, granted_by, granted_at, revoked_by, revoked_at, reason) VALUES (?1, ?2, ?3, ?4, ?5, NULL, NULL, ?6)").bind(grantId, targetId, role, user.id, timestamp, reason),
-          env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, NULL, ?2, 'platform.role.granted', 'user', ?3, ?4, ?5)").bind(id('aud'), user.id, targetId, JSON.stringify({ role, reason }), timestamp)
+        await serviceDb.batch([
+          serviceDb.prepare("INSERT INTO staging_user_role_grants (grant_id, user_id, role, granted_by, granted_at, revoked_by, revoked_at, reason) VALUES (?1, ?2, ?3, ?4, ?5, NULL, NULL, ?6)").bind(grantId, targetId, role, user.id, timestamp, reason),
+          serviceDb.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, NULL, ?2, 'platform.role.granted', 'user', ?3, ?4, ?5)").bind(id('aud'), user.id, targetId, JSON.stringify({ role, reason }), timestamp)
         ]);
       } catch (error) {
         if (String(error?.message || error).toLowerCase().includes('unique')) return json({ error: 'ROLE_ALREADY_GRANTED' }, 409);
@@ -281,32 +292,32 @@ export async function commerceRoute(request, env, url) {
       const grantId = text(input?.grant_id, 120);
       const reason = text(input?.reason, 500);
       if (!grantId || !reason) return json({ error: 'INVALID_ROLE_REVOCATION' }, 400);
-      const existing = await env.DB.prepare("SELECT grant_id, role FROM staging_user_role_grants WHERE grant_id = ?1 AND user_id = ?2 AND revoked_at IS NULL").bind(grantId, targetId).first();
+      const existing = await serviceDb.prepare("SELECT grant_id, role FROM staging_user_role_grants WHERE grant_id = ?1 AND user_id = ?2 AND revoked_at IS NULL").bind(grantId, targetId).first();
       if (!existing) return json({ error: 'ACTIVE_GRANT_NOT_FOUND' }, 404);
       const timestamp = now();
-      await env.DB.batch([
-        env.DB.prepare("UPDATE staging_user_role_grants SET revoked_by = ?1, revoked_at = ?2, reason = ?3 WHERE grant_id = ?4 AND user_id = ?5 AND revoked_at IS NULL").bind(user.id, timestamp, reason, grantId, targetId),
-        env.DB.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, NULL, ?2, 'platform.role.revoked', 'user', ?3, ?4, ?5)").bind(id('aud'), user.id, targetId, JSON.stringify({ role: existing.role, grantId, reason }), timestamp),
-        env.DB.prepare('DELETE FROM staging_sessions WHERE user_id = ?1').bind(targetId)
+      await serviceDb.batch([
+        serviceDb.prepare("UPDATE staging_user_role_grants SET revoked_by = ?1, revoked_at = ?2, reason = ?3 WHERE grant_id = ?4 AND user_id = ?5 AND revoked_at IS NULL").bind(user.id, timestamp, reason, grantId, targetId),
+        serviceDb.prepare("INSERT INTO staging_audit_events (id, tenant_id, actor_id, action, resource_type, resource_id, metadata_json, created_at) VALUES (?1, NULL, ?2, 'platform.role.revoked', 'user', ?3, ?4, ?5)").bind(id('aud'), user.id, targetId, JSON.stringify({ role: existing.role, grantId, reason }), timestamp),
+        serviceDb.prepare('DELETE FROM staging_sessions WHERE user_id = ?1').bind(targetId)
       ]);
       return json({ revoked: true, userId: targetId, role: existing.role, sessionsInvalidated: true });
     }
 
     if (url.pathname === base + '/staff' && request.method === 'GET') {
       if (!isAdmin(user, membership)) return json({ error: 'FORBIDDEN' }, 403);
-      const result = await env.DB.prepare('SELECT m.user_id, u.email, m.role, m.created_at FROM staging_tenant_members m JOIN staging_users u ON u.id = m.user_id WHERE m.tenant_id = ?1 ORDER BY m.created_at ASC').bind(tenantId).all();
+      const result = await serviceDb.prepare('SELECT m.user_id, u.email, m.role, m.created_at FROM staging_tenant_members m JOIN staging_users u ON u.id = m.user_id WHERE m.tenant_id = ?1 ORDER BY m.created_at ASC').bind(tenantId).all();
       return json({ staff: result.results || [] });
     }
     if (url.pathname === base + '/staff' && request.method === 'POST') {
       if (!isAdmin(user, membership)) return json({ error: 'FORBIDDEN' }, 403);
       const input = await body(request); const email = text(input?.email, 254)?.toLowerCase(); const role = text(input?.role, 40);
       if (!email || !role || !STAFF_ROLES.has(role)) return json({ error: 'INVALID_STAFF' }, 400);
-      const target = await env.DB.prepare('SELECT id, email FROM staging_users WHERE email = ?1').bind(email).first();
+      const target = await serviceDb.prepare('SELECT id, email FROM staging_users WHERE email = ?1').bind(email).first();
       if (!target) return json({ error: 'USER_NOT_FOUND' }, 404);
       const createdAt = now();
-      try { await env.DB.prepare('INSERT INTO staging_tenant_members (tenant_id, user_id, role, created_at) VALUES (?1, ?2, ?3, ?4)').bind(tenantId, target.id, role, createdAt).run(); }
+      try { await serviceDb.prepare('INSERT INTO staging_tenant_members (tenant_id, user_id, role, created_at) VALUES (?1, ?2, ?3, ?4)').bind(tenantId, target.id, role, createdAt).run(); }
       catch (error) { if (String(error?.message || error).toLowerCase().includes('unique')) return json({ error: 'STAFF_ALREADY_ASSIGNED' }, 409); throw error; }
-      await audit(env.DB, tenantId, user.id, 'staff.assigned', 'user', target.id, { role });
+      await audit(serviceDb, tenantId, user.id, 'staff.assigned', 'user', target.id, { role });
       return json({ staff: { userId: target.id, email: target.email, role, createdAt } }, 201);
     }
     // Only an explicit store owner may grant/revoke staff access to that same store.
@@ -316,17 +327,22 @@ export async function commerceRoute(request, env, url) {
       const storeId = decodePart(storeStaffMatch[1]);
       const targetId = decodePart(storeStaffMatch[2]);
       if (targetId === user.id) return json({ error: 'SELF_ACCESS_CHANGE_FORBIDDEN' }, 403);
-      const owner = await env.DB.prepare("SELECT 1 AS allowed FROM staging_store_access WHERE store_id = ?1 AND tenant_id = ?2 AND user_id = ?3 AND role = 'owner'").bind(storeId, tenantId, user.id).first();
+      const owner = await storeDb.prepare("SELECT 1 AS allowed FROM staging_store_access WHERE store_id = ?1 AND tenant_id = ?2 AND user_id = ?3 AND role = 'owner'").bind(storeId, tenantId, user.id).first();
       if (!owner) return json({ error: 'NOT_FOUND' }, 404);
       const timestamp = now();
       if (request.method === 'POST') {
         const input = await body(request);
         const reason = text(input?.reason, 500);
         if (!reason) return json({ error: 'REASON_REQUIRED' }, 400);
+        if (splitMode) {
+          const member = await serviceDb.prepare('SELECT user_id FROM staging_tenant_members WHERE tenant_id=?1 AND user_id=?2').bind(tenantId,targetId).first();
+          const role = await authDb.prepare("SELECT grant_id FROM staging_user_role_grants WHERE user_id=?1 AND role='store_staff' AND revoked_at IS NULL").bind(targetId).first();
+          if (!member || !role) return json({error:'STAFF_NOT_ELIGIBLE'},403);
+        }
         try {
-          const result = await env.DB.batch([
-            env.DB.prepare("INSERT INTO staging_store_access(store_id,tenant_id,user_id,role,created_at) SELECT ?1,?2,?3,'staff',?4 WHERE EXISTS (SELECT 1 FROM staging_store_access WHERE store_id=?1 AND tenant_id=?2 AND user_id=?5 AND role='owner') AND EXISTS (SELECT 1 FROM staging_tenant_members WHERE tenant_id=?2 AND user_id=?3) AND EXISTS (SELECT 1 FROM staging_user_role_grants WHERE user_id=?3 AND role='store_staff' AND revoked_at IS NULL)").bind(storeId, tenantId, targetId, timestamp, user.id),
-            env.DB.prepare("INSERT INTO staging_audit_events(id,tenant_id,actor_id,action,resource_type,resource_id,metadata_json,created_at) SELECT ?1,?2,?3,'store.staff.granted','store',?4,?5,?6 WHERE changes()=1").bind(id('aud'), tenantId, user.id, storeId, JSON.stringify({targetId,reason}), timestamp)
+          const result = await storeDb.batch([
+            storeDb.prepare(splitMode ? "INSERT INTO staging_store_access(store_id,tenant_id,user_id,role,created_at) SELECT ?1,?2,?3,'staff',?4 WHERE EXISTS (SELECT 1 FROM staging_store_access WHERE store_id=?1 AND tenant_id=?2 AND user_id=?5 AND role='owner')" : "INSERT INTO staging_store_access(store_id,tenant_id,user_id,role,created_at) SELECT ?1,?2,?3,'staff',?4 WHERE EXISTS (SELECT 1 FROM staging_store_access WHERE store_id=?1 AND tenant_id=?2 AND user_id=?5 AND role='owner') AND EXISTS (SELECT 1 FROM staging_tenant_members WHERE tenant_id=?2 AND user_id=?3) AND EXISTS (SELECT 1 FROM staging_user_role_grants WHERE user_id=?3 AND role='store_staff' AND revoked_at IS NULL)").bind(storeId, tenantId, targetId, timestamp, user.id),
+            storeDb.prepare("INSERT INTO staging_audit_events(id,tenant_id,actor_id,action,resource_type,resource_id,metadata_json,created_at) SELECT ?1,?2,?3,'store.staff.granted','store',?4,?5,?6 WHERE changes()=1").bind(id('aud'), tenantId, user.id, storeId, JSON.stringify({targetId,reason}), timestamp)
           ]);
           if (!result[0].meta?.changes) return json({ error: 'STAFF_NOT_ELIGIBLE' }, 403);
         } catch (error) {
@@ -338,18 +354,18 @@ export async function commerceRoute(request, env, url) {
       const input = await body(request);
       const reason = text(input?.reason, 500);
       if (!reason) return json({ error: 'REASON_REQUIRED' }, 400);
-      const result = await env.DB.batch([
-        env.DB.prepare("DELETE FROM staging_store_access WHERE store_id=?1 AND tenant_id=?2 AND user_id=?3 AND role='staff' AND EXISTS (SELECT 1 FROM staging_store_access WHERE store_id=?1 AND tenant_id=?2 AND user_id=?4 AND role='owner')").bind(storeId, tenantId, targetId, user.id),
-        env.DB.prepare("INSERT INTO staging_audit_events(id,tenant_id,actor_id,action,resource_type,resource_id,metadata_json,created_at) SELECT ?1,?2,?3,'store.staff.revoked','store',?4,?5,?6 WHERE changes()=1").bind(id('aud'), tenantId, user.id, storeId, JSON.stringify({targetId,reason}), timestamp)
+      const result = await storeDb.batch([
+        storeDb.prepare("DELETE FROM staging_store_access WHERE store_id=?1 AND tenant_id=?2 AND user_id=?3 AND role='staff' AND EXISTS (SELECT 1 FROM staging_store_access WHERE store_id=?1 AND tenant_id=?2 AND user_id=?4 AND role='owner')").bind(storeId, tenantId, targetId, user.id),
+        storeDb.prepare("INSERT INTO staging_audit_events(id,tenant_id,actor_id,action,resource_type,resource_id,metadata_json,created_at) SELECT ?1,?2,?3,'store.staff.revoked','store',?4,?5,?6 WHERE changes()=1").bind(id('aud'), tenantId, user.id, storeId, JSON.stringify({targetId,reason}), timestamp)
       ]);
       return result[0].meta?.changes ? json({ revoked: true, storeId, userId: targetId }) : json({ error: 'STAFF_ACCESS_NOT_FOUND' }, 404);
     }
     const storeConfigMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/config' + String.fromCharCode(36)));
     if (storeConfigMatch && request.method === 'GET') {
       const storeId = decodePart(storeConfigMatch[1]);
-      const store = await storeFor(env.DB, tenantId, storeId, user.id);
+      const store = await scopedStore(storeId);
       if (!store) return json({ error: 'NOT_FOUND' }, 404);
-      const config = await env.DB.prepare(
+      const config = await storeDb.prepare(
         'SELECT platform, template_id, currency, description, created_at, updated_at FROM staging_store_configs WHERE store_id = ?1 AND tenant_id = ?2'
       ).bind(storeId, tenantId).first();
       if (!config) return json({ error: 'NOT_FOUND' }, 404);
@@ -357,14 +373,14 @@ export async function commerceRoute(request, env, url) {
     }
     if (storeConfigMatch && request.method === 'PATCH') {
       const storeId = decodePart(storeConfigMatch[1]);
-      const store = await storeFor(env.DB, tenantId, storeId, user.id);
+      const store = await scopedStore(storeId);
       if (!store) return json({ error: 'NOT_FOUND' }, 404);
       const input = await body(request);
       const allowed = ['platform', 'template_id', 'currency', 'description'];
       if (!input || Object.keys(input).length === 0 || Object.keys(input).some(key => !allowed.includes(key))) {
         return json({ error: 'INVALID_STORE_CONFIG' }, 400);
       }
-      const current = await env.DB.prepare(
+      const current = await storeDb.prepare(
         'SELECT platform, template_id, currency, description FROM staging_store_configs WHERE store_id = ?1 AND tenant_id = ?2'
       ).bind(storeId, tenantId).first();
       const platform = Object.hasOwn(input, 'platform') ? text(input.platform, 40) : current?.platform ?? null;
@@ -380,14 +396,14 @@ export async function commerceRoute(request, env, url) {
         return json({ error: 'INVALID_STORE_CONFIG' }, 400);
       }
       const timestamp = now();
-      await env.DB.prepare(
+      await storeDb.prepare(
         'INSERT INTO staging_store_configs (store_id, tenant_id, platform, template_id, currency, description, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7) ON CONFLICT(store_id) DO UPDATE SET platform = excluded.platform, template_id = excluded.template_id, currency = excluded.currency, description = excluded.description, updated_at = excluded.updated_at WHERE staging_store_configs.tenant_id = excluded.tenant_id'
       ).bind(storeId, tenantId, platform, templateId, currency, description, timestamp).run();
-      const config = await env.DB.prepare(
+      const config = await storeDb.prepare(
         'SELECT platform, template_id, currency, description, created_at, updated_at FROM staging_store_configs WHERE store_id = ?1 AND tenant_id = ?2'
       ).bind(storeId, tenantId).first();
       if (!config) return json({ error: 'NOT_FOUND' }, 404);
-      await audit(env.DB, tenantId, user.id, 'store.config.updated', 'store', storeId, { platform, templateId, currency });
+      await audit(storeDb, tenantId, user.id, 'store.config.updated', 'store', storeId, { platform, templateId, currency });
       return json({ store: publicStore(store), config });
     }
     return null;
