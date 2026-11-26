@@ -8,14 +8,27 @@ name = "qabs-isolated-staging-worker-staging"
 
 [env.staging.vars]
 QABS_STAGING_ENV = "staging"
-QABS_STAGING_D1_UUID = "bee3d2a1-def7-4e71-857e-3c21e42f809d"
-QABS_STAGING_D1_NAME = "qabs-isolated-staging-db-20261110"
+QABS_STAGING_AUTH_D1_UUID = "e1e71a81-32d6-43fb-9259-9fcaceeeda5f"
+QABS_STAGING_SERVICES_D1_UUID = "e1e71a81-32d6-43fb-9259-9fcaceeeda5f"
+QABS_STAGING_AUTH_D1_NAME = "qabs-services-phase2-test-20261124"
+QABS_STAGING_STORES_D1_UUID = "c86a5127-8feb-41e9-8cd1-911ce75919a5"
+QABS_STAGING_STORES_D1_NAME = "qabs-isolated-staging-stores-db-20261126"
 QABS_STAGING_DOCUMENTS_R2_BUCKET = "qabs-services-documents-phase2-test-20261124"
 
 [[env.staging.d1_databases]]
-binding = "DB"
-database_name = "qabs-isolated-staging-db-20261110"
-database_id = "bee3d2a1-def7-4e71-857e-3c21e42f809d"
+binding = "AUTH_DB"
+database_name = "qabs-services-phase2-test-20261124"
+database_id = "e1e71a81-32d6-43fb-9259-9fcaceeeda5f"
+
+[[env.staging.d1_databases]]
+binding = "SERVICES_DB"
+database_name = "qabs-services-phase2-test-20261124"
+database_id = "e1e71a81-32d6-43fb-9259-9fcaceeeda5f"
+
+[[env.staging.d1_databases]]
+binding = "STORES_DB"
+database_name = "qabs-isolated-staging-stores-db-20261126"
+database_id = "c86a5127-8feb-41e9-8cd1-911ce75919a5"
 
 [[env.staging.r2_buckets]]
 binding = "DOCUMENTS_R2"
