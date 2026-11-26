@@ -32,8 +32,8 @@ test('legacy single-D1 Wrangler config is rejected while the active TOML profile
     'bucket_name = "qabs-services-documents-phase2-test-20261124"'
   ]) assert.ok(activeText.includes(expected), `missing split Wrangler config value: ${expected}`);
   assert.doesNotMatch(activeText, /QABS_STAGING_D1_UUID|binding = "DB"/);
-  assert.doesNotMatch(activeText, /routes\\s*=|queues\\s*=|kv_namespaces\\s*=|secrets\\s*=/i);
-  assert.doesNotMatch(activeText, /production|\\bprod\\b|\\blive\\b|fallback/i);
+  assert.doesNotMatch(activeText, /routes\s*=|queues\s*=|kv_namespaces\s*=|secrets\s*=/i);
+  assert.doesNotMatch(activeText, /production|\bprod\b|\blive\b|fallback/i);
 });
 
 test('isolated Wrangler manifest rejects production-like worker names and extra bindings', () => {
