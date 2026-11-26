@@ -41,20 +41,23 @@ test('Preview health check verifies the isolated API config endpoint without sen
     request: new Request('https://preview.qabs1.store/health'),
     env: { STUDIO_API: { fetch: async incoming => {
       probe = incoming;
-      return Response.json({ registration: false, passwordRecovery: false, stage: 'isolated-preview', payments: false });
+      return Response.json({ registration: false, emailVerification: false, passwordRecovery: false, emailCodeLogin: false, stage: 'isolated-preview', payments: false });
     } } }
   });
   assert.equal(probe.url, 'https://preview.qabs1.store/studio/api/config');
   assert.equal(probe.method, 'GET');
   assert.equal(probe.headers.has('cookie'), false);
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { status: 'ok', environment: 'preview', api: 'ok', payments: false });
+  assert.deepEqual(await response.json(), { status: 'ok', environment: 'preview', api: 'ok', payments: false, emailDisabled: true });
 });
 
-test('Preview health check fails closed for production or payment-enabled API configuration', async () => {
+test('Preview health check fails closed for production, payment-enabled, or email-enabled API configuration', async () => {
   for (const config of [
     { stage: 'production-limited', payments: false },
-    { stage: 'isolated-preview', payments: true },
+    { stage: 'isolated-preview', payments: true, emailVerification: false, passwordRecovery: false, emailCodeLogin: false },
+    { stage: 'isolated-preview', payments: false, emailVerification: true, passwordRecovery: false, emailCodeLogin: false },
+    { stage: 'isolated-preview', payments: false, emailVerification: false, passwordRecovery: true, emailCodeLogin: false },
+    { stage: 'isolated-preview', payments: false, emailVerification: false, passwordRecovery: false, emailCodeLogin: true },
     { stage: 'isolated-preview' }
   ]) {
     const response = await previewHealth({
@@ -62,7 +65,7 @@ test('Preview health check fails closed for production or payment-enabled API co
       env: { STUDIO_API: { fetch: async () => Response.json(config) } }
     });
     assert.equal(response.status, 503);
-    assert.deepEqual(await response.json(), { status: 'degraded', environment: 'preview', api: 'unavailable', payments: false });
+    assert.deepEqual(await response.json(), { status: 'degraded', environment: 'preview', api: 'unavailable', payments: false, emailDisabled: false });
   }
 });
 
