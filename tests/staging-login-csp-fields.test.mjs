@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/entrypoint.mjs';
+import worker from './helpers/legacy-isolated-worker.mjs';
 import { EXPECTED_D1_UUID, EXPECTED_D1_NAME, EXPECTED_R2_BUCKET } from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/manifest-guard.mjs';
 
 test('staging login page permits same-origin API calls and binds explicit form fields', async () => {

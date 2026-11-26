@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/entrypoint.mjs';
+import worker from './helpers/legacy-isolated-worker.mjs';
 import { EXPECTED_D1_NAME, EXPECTED_D1_UUID, EXPECTED_R2_BUCKET } from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/manifest-guard.mjs';
 const env = { DB: {}, DOCUMENTS_R2: {}, QABS_STAGING_ENV: 'staging', QABS_STAGING_D1_UUID: EXPECTED_D1_UUID, QABS_STAGING_D1_NAME: EXPECTED_D1_NAME, QABS_STAGING_DOCUMENTS_R2_BUCKET: EXPECTED_R2_BUCKET, RECOVERED_FORMATION: {fetch: async()=>new Response('unexpected')}, RECOVERED_DASHBOARD: {fetch: async()=>new Response('unexpected')}, RECOVERED_COMMERCE: {fetch: async()=>new Response('unexpected')} };
 const origin = 'https://staging.example.invalid';

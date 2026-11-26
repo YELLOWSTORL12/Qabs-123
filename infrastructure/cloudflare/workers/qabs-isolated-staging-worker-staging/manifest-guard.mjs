@@ -66,21 +66,20 @@ export function assertIsolatedManifest(manifest) {
     if (!binding || binding.type !== 'service' || expectedServices[binding.name] !== binding.service) fail('unexpected Staging service binding');
   }
   if (!staging.vars || typeof staging.vars !== 'object' || Array.isArray(staging.vars)) fail('staging vars are required');
-  const requiredVars = {
-    QABS_STAGING_ENV: 'staging',
-    QABS_STAGING_D1_UUID: EXPECTED_D1_UUID,
-    QABS_STAGING_D1_NAME: EXPECTED_D1_NAME,
-    QABS_STAGING_DOCUMENTS_R2_BUCKET: EXPECTED_R2_BUCKET
-  };
-  for (const [key, expected] of Object.entries(requiredVars)) {
-    if (staging.vars[key] !== expected) fail(`staging var ${key} must be exact`);
+  const vars = staging.vars;
+  const storesUuid = vars.QABS_STAGING_STORES_D1_UUID;
+  if (vars.QABS_STAGING_ENV !== 'staging' || vars.QABS_STAGING_AUTH_D1_UUID !== EXPECTED_AUTH_UUID || vars.QABS_STAGING_SERVICES_D1_UUID !== EXPECTED_AUTH_UUID || vars.QABS_STAGING_AUTH_D1_NAME !== EXPECTED_AUTH_NAME || vars.QABS_STAGING_STORES_D1_NAME !== EXPECTED_STORES_NAME || vars.QABS_STAGING_DOCUMENTS_R2_BUCKET !== EXPECTED_R2_BUCKET) fail('split staging vars mismatch');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(storesUuid || '') || storesUuid === EXPECTED_AUTH_UUID || storesUuid === EXPECTED_D1_UUID) fail('invalid or non-isolated stores D1 identity');
+  const allowedVars = ['QABS_STAGING_ENV','QABS_STAGING_AUTH_D1_UUID','QABS_STAGING_SERVICES_D1_UUID','QABS_STAGING_AUTH_D1_NAME','QABS_STAGING_STORES_D1_UUID','QABS_STAGING_STORES_D1_NAME','QABS_STAGING_DOCUMENTS_R2_BUCKET'];
+  if (Object.keys(vars).some(key => !allowedVars.includes(key))) fail('extra staging vars are not allowed');
+  if (!Array.isArray(staging.d1_databases) || staging.d1_databases.length !== 3) fail('three split D1 bindings required');
+  const expected = {AUTH_DB:[EXPECTED_AUTH_UUID,EXPECTED_AUTH_NAME],SERVICES_DB:[EXPECTED_AUTH_UUID,EXPECTED_AUTH_NAME],STORES_DB:[storesUuid,EXPECTED_STORES_NAME]};
+  const seen = new Set();
+  for (const d1 of staging.d1_databases) {
+    assertAllowedKeys(d1, ['binding','database_id','database_name'], 'D1 binding');
+    if (!expected[d1.binding] || seen.has(d1.binding) || d1.database_id !== expected[d1.binding][0] || d1.database_name !== expected[d1.binding][1]) fail('D1 binding is not the expected isolated target');
+    seen.add(d1.binding);
   }
-  if (Object.keys(staging.vars).some((key) => !Object.hasOwn(requiredVars, key))) fail('extra staging vars are not allowed');
-  if (!Array.isArray(staging.d1_databases) || staging.d1_databases.length !== 1) fail('exactly one D1 binding is required');
-  const d1 = staging.d1_databases[0];
-  assertAllowedKeys(d1, ['binding', 'database_id', 'database_name'], 'D1 binding');
-  if (d1.binding !== 'DB' || d1.database_id !== EXPECTED_D1_UUID || d1.database_name !== EXPECTED_D1_NAME) fail('D1 binding is not the approved isolated target');
-  if ('env' in d1 || 'environment' in d1) fail('D1 binding may not select another environment');
   if (!Array.isArray(staging.r2_buckets) || staging.r2_buckets.length !== 1) fail('exactly one R2 binding is required');
   const r2 = staging.r2_buckets[0];
   assertAllowedKeys(r2, ['binding', 'bucket_name'], 'R2 binding');
@@ -90,7 +89,7 @@ export function assertIsolatedManifest(manifest) {
   return true;
 }
 
-export function assertIsolatedRuntime(env) {
+export function assertLegacyUnitRuntime(env) {
   assertPlainObject(env, 'runtime env');
   for (const key of Object.keys(env)) {
     if (!ALLOWED_RUNTIME_KEYS.has(key)) fail(`unexpected runtime binding/key ${key}`);
@@ -107,5 +106,25 @@ export function assertIsolatedRuntime(env) {
   for (const key of ['ENVIRONMENT', 'environment', 'QABS_ENVIRONMENT']) {
     if (key in env && env[key] !== 'staging') fail(`${key} must be staging`);
   }
+  return true;
+}
+
+// Runtime refuses the legacy DB binding entirely. These identifiers must be
+// checked against the deployment manifest and Cloudflare before any release.
+export const EXPECTED_AUTH_NAME = 'qabs-services-phase2-test-20261124';
+export const EXPECTED_AUTH_UUID = 'e1e71a81-32d6-43fb-9259-9fcaceeeda5f';
+export const EXPECTED_STORES_NAME = 'qabs-stores-db';
+export function assertIsolatedRuntime(env) {
+  assertPlainObject(env, 'runtime env');
+  const allowed = new Set(['AUTH_DB','SERVICES_DB','STORES_DB','DOCUMENTS_R2','QABS_STAGING_ENV','QABS_STAGING_AUTH_D1_UUID','QABS_STAGING_AUTH_D1_NAME','QABS_STAGING_SERVICES_D1_UUID','QABS_STAGING_STORES_D1_UUID','QABS_STAGING_STORES_D1_NAME','QABS_STAGING_DOCUMENTS_R2_BUCKET','RECOVERED_FORMATION','RECOVERED_DASHBOARD','RECOVERED_COMMERCE','ENVIRONMENT','environment','QABS_ENVIRONMENT']);
+  for (const key of Object.keys(env)) if (!allowed.has(key) || FORBIDDEN_KEY.test(key)) fail(`unexpected runtime binding/key ${key}`);
+  if (env.QABS_STAGING_ENV !== 'staging') fail('QABS_STAGING_ENV must be staging');
+  if (env.QABS_STAGING_AUTH_D1_UUID !== EXPECTED_AUTH_UUID || env.QABS_STAGING_SERVICES_D1_UUID !== EXPECTED_AUTH_UUID || env.QABS_STAGING_AUTH_D1_NAME !== EXPECTED_AUTH_NAME) fail('auth/services D1 identity mismatch');
+  if (env.QABS_STAGING_STORES_D1_NAME !== EXPECTED_STORES_NAME || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(env.QABS_STAGING_STORES_D1_UUID || '') || env.QABS_STAGING_STORES_D1_UUID === EXPECTED_AUTH_UUID || env.QABS_STAGING_STORES_D1_UUID === EXPECTED_D1_UUID) fail('stores D1 identity mismatch or not isolated');
+  if (env.QABS_STAGING_DOCUMENTS_R2_BUCKET !== EXPECTED_R2_BUCKET) fail('runtime R2 bucket mismatch');
+  if (!env.AUTH_DB || !env.SERVICES_DB || !env.STORES_DB || !env.DOCUMENTS_R2) fail('split D1 and documents R2 bindings are required');
+  if (env.STORES_DB === env.AUTH_DB || env.STORES_DB === env.SERVICES_DB) fail('stores D1 must be separate');
+  for (const key of ['RECOVERED_FORMATION','RECOVERED_DASHBOARD','RECOVERED_COMMERCE']) if (!env[key] || typeof env[key].fetch !== 'function') fail(`${key} service binding is required`);
+  for (const key of ['ENVIRONMENT','environment','QABS_ENVIRONMENT']) if (key in env && env[key] !== 'staging') fail(`${key} must be staging`);
   return true;
 }

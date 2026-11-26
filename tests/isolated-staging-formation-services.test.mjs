@@ -33,13 +33,13 @@ test('isolated staging exposes catalog, drafts and explicit submission without p
 
 test('isolated staging worker routes formation module and links it from workspace', async () => {
   assert.match(entry, /import \{ formationServicesRoute \} from '\.\/formation-services\.mjs'/);
-  assert.match(entry, /await formationServicesRoute\(request, env, url\)/);
+  assert.match(entry, /await formationServicesRoute\(request, serviceEnv, url\)/);
   const ui = await (await import('node:fs/promises')).readFile(new URL('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/workspace-ui.mjs', import.meta.url), 'utf8');
   assert.match(ui, /href="\/company-formation"/);
 });
 
-test('Wrangler config is constrained to the approved isolated staging D1 and R2', () => {
-  assert.equal(assertIsolatedManifest(manifest), true);
+test('legacy single-D1 Wrangler config fails the split manifest guard', () => {
+  assert.throws(() => assertIsolatedManifest(manifest), /split staging vars mismatch/);
   assert.equal(manifest.env.staging.name, 'qabs-isolated-staging-worker-staging');
 });
 

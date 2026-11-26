@@ -27,7 +27,7 @@ test('admin links render in the matching page only for server grants',()=>{
 });
 test('account information remains escaped',()=>{assert.ok(render({email:'<script>alert(1)</script>',role:'customer',roles:[]}).includes('&lt;script&gt;alert(1)&lt;/script&gt;'));});
 
-import worker from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/entrypoint.mjs';
+import worker from './helpers/legacy-isolated-worker.mjs';
 import { EXPECTED_D1_NAME, EXPECTED_D1_UUID, EXPECTED_R2_BUCKET } from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/manifest-guard.mjs';
 test('store workspace route requires an authenticated staging session',async()=>{
  const env={DB:{},DOCUMENTS_R2:{},QABS_STAGING_ENV:'staging',QABS_STAGING_D1_UUID:EXPECTED_D1_UUID,QABS_STAGING_D1_NAME:EXPECTED_D1_NAME,QABS_STAGING_DOCUMENTS_R2_BUCKET:EXPECTED_R2_BUCKET,RECOVERED_FORMATION:{fetch:async()=>new Response('synthetic')},RECOVERED_DASHBOARD:{fetch:async()=>new Response('synthetic')},RECOVERED_COMMERCE:{fetch:async()=>new Response('synthetic')}};

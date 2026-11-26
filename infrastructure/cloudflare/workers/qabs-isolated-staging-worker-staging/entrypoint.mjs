@@ -97,9 +97,11 @@ function loginPage() {
 
 function workspacePage(user, storesPage = false) { return renderWorkspace(user, pageShell, escapeHtml, { storePage: storesPage }); }
 
-const worker = {
-  async fetch(request, env) {
-    try { assertIsolatedRuntime(env); } catch (error) { return json({ status: 'blocked', error: error.message }, 500); }
+// Default worker calls this only after the strict split runtime guard. The DB
+// alias exists solely for legacy unit fixtures, which call this function directly.
+export async function dispatchRequest(request, env) {
+    const authDb = env.AUTH_DB || env.DB;
+    const serviceEnv = env.SERVICES_DB ? { ...env, DB: env.SERVICES_DB } : env;
     const url = new URL(request.url);
     if (url.pathname.startsWith('/studio/api/')) url.pathname = '/api' + url.pathname.slice('/studio/api'.length);
     if (request.method === 'GET' && (url.pathname === '/health' || url.pathname === '/diagnostic')) return json(diagnosticPayload());
@@ -116,23 +118,23 @@ const worker = {
     if (url.pathname.startsWith('/recovered-commerce/')) return env.RECOVERED_COMMERCE.fetch(request);
     if (request.method === 'GET' && url.pathname === '/') return html(pageShell('قبس الرقمية — Staging', `<header class="top"><div class="brand"><span class="mark">Q</span><span>قبس الرقمية</span></div><a href="/login?portal=workspace">تسجيل الدخول</a></header><main class="wrap"><section class="card"><div class="eyebrow">QABS STAGING</div><span class="badge">تجريبي — غير مفعّل للإنتاج</span><h1 style="color:#081b36">بوابة قبس الرقمية</h1><p>نسخة اختبار معزولة للمصادقة والرحلة الأساسية. لا معاملات مالية أو بيانات إنتاج.</p><p class="meta">خدمات التأسيس: تأسيس الشركات الأمريكية · الامتثال والتجديدات. خدمات قبس الأخرى غير المرتبطة بالمتاجر: الدفع وحسابات الأعمال · الهوية البصرية · المواقع والأنظمة المخصصة · التسويق وإدارة التواصل · الاستشارات وتنظيم الأعمال · الحلول الرقمية والأتمتة.</p><a href="/login?portal=workspace"><button type="button">فتح صفحة الدخول</button></a><div class="links"><a href="/health">Health</a><a href="/control-center/">مركز التحكم</a></div></section></main>`));
     if (request.method === 'GET' && url.pathname === '/login') return html(loginPage());
-    if (request.method === 'GET' && url.pathname === '/workspace') { const user = await currentUser(env.DB, request); return user ? html(workspacePage(user, false)) : redirect('/login?portal=workspace'); }
-    if (request.method === 'GET' && url.pathname === '/workspace/stores') { const user = await currentUser(env.DB, request); return user ? html(workspacePage(user, true)) : redirect('/login?portal=workspace'); }
-    if (request.method === 'GET' && url.pathname === '/workspace/workflows') { const user = await currentUser(env.DB, request); return user ? html(renderWorkspace(user, pageShell, escapeHtml)) : redirect('/login?portal=workspace'); }
-    const formationServicesResult = await formationServicesRoute(request, env, url);
+    if (request.method === 'GET' && url.pathname === '/workspace') { const user = await currentUser(authDb, request); return user ? html(workspacePage(user, false)) : redirect('/login?portal=workspace'); }
+    if (request.method === 'GET' && url.pathname === '/workspace/stores') { const user = await currentUser(authDb, request); return user ? html(workspacePage(user, true)) : redirect('/login?portal=workspace'); }
+    if (request.method === 'GET' && url.pathname === '/workspace/workflows') { const user = await currentUser(authDb, request); return user ? html(renderWorkspace(user, pageShell, escapeHtml)) : redirect('/login?portal=workspace'); }
+    const formationServicesResult = await formationServicesRoute(request, serviceEnv, url);
     if (formationServicesResult) return formationServicesResult;
-    const formationResult = await formationRoute(request, env, url);
+    const formationResult = await formationRoute(request, serviceEnv, url);
     if (formationResult) return formationResult;
     if (request.method === 'GET' && url.pathname.startsWith('/workspace/')) {
-      const user = await currentUser(env.DB, request);
+      const user = await currentUser(authDb, request);
       return user ? html(workspacePage(user, url.pathname.startsWith('/workspace/stores/'))) : redirect('/login?portal=workspace');
     }
     if (url.pathname.startsWith('/api/auth/')) {
       try {
-        if (request.method === 'POST' && url.pathname === '/api/auth/login') { const body = await readJson(request); const limit = await consumeAuthRateLimit(env.DB, request, 'login', body.email); if (!limit.allowed) return json({ error: 'RATE_LIMITED' }, 429, { 'retry-after': String(limit.retryAfter) }); const result = await logIn(env.DB, body.email, body.password); return json(result.body, result.status, result.cookie ? { 'set-cookie': result.cookie } : {}); }
-        if (request.method === 'POST' && url.pathname === '/api/auth/signup') { const body = await readJson(request); const limit = await consumeAuthRateLimit(env.DB, request, 'signup', body.email); if (!limit.allowed) return json({ error: 'RATE_LIMITED' }, 429, { 'retry-after': String(limit.retryAfter) }); const result = await signUp(env.DB, body.email, body.password); return json(result.body, result.status, result.cookie ? { 'set-cookie': result.cookie } : {}); }
-        if (request.method === 'POST' && url.pathname === '/api/auth/logout') { const result = await logOut(env.DB, request); const response = json(result.body, result.status); for (const cookie of result.cookies) response.headers.append('set-cookie', cookie); return response; }
-        if (request.method === 'GET' && url.pathname === '/api/auth/me') return json({ user: await currentUser(env.DB, request) });
+        if (request.method === 'POST' && url.pathname === '/api/auth/login') { const body = await readJson(request); const limit = await consumeAuthRateLimit(authDb, request, 'login', body.email); if (!limit.allowed) return json({ error: 'RATE_LIMITED' }, 429, { 'retry-after': String(limit.retryAfter) }); const result = await logIn(authDb, body.email, body.password); return json(result.body, result.status, result.cookie ? { 'set-cookie': result.cookie } : {}); }
+        if (request.method === 'POST' && url.pathname === '/api/auth/signup') { const body = await readJson(request); const limit = await consumeAuthRateLimit(authDb, request, 'signup', body.email); if (!limit.allowed) return json({ error: 'RATE_LIMITED' }, 429, { 'retry-after': String(limit.retryAfter) }); const result = await signUp(authDb, body.email, body.password); return json(result.body, result.status, result.cookie ? { 'set-cookie': result.cookie } : {}); }
+        if (request.method === 'POST' && url.pathname === '/api/auth/logout') { const result = await logOut(authDb, request); const response = json(result.body, result.status); for (const cookie of result.cookies) response.headers.append('set-cookie', cookie); return response; }
+        if (request.method === 'GET' && url.pathname === '/api/auth/me') return json({ user: await currentUser(authDb, request) });
       } catch {
         return json({ error: 'AUTH_TEMPORARILY_UNAVAILABLE' }, 500);
       }
@@ -142,9 +144,14 @@ const worker = {
     if (nativeCommerceResult) return nativeCommerceResult;
     const commerceResult = await commerceRoute(request, env, url);
     if (commerceResult) return commerceResult;
-    const platformResult = await platformRoute(request, env, url);
+    const platformResult = await platformRoute(request, serviceEnv, url);
     if (platformResult) return platformResult;
     return new Response('Not Found', { status: 404, headers: { 'cache-control': 'no-store' } });
+}
+const worker = {
+  async fetch(request, env) {
+    try { assertIsolatedRuntime(env); } catch (error) { return json({ status: 'blocked', error: error.message }, 500); }
+    return dispatchRequest(request, env);
   }
 };
 export default worker;

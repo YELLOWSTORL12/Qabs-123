@@ -5,7 +5,7 @@ import { assertIsolatedManifest } from '../infrastructure/cloudflare/workers/qab
 
 const configPath = new URL('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/wrangler.toml', import.meta.url);
 
-test('isolated staging Wrangler config targets only the approved worker, D1 and R2 resources', async () => {
+test('legacy single-D1 Wrangler config is rejected by split manifest guard', async () => {
   const text = await readFile(configPath, 'utf8');
   const manifest = {
     name: 'qabs-isolated-staging-worker',
@@ -34,7 +34,7 @@ test('isolated staging Wrangler config targets only the approved worker, D1 and 
       }
     }
   };
-  assert.equal(assertIsolatedManifest(manifest), true);
+  assert.throws(() => assertIsolatedManifest(manifest), /split staging vars mismatch/);
   for (const expected of [
     'name = "qabs-isolated-staging-worker"',
     'name = "qabs-isolated-staging-worker-staging"',
@@ -72,7 +72,7 @@ test('isolated Wrangler manifest rejects production-like worker names and extra 
 });
 
 test('documents binding rejects the former artifacts bucket and absent document storage', async () => {
-  const {assertIsolatedRuntime, EXPECTED_D1_UUID, EXPECTED_D1_NAME, EXPECTED_R2_BUCKET} = await import('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/manifest-guard.mjs');
+  const {assertLegacyUnitRuntime: assertIsolatedRuntime, EXPECTED_D1_UUID, EXPECTED_D1_NAME, EXPECTED_R2_BUCKET} = await import('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/manifest-guard.mjs');
   const service={fetch:async()=>new Response('disabled',{status:503})};
   const env={DB:{},DOCUMENTS_R2:{},QABS_STAGING_ENV:'staging',QABS_STAGING_D1_UUID:EXPECTED_D1_UUID,QABS_STAGING_D1_NAME:EXPECTED_D1_NAME,QABS_STAGING_DOCUMENTS_R2_BUCKET:EXPECTED_R2_BUCKET,RECOVERED_FORMATION:service,RECOVERED_DASHBOARD:service,RECOVERED_COMMERCE:service};
   assert.equal(assertIsolatedRuntime(env),true);

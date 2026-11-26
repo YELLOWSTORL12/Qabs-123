@@ -1,7 +1,7 @@
 import { issueCsrf } from './qabs-csrf-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/entrypoint.mjs';
+import worker from './helpers/legacy-isolated-worker.mjs';
 import { sha256 } from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/auth.mjs';
 import {
   EXPECTED_D1_NAME, EXPECTED_D1_UUID, EXPECTED_R2_BUCKET

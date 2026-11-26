@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import initSqlJs from 'sql.js';
 import { createRequire } from 'node:module';
-import worker from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/entrypoint.mjs';
+import worker from './helpers/legacy-isolated-worker.mjs';
 import { currentUser } from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/auth.mjs';
 const require = createRequire(import.meta.url);
 const SQL = await initSqlJs({ locateFile: f => require.resolve('sql.js/dist/' + f) });
