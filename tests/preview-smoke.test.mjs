@@ -9,8 +9,8 @@ test('checks only safe GETs without credentials or redirects', async () => {
     calls.push({ url: url.href, options });
     const check = checks.find(x => x.path === url.pathname);
     const payload = check.path === '/health'
-      ? { status: 'ok', environment: 'preview', api: 'ok', payments: false }
-      : check.path === '/studio/api/config' ? { stage: 'isolated-preview', payments: false } : {};
+      ? { status: 'ok', environment: 'preview', api: 'ok', payments: false, emailDisabled: true }
+      : check.path === '/studio/api/config' ? { stage: 'isolated-preview', payments: false, emailVerification: false, passwordRecovery: false, emailCodeLogin: false } : {};
     return response(check.status, `${check.contentType}; charset=utf-8`, payload);
   });
   assert.equal(result.length, 8);
@@ -25,8 +25,8 @@ test('retries transient Preview deployment windows before reporting failure', as
     const check = checks.find(item => item.path === url.pathname);
     const status = attempt === 0 ? 503 : check.status;
     const payload = check.path === '/health'
-      ? { status: 'ok', environment: 'preview', api: 'ok', payments: false }
-      : check.path === '/studio/api/config' ? { stage: 'isolated-preview', payments: false } : {};
+      ? { status: 'ok', environment: 'preview', api: 'ok', payments: false, emailDisabled: true }
+      : check.path === '/studio/api/config' ? { stage: 'isolated-preview', payments: false, emailVerification: false, passwordRecovery: false, emailCodeLogin: false } : {};
     return response(status, `${check.contentType}; charset=utf-8`, payload);
   }, { attempts: 2, intervalMs: 0 });
   assert.ok(result.every(item => item.ok));
@@ -35,10 +35,25 @@ test('retries transient Preview deployment windows before reporting failure', as
 test('rejects a production or payment-enabled API config even when it returns HTTP 200', async () => {
   const result = await smoke('https://preview.example', async url => {
     const check = checks.find(item => item.path === url.pathname);
-    if (check.path === '/health') return response(200, 'application/json', { status: 'ok', environment: 'preview', api: 'ok', payments: false });
+    if (check.path === '/health') return response(200, 'application/json', { status: 'ok', environment: 'preview', api: 'ok', payments: false, emailDisabled: true });
     if (check.path === '/studio/api/config') return response(200, 'application/json', { stage: 'production-limited', payments: false });
     return response(check.status, check.contentType, {});
   });
+  assert.equal(result.find(item => item.path === '/studio/api/config').ok, false);
+});
+
+test('rejects Preview when any outbound email capability is enabled', async () => {
+  const result = await smoke('https://preview.example', async url => {
+    const check = checks.find(item => item.path === url.pathname);
+    if (check.path === '/health') {
+      return response(200, 'application/json', { status: 'ok', environment: 'preview', api: 'ok', payments: false, emailDisabled: false });
+    }
+    if (check.path === '/studio/api/config') {
+      return response(200, 'application/json', { stage: 'isolated-preview', payments: false, emailVerification: true, passwordRecovery: false, emailCodeLogin: true });
+    }
+    return response(check.status, check.contentType, {});
+  });
+  assert.equal(result.find(item => item.path === '/health').ok, false);
   assert.equal(result.find(item => item.path === '/studio/api/config').ok, false);
 });
 
