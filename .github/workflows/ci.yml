@@ -2,10 +2,10 @@ name: QABS Platform CI & Quality Check
 
 on:
   push:
-    branches: [ main, master, 'preview/**' ]
+    branches: [ main, master, 'preview/**', 'integration/**', 'work/**' ]
   pull_request:
     types: [ opened, synchronize, reopened, labeled, edited ]
-    branches: [ main, master ]
+    branches: [ main, master, 'integration/**' ]
   workflow_dispatch:
     inputs:
       staging_base_url:
@@ -48,8 +48,8 @@ jobs:
     - name: Build Application Bundle
       run: npm run build
 
-    - name: Read-only live Preview smoke checks
-      if: startsWith(github.ref, 'refs/heads/preview/')
+    - name: Read-only smoke checks against the canonical deployed Preview (not the candidate branch)
+      if: startsWith(github.ref, 'refs/heads/preview/') || startsWith(github.ref, 'refs/heads/integration/') || startsWith(github.ref, 'refs/heads/work/')
       run: npm run smoke:preview -- https://preview.qabs1.store
 
     - name: Basic secret pattern check (src only)

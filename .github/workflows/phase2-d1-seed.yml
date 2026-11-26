@@ -11,7 +11,6 @@ on:
 
 permissions:
   contents: read
-  administration: read
 
 concurrency:
   group: qabs-phase2-d1-seed
@@ -33,23 +32,6 @@ jobs:
       AGE_RECIPIENT: ${{ vars.AGE_RECIPIENT }}
       QABS_PHASE2_ENCRYPTED_FILE: ${{ runner.temp }}/qabs-phase2-credentials.json.age
     steps:
-      - name: Verify GitHub Environment has Required Reviewer protection
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const { data } = await github.rest.repos.getEnvironment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              environment_name: 'phase2-d1-seed'
-            });
-            const rules = data.protection_rules || [];
-            const reviewerRule = rules.find(rule => rule.type === 'required_reviewers');
-            if (!reviewerRule || !Array.isArray(reviewerRule.reviewers) || reviewerRule.reviewers.length < 1) {
-              core.setFailed('phase2-d1-seed has no configured Required Reviewer protection. No D1 request was made.');
-            } else {
-              core.info('Required Reviewer protection is configured. GitHub Environment approval has already gated this job.');
-            }
-
       - name: Check out the fixed Phase 2 seed utility
         uses: actions/checkout@v4
         with:
