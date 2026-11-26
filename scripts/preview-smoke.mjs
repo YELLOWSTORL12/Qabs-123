@@ -31,9 +31,9 @@ export async function smoke(base, fetchImpl = fetch) {
         try { payload = await response.json(); } catch { payload = null; }
       }
       const bodyOk = check.path === '/health'
-        ? payload?.status === 'ok' && payload?.environment === 'preview' && payload?.api === 'ok' && payload?.payments === false
+        ? payload?.status === 'ok' && payload?.environment === 'preview' && payload?.api === 'ok' && payload?.payments === false && payload?.emailDisabled === true
         : check.path === '/studio/api/config'
-          ? payload?.stage === 'isolated-preview' && payload?.payments === false
+          ? payload?.stage === 'isolated-preview' && payload?.payments === false && payload?.emailVerification === false && payload?.passwordRecovery === false && payload?.emailCodeLogin === false
           : true;
       return { path: check.path, status: response.status, contentType: mimeType, bodyOk,
         ok: response.status === check.status && mimeType === check.contentType && bodyOk };
