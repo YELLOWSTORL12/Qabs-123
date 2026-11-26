@@ -6,11 +6,11 @@ import { EXPECTED_D1_UUID, EXPECTED_D1_NAME, EXPECTED_R2_BUCKET } from '../infra
 test('staging login page permits same-origin API calls and binds explicit form fields', async () => {
   const env = {
     DB: {},
-    ARTIFACTS: {},
+    DOCUMENTS_R2: {},
     QABS_STAGING_ENV: 'staging',
     QABS_STAGING_D1_UUID: EXPECTED_D1_UUID,
     QABS_STAGING_D1_NAME: EXPECTED_D1_NAME,
-    QABS_STAGING_R2_BUCKET: EXPECTED_R2_BUCKET,
+    QABS_STAGING_DOCUMENTS_R2_BUCKET: EXPECTED_R2_BUCKET,
     RECOVERED_FORMATION: { fetch: async () => new Response('synthetic') },
     RECOVERED_DASHBOARD: { fetch: async () => new Response('synthetic') },
     RECOVERED_COMMERCE: { fetch: async () => new Response('synthetic') }

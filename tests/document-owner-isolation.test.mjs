@@ -16,12 +16,12 @@ function makeD1(db) {
   return { prepare: sql => stmt(sql), async batch(list) { db.run('BEGIN'); try { const out=[]; for(const s of list) out.push(await s.all()); db.run('COMMIT'); return out; } catch(e) { db.run('ROLLBACK'); throw e; } } };
 }
 const origin='https://staging.qabs1.store';
-function envFor(DB) { return { DB, ARTIFACTS:{}, RECOVERED_FORMATION:{fetch:async()=>new Response()}, RECOVERED_DASHBOARD:{fetch:async()=>new Response()}, RECOVERED_COMMERCE:{fetch:async()=>new Response()}, QABS_STAGING_ENV:'staging', QABS_STAGING_D1_UUID:'bee3d2a1-def7-4e71-857e-3c21e42f809d', QABS_STAGING_D1_NAME:'qabs-isolated-staging-db-20261110', QABS_STAGING_R2_BUCKET:'qabs-isolated-staging-artifacts-20261110' }; }
+function envFor(DB) { return { DB, DOCUMENTS_R2:{}, RECOVERED_FORMATION:{fetch:async()=>new Response()}, RECOVERED_DASHBOARD:{fetch:async()=>new Response()}, RECOVERED_COMMERCE:{fetch:async()=>new Response()}, QABS_STAGING_ENV:'staging', QABS_STAGING_D1_UUID:'bee3d2a1-def7-4e71-857e-3c21e42f809d', QABS_STAGING_D1_NAME:'qabs-isolated-staging-db-20261110', QABS_STAGING_DOCUMENTS_R2_BUCKET:'qabs-services-documents-phase2-test-20261124' }; }
 import { ensureSchema, tenantFor } from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/platform.mjs';
 test('synthetic D1 and R2 prevent same-tenant horizontal document access', async () => {
   const sqlite=new SQL.Database(); sqlite.run('PRAGMA foreign_keys=ON'); const DB=makeD1(sqlite), env=envFor(DB);
   const objects=new Map(); let reads=0;
-  env.ARTIFACTS={ async put(k,b) {objects.set(k,new Uint8Array(b));}, async get(k) { reads++; const value=objects.get(k); return value ? { body:value } : null; } };
+  env.DOCUMENTS_R2={ async put(k,b) {objects.set(k,new Uint8Array(b));}, async get(k) { reads++; const value=objects.get(k); return value ? { body:value } : null; } };
   const a=await signUp(DB,'document-owner-a@example.test','Synthetic-Password-A123!');
   const b=await signUp(DB,'document-owner-b@example.test','Synthetic-Password-B123!');
   await ensureSchema(DB); const tenant=await tenantFor(DB,a.body.user);

@@ -26,7 +26,7 @@ import {
 export function diagnosticPayload() {
   return {
     status: 'ok', environment: 'staging', worker: `${EXPECTED_WORKER_NAME}-staging`,
-    bindings: { DB: 'configured', ARTIFACTS: 'configured' },
+    bindings: { DB: 'configured', DOCUMENTS_R2: 'configured' },
     data: 'not-read', secrets: 'not-read', routes: 'none', serviceBindings: 'none'
   };
 }

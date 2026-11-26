@@ -10,7 +10,7 @@
         "QABS_STAGING_ENV": "staging",
         "QABS_STAGING_D1_UUID": "bee3d2a1-def7-4e71-857e-3c21e42f809d",
         "QABS_STAGING_D1_NAME": "qabs-isolated-staging-db-20261110",
-        "QABS_STAGING_R2_BUCKET": "qabs-isolated-staging-artifacts-20261110"
+        "QABS_STAGING_DOCUMENTS_R2_BUCKET": "qabs-services-documents-phase2-test-20261124"
       },
       "d1_databases": [
         {
@@ -21,8 +21,8 @@
       ],
       "r2_buckets": [
         {
-          "binding": "ARTIFACTS",
-          "bucket_name": "qabs-isolated-staging-artifacts-20261110"
+          "binding": "DOCUMENTS_R2",
+          "bucket_name": "qabs-services-documents-phase2-test-20261124"
         }
       ],
       "services": [

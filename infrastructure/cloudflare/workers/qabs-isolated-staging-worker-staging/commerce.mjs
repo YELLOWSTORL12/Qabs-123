@@ -114,7 +114,7 @@ export async function commerceRoute(request, env, url) {
       return json({ documents: (result.results || []).map(row => ({ id: row.id, filename: row.filename, contentType: row.content_type, sizeBytes: row.size_bytes, createdAt: row.created_at })) });
     }
     if (request.method === 'POST' && url.pathname === base + '/documents') {
-      if (!env.ARTIFACTS) return json({ error: 'ARTIFACTS_UNAVAILABLE' }, 503);
+      if (!env.DOCUMENTS_R2) return json({ error: 'DOCUMENTS_R2_UNAVAILABLE' }, 503);
       const form = await request.formData();
       const file = form.get('file');
       if (!file || typeof file.arrayBuffer !== 'function') return json({ error: 'FILE_REQUIRED' }, 400);
@@ -124,7 +124,7 @@ export async function commerceRoute(request, env, url) {
       const filename = safeFileName(file.name);
       const contentType = text(file.type, 160) || 'application/octet-stream';
       const key = `${tenantId}/${user.id}/${documentId}/${filename}`;
-      await env.ARTIFACTS.put(key, await file.arrayBuffer(), { httpMetadata: { contentType } });
+      await env.DOCUMENTS_R2.put(key, await file.arrayBuffer(), { httpMetadata: { contentType } });
       const createdAt = now();
       await env.DB.prepare('INSERT INTO staging_documents (id, tenant_id, owner_id, object_key, filename, content_type, size_bytes, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)').bind(documentId, tenantId, user.id, key, filename, contentType, size, createdAt).run();
       await audit(env.DB, tenantId, user.id, 'document.created', 'document', documentId, { contentType, size });
@@ -132,11 +132,11 @@ export async function commerceRoute(request, env, url) {
     }
     const documentMatch = url.pathname.match(new RegExp('^' + base + '/documents/([^/]+)$'));
     if (request.method === 'GET' && documentMatch) {
-      if (!env.ARTIFACTS) return json({ error: 'ARTIFACTS_UNAVAILABLE' }, 503);
+      if (!env.DOCUMENTS_R2) return json({ error: 'DOCUMENTS_R2_UNAVAILABLE' }, 503);
       const documentId = decodePart(documentMatch[1]);
       const row = await env.DB.prepare('SELECT object_key, filename, content_type, size_bytes FROM staging_documents WHERE id = ?1 AND tenant_id = ?2 AND owner_id = ?3').bind(documentId, tenantId, user.id).first();
       if (!row) return json({ error: 'FORBIDDEN' }, 403);
-      const object = await env.ARTIFACTS.get(row.object_key);
+      const object = await env.DOCUMENTS_R2.get(row.object_key);
       if (!object) return json({ error: 'ARTIFACT_NOT_FOUND' }, 404);
       return new Response(object.body, { headers: { 'cache-control': 'no-store', 'content-type': row.content_type, 'content-length': String(row.size_bytes), 'content-disposition': `attachment; filename="${row.filename}"`, 'x-content-type-options': 'nosniff' } });
     }

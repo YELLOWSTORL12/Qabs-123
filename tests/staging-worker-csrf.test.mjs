@@ -4,11 +4,11 @@ import worker from '../infrastructure/cloudflare/workers/qabs-isolated-staging-w
 
 const env = {
   DB: {},
-  ARTIFACTS: {},
+  DOCUMENTS_R2: {},
   QABS_STAGING_ENV: 'staging',
   QABS_STAGING_D1_UUID: 'bee3d2a1-def7-4e71-857e-3c21e42f809d',
   QABS_STAGING_D1_NAME: 'qabs-isolated-staging-db-20261110',
-  QABS_STAGING_R2_BUCKET: 'qabs-isolated-staging-artifacts-20261110',
+  QABS_STAGING_DOCUMENTS_R2_BUCKET: 'qabs-services-documents-phase2-test-20261124',
   RECOVERED_FORMATION: { fetch: async request => new Response('formation:' + new URL(request.url).pathname) },
   RECOVERED_DASHBOARD: { fetch: async request => new Response('dashboard:' + new URL(request.url).pathname) },
   RECOVERED_COMMERCE: { fetch: async request => new Response('commerce:' + new URL(request.url).pathname) }

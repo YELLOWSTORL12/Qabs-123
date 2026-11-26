@@ -6,11 +6,11 @@ import {
 } from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/manifest-guard.mjs';
 
 const env = {
-  DB: {}, ARTIFACTS: {},
+  DB: {}, DOCUMENTS_R2: {},
   QABS_STAGING_ENV: 'staging',
   QABS_STAGING_D1_UUID: EXPECTED_D1_UUID,
   QABS_STAGING_D1_NAME: EXPECTED_D1_NAME,
-  QABS_STAGING_R2_BUCKET: EXPECTED_R2_BUCKET,
+  QABS_STAGING_DOCUMENTS_R2_BUCKET: EXPECTED_R2_BUCKET,
     RECOVERED_FORMATION: { fetch: async () => new Response('synthetic') },
     RECOVERED_DASHBOARD: { fetch: async () => new Response('synthetic') },
     RECOVERED_COMMERCE: { fetch: async () => new Response('synthetic') }

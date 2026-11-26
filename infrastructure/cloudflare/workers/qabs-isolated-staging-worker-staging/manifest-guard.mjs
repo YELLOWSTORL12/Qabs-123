@@ -1,13 +1,13 @@
 export const EXPECTED_D1_UUID = 'bee3d2a1-def7-4e71-857e-3c21e42f809d';
 export const EXPECTED_D1_NAME = 'qabs-isolated-staging-db-20261110';
-export const EXPECTED_R2_BUCKET = 'qabs-isolated-staging-artifacts-20261110';
+export const EXPECTED_R2_BUCKET = 'qabs-services-documents-phase2-test-20261124';
 export const EXPECTED_WORKER_NAME = 'qabs-isolated-staging-worker';
 
 const FORBIDDEN_TEXT = /production|\bprod\b|\blive\b|fallback|default/i;
 const FORBIDDEN_KEY = /secret|token|password|credential/i;
 const ALLOWED_RUNTIME_KEYS = new Set([
-  'DB', 'ARTIFACTS', 'QABS_STAGING_ENV', 'QABS_STAGING_D1_UUID',
-  'QABS_STAGING_D1_NAME', 'QABS_STAGING_R2_BUCKET', 'RECOVERED_FORMATION', 'RECOVERED_DASHBOARD', 'RECOVERED_COMMERCE', 'ENVIRONMENT',
+  'DB', 'DOCUMENTS_R2', 'QABS_STAGING_ENV', 'QABS_STAGING_D1_UUID',
+  'QABS_STAGING_D1_NAME', 'QABS_STAGING_DOCUMENTS_R2_BUCKET', 'RECOVERED_FORMATION', 'RECOVERED_DASHBOARD', 'RECOVERED_COMMERCE', 'ENVIRONMENT',
   'environment', 'QABS_ENVIRONMENT'
 ]);
 
@@ -70,7 +70,7 @@ export function assertIsolatedManifest(manifest) {
     QABS_STAGING_ENV: 'staging',
     QABS_STAGING_D1_UUID: EXPECTED_D1_UUID,
     QABS_STAGING_D1_NAME: EXPECTED_D1_NAME,
-    QABS_STAGING_R2_BUCKET: EXPECTED_R2_BUCKET
+    QABS_STAGING_DOCUMENTS_R2_BUCKET: EXPECTED_R2_BUCKET
   };
   for (const [key, expected] of Object.entries(requiredVars)) {
     if (staging.vars[key] !== expected) fail(`staging var ${key} must be exact`);
@@ -84,7 +84,7 @@ export function assertIsolatedManifest(manifest) {
   if (!Array.isArray(staging.r2_buckets) || staging.r2_buckets.length !== 1) fail('exactly one R2 binding is required');
   const r2 = staging.r2_buckets[0];
   assertAllowedKeys(r2, ['binding', 'bucket_name'], 'R2 binding');
-  if (r2.binding !== 'ARTIFACTS' || r2.bucket_name !== EXPECTED_R2_BUCKET) fail('R2 binding is not the approved isolated target');
+  if (r2.binding !== 'DOCUMENTS_R2' || r2.bucket_name !== EXPECTED_R2_BUCKET) fail('R2 binding is not the approved isolated target');
   if ('env' in r2 || 'environment' in r2) fail('R2 binding may not select another environment');
   scanForbidden(manifest);
   return true;
@@ -99,8 +99,8 @@ export function assertIsolatedRuntime(env) {
   if (env.QABS_STAGING_ENV !== 'staging') fail('QABS_STAGING_ENV must be staging');
   if (env.QABS_STAGING_D1_UUID !== EXPECTED_D1_UUID) fail('runtime D1 UUID mismatch');
   if (env.QABS_STAGING_D1_NAME !== EXPECTED_D1_NAME) fail('runtime D1 name mismatch');
-  if (env.QABS_STAGING_R2_BUCKET !== EXPECTED_R2_BUCKET) fail('runtime R2 bucket mismatch');
-  if (!env.DB || !env.ARTIFACTS) fail('DB and ARTIFACTS bindings are both required');
+  if (env.QABS_STAGING_DOCUMENTS_R2_BUCKET !== EXPECTED_R2_BUCKET) fail('runtime R2 bucket mismatch');
+  if (!env.DB || !env.DOCUMENTS_R2) fail('DB and DOCUMENTS_R2 bindings are both required');
   for (const key of ['RECOVERED_FORMATION', 'RECOVERED_DASHBOARD', 'RECOVERED_COMMERCE']) {
     if (!env[key] || typeof env[key].fetch !== 'function') fail(`${key} service binding is required`);
   }
