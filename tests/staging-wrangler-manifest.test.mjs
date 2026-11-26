@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { assertIsolatedManifest } from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/manifest-guard.mjs';
 
-const configPath = new URL('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/wrangler.jsonc', import.meta.url);
+const configPath = new URL('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/wrangler.toml', import.meta.url);
 
 test('legacy single-D1 Wrangler config is rejected while the active TOML profile uses split D1 bindings', async () => {
   const legacyText = await readFile(new URL('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/wrangler.jsonc', import.meta.url), 'utf8');
