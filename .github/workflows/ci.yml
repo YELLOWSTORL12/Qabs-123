@@ -2,10 +2,10 @@ name: QABS Platform CI & Quality Check
 
 on:
   push:
-    branches: [ main, master, 'preview/**' ]
+    branches: [ main, master, 'preview/**', 'integration/**', 'work/**' ]
   pull_request:
     types: [ opened, synchronize, reopened, labeled, edited ]
-    branches: [ main, master ]
+    branches: [ main, master, 'integration/**' ]
   workflow_dispatch:
     inputs:
       staging_base_url:
