@@ -75,5 +75,5 @@ test('Preview health check returns 503 when the isolated API is unhealthy', asyn
     env: { STUDIO_API: { fetch: async () => new Response('unavailable', { status: 503, headers: { 'content-type': 'text/plain' } }) } }
   });
   assert.equal(response.status, 503);
-  assert.deepEqual(await response.json(), { status: 'degraded', environment: 'preview', api: 'unavailable', payments: false });
+  assert.deepEqual(await response.json(), { status: 'degraded', environment: 'preview', api: 'unavailable', payments: false, emailDisabled: false });
 });
