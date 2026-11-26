@@ -42,6 +42,19 @@ jobs:
     - name: Run automated tests
       run: npm test
 
+    - name: Run isolated local D1 native and migration acceptance
+      if: startsWith(github.ref, 'refs/heads/integration/') || startsWith(github.ref, 'refs/heads/work/')
+      shell: bash
+      run: |
+        set -euo pipefail
+        localtools="$RUNNER_TEMP/qabs-localtools"
+        mkdir -p "$localtools"
+        npm install --prefix "$localtools" --no-save --no-audit --no-fund miniflare@3
+        export QABS_LOCAL_TEST_PACKAGE_ROOT="$localtools"
+        node scripts/local-split-native-test.mjs
+        node scripts/local-separated-store-migration.mjs
+        node scripts/local-d1-role-migration.mjs
+
     - name: Build and test isolated Phase 2 Worker bundle and gate
       run: npm run test:phase2-worker
 
