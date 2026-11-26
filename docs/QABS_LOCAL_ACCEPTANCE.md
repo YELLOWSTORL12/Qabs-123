@@ -1,6 +1,6 @@
 # Local QABS integration acceptance — incomplete
 
-These results cover synthetic local tests only, not the deployed environment. The user subsequently authorized a single-D1 preview as a temporary exception, subject to backing up the existing Worker configuration and preserving the other security and side-effect safeguards. This is not authorization to migrate remote data or modify production.
+These results cover synthetic local tests only, not the deployed environment. The current authorization is limited to Preview-only completion using isolated resources, with zero budget and strict separation from production. It does not authorize remote data migration, production changes, real payments, or real customer notifications.
 
 - Branch: `integration/qabs-unified-20261126`; #167, #152, #165, #166, #161, #164 (ancestor), #157 and #160 are integrated locally.
 - Browser harness: `QABS_LOCAL_TEST_PACKAGE_ROOT=/path/to/localtools node scripts/local-workerd-browser.mjs`. It uses ephemeral local D1 and R2, a disabled outbound Worker, and browser-origin restrictions. Its compatibility date is `2026-08-06`, the latest supported by the installed workerd; staging declares a later date. The harness now runs with separate synthetic auth/services and stores D1 databases and DOCUMENTS_R2, and intentionally exits nonzero while other acceptance checks remain unverified. It does not claim exhaustive coverage of routes, permissions, or side effects.
@@ -24,4 +24,4 @@ These results cover synthetic local tests only, not the deployed environment. Th
 5. Browser checks do not establish exact visual parity. Local outbound networking is blocked; that does not prove that the remote Worker's recovered services, Resend, Cron or payment paths are disabled. Validate them before any deployment.
 6. Zapier GitHub connections and old triggers have not been changed or verified.
 
-At the time of this report no remote resource mutation, remote database or object backup, worker configuration backup, or deployment was performed. The user authorized pushing the integration branch and the single-D1 preview exception, but did not waive the backup and remaining security and side-effect safeguards. The seven acceptance gates have not passed; do not deploy this build.
+At the time of this report no remote resource mutation, remote database or object backup, Worker configuration backup, or deployment was performed. The user authorized Preview-only code and infrastructure work, including deployment after the required gates pass, but did not waive backup, schema compatibility, tenant isolation, or side-effect safeguards. The seven acceptance gates have not passed; do not deploy this build.
