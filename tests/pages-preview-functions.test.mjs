@@ -65,7 +65,11 @@ test('Preview health check fails closed for production, payment-enabled, or emai
       env: { STUDIO_API: { fetch: async () => Response.json(config) } }
     });
     assert.equal(response.status, 503);
-    assert.deepEqual(await response.json(), { status: 'degraded', environment: 'preview', api: 'unavailable', payments: false, emailDisabled: false });
+    const payload = await response.json();
+    const emailDisabled = config.emailVerification === false
+      && config.passwordRecovery === false
+      && config.emailCodeLogin === false;
+    assert.deepEqual(payload, { status: 'degraded', environment: 'preview', api: 'unavailable', payments: false, emailDisabled });
   }
 });
 
