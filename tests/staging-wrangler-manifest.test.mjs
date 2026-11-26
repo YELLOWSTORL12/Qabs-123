@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { assertIsolatedManifest } from '../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/manifest-guard.mjs';
 
-const configPath = new URL('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/wrangler.toml', import.meta.url);
+const configPath = new URL('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/wrangler.jsonc', import.meta.url);
 
 test('legacy single-D1 Wrangler config is rejected by split manifest guard', async () => {
   const text = await readFile(configPath, 'utf8');
