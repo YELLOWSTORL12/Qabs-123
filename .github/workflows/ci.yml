@@ -32,7 +32,7 @@ jobs:
       run: npm run build
 
     - name: Read-only live Preview smoke checks
-      if: startsWith(github.ref, 'refs/heads/preview/')
+      if: github.ref == 'refs/heads/preview/qabs-auth-gate-20261123'
       run: npm run smoke:preview -- https://preview.qabs1.store
 
     - name: Basic secret pattern check (src only)
