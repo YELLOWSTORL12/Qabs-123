@@ -113,7 +113,7 @@ export function assertLegacyUnitRuntime(env) {
 // checked against the deployment manifest and Cloudflare before any release.
 export const EXPECTED_AUTH_NAME = 'qabs-services-phase2-test-20261124';
 export const EXPECTED_AUTH_UUID = 'e1e71a81-32d6-43fb-9259-9fcaceeeda5f';
-export const EXPECTED_STORES_NAME = 'qabs-stores-db';
+export const EXPECTED_STORES_NAME = 'qabs-isolated-staging-stores-db-20261126';
 export function assertIsolatedRuntime(env) {
   assertPlainObject(env, 'runtime env');
   const allowed = new Set(['AUTH_DB','SERVICES_DB','STORES_DB','DOCUMENTS_R2','QABS_STAGING_ENV','QABS_STAGING_AUTH_D1_UUID','QABS_STAGING_AUTH_D1_NAME','QABS_STAGING_SERVICES_D1_UUID','QABS_STAGING_STORES_D1_UUID','QABS_STAGING_STORES_D1_NAME','QABS_STAGING_DOCUMENTS_R2_BUCKET','RECOVERED_FORMATION','RECOVERED_DASHBOARD','RECOVERED_COMMERCE','ENVIRONMENT','environment','QABS_ENVIRONMENT']);
