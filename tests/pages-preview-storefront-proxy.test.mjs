@@ -26,35 +26,55 @@ function stub(status = 200) {
   };
 }
 
-test('editor and studio asset routes preserve the /studio path for the isolated binding', async () => {
-  for (const [handler, path] of [
-    [storefrontEditor, '/studio/storefront-editor/qabs-fashion?draft=123'],
-    [studioAssets, '/studio/storefront-assets/editor.js'],
-    [studioCatalog, '/studio/templates/catalog']
+test('Studio editor, asset and catalog routes use the workspace alias to avoid legacy Studio redirects', async () => {
+  for (const [handler, path, expected] of [
+    [storefrontEditor, '/studio/storefront-editor/qabs-fashion?draft=123', '/workspace/storefront-editor/qabs-fashion'],
+    [studioAssets, '/studio/storefront-assets/editor.js?rev=1', '/workspace/storefront-assets/editor.js'],
+    [studioCatalog, '/studio/templates/catalog?lang=ar', '/workspace/templates/catalog']
   ]) {
     const { env, calls } = stub();
     const request = new Request(`https://preview.qabs1.store${path}`, {
-      headers: { cookie: '__Host-qdp_session=synthetic-session' }
+      headers: {
+        cookie: '__Host-qdp_session=synthetic-session',
+        origin: 'https://preview.qabs1.store'
+      }
     });
     const response = await handler({ request, env });
-    assert.equal(new URL(calls[0].url).pathname, new URL(request.url).pathname);
+    const forwarded = new URL(calls[0].url);
+    assert.equal(forwarded.pathname, expected);
+    assert.equal(forwarded.search, new URL(request.url).search);
+    assert.equal(calls[0].cookie, '__Host-qdp_session=synthetic-session');
+    assert.equal(calls[0].origin, 'https://preview.qabs1.store');
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), 'no-store');
     assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
   }
 });
 
-test('root storefront and asset routes rewrite only the fixed path prefix', async () => {
+test('root storefront, asset and catalog routes use the workspace alias and preserve query strings', async () => {
   for (const [handler, path, expected] of [
-    [rootAssets, '/storefront-assets/editor.js?rev=1', '/studio/storefront-assets/editor.js'],
-    [storefront, '/storefront/qabs-fashion', '/studio/storefront/qabs-fashion'],
-    [rootCatalog, '/templates/catalog', '/studio/templates/catalog']
+    [rootAssets, '/storefront-assets/editor.js?rev=1', '/workspace/storefront-assets/editor.js'],
+    [storefront, '/storefront/qabs-fashion?lang=ar', '/workspace/storefront/qabs-fashion'],
+    [rootCatalog, '/templates/catalog?lang=ar', '/workspace/templates/catalog']
   ]) {
     const { env, calls } = stub();
-    const response = await handler({ request: new Request(`https://preview.qabs1.store${path}`), env });
-    assert.equal(new URL(calls[0].url).pathname, expected);
+    const request = new Request(`https://preview.qabs1.store${path}`);
+    const response = await handler({ request, env });
+    const forwarded = new URL(calls[0].url);
+    assert.equal(forwarded.pathname, expected);
+    assert.equal(forwarded.search, new URL(request.url).search);
     assert.equal(response.status, 200);
   }
+});
+
+test('studio route rewriting rejects requests outside its mounted prefix', async () => {
+  const { env, calls } = stub();
+  const response = await storefrontEditor({
+    request: new Request('https://preview.qabs1.store/not-a-studio-route'),
+    env
+  });
+  assert.equal(response.status, 404);
+  assert.equal(calls.length, 0);
 });
 
 test('root store-content and store-drafts routes preserve session, Origin, method and body', async () => {
