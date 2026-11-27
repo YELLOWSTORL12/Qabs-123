@@ -208,8 +208,14 @@ async function upstreamUser(request) {
 }
 
 async function localUserForUpstream(db, remote) {
-  await ensureSchema(db);
-  let row = await db.prepare('SELECT id, email, role FROM staging_users WHERE email = ?1').bind(remote.email).first();
+  let row;
+  try {
+    row = await db.prepare('SELECT id, email, role FROM staging_users WHERE email = ?1').bind(remote.email).first();
+  } catch {
+    // Initialize the isolated auth schema only on first use; do not run DDL on every request.
+    await ensureSchema(db);
+    row = await db.prepare('SELECT id, email, role FROM staging_users WHERE email = ?1').bind(remote.email).first();
+  }
   if (!row) {
     const id = randomId('usr');
     const createdAt = new Date().toISOString();
