@@ -119,7 +119,7 @@ __name(escapeHtml, "escapeHtml");
 async function limitedAction(db, scope, email, ip) {
   const key = await digest(`${scope}|${email}|${ip}`);
   const now = Date.now();
-  const windowMs = 60 * 60 * 1e3;
+  const windowMs = 60 * 1e3;
   const row = await db.prepare(`
     INSERT INTO auth_action_rate_limits(scope,key_hash,window_started_at,attempt_count) VALUES(?,?,?,1)
     ON CONFLICT(scope,key_hash) DO UPDATE SET
@@ -130,6 +130,49 @@ async function limitedAction(db, scope, email, ip) {
   return Number(row?.attempt_count ?? 6) <= 5;
 }
 __name(limitedAction, "limitedAction");
+async function ensureVerificationCodes(db) {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS auth_verification_codes (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email_normalized TEXT NOT NULL,
+    code_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    sent_at TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    consumed_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  )`).run();
+}
+__name(ensureVerificationCodes, "ensureVerificationCodes");
+function equalText(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+__name(equalText, "equalText");
+async function issueVerificationCode(db, userId, email) {
+  await ensureVerificationCodes(db);
+  const nowMs = Date.now();
+  const latest = await db.prepare(`SELECT sent_at FROM auth_verification_codes
+    WHERE user_id=? AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1`).bind(userId).first();
+  if (latest?.sent_at) {
+    const elapsed = nowMs - Date.parse(latest.sent_at);
+    if (Number.isFinite(elapsed) && elapsed < 60 * 1000) {
+      return { ok: false, retryAfter: Math.max(1, Math.ceil((60 * 1000 - elapsed) / 1000)) };
+    }
+  }
+  const code = String(Math.floor(Math.random() * 1e6)).padStart(6, "0");
+  const now = new Date(nowMs).toISOString();
+  const expires = new Date(nowMs + 10 * 60 * 1000).toISOString();
+  const codeHash = await digest(`qabs-verification-v1|${email}|${code}`);
+  await db.batch([
+    db.prepare("UPDATE auth_verification_codes SET consumed_at=? WHERE user_id=? AND consumed_at IS NULL").bind(now, userId),
+    db.prepare("INSERT INTO auth_verification_codes(id,user_id,email_normalized,code_hash,expires_at,sent_at) VALUES(?,?,?,?,?,?)").bind(crypto.randomUUID(), userId, email, codeHash, expires, now)
+  ]);
+  return { ok: true, code, expiresAt: expires };
+}
+__name(issueVerificationCode, "issueVerificationCode");
 async function issueActionToken(db, userId, purpose, ttlSeconds) {
   const raw = b64(crypto.getRandomValues(new Uint8Array(32)));
   const hash = await digest(raw);
@@ -189,21 +232,28 @@ async function signup(req, env) {
     }
     throw cause;
   }
+  await ensureVerificationCodes(env.DB);
   let delivery = "delivery_not_configured";
+  let retryAfter = null;
   if (env.RESEND_API_KEY && env.AUTH_MAIL_FROM && env.APP_ORIGIN) {
-    const token = await issueActionToken(env.DB, userId, "email_verification", 24 * 60 * 60);
-    const link = new URL("/verify-email", env.APP_ORIGIN);
-    link.searchParams.set("token", token);
-    const sent = await sendAuthEmail(
-      env,
-      email,
-      "Verify your QABS account",
-      `<p>Hello ${escapeHtml(name)},</p><p>Confirm your email to activate your QABS account.</p><p><a href="${escapeHtml(link.toString())}">Verify email</a></p><p>This link expires in 24 hours.</p>`
-    );
-    delivery = sent ? "sent" : "delivery_failed";
-    if (!sent) await env.DB.prepare("UPDATE auth_action_tokens SET consumed_at=? WHERE token_hash=?").bind((/* @__PURE__ */ new Date()).toISOString(), await digest(token)).run();
+    const issued = await issueVerificationCode(env.DB, userId, email);
+    if (!issued.ok) {
+      delivery = "cooldown";
+      retryAfter = issued.retryAfter;
+    } else {
+      const verifyUrl = new URL("/verify", env.APP_ORIGIN);
+      verifyUrl.searchParams.set("email", email);
+      const sent = await sendAuthEmail(
+        env,
+        email,
+        "Verify your QABS account",
+        `<p>Hello ${escapeHtml(name)},</p><p>Your QABS verification code is:</p><p style="font-size:28px;font-weight:700;letter-spacing:8px">${issued.code}</p><p>This code expires in 10 minutes and can be used once.</p><p><a href="${escapeHtml(verifyUrl.toString())}">Open verification page</a></p>`
+      );
+      delivery = sent ? "sent" : "delivery_failed";
+      if (!sent) await env.DB.prepare("UPDATE auth_verification_codes SET consumed_at=? WHERE user_id=? AND consumed_at IS NULL").bind((/* @__PURE__ */ new Date()).toISOString(), userId).run();
+    }
   }
-  return reply(202, { account: { status: "pending_verification" }, emailVerification: delivery });
+  return reply(202, { account: { status: "pending_verification" }, emailVerification: delivery, retryAfter, expiresInSeconds: 600 });
 }
 __name(signup, "signup");
 async function login(req, env) {
@@ -275,18 +325,20 @@ async function resendVerification(req, env) {
   if (!email) return error(400, "INVALID_EMAIL");
   const ip = req.headers.get("cf-connecting-ip") ?? "unknown";
   if (!await limitedAction(env.DB, "verification_resend", email, ip)) return error(429, "TOO_MANY_ATTEMPTS");
+  await ensureVerificationCodes(env.DB);
   const user = await env.DB.prepare("SELECT id,full_name FROM users WHERE email_normalized=? AND status='pending' AND email_verified_at IS NULL").bind(email).first();
   if (user && env.RESEND_API_KEY && env.AUTH_MAIL_FROM && env.APP_ORIGIN) {
-    const token = await issueActionToken(env.DB, user.id, "email_verification", 24 * 60 * 60);
-    const link = new URL("/verify-email", env.APP_ORIGIN);
-    link.searchParams.set("token", token);
+    const issued = await issueVerificationCode(env.DB, user.id, email);
+    if (!issued.ok) return reply(429, { error: "VERIFICATION_COOLDOWN", retryAfter: issued.retryAfter }, { "retry-after": String(issued.retryAfter) });
+    const verifyUrl = new URL("/verify", env.APP_ORIGIN);
+    verifyUrl.searchParams.set("email", email);
     const sent = await sendAuthEmail(
       env,
       email,
       "Verify your QABS account",
-      `<p>Hello ${escapeHtml(user.full_name)},</p><p><a href="${escapeHtml(link.toString())}">Verify email</a></p><p>This link expires in 24 hours.</p>`
+      `<p>Hello ${escapeHtml(user.full_name)},</p><p>Your QABS verification code is:</p><p style="font-size:28px;font-weight:700;letter-spacing:8px">${issued.code}</p><p>This code expires in 10 minutes and can be used once.</p><p><a href="${escapeHtml(verifyUrl.toString())}">Open verification page</a></p>`
     );
-    if (!sent) await env.DB.prepare("UPDATE auth_action_tokens SET consumed_at=? WHERE token_hash=?").bind((/* @__PURE__ */ new Date()).toISOString(), await digest(token)).run();
+    if (!sent) await env.DB.prepare("UPDATE auth_verification_codes SET consumed_at=? WHERE user_id=? AND consumed_at IS NULL").bind((/* @__PURE__ */ new Date()).toISOString(), user.id).run();
   }
   return reply(202, { ok: true, message: "If the account can receive a verification email, instructions will be sent." });
 }
@@ -319,27 +371,28 @@ async function verifyEmail(req, env) {
   if (!originAllowed(req, env)) return error(403, "ORIGIN_NOT_ALLOWED");
   if (!env.DB) return error(503, "AUTH_DATABASE_UNAVAILABLE");
   const data = await body(req);
-  const token = typeof data?.token === "string" ? data.token : "";
-  if (token.length < 32 || token.length > 128) return error(400, "INVALID_VERIFICATION_TOKEN");
-  const tokenHash = await digest(token);
+  const email = emailValue(data?.email);
+  const code = typeof data?.code === "string" ? data.code.trim() : "";
+  if (!email || !/^\d{6}$/.test(code)) return error(400, "INVALID_VERIFICATION_CODE");
+  await ensureVerificationCodes(env.DB);
+  const row = await env.DB.prepare(`SELECT c.id,c.user_id,c.code_hash,c.expires_at,c.attempts
+    FROM auth_verification_codes c JOIN users u ON u.id=c.user_id
+    WHERE c.email_normalized=? AND c.consumed_at IS NULL ORDER BY c.created_at DESC LIMIT 1`).bind(email).first();
+  if (!row) return error(400, "INVALID_OR_EXPIRED_VERIFICATION_CODE");
+  if (row.attempts >= 5) return error(429, "VERIFICATION_ATTEMPTS_EXCEEDED");
+  if (Date.parse(row.expires_at) <= Date.now()) return error(400, "INVALID_OR_EXPIRED_VERIFICATION_CODE");
+  const expected = await digest(`qabs-verification-v1|${email}|${code}`);
+  if (!equalText(expected, row.code_hash)) {
+    await env.DB.prepare("UPDATE auth_verification_codes SET attempts=attempts+1 WHERE id=? AND consumed_at IS NULL").bind(row.id).run();
+    return error(400, "INVALID_VERIFICATION_CODE");
+  }
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const results = await env.DB.batch([
-    env.DB.prepare(`UPDATE users SET status='active', email_verified_at=?, updated_at=? WHERE id=(
-      SELECT user_id FROM auth_action_tokens
-      WHERE token_hash=? AND purpose='email_verification' AND consumed_at IS NULL AND expires_at>?
-    ) AND status='pending'`).bind(now, now, tokenHash, now),
-    env.DB.prepare(`UPDATE tenants SET status='active', updated_at=? WHERE id IN (
-      SELECT tenant_id FROM tenant_memberships WHERE user_id=(
-        SELECT user_id FROM auth_action_tokens
-        WHERE token_hash=? AND purpose='email_verification' AND consumed_at IS NULL AND expires_at>?
-      )
-    ) AND status='pending'`).bind(now, tokenHash, now),
-    env.DB.prepare(`UPDATE auth_action_tokens SET consumed_at=? WHERE token_hash=?
-      AND purpose='email_verification' AND consumed_at IS NULL AND expires_at>?`).bind(now, tokenHash, now)
+    env.DB.prepare("UPDATE users SET status='active', email_verified_at=?, updated_at=? WHERE id=? AND status='pending'").bind(now, now, row.user_id),
+    env.DB.prepare("UPDATE tenants SET status='active', updated_at=? WHERE id IN (SELECT tenant_id FROM tenant_memberships WHERE user_id=?) AND status='pending'").bind(now, row.user_id),
+    env.DB.prepare("UPDATE auth_verification_codes SET consumed_at=? WHERE id=? AND consumed_at IS NULL").bind(now, row.id)
   ]);
-  if (Number(results[0]?.meta?.changes ?? 0) !== 1 || Number(results[2]?.meta?.changes ?? 0) !== 1) {
-    return error(400, "INVALID_OR_EXPIRED_VERIFICATION_TOKEN");
-  }
+  if (Number(results[0]?.meta?.changes ?? 0) !== 1 || Number(results[2]?.meta?.changes ?? 0) !== 1) return error(400, "INVALID_OR_EXPIRED_VERIFICATION_CODE");
   return reply(200, { ok: true, emailVerified: true });
 }
 __name(verifyEmail, "verifyEmail");
