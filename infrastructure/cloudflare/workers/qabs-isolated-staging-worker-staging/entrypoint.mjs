@@ -9,6 +9,7 @@ import {
 import { platformRoute } from './platform.mjs';
 import { commerceRoute } from './commerce.mjs';
 import { nativeStoreCommerceRoute } from './native-store-commerce.mjs';
+import { workspaceSectionPage } from './workspace-section.mjs';
 import { formationServicesRoute } from './formation-services.mjs';
 import {
   EXPECTED_D1_NAME,
@@ -153,6 +154,7 @@ function workspacePage(user) {
 }
 
 
+
 function storesPage(user) {
   const nav = [
     ['▦', 'نظرة عامة', '/workspace'],
@@ -218,6 +220,8 @@ const worker = {
     if (request.method === 'GET' && url.pathname === '/register') return html(registerPage());
     if (request.method === 'GET' && (url.pathname === '/verify' || url.pathname === '/verify-email')) return html(verifyPage(url.searchParams.get('email') || ''));
     if (request.method === 'GET' && url.pathname === '/workspace') { const user = await authMe(request); return user ? html(workspacePage(user)) : redirect('/login?portal=workspace'); }
+    const workspaceSectionPaths = new Set(['/workspace/orders','/workspace/documents','/workspace/billing','/workspace/credits','/workspace/crypto','/workspace/support','/workspace/settings','/workspace/service-requests','/service-requests']);
+    if (request.method === 'GET' && workspaceSectionPaths.has(url.pathname)) { const user = await authMe(request); return user ? html(workspaceSectionPage(user, url.pathname, pageShell)) : redirect('/login?portal=workspace'); }
     if (request.method === 'GET' && url.pathname === '/stores-v2/my-stores') { const user = await authMe(request); return user ? html(storesPage(user)) : redirect('/login?portal=workspace'); }
     const formationServicesResult = await formationServicesRoute(request, env, url);
     if (formationServicesResult) return formationServicesResult;
