@@ -324,6 +324,7 @@ export interface StoreInstance {
   currency: string;
   theme: StoreThemeType;
   templateId?: string;
+  editorUrl?: string | null;
   primaryColor?: string;
   accentColor?: string;
   fontFamily?: string;

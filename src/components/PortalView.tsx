@@ -740,6 +740,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {visibleStores.map(st => {
                   const isServerStore = serverStoreIds.has(st.id);
+                  const editorUrl = isServerStore && typeof st.editorUrl === 'string' && st.editorUrl.startsWith('/studio/storefront-editor/') ? st.editorUrl : null;
                   const stProds = isServerStore ? 0 : products.filter(p => p.storeId === st.id).length;
                   const stOrders = isServerStore ? 0 : orders.filter(o => o.storeId === st.id).length;
                   const isCurrent = st.id === activeStoreId;
@@ -813,12 +814,18 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                         <button
                           onClick={() => {
                             setActiveStoreId(st.id);
+                            if (isServerStore) {
+                              if (editorUrl) window.location.assign(editorUrl);
+                              return;
+                            }
                             setMode('store_builder');
                           }}
-                          disabled={isServerStore}
+                          disabled={isServerStore && !editorUrl}
                           className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-[#004457] dark:text-teal-300 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          {isServerStore ? (isAr ? 'المحرر غير مربوط' : 'Editor pending') : (isAr ? 'استوديو التصميم' : 'Studio')}
+                          {isServerStore
+                            ? (editorUrl ? (isAr ? 'فتح محرر المتجر' : 'Open Store Editor') : (isAr ? 'المحرر غير مربوط' : 'Editor pending'))
+                            : (isAr ? 'استوديو التصميم' : 'Studio')}
                         </button>
                       </div>
                     </div>

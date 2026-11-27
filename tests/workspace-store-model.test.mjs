@@ -28,10 +28,12 @@ test('rejects malformed workspace and attempt identifiers before any API call', 
 test('maps a server workspace record as an unpublished draft with no domain or payment connection', () => {
   const store = mapWorkspaceStoreToInstance({
     id: workspaceId, name: 'Server Draft', description: 'Retail', template_key: 'classic-store',
+    editor_url: '/studio/storefront-editor/classic-store?draft=123e4567-e89b-12d3-a456-426614174000&edit=1',
     created_at: '2026-11-24T08:00:00.000Z', store_setup: { kind: 'physical', language: 'en', country: 'US', currency: 'USD' },
     published: false, publication_state: 'not_implemented'
   }, { id: 'user-1', name: 'Owner', email: 'owner@example.test' });
   assert.equal(store.id, workspaceId);
+  assert.equal(store.editorUrl, '/studio/storefront-editor/classic-store?draft=123e4567-e89b-12d3-a456-426614174000&edit=1');
   assert.equal(store.status, 'draft');
   assert.equal(store.approvalStatus, 'draft');
   assert.equal(store.subdomain, '');
@@ -39,4 +41,12 @@ test('maps a server workspace record as an unpublished draft with no domain or p
   assert.equal(store.paymentApprovalStatus, 'unconfigured');
   assert.equal(store.productsCount, 0);
   assert.equal(store.ordersCount, 0);
+});
+
+test('rejects external editor URLs when mapping server store records', () => {
+  const store = mapWorkspaceStoreToInstance({
+    id: workspaceId, name: 'Server Draft', template_key: 'classic-store',
+    editor_url: 'https://untrusted.example.test/storefront-editor/classic-store'
+  }, { id: 'user-1', name: 'Owner', email: 'owner@example.test' });
+  assert.equal(store.editorUrl, null);
 });

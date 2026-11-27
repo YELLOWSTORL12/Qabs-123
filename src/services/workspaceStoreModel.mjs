@@ -58,6 +58,7 @@ export function mapWorkspaceStoreToInstance(record, user) {
     currency: String(setup.currency || 'USD'),
     theme: 'gold_executive',
     templateId: String(record?.template_key || ''),
+    editorUrl: typeof record?.editor_url === 'string' && record.editor_url.startsWith('/studio/storefront-editor/') ? record.editor_url : null,
     primaryColor: '#14243E',
     accentColor: '#D5B46B',
     fontFamily: 'Cairo',
