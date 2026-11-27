@@ -7,7 +7,7 @@ const source = await readFile(new URL('entrypoint.mjs', root), 'utf8');
 
 test('stores page keeps the approved QABS visual shell and RTL layout', () => {
   assert.match(source, /function storesPage\(user\)/);
-  assert.match(source, /lang=\\"ar\\" dir=\\"rtl\\"/);
+  assert.match(source, /lang="ar" dir="rtl"/);
   assert.match(source, /--navy:#003f3d/);
   assert.match(source, /متاجري/);
   assert.match(source, /qabs-sidebar/);
