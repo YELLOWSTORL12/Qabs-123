@@ -5,14 +5,10 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS staging_tenant_members (tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE CASCADE, role TEXT NOT NULL DEFAULT 'owner', created_at TEXT NOT NULL, PRIMARY KEY (tenant_id, user_id), UNIQUE (user_id))",
   "CREATE TABLE IF NOT EXISTS staging_requests (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, created_by TEXT NOT NULL REFERENCES staging_users(id) ON DELETE RESTRICT, kind TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', payload_json TEXT NOT NULL, attempt_id TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE (tenant_id, attempt_id))",
   "CREATE TABLE IF NOT EXISTS staging_request_messages (id TEXT PRIMARY KEY, request_id TEXT NOT NULL REFERENCES staging_requests(id) ON DELETE CASCADE, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, author_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE RESTRICT, body TEXT NOT NULL, created_at TEXT NOT NULL)",
-  "CREATE TABLE IF NOT EXISTS staging_documents (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, uploaded_by TEXT NOT NULL REFERENCES staging_users(id) ON DELETE RESTRICT, filename TEXT NOT NULL, size_bytes INTEGER NOT NULL, content_type TEXT NOT NULL, r2_key TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL)",
-  "CREATE TABLE IF NOT EXISTS staging_credit_ledger (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, actor_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE RESTRICT, units_delta INTEGER NOT NULL, reason TEXT NOT NULL, idempotency_key TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE (tenant_id, idempotency_key))",
   "CREATE TABLE IF NOT EXISTS staging_audit_events (id TEXT PRIMARY KEY, tenant_id TEXT, actor_id TEXT, action TEXT NOT NULL, resource_type TEXT NOT NULL, resource_id TEXT, metadata_json TEXT NOT NULL, created_at TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS idx_staging_members_user ON staging_tenant_members(user_id)",
   "CREATE INDEX IF NOT EXISTS idx_staging_requests_tenant_updated ON staging_requests(tenant_id, updated_at DESC)",
   "CREATE INDEX IF NOT EXISTS idx_staging_messages_request ON staging_request_messages(request_id, created_at)",
-  "CREATE INDEX IF NOT EXISTS idx_staging_documents_tenant_created ON staging_documents(tenant_id, created_at DESC)",
-  "CREATE INDEX IF NOT EXISTS idx_staging_credit_tenant_created ON staging_credit_ledger(tenant_id, created_at DESC)",
   "CREATE INDEX IF NOT EXISTS idx_staging_audit_tenant_created ON staging_audit_events(tenant_id, created_at DESC)"
 ];
 
@@ -62,13 +58,6 @@ export async function tenantFor(db, user) {
 async function scopedRequest(db, tenantId, requestId) {
   return db.prepare("SELECT id, tenant_id, created_by, kind, status, payload_json, attempt_id, created_at, updated_at FROM staging_requests WHERE id = ?1 AND tenant_id = ?2").bind(requestId, tenantId).first();
 }
-async function creditBalance(db, tenantId) {
-  const row = await db.prepare("SELECT COALESCE(SUM(units_delta), 0) AS delta FROM staging_credit_ledger WHERE tenant_id = ?1").bind(tenantId).first();
-  return Math.max(0, 1000 + Number(row?.delta || 0));
-}
-function publicDocument(row) {
-  return { id: row.id, filename: row.filename, sizeBytes: row.size_bytes, contentType: row.content_type, createdAt: row.created_at };
-}
 function publicRequest(row) {
   if (!row) return null;
   let payload = {};
@@ -95,50 +84,6 @@ export async function platformRoute(request, env, url) {
       const limit = Math.min(Math.max(Number(url.searchParams.get('limit') || 50), 1), 100);
       const result = await env.DB.prepare("SELECT id, tenant_id, created_by, kind, status, payload_json, attempt_id, created_at, updated_at FROM staging_requests WHERE tenant_id = ?1 ORDER BY updated_at DESC LIMIT ?2").bind(membership.tenant_id, limit).all();
       return json({ requests: (result.results || []).map(publicRequest) });
-    }
-    if (request.method === 'GET' && url.pathname === base + '/documents') {
-      const result = await env.DB.prepare("SELECT id, filename, size_bytes, content_type, created_at FROM staging_documents WHERE tenant_id = ?1 ORDER BY created_at DESC LIMIT 100").bind(membership.tenant_id).all();
-      return json({ documents: (result.results || []).map(publicDocument) });
-    }
-    if (request.method === 'POST' && url.pathname === base + '/documents') {
-      if (!env.ARTIFACTS) return json({ error: 'ARTIFACTS_UNAVAILABLE' }, 503);
-      const form = await request.formData();
-      const file = form.get('file');
-      if (!(file instanceof File) || !file.name || file.size < 1 || file.size > 10 * 1024 * 1024) return json({ error: 'INVALID_FILE' }, 400);
-      const documentId = id('doc');
-      const createdAt = now();
-      const key = `staging/${membership.tenant_id}/documents/${documentId}`;
-      await env.ARTIFACTS.put(key, file.stream(), { httpMetadata: { contentType: file.type || 'application/octet-stream' } });
-      try {
-        await env.DB.prepare("INSERT INTO staging_documents (id, tenant_id, uploaded_by, filename, size_bytes, content_type, r2_key, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)").bind(documentId, membership.tenant_id, user.id, String(file.name).slice(0, 160), file.size, file.type || 'application/octet-stream', key, createdAt).run();
-      } catch (error) {
-        await env.ARTIFACTS.delete(key);
-        throw error;
-      }
-      await audit(env.DB, membership.tenant_id, user.id, 'document.created', 'document', documentId, { sizeBytes: file.size });
-      return json({ document: { id: documentId, filename: String(file.name).slice(0, 160), sizeBytes: file.size, contentType: file.type || 'application/octet-stream', createdAt } }, 201);
-    }
-    if (request.method === 'GET' && url.pathname === base + '/billing/summary') {
-      return json({ subscription: { plan: 'staging', status: 'trialing' }, credits: { balanceUnits: await creditBalance(env.DB, membership.tenant_id) }, invoices: [] });
-    }
-    if (request.method === 'POST' && url.pathname === base + '/billing/credits/consume') {
-      const input = await body(request);
-      const units = Number(input?.units);
-      const reason = text(input?.reason, 160);
-      const key = text(request.headers.get('idempotency-key'), 120);
-      if (!Number.isInteger(units) || units < 1 || units > 100 || !reason || !key) return json({ error: 'INVALID_CREDIT_REQUEST' }, 400);
-      const existing = await env.DB.prepare("SELECT units_delta FROM staging_credit_ledger WHERE tenant_id = ?1 AND idempotency_key = ?2").bind(membership.tenant_id, key).first();
-      if (existing) return json({ balanceUnits: await creditBalance(env.DB, membership.tenant_id), replayed: true });
-      if ((await creditBalance(env.DB, membership.tenant_id)) < units) return json({ error: 'INSUFFICIENT_CREDITS' }, 409);
-      try {
-        await env.DB.prepare("INSERT INTO staging_credit_ledger (id, tenant_id, actor_id, units_delta, reason, idempotency_key, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)").bind(id('crd'), membership.tenant_id, user.id, -units, reason, key, now()).run();
-      } catch (error) {
-        const replay = await env.DB.prepare("SELECT id FROM staging_credit_ledger WHERE tenant_id = ?1 AND idempotency_key = ?2").bind(membership.tenant_id, key).first();
-        if (!replay) throw error;
-        return json({ balanceUnits: await creditBalance(env.DB, membership.tenant_id), replayed: true });
-      }
-      await audit(env.DB, membership.tenant_id, user.id, 'credits.consumed', 'credit', key, { units, reason });
-      return json({ balanceUnits: await creditBalance(env.DB, membership.tenant_id), replayed: false });
     }
     if (request.method === 'POST' && url.pathname === base + '/requests') {
       const input = await body(request);
