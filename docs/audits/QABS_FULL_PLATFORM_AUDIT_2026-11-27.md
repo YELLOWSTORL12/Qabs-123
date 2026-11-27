@@ -123,3 +123,22 @@ The exact Worker commit recorded in version 65 is `faf24b04f5afa0ae7ab6227645e10
 ## Explicit non-actions
 
 No merges, deployments, Worker uploads, D1 migrations or writes, R2 writes, DNS/route changes, secret changes, payment activation, Shopify changes, customer invitations, or deletion were performed. This audit document is the only repository change on the isolated audit branch.
+
+
+## 6. Follow-up deployment-source and API-contract check
+
+A second read-only check on 2026-11-27 retrieved Worker version metadata and the version-65 source contract.
+
+- Version 68 metadata identifies the upload source as `wrangler`, but its annotations contain no repository URL, commit SHA, PR number or build artifact identifier. Its active deployment is 100% on version 68. The exact Git source/artifact for version 68 is therefore **not attributable from the available Cloudflare version metadata**.
+- A version-content read returned a large bundled `preview.mjs` payload with packed/compressed content. It does not expose a verifiable source commit or a clean source tree suitable for a safe reconstruction. No attempt was made to upload or roll back from it.
+- Version 65 is explicitly attributable to commit `faf24b04f5afa0ae7ab6227645e10f68377f468f` and PR #164, but its source is a minimal standalone portal shell. Its workspace explicitly labels service requests, documents and stores as not enabled. Restoring version 65 verbatim would not restore the full React customer workspace.
+- The version-65 runtime guard expects a specific D1/R2 pair and three recovered service bindings. Its manifest validator is intentionally restrictive and does not permit service bindings in the staging manifest, while the recorded version-65 runtime version had three service bindings. This inconsistency must be resolved in a reviewed manifest/guard design before rebuilding; do not bypass the guard or manually attach bindings.
+- The active React client `src/services/studioApi.mjs` defaults to `/studio/api` and its allowed-host list excludes `staging.qabs1.store`. It expects routes such as `/auth/register`, `/auth/password/forgot`, `/auth/password/reset`, `/requests`, `/project-workspaces`, `/workspace-store-options`, `/workspace-stores`, `/store-drafts`, and `/services/catalog`.
+- The version-65 Worker auth handler exposes `/api/auth/signup` (not `/api/auth/register`) and its minimal shell does not implement the React workspace data APIs listed above. The root client and version-65 Worker are therefore not a drop-in compatible deployment pair.
+- The React API client also expects a CSRF token returned from `/me` and sends it as `X-CSRF-Token`; the Worker source uses a same-origin CSRF double-submit cookie design. The exact browser contract must be tested and aligned rather than assumed.
+
+### Deployment decision after follow-up
+
+**Do not deploy version 65 over version 68 and do not upload a speculative hybrid.** The current staging UI would be replaced by a minimal shell, while the React client would still be unable to use the Worker as its complete backend. Version 68's source provenance is not established, so it is not safe to synthesize a replacement from its packed preview payload.
+
+The next safe implementation unit is a dedicated Staging API adapter/release on an isolated branch: define the React-facing routes and response schemas, align CSRF/session semantics, add automated contract tests, preserve the current UI artifact, and validate all bindings against an explicitly approved isolated manifest. Only after those checks pass should a new Worker version be uploaded to Staging. No Cloudflare runtime changes were made in this follow-up.
