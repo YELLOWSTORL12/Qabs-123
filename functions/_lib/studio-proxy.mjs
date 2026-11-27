@@ -3,15 +3,24 @@ const unavailable = () => Response.json({ error: 'studio_api_unavailable' }, {
   headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
 });
 
-export async function forwardStudioRequest({ request, env, rewritePrefix = '' }) {
+export async function forwardStudioRequest({ request, env, rewritePrefix = '', rewriteFromPrefix = '' }) {
   const binding = env?.STUDIO_API;
   if (!binding || typeof binding.fetch !== 'function') return unavailable();
 
   try {
     let upstreamRequest = request;
-    if (rewritePrefix) {
+    if (rewritePrefix || rewriteFromPrefix) {
       const target = new URL(request.url);
-      target.pathname = `${rewritePrefix}${target.pathname}`;
+      if (rewriteFromPrefix) {
+        if (target.pathname !== rewriteFromPrefix && !target.pathname.startsWith(`${rewriteFromPrefix}/`)) {
+          return Response.json({ error: 'invalid_preview_route' }, {
+            status: 404,
+            headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
+          });
+        }
+        target.pathname = target.pathname.slice(rewriteFromPrefix.length) || '/';
+      }
+      if (rewritePrefix) target.pathname = `${rewritePrefix}${target.pathname === '/' ? '' : target.pathname}`;
       upstreamRequest = new Request(target, request);
     }
 
