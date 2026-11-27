@@ -47,6 +47,42 @@ function isSameOrigin(request) {
   return Boolean(origin) && origin === new URL(request.url).origin;
 }
 
+const AUTH_UPSTREAM = 'https://qabs-auth-staging-20261115.qabs1store.workers.dev';
+const AUTH_PATHS = new Set([
+  '/api/v1/auth/signup',
+  '/api/v1/auth/login',
+  '/api/v1/auth/me',
+  '/api/v1/auth/logout',
+  '/api/v1/auth/verify-email',
+  '/api/v1/auth/verification/resend'
+]);
+
+async function authProxy(request, url) {
+  if (!AUTH_PATHS.has(url.pathname)) return null;
+  const headers = new Headers(request.headers);
+  headers.set('origin', 'https://staging.qabs1.store');
+  headers.delete('host');
+  headers.delete('content-length');
+  const init = { method: request.method, headers, redirect: 'manual' };
+  if (request.method !== 'GET' && request.method !== 'HEAD') init.body = await request.arrayBuffer();
+  const upstream = await fetch(new Request(`${AUTH_UPSTREAM}${url.pathname}${url.search}`, init));
+  const responseHeaders = new Headers(upstream.headers);
+  responseHeaders.set('cache-control', 'no-store');
+  return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
+}
+
+async function authMe(request) {
+  const meUrl = new URL('/api/v1/auth/me', request.url);
+  const response = await authProxy(new Request(meUrl, { method: 'GET', headers: request.headers }), meUrl);
+  if (!response || !response.ok) return null;
+  try {
+    const payload = await response.json();
+    return payload.user || null;
+  } catch {
+    return null;
+  }
+}
+
 async function readJson(request) {
   try {
     const body = await request.json();
@@ -61,14 +97,26 @@ function pageShell(title, body, script = '') {
 }
 
 function loginPage() {
-  const body = `<header class="top"><div class="brand"><span class="mark">Q</span><span>قبس الرقمية</span></div><a href="/">الصفحة الرئيسية</a></header><main class="wrap"><section class="card"><div class="hero"><div class="eyebrow">QABS DIGITAL PORTAL</div><h1>مرحبًا بعودتك</h1><p>سجّل الدخول إلى مساحة أعمالك لمتابعة الخدمات والطلبات بطريقة أوضح.</p></div><div id="notice" class="notice info">بيئة Staging للاختبار فقط — لا تستخدم بيانات حساسة.</div><form id="login"><label class="label" for="email">البريد الإلكتروني</label><input id="email" name="email" type="email" autocomplete="username" required><label class="label" for="password">كلمة المرور</label><input id="password" name="password" type="password" autocomplete="current-password" minlength="12" required><button id="submit" type="submit">تسجيل الدخول</button></form><button id="signup" class="secondary" type="button">إنشاء حساب تجريبي</button><div class="links"><a href="/">العودة للرئيسية</a><span>جلسة آمنة مؤقتة</span></div><p class="meta">لا يتم تفعيل الدفع أو تنفيذ الطلبات من خلال هذه النسخة. الحسابات هنا مخصصة لاختبار المصادقة وعزل الصلاحيات.</p></section></main>`;
-  const script = `<script>(()=>{const form=document.querySelector('#login'),emailInput=document.querySelector('#email'),passwordInput=document.querySelector('#password'),notice=document.querySelector('#notice'),submit=document.querySelector('#submit'),signup=document.querySelector('#signup');const message=(text,kind='info')=>{notice.textContent=text;notice.className='notice '+kind};async function post(path,payload){const r=await window['fetch'](path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});let b={};try{b=await r.json()}catch{}if(!r.ok)throw new Error(b.error||'تعذر إتمام العملية');return b}form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;message('جارٍ التحقق من بيانات الدخول...');try{await post('/api/auth/login',{email:emailInput.value,password:passwordInput.value});location.href='/workspace'}catch(err){message('البريد أو كلمة المرور غير صحيحة.', 'error')}finally{submit.disabled=false}});signup.addEventListener('click',async()=>{if(!form.reportValidity()){message('أدخل بريدًا صحيحًا وكلمة مرور من ١٢ حرفًا على الأقل.','error');return}const email=emailInput.value,password=passwordInput.value;signup.disabled=true;try{await post('/api/auth/signup',{email,password});location.href='/workspace'}catch(err){const messages={ACCOUNT_EXISTS:'الحساب موجود؛ استخدم تسجيل الدخول.',INVALID_EMAIL:'أدخل بريدًا إلكترونيًا صحيحًا.',INVALID_PASSWORD:'كلمة المرور يجب أن تكون ١٢ حرفًا على الأقل.'};message(messages[err.message]||'تعذر إنشاء الحساب التجريبي.','error')}finally{signup.disabled=false}})})();</script>`;
+  const body = `<header class="top"><div class="brand"><span class="mark">Q</span><span>قبس الرقمية</span></div><a href="/">الصفحة الرئيسية</a></header><main class="wrap"><section class="card"><div class="hero"><div class="eyebrow">QABS DIGITAL PORTAL</div><h1>مرحبًا بعودتك</h1><p>سجّل الدخول إلى مساحة أعمالك لمتابعة الخدمات والطلبات بطريقة أوضح.</p></div><div id="notice" class="notice info">بيئة Staging للاختبار فقط — لا تستخدم بيانات حساسة.</div><form id="login"><label class="label" for="email">البريد الإلكتروني</label><input id="email" name="email" type="email" autocomplete="username" required><label class="label" for="password">كلمة المرور</label><input id="password" name="password" type="password" autocomplete="current-password" minlength="12" required><button id="submit" type="submit">تسجيل الدخول</button></form><div class="links"><a href="/register">إنشاء حساب جديد</a><a href="/verify">تفعيل الحساب</a></div><div class="links"><a href="/">العودة للرئيسية</a><span>جلسة آمنة مؤقتة</span></div><p class="meta">لا يتم تفعيل الدفع أو تنفيذ الطلبات من خلال هذه النسخة. الحسابات هنا مخصصة لاختبار المصادقة وعزل الصلاحيات.</p></section></main>`;
+  const script = `<script>(()=>{const form=document.querySelector('#login'),emailInput=document.querySelector('#email'),passwordInput=document.querySelector('#password'),notice=document.querySelector('#notice'),submit=document.querySelector('#submit');const message=(text,kind='info')=>{notice.textContent=text;notice.className='notice '+kind};form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;message('جارٍ التحقق من بيانات الدخول...');const email=emailInput.value,password=passwordInput.value,payload={email:emailInput.value,password:passwordInput.value};try{const r=await window['fetch']('/api/v1/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});let b={};try{b=await r.json()}catch{}if(!r.ok)throw new Error(b.error||'LOGIN_FAILED');location.href='/workspace'}catch(err){const messages={INVALID_CREDENTIALS_OR_UNVERIFIED_ACCOUNT:'بيانات الدخول غير صحيحة أو لم يتم تفعيل البريد بعد.',TOO_MANY_ATTEMPTS:'تم تجاوز عدد المحاولات؛ حاول لاحقًا.',ORIGIN_NOT_ALLOWED:'مصدر الطلب غير مسموح.'};message(messages[err.message]||'تعذر تسجيل الدخول.','error')}finally{submit.disabled=false}})})();</script>`;
   return pageShell('تسجيل الدخول إلى قبس', body, script);
+}
+
+function registerPage() {
+  const body = `<header class="top"><div class="brand"><span class="mark">Q</span><span>قبس الرقمية</span></div><a href="/login">تسجيل الدخول</a></header><main class="wrap"><section class="card"><div class="hero"><div class="eyebrow">QABS DIGITAL PORTAL</div><h1>إنشاء حساب</h1><p>أنشئ حسابًا تجريبيًا معزولًا. لن يتم فتح جلسة قبل تفعيل بريدك الإلكتروني.</p></div><div id="notice" class="notice info">سيصلك رمز من ٦ أرقام صالح لمدة ١٠ دقائق.</div><form id="register"><label class="label" for="fullName">الاسم الكامل</label><input id="fullName" type="text" autocomplete="name" minlength="2" maxlength="100" required><label class="label" for="companyName">اسم الشركة أو مساحة العمل</label><input id="companyName" type="text" autocomplete="organization" maxlength="120"><label class="label" for="email">البريد الإلكتروني</label><input id="email" type="email" autocomplete="email" required><label class="label" for="password">كلمة المرور</label><input id="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><button id="submit" type="submit">إنشاء الحساب وإرسال الرمز</button></form><div class="links"><a href="/login">لديك حساب؟ تسجيل الدخول</a><a href="/verify">لدي رمز تفعيل</a></div><p class="meta">استخدم بيانات اختبار اصطناعية فقط. لا تضع بيانات عملاء حقيقية في Staging.</p></section></main>`;
+  const script = `<script>(()=>{const form=document.querySelector('#register'),notice=document.querySelector('#notice'),submit=document.querySelector('#submit');const message=(text,kind='info')=>{notice.textContent=text;notice.className='notice '+kind};form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;message('جارٍ إنشاء الحساب وإرسال رمز التفعيل...');const email=document.querySelector('#email').value.trim();try{const r=await window['fetch']('/api/v1/auth/signup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({fullName:document.querySelector('#fullName').value,companyName:document.querySelector('#companyName').value,email,password:document.querySelector('#password').value})});let b={};try{b=await r.json()}catch{}if(!r.ok)throw new Error(b.error||'SIGNUP_FAILED');location.href='/verify?email='+encodeURIComponent(email)}catch(err){const messages={INVALID_SIGNUP_INPUT:'تحقق من الاسم وكلمة المرور والبريد الإلكتروني.',TOO_MANY_ATTEMPTS:'تم تجاوز عدد المحاولات؛ حاول لاحقًا.',delivery_failed:'تعذر إرسال الرسالة؛ حاول إعادة الإرسال لاحقًا.'};message(messages[err.message]||'تعذر إنشاء الحساب.','error')}finally{submit.disabled=false}})})();</script>`;
+  return pageShell('إنشاء حساب قبس', body, script);
+}
+
+function verifyPage(email = '') {
+  const body = `<header class="top"><div class="brand"><span class="mark">Q</span><span>قبس الرقمية</span></div><a href="/login">تسجيل الدخول</a></header><main class="wrap"><section class="card"><div class="hero"><div class="eyebrow">EMAIL VERIFICATION</div><h1>تفعيل البريد الإلكتروني</h1><p>أدخل رمز التفعيل المكوّن من ٦ أرقام الذي أرسلناه إلى بريدك.</p></div><div id="notice" class="notice info">الرمز صالح لمدة ١٠ دقائق ويُستخدم مرة واحدة.</div><form id="verify"><label class="label" for="email">البريد الإلكتروني</label><input id="email" type="email" autocomplete="email" required value="${escapeHtml(email)}"><label class="label" for="code">رمز التفعيل</label><input id="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required><button id="submit" type="submit">تفعيل الحساب</button></form><button id="resend" class="secondary" type="button">إعادة إرسال الرمز</button><div class="links"><a href="/register">إنشاء حساب</a><a href="/login">العودة للدخول</a></div><p class="meta">مهلة إعادة الإرسال ٦٠ ثانية، وبعد ٥ محاولات خاطئة يلزم طلب رمز جديد.</p></section></main>`;
+  const script = `<script>(()=>{const form=document.querySelector('#verify'),email=document.querySelector('#email'),code=document.querySelector('#code'),notice=document.querySelector('#notice'),submit=document.querySelector('#submit'),resend=document.querySelector('#resend');const message=(text,kind='info')=>{notice.textContent=text;notice.className='notice '+kind};async function post(path,payload){const r=await window['fetch'](path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});let b={};try{b=await r.json()}catch{}if(!r.ok)throw new Error(b.error||'REQUEST_FAILED');return b}form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;try{await post('/api/v1/auth/verify-email',{email:email.value,code:code.value});message('تم تفعيل الحساب. يمكنك تسجيل الدخول الآن.','ok');setTimeout(()=>location.href='/login',900)}catch(err){const messages={INVALID_VERIFICATION_CODE:'رمز التفعيل غير صحيح.',INVALID_OR_EXPIRED_VERIFICATION_CODE:'الرمز منتهي أو غير صالح.',VERIFICATION_ATTEMPTS_EXCEEDED:'تم تجاوز عدد المحاولات؛ اطلب رمزًا جديدًا.',INVALID_EMAIL:'أدخل بريدًا صحيحًا.'};message(messages[err.message]||'تعذر تفعيل الحساب.','error')}finally{submit.disabled=false}});resend.addEventListener('click',async()=>{resend.disabled=true;try{const b=await post('/api/v1/auth/verification/resend',{email:email.value});message('تم طلب إرسال رمز جديد. انتظر ٦٠ ثانية قبل المحاولة التالية.','ok');if(b.retryAfter)message('انتظر '+b.retryAfter+' ثانية قبل إعادة الإرسال.','info')}catch(err){message(err.message==='VERIFICATION_COOLDOWN'?'لم تنتهِ مهلة الانتظار بعد.':'تعذر إعادة إرسال الرمز.','error')}finally{setTimeout(()=>resend.disabled=false,60000)}})})();</script>`;
+  return pageShell('تفعيل حساب قبس', body, script);
 }
 
 function workspacePage(user) {
   const body = `<header class="top"><div class="brand"><span class="mark">Q</span><span>مساحة عمل قبس</span></div><button id="logout" type="button" style="width:auto;margin:0;padding:10px 16px;background:#fff;color:#081b36">تسجيل الخروج</button></header><main class="wrap workspace"><div class="eyebrow">حساب تجريبي مصادق</div><h1 style="color:#081b36">مرحبًا ${escapeHtml(user.email)}</h1><p class="meta">الدور الحالي: ${escapeHtml(user.role)} · هذه مساحة Staging معزولة.</p><div class="grid"><article class="tile"><span class="badge">متاح في Staging</span><h2>مركز تأسيس الشركات</h2><p>LLC وC-Corp وUK LTD وEIN والوكيل المسجل وخدمات الامتثال والمستندات.</p><a href="/company-formation">فتح مركز التأسيس</a></article><article class="tile"><span class="badge">غير مفعّل</span><h2>طلبات الخدمات</h2><p>ستظهر هنا الطلبات بعد ربط دورة الطلبات الآمنة.</p></article><article class="tile"><span class="badge">غير مفعّل</span><h2>المستندات</h2><p>الرفع غير مفعّل حتى يتم اعتماد تخزين خاص وروابط مؤقتة.</p></article><article class="tile"><span class="badge">غير مفعّل</span><h2>المتاجر</h2><p>إنشاء المتاجر والدفع غير مفعّلين في هذه النسخة.</p></article></div></main>`;
-  const script = `<script>document.querySelector('#logout').addEventListener('click',async()=>{await window['fetch']('/api/auth/logout',{method:'POST'});location.href='/login?portal=workspace'});</script>`;
+  const script = `<script>document.querySelector('#logout').addEventListener('click',async()=>{await window['fetch']('/api/v1/auth/logout',{method:'POST'});location.href='/login?portal=workspace'});</script>`;
   return pageShell('مساحة عمل قبس', body, script);
 }
 
@@ -77,9 +125,14 @@ const worker = {
     try { assertIsolatedRuntime(env); } catch (error) { return json({ status: 'blocked', error: error.message }, 500); }
     const url = new URL(request.url);
     if (request.method === 'GET' && (url.pathname === '/health' || url.pathname === '/diagnostic')) return json(diagnosticPayload());
+    if (AUTH_PATHS.has(url.pathname)) {
+      try { return await authProxy(request, url); } catch { return json({ error: 'AUTH_UPSTREAM_UNAVAILABLE' }, 503); }
+    }
     if (request.method === 'GET' && url.pathname === '/') return html(pageShell('قبس الرقمية — Staging', `<header class="top"><div class="brand"><span class="mark">Q</span><span>قبس الرقمية</span></div><a href="/login?portal=workspace">تسجيل الدخول</a></header><main class="wrap"><section class="card"><div class="eyebrow">QABS STAGING</div><span class="badge">تجريبي — غير مفعّل للإنتاج</span><h1 style="color:#081b36">بوابة قبس الرقمية</h1><p>نسخة اختبار معزولة للمصادقة والرحلة الأساسية. لا معاملات مالية أو بيانات إنتاج.</p><a href="/login?portal=workspace"><button type="button">فتح صفحة الدخول</button></a><div class="links"><a href="/health">Health</a><a href="/control-center/">مركز التحكم</a></div></section></main>`));
     if (request.method === 'GET' && url.pathname === '/login') return html(loginPage());
-    if (request.method === 'GET' && url.pathname === '/workspace') { const user = await currentUser(env.DB, request); return user ? html(workspacePage(user)) : redirect('/login?portal=workspace'); }
+    if (request.method === 'GET' && url.pathname === '/register') return html(registerPage());
+    if (request.method === 'GET' && (url.pathname === '/verify' || url.pathname === '/verify-email')) return html(verifyPage(url.searchParams.get('email') || ''));
+    if (request.method === 'GET' && url.pathname === '/workspace') { const user = await authMe(request); return user ? html(workspacePage(user)) : redirect('/login?portal=workspace'); }
     const formationServicesResult = await formationServicesRoute(request, env, url);
     if (formationServicesResult) return formationServicesResult;
     if (url.pathname.startsWith('/api/auth/')) {
