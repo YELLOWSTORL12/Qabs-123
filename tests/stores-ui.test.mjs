@@ -49,6 +49,7 @@ test('all dashboard sections have protected routes and usable staging surfaces',
   assert.match(sectionSource, /api\/platform\/billing\/summary/);
   assert.match(sectionSource, /api\/platform\/requests/);
   assert.match(sectionSource, /غير مفعّل — Staging/);
+  assert.ok(sectionSource.includes("+ '</style>'"));
   assert.match(platform, /base \+ '\/documents'/);
   assert.match(platform, /base \+ '\/billing\/summary'/);
   assert.match(platform, /base \+ '\/billing\/credits\/consume'/);
