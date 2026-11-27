@@ -34,7 +34,7 @@ The root application is still a local/demo business-data application. Authentica
 - Active deployment is 100% on Worker version **68**, version ID `df740a0a-4c7e-4161-8772-d4260302ee52`, created 2026-11-27 17:09 UTC.
 - Active deployment annotation explicitly says: interactive UI-only preview; login API and payment disabled.
 - Active Worker settings return an empty `bindings` array. There is no active D1, R2, or service binding on this Worker version.
-- Version 65 previously carried PR #164 metadata and the isolated D1 configuration, but it is no longer the active deployment. Do not assume its bindings survived the later UI-only versions.
+- Version 65 previously carried PR #164 metadata and the isolated D1 configuration, but it is no longer active. A direct version-detail read confirms version 65 had D1 `DB` → `qabs-isolated-staging-db-20261110`, R2 `ARTIFACTS` → `qabs-isolated-staging-artifacts-20261110`, and service bindings to the recovered commerce, dashboard and formation Workers. Version 68 has zero bindings. The current deployment therefore removed the API/data bindings that existed in version 65; do not assume they survived the later UI-only versions.
 - Consequently, the current Staging route is not an authenticated, D1-backed business API environment despite its route name and the presence of backend source elsewhere in the repository/account.
 
 ### 3. Other Cloudflare resources and boundary risks
