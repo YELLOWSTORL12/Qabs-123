@@ -188,7 +188,14 @@ async function upstreamUser(request) {
       cookie: `__Host-qabs_session=${encodeURIComponent(remoteToken)}`,
       origin: 'https://staging.qabs1.store'
     });
-    const response = await fetch(`${AUTH_UPSTREAM}/api/v1/auth/me`, { method: 'GET', headers });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    let response;
+    try {
+      response = await fetch(`${AUTH_UPSTREAM}/api/v1/auth/me`, { method: 'GET', headers, signal: controller.signal });
+    } finally {
+      clearTimeout(timeout);
+    }
     if (!response.ok) return null;
     const payload = await response.json();
     const remote = payload?.user;
