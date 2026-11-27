@@ -1,6 +1,6 @@
 import { currentUser } from './auth.mjs';
 import { ensureSchema, tenantFor, audit } from './platform.mjs';
-import { services, statusLabels, statusLabelsEn } from '../qabs-digital-portal-staging/catalog.mjs';
+import { services, statusLabels, statusLabelsEn } from './catalog.mjs';
 
 const formationServices = services.filter(item => item.group === 'company_formation');
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
