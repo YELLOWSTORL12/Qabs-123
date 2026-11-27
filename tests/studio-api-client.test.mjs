@@ -146,3 +146,21 @@ test('exposes non-store formation and service workflows through the same-origin 
     assert.equal(call.options.credentials, 'same-origin');
   }
 });
+
+test('PR preview host still requires same-origin CSRF before mutations', async () => {
+  const calls = [];
+  const api = createStudioApi({
+    locationLike: { hostname: 'qabs-pr164-frontend-preview.pages.dev' },
+    fetchImpl: async (url, options) => {
+      calls.push({ url, options });
+      return url.endsWith('/csrf') ? json(200, { csrfToken: 'preview-csrf' }) : json(201, { ok: true });
+    }
+  });
+  await api.createPlatformStore({ name: 'Preview Store' });
+  assert.deepEqual(calls.map(call => call.url), [
+    '/studio/api/auth/csrf',
+    '/studio/api/platform/stores'
+  ]);
+  assert.equal(new Headers(calls[1].options.headers).get('X-CSRF-Token'), 'preview-csrf');
+  assert.equal(calls.every(call => call.options.credentials === 'same-origin'), true);
+});
