@@ -55,6 +55,19 @@ Read-only `sqlite_master` queries confirmed:
 
 Cloudflare D1 list metadata reported `num_tables: 0` for these databases, but the actual schema query returned tables. Use schema query results, not the list metadata, when describing table existence. No customer data rows were selected or modified.
 
+### 5. Version-65 source review (code-level, not a live runtime test)
+
+The exact Worker commit recorded in version 65 is `faf24b04f5afa0ae7ab6227645e10f68377f468f`. Its source is present under `infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/`.
+
+- `entrypoint.mjs` requires the isolated runtime guard, delegates `/recovered-formation/*`, `/recovered-dashboard/*` and `/recovered-commerce/*` to the three service bindings, and exposes auth, platform, native-store and commerce route handlers.
+- Authentication routes in that Worker are `/api/auth/csrf`, `/api/auth/login`, `/api/auth/signup`, `/api/auth/logout`, and `/api/auth/me`. The workspace HTML is only a minimal authenticated shell; it explicitly marks requests, documents and stores as not enabled.
+- The Worker uses a same-origin CSRF double-submit cookie and a server-side hashed session token. The code review does not prove that the current root React app's session/profile contract matches this response shape.
+- The Worker source has a hard-coded upstream static frontend origin at `ea74cc86.qabs-portal-preview.pages.dev`; this is the intended static shell proxy for that version, not evidence that the current `staging.qabs1.store` root UI has the same source.
+- The source manifest guard requires exactly one isolated D1 binding, one isolated R2 binding, and three named recovered Staging service bindings. Version 65's recorded binding set matches those requirements.
+- No current commit SHA is attached to version 68's annotations (it was uploaded by Wrangler with only a UI-only message). The exact source commit and artifact for version 68 still need to be identified before a safe rollback or re-upload can be prepared.
+
+**Important:** this is a source review of the version-65 commit, not a live API/authentication test. Do not treat the presence of route handlers or passing unit tests as proof of browser E2E, tenant isolation, or production readiness.
+
 ### 5. Open PR checkpoints requiring reconciliation
 
 - **#164**: describes isolated Staging store creation and a previous version-65 deployment with D1. The active Worker has since moved to version 68 UI-only with no bindings.
