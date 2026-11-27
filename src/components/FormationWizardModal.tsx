@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext.tsx';
+import { createStudioApi } from '../services/studioApi.mjs';
+import { buildFormationServiceRequest } from '../services/formationRequestPayload.mjs';
 import { X, ShieldCheck, Building2, ArrowRight, ArrowLeft } from 'lucide-react';
 import {
   US_STATES_PRICING,
@@ -18,7 +20,8 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
   onClose,
   initialStateCode = 'WY'
 }) => {
-  const { language, addCompany } = useApp();
+  const { language, authStatus, setAuthModalOpen, setAuthMode, showToast } = useApp();
+  const [api] = useState(() => createStudioApi());
   const isAr = language === 'ar';
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -26,10 +29,9 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
   const [selectedPkgId, setSelectedPkgId] = useState<'starter' | 'complete' | 'premium'>('complete');
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
   const [companyName, setCompanyName] = useState('');
-  const [entityType, setEntityType] = useState<'LLC' | 'C-CORP'>('LLC');
-  const [ownerName, setOwnerName] = useState('عبدالله السعدي');
-  const [ownerEmail, setOwnerEmail] = useState('founder@qabs1.store');
-  const [ownerCountry, setOwnerCountry] = useState('Saudi Arabia');
+  const [businessActivity, setBusinessActivity] = useState('');
+  const [saving, setSaving] = useState(false);
+  const entityType = 'LLC';
 
   useEffect(() => {
     if (initialStateCode) {
@@ -57,37 +59,51 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
     );
   };
 
-  const addonsTotal = availableAddons
-    .filter(a => selectedAddons.includes(a.id))
-    .reduce((sum, a) => sum + a.price, 0);
+  const selectedAddonNames = availableAddons
+    .filter(addon => selectedAddons.includes(addon.id))
+    .map(addon => isAr ? addon.nameAr : addon.nameEn);
 
-  const serviceTotal = selectedPkg.price + addonsTotal;
-  const grandTotal = serviceTotal + selectedState.stateFilingFee;
+  const handleSubmit = async () => {
+    if (saving) return;
+    if (!companyName.trim() || !businessActivity.trim()) {
+      showToast(isAr ? 'أدخل اسم الشركة ووصف النشاط التجاري.' : 'Enter the company name and business activity.');
+      return;
+    }
+    if (authStatus !== 'authenticated') {
+      setAuthMode('login');
+      setAuthModalOpen(true);
+      showToast(isAr ? 'سجّل الدخول أولاً لحفظ طلب التأسيس.' : 'Sign in first to save the formation request.');
+      return;
+    }
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!companyName.trim()) return;
-
-    addCompany({
-      companyName:
-        companyName.toUpperCase() + (entityType === 'LLC' ? ' LLC' : ' INC'),
-      jurisdiction: selectedState.jurisdictionId,
-      entityType,
-      registeredAgent: `QABS ${selectedState.nameEn} Registered Agent Services LLC`,
-      registeredAddress:
-        selectedState.code === 'WY'
-          ? '30 N Gould St, Sheridan, WY 82801, USA'
-          : selectedState.code === 'DE'
-          ? '1201 N Orange St, Wilmington, DE 19801, USA'
-          : selectedState.code === 'NM'
-          ? '1209 Mountain Road Pl NE, Albuquerque, NM 87110, USA'
-          : `Suite 400, Corporate Plaza, ${selectedState.nameEn} (${selectedState.code}), USA`,
-      renewalDueDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
-    });
-
-    onClose();
-    setStep(1);
-    setCompanyName('');
+    setSaving(true);
+    try {
+      const request = buildFormationServiceRequest({
+        companyName,
+        stateCode: selectedState.code,
+        businessActivity,
+        packageName: isAr ? selectedPkg.nameAr : selectedPkg.nameEn,
+        addonNames: selectedAddonNames,
+        language: isAr ? 'ar' : 'en',
+        attemptId: crypto.randomUUID()
+      });
+      await api.createServiceRequest(request);
+      showToast(isAr
+        ? 'حُفظ طلب تأسيس LLC كمسودة على الخادم. لم يتم تقديم ملف حكومي أو تعيين وكيل أو تحصيل رسوم.'
+        : 'The LLC formation request was saved as a server-side draft. No government filing, agent appointment, or payment was made.');
+      onClose();
+      setStep(1);
+      setCompanyName('');
+      setBusinessActivity('');
+      setSelectedAddons([]);
+      setSelectedPkgId('complete');
+    } catch {
+      showToast(isAr
+        ? 'تعذر حفظ الطلب. تحقق من جلسة الدخول والبيانات ثم حاول مجدداً.'
+        : 'The request could not be saved. Check your sign-in session and details, then try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -105,8 +121,8 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {isAr
-                  ? 'تسجيل LLC أو C-Corp في أي من الولايات الخمسين، مع EIN واتفاقية تشغيل ووكيل مسجل مجاني'
-                  : 'LLC or C-Corp in any of the 50 states, with EIN, operating agreement, and free registered agent'}
+                  ? 'احفظ طلب تأسيس LLC كمسودة للمراجعة. لا يتم تقديم ملف حكومي أو تعيين وكيل أو تحصيل رسوم في المعاينة.'
+                  : 'Save an LLC formation request as a review draft. No government filing, agent appointment, or payment is initiated in Preview.'}
               </p>
             </div>
           </div>
@@ -154,14 +170,14 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
                     <optgroup label={isAr ? '⭐ الأكثر شعبية' : '⭐ Most popular'}>
                       {popularStates.map(st => (
                         <option key={st.code} value={st.code}>
-                          {isAr ? `${st.nameAr} — $${st.stateFilingFee}` : `${st.nameEn} — $${st.stateFilingFee}`}
+                          {isAr ? st.nameAr : st.nameEn}
                         </option>
                       ))}
                     </optgroup>
                     <optgroup label={isAr ? 'كل الولايات (50)' : 'All states (50)'}>
                       {otherStates.map(st => (
                         <option key={st.code} value={st.code}>
-                          {isAr ? `${st.nameAr} — $${st.stateFilingFee}` : `${st.nameEn} — $${st.stateFilingFee}`}
+                          {isAr ? st.nameAr : st.nameEn}
                         </option>
                       ))}
                     </optgroup>
@@ -174,12 +190,12 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
                     {isAr ? 'نوع الشركة:' : 'Company Type:'}
                   </label>
                   <select
-                    value={entityType}
-                    onChange={e => setEntityType(e.target.value as 'LLC' | 'C-CORP')}
-                    className="w-full p-2.5 rounded-xl border-2 border-[#004457]/30 bg-[#F4FAFA] dark:bg-[#051724] text-xs font-extrabold text-[#003445] dark:text-white focus:outline-none focus:border-[#004457] cursor-pointer"
+                    value="LLC"
+                    disabled
+                    className="w-full p-2.5 rounded-xl border-2 border-[#004457]/30 bg-[#F4FAFA] dark:bg-[#051724] text-xs font-extrabold text-[#003445] dark:text-white opacity-80 cursor-not-allowed"
                   >
                     <option value="LLC">{isAr ? 'LLC — مسؤولية محدودة' : 'LLC — Limited Liability'}</option>
-                    <option value="C-CORP">{isAr ? 'C-Corp — شركة مساهمة' : 'C-Corp — Corporation'}</option>
+                    <option value="C-CORP" disabled>{isAr ? 'C-Corp — غير متاح في مسار المعاينة' : 'C-Corp — not available in this Preview flow'}</option>
                   </select>
                 </div>
               </div>
@@ -204,12 +220,12 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
                       >
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-black">{isAr ? pkg.nameAr : pkg.nameEn}</span>
-                          <span className={`text-sm font-black tabular-nums ${active ? 'text-[#D4AF37]' : 'text-[#007F8B]'}`}>
-                            ${pkg.price}
+                          <span className={`text-[10px] font-bold ${active ? 'text-[#D4AF37]' : 'text-[#007F8B]'}`}>
+                            {isAr ? 'يحدد بعد المراجعة' : 'Quoted after review'}
                           </span>
                         </div>
                         <p className={`text-[10px] mt-1 leading-relaxed ${active ? 'text-slate-200' : 'text-slate-500 dark:text-slate-400'}`}>
-                          {isAr ? pkg.descAr : pkg.descEn}
+                          {isAr ? 'اختيار مبدئي لنطاق الخدمة؛ يُراجع السعر والمتطلبات قبل أي التزام.' : 'A preliminary scope preference; price and requirements are confirmed before any commitment.'}
                         </p>
                       </div>
                     );
@@ -228,6 +244,7 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
                     required
                     placeholder="e.g. QABS GLOBAL COMMERCE"
                     value={companyName}
+                    maxLength={160}
                     onChange={e => setCompanyName(e.target.value)}
                     className="flex-1 bg-[#F4FAFA] dark:bg-[#051724] border border-[#00A896]/40 rounded-xl px-3.5 py-2.5 text-sm text-[#003445] dark:text-white focus:outline-none focus:border-[#004457]"
                   />
@@ -242,49 +259,23 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
           {step === 2 && (
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-bold text-[#003445] dark:text-slate-300 mb-1">
-                    {isAr ? 'الاسم الكامل للمالك الرئيسي (إنجليزي)' : 'Primary Owner Full Name'}
+                    {isAr ? 'وصف النشاط التجاري (مطلوب)' : 'Business Activity (Required)'}
                   </label>
-                  <input
-                    type="text"
-                    value={ownerName}
-                    onChange={e => setOwnerName(e.target.value)}
-                    className="w-full bg-[#F4FAFA] dark:bg-[#051724] border border-[#00A896]/40 rounded-lg px-3 py-2 text-sm text-[#003445] dark:text-white"
+                  <textarea
+                    value={businessActivity}
+                    onChange={e => setBusinessActivity(e.target.value)}
+                    maxLength={750}
+                    rows={4}
+                    placeholder={isAr ? 'اشرح طبيعة نشاط الشركة والمنتجات أو الخدمات التي ستقدمها.' : 'Describe the company activity and the products or services it will provide.'}
+                    className="w-full resize-y bg-[#F4FAFA] dark:bg-[#051724] border border-[#00A896]/40 rounded-lg px-3 py-2 text-sm text-[#003445] dark:text-white"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#003445] dark:text-slate-300 mb-1">
-                    {isAr ? 'البريد الإلكتروني' : 'Email Address'}
-                  </label>
-                  <input
-                    type="email"
-                    value={ownerEmail}
-                    onChange={e => setOwnerEmail(e.target.value)}
-                    className="w-full bg-[#F4FAFA] dark:bg-[#051724] border border-[#00A896]/40 rounded-lg px-3 py-2 text-sm text-[#003445] dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#003445] dark:text-slate-300 mb-1">
-                    {isAr ? 'الجنسية / دولة الإقامة' : 'Nationality / Country'}
-                  </label>
-                  <input
-                    type="text"
-                    value={ownerCountry}
-                    onChange={e => setOwnerCountry(e.target.value)}
-                    className="w-full bg-[#F4FAFA] dark:bg-[#051724] border border-[#00A896]/40 rounded-lg px-3 py-2 text-sm text-[#003445] dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#003445] dark:text-slate-300 mb-1">
-                    {isAr ? 'الوكيل المسجل (مشمول مجاناً)' : 'Registered Agent (Included Free)'}
-                  </label>
-                  <input
-                    type="text"
-                    disabled
-                    value={isAr ? `مجاناً لمدة ${selectedPkg.agentAr}` : `Free for ${selectedPkg.agentEn}`}
-                    className="w-full bg-slate-100 dark:bg-slate-900/60 border border-slate-300 dark:border-slate-800 text-xs text-slate-500 rounded-lg px-3 py-2"
-                  />
+                <div className="sm:col-span-2 p-3 rounded-lg border border-[#00A896]/30 bg-[#F4FAFA] dark:bg-[#051724] text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  {isAr
+                    ? 'بيانات المالك والهوية والمستندات ستُجمع لاحقاً عبر قناة آمنة معتمدة. اختيار الوكيل أو الباقة هنا لا يعيّن وكيلاً ولا يفعّل خدمة.'
+                    : 'Owner identity and document details will be collected later through an approved secure channel. Package and agent selections here do not appoint an agent or activate a service.'}
                 </div>
               </div>
 
@@ -311,8 +302,8 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
                             {isAr ? addon.nameAr : addon.nameEn}
                           </span>
                         </div>
-                        <span className="font-mono font-extrabold text-[#007F8B] dark:text-[#D4AF37]">
-                          ${addon.price}
+                        <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                          {isAr ? 'يحدد بعد المراجعة' : 'Quoted after review'}
                         </span>
                       </label>
                     );
@@ -328,7 +319,7 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
                 <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
                   <span className="text-slate-500">{isAr ? 'الاسم المقترح:' : 'Proposed Name:'}</span>
                   <span className="text-sm font-black text-[#004457] dark:text-[#D4AF37]">
-                    {companyName.toUpperCase()} {entityType}
+                    {companyName.toUpperCase()} LLC
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
@@ -338,39 +329,36 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500">{isAr ? 'الباقة:' : 'Package:'}</span>
+                  <span className="text-slate-500">{isAr ? 'نوع الكيان:' : 'Entity Type:'}</span>
+                  <span className="font-bold text-[#003445] dark:text-white">LLC</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">{isAr ? 'الباقة المطلوبة:' : 'Requested Package:'}</span>
                   <span className="font-bold text-[#003445] dark:text-white">
-                    {isAr ? selectedPkg.nameAr : selectedPkg.nameEn} (${selectedPkg.price})
+                    {isAr ? selectedPkg.nameAr : selectedPkg.nameEn}
                   </span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500">{isAr ? 'رسوم الولاية:' : 'State filing fee:'}</span>
-                  <span className="font-mono font-bold text-[#003445] dark:text-white">${selectedState.stateFilingFee}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500">{isAr ? 'وكيل مسجل (مشمول):' : 'Registered agent (included):'}</span>
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                    {isAr ? `مجاناً (${selectedPkg.agentAr})` : `Free (${selectedPkg.agentEn})`}
+                <div className="flex items-start justify-between gap-3">
+                  <span className="shrink-0 text-slate-500">{isAr ? 'الإضافات:' : 'Add-ons:'}</span>
+                  <span className="text-right font-bold text-[#003445] dark:text-white">
+                    {selectedAddonNames.length ? selectedAddonNames.join(isAr ? '، ' : ', ') : (isAr ? 'لا توجد' : 'None')}
                   </span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500">{isAr ? 'أتعاب الخدمة والإضافات فقط:' : 'Service fees and add-ons only:'}</span>
-                  <span className="font-mono font-bold text-[#003445] dark:text-white">${serviceTotal}</span>
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+                  <span className="block text-slate-500 mb-1">{isAr ? 'النشاط التجاري:' : 'Business Activity:'}</span>
+                  <p className="font-medium text-[#003445] dark:text-white whitespace-pre-wrap break-words">{businessActivity}</p>
                 </div>
               </div>
 
-              <div className="p-5 rounded-xl bg-gradient-to-r from-[#004457] to-[#006D77] text-white flex items-center justify-between shadow-md">
-                <div>
-                  <span className="text-xs font-extrabold text-[#80E5D9] block">
-                    {isAr ? 'الإجمالي مع رسوم الولاية التقديرية:' : 'Total with Estimated State Fee:'}
-                  </span>
-                  <p className="text-[11px] text-slate-200">
-                    {isAr
-                      ? `الباقة $${selectedPkg.price} + رسوم ولاية ${selectedState.nameAr} $${selectedState.stateFilingFee}`
-                      : `Package $${selectedPkg.price} + ${selectedState.nameEn} fee $${selectedState.stateFilingFee}`}
-                  </p>
-                </div>
-                <span className="text-3xl font-black text-white tabular-nums">${grandTotal}</span>
+              <div className="p-5 rounded-xl bg-gradient-to-r from-[#004457] to-[#006D77] text-white shadow-md">
+                <span className="text-xs font-extrabold text-[#80E5D9] block">
+                  {isAr ? 'مسودة للمراجعة فقط' : 'Review Draft Only'}
+                </span>
+                <p className="text-xs mt-2 leading-relaxed text-slate-100">
+                  {isAr
+                    ? 'سيتم تأكيد نطاق الخدمة والسعر والمتطلبات بعد المراجعة. لا يتم تقديم ملف حكومي أو تعيين وكيل مسجل أو طلب EIN أو تحصيل رسوم من هذه الشاشة.'
+                    : 'Service scope, pricing, and requirements will be confirmed after review. This screen does not file with a government, appoint a registered agent, request an EIN, or collect payment.'}
+                </p>
               </div>
             </div>
           )}
@@ -392,7 +380,7 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
 
           {step < 3 ? (
             <button
-              disabled={step === 1 && !companyName.trim()}
+              disabled={(step === 1 && !companyName.trim()) || (step === 2 && !businessActivity.trim())}
               onClick={() => setStep((step + 1) as 2 | 3)}
               className="px-6 py-2.5 text-xs font-extrabold text-white bg-gradient-to-r from-[#004457] to-[#00A896] disabled:opacity-40 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
             >
@@ -402,10 +390,11 @@ export const FormationWizardModal: React.FC<FormationWizardModalProps> = ({
           ) : (
             <button
               onClick={handleSubmit}
-              className="px-6 py-2.5 text-xs font-extrabold text-white bg-gradient-to-r from-[#00A896] to-[#007F8B] rounded-xl shadow-md transition-all cursor-pointer flex items-center gap-2"
+              disabled={saving}
+              className="px-6 py-2.5 text-xs font-extrabold text-white bg-gradient-to-r from-[#00A896] to-[#007F8B] disabled:opacity-50 rounded-xl shadow-md transition-all cursor-pointer flex items-center gap-2"
             >
               <ShieldCheck className="w-4 h-4 text-white" />
-              <span>{isAr ? 'حفظ وتقديم طلب التأسيس' : 'Save & Submit Formation Request'}</span>
+              <span>{saving ? (isAr ? 'جارٍ الحفظ...' : 'Saving...') : (isAr ? 'حفظ مسودة الطلب' : 'Save Request Draft')}</span>
             </button>
           )}
         </div>
