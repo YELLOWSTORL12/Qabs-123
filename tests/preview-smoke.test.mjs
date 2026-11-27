@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { checks, smoke, smokeWithRetry } from '../scripts/preview-smoke.mjs';
 
 const response = (status, type, payload = {}) => ({ status, headers: new Headers({ 'content-type': type }), json: async () => payload });
-const findCheck = url => checks.find(item => item.path === `${url.pathname}${url.search}`) || findCheck(url);
+const findCheck = url => checks.find(item => item.path === `${url.pathname}${url.search}`) || checks.find(item => item.path === url.pathname);
 test('checks only safe GETs without credentials or redirects', async () => {
   const calls = [];
   const result = await smoke('https://preview.example', async (url, options) => {
