@@ -178,14 +178,58 @@ async function createSession(db, user) {
   return { status: 200, body: { ok: true, user: await userView(db, user) }, cookie: sessionCookie(token) };
 }
 
+const AUTH_UPSTREAM = 'https://qabs-auth-staging-20261115.qabs1store.workers.dev';
+
+async function upstreamUser(request) {
+  const remoteToken = parseCookies(request.headers.get('cookie') || '')['__Host-qabs_session'];
+  if (!remoteToken) return null;
+  try {
+    const headers = new Headers({
+      cookie: `__Host-qabs_session=${encodeURIComponent(remoteToken)}`,
+      origin: 'https://staging.qabs1.store'
+    });
+    const response = await fetch(`${AUTH_UPSTREAM}/api/v1/auth/me`, { method: 'GET', headers });
+    if (!response.ok) return null;
+    const payload = await response.json();
+    const remote = payload?.user;
+    const email = normalizeEmail(remote?.email);
+    if (!remote?.id || !email) return null;
+    return { id: String(remote.id), email, role: String(remote.role || 'customer') };
+  } catch {
+    return null;
+  }
+}
+
+async function localUserForUpstream(db, remote) {
+  await ensureSchema(db);
+  let row = await db.prepare('SELECT id, email, role FROM staging_users WHERE email = ?1').bind(remote.email).first();
+  if (!row) {
+    const id = randomId('usr');
+    const createdAt = new Date().toISOString();
+    try {
+      await db.batch([
+        db.prepare("INSERT INTO staging_users (id, email, password_hash, role, created_at) VALUES (?1, ?2, ?3, 'customer', ?4)").bind(id, remote.email, `external$${randomId('hash')}`, createdAt),
+        db.prepare("INSERT OR IGNORE INTO staging_user_role_grants (grant_id, user_id, role, granted_by, granted_at, revoked_by, revoked_at, reason) VALUES (?1, ?2, 'customer', NULL, ?3, NULL, NULL, 'upstream auth compatibility mapping')").bind(randomId('rgr'), id, createdAt)
+      ]);
+    } catch (error) {
+      if (!String(error?.message || error).toLowerCase().includes('unique')) throw error;
+    }
+    row = await db.prepare('SELECT id, email, role FROM staging_users WHERE email = ?1').bind(remote.email).first();
+  }
+  return userView(db, row);
+}
+
 export async function currentUser(db, request) {
   const token = parseCookies(request.headers.get('cookie') || '').qabs_staging_session;
-  if (!token) return null;
-  await ensureSchema(db);
-  const tokenHash = await sha256(token);
-  const now = Math.floor(Date.now() / 1000);
-  const row = await db.prepare('SELECT u.id, u.email, u.role FROM staging_sessions s JOIN staging_users u ON u.id = s.user_id WHERE s.token_hash = ?1 AND s.expires_at > ?2').bind(tokenHash, now).first();
-  return await userView(db, row);
+  if (token) {
+    await ensureSchema(db);
+    const tokenHash = await sha256(token);
+    const now = Math.floor(Date.now() / 1000);
+    const row = await db.prepare('SELECT u.id, u.email, u.role FROM staging_sessions s JOIN staging_users u ON u.id = s.user_id WHERE s.token_hash = ?1 AND s.expires_at > ?2').bind(tokenHash, now).first();
+    if (row) return userView(db, row);
+  }
+  const remote = await upstreamUser(request);
+  return remote ? localUserForUpstream(db, remote) : null;
 }
 
 export async function logOut(db, request) {
