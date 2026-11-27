@@ -1,18 +1,40 @@
 const WORKER_ORIGIN = 'https://staging.qabs1.store';
 
-function isAllowedPath(path) {
-  if (['/auth/csrf', '/auth/login', '/auth/signup', '/auth/logout', '/auth/me', '/platform/stores'].includes(path)) return true;
-  const parts = path.split('/');
-  return parts.length === 4 && parts[1] === 'platform' && parts[2] === 'stores' && /^[A-Za-z0-9_-]+$/.test(parts[3]);
+const EXACT_ROUTES = new Map([
+  ['/auth/csrf', new Set(['GET', 'HEAD'])],
+  ['/auth/login', new Set(['POST'])],
+  ['/auth/signup', new Set(['POST'])],
+  ['/auth/logout', new Set(['POST'])],
+  ['/auth/me', new Set(['GET', 'HEAD'])],
+  ['/platform/stores', new Set(['GET', 'HEAD', 'POST'])]
+]);
+
+function allowedMethods(path) {
+  const exact = EXACT_ROUTES.get(path);
+  if (exact) return exact;
+
+  const storeResource = path.match(/^\/platform\/stores\/([A-Za-z0-9_-]+)$/);
+  if (storeResource) return new Set(['GET', 'HEAD']);
+
+  const storeSubresource = path.match(/^\/platform\/stores\/([A-Za-z0-9_-]+)\/(config|products|orders)$/);
+  if (storeSubresource) {
+    if (storeSubresource[2] === 'config') return new Set(['GET', 'HEAD', 'PATCH']);
+    return new Set(['GET', 'HEAD', 'POST']);
+  }
+
+  return null;
 }
 
-export async function onRequest({ request, env }) {
+export async function onRequest({ request }) {
   const incoming = new URL(request.url);
   const prefix = '/studio/api/';
   if (!incoming.pathname.startsWith(prefix)) return new Response('Not Found', { status: 404 });
+
   const path = '/' + incoming.pathname.slice(prefix.length);
-  if (!isAllowedPath(path)) return Response.json({ error: 'ROUTE_NOT_ALLOWED' }, { status: 404 });
-  if (!['GET', 'POST', 'HEAD'].includes(request.method)) return Response.json({ error: 'METHOD_NOT_ALLOWED' }, { status: 405 });
+  const methods = allowedMethods(path);
+  if (!methods) return Response.json({ error: 'ROUTE_NOT_ALLOWED' }, { status: 404 });
+  if (!methods.has(request.method)) return Response.json({ error: 'METHOD_NOT_ALLOWED' }, { status: 405 });
+
   try {
     const workerUrl = new URL('/api' + path + incoming.search, WORKER_ORIGIN);
     const headers = new Headers();
@@ -21,6 +43,7 @@ export async function onRequest({ request, env }) {
       if (value) headers.set(name, value);
     }
     headers.set('origin', WORKER_ORIGIN);
+
     const body = ['GET', 'HEAD'].includes(request.method) ? undefined : await request.arrayBuffer();
     const upstream = new Request(workerUrl, {
       method: request.method,
