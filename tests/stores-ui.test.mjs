@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 const root = new URL('../infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/', import.meta.url);
 const source = await readFile(new URL('entrypoint.mjs', root), 'utf8');
 const sectionSource = await readFile(new URL('workspace-section.mjs', root), 'utf8');
+const platform = await readFile(new URL('platform.mjs', root), 'utf8');
 const commerce = await readFile(new URL('commerce.mjs', root), 'utf8');
 
 test('stores page keeps the approved QABS visual shell and RTL layout', () => {
@@ -48,6 +49,9 @@ test('all dashboard sections have protected routes and usable staging surfaces',
   assert.match(sectionSource, /api\/platform\/billing\/summary/);
   assert.match(sectionSource, /api\/platform\/requests/);
   assert.match(sectionSource, /غير مفعّل — Staging/);
+  assert.match(platform, /base \+ '\/documents'/);
+  assert.match(platform, /base \+ '\/billing\/summary'/);
+  assert.match(platform, /base \+ '\/billing\/credits\/consume'/);
 });
 
 test('external Shopify connection remains explicitly staging-only and disabled', () => {
