@@ -15,8 +15,8 @@ test('auth pages are available in Arabic RTL and preserve the staging palette', 
     const html = await response.text();
     assert.equal(response.status, 200, path);
     assert.match(html, /lang="ar" dir="rtl"/);
-    assert.match(html, /--navy:#081b36/);
-    assert.match(html, /--gold:#c99b3b/);
+    assert.match(html, /--navy:#003f3d/);
+    assert.match(html, /--gold:#d4a34d/);
   }
 });
 
