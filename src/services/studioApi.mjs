@@ -19,7 +19,6 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     })().finally(() => { csrfBootstrap = null; });
     return csrfBootstrap;
   }
-  const previewStoreHost = ['qabs-pr164-frontend-preview.pages.dev', 'feature-stores-create-config.qabs-pr164-frontend-preview.pages.dev'].includes(locationLike?.hostname);
   const callWorker = async (path, options = {}) => request(path, options);
   async function request(path, { method = 'GET', body, headers = {} } = {}) {
     if (locationLike?.hostname && !allowedHosts.includes(locationLike.hostname)) { throw new Error('Studio API client is restricted to approved same-origin QABS hosts'); }
@@ -28,7 +27,7 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     const preSessionAuth = false;
     const requestHeaders = new Headers({ Accept: 'application/json', ...headers });
     if (body !== undefined) requestHeaders.set('Content-Type', 'application/json');
-    if (mutating && !preSessionAuth && !previewStoreHost) {
+    if (mutating && !preSessionAuth) {
       await ensureCsrf();
       requestHeaders.set('X-CSRF-Token', csrfToken);
     }
