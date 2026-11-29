@@ -4,6 +4,7 @@ on:
   push:
     branches: [ main, master ]
   pull_request:
+    types: [ opened, synchronize, reopened, labeled, edited ]
     branches: [ main, master ]
 
 jobs:
@@ -25,6 +26,12 @@ jobs:
     - name: Run TypeScript & Lint Checks
       run: npm run lint
 
+    - name: Check Cloudflare commerce worker syntax
+      run: node --check infrastructure/cloudflare/workers/qabs-isolated-staging-worker-staging/commerce.mjs
+
+    - name: Run local SQLite D1 tenant-isolation integration test
+      run: node --test tests/store-creation-config-isolation.test.mjs
+
     - name: Run automated tests
       run: npm test
 
@@ -44,3 +51,16 @@ jobs:
           exit "$status"
         fi
         echo "Basic src/ pattern check passed; this is not a full security audit."
+
+  staging-live:
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feature/stores-create-config-staging' && contains(github.event.pull_request.title, '[STAGING-LIVE]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+      - name: Setup Node.js Environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run live Staging acceptance tests
+        run: node --test scripts/store-creation-staging-live.mjs

@@ -33,6 +33,22 @@ const MainLayout: React.FC = () => {
   };
   const [resetToken, setResetToken] = useState(readResetToken);
 
+  // Workspace deep links are supported as both /workspace/... and #/workspace/... routes.
+  useEffect(() => {
+    let path = window.location.pathname || '/';
+    while (path.length > 1 && path.endsWith('/')) path = path.slice(0, -1);
+    const pathParts = path.split('/');
+    const routeTab = pathParts[1] === 'workspace' ? pathParts[2] : '';
+    const validTabs = ['stores', 'create-store', 'overview', 'design', 'pages', 'products', 'inventory', 'orders', 'customers', 'discounts', 'payments', 'shipping', 'domains', 'apps', 'analytics', 'settings', 'formation'];
+    const hashMatch = window.location.hash.startsWith('#/workspace/');
+    if (pathParts.length === 3 && validTabs.includes(routeTab) && !hashMatch) {
+      window.history.replaceState({ qabsWorkspace: routeTab }, '', '#/workspace/' + routeTab);
+      setMode('portal');
+      return;
+    }
+    if (hashMatch) setMode('portal');
+  }, [setMode]);
+
   // Deep links must open the matching authentication screen; otherwise /login
   // renders the public showcase with a closed modal and appears non-functional.
   useEffect(() => {

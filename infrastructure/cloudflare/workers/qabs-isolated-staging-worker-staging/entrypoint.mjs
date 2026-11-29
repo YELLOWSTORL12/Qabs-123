@@ -4,6 +4,7 @@ import {
   logOut,
   signUp,
   sessionCookie,
+  parseCookies,
   consumeAuthRateLimit
 } from './auth.mjs';
 import { platformRoute } from './platform.mjs';
@@ -46,6 +47,22 @@ function isSameOrigin(request) {
   return Boolean(origin) && origin === new URL(request.url).origin;
 }
 
+const CSRF_COOKIE = '__Host-qabs_csrf';
+const CSRF_HEADER = 'x-csrf-token';
+function csrfToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  let binary = ''; for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+}
+function csrfCookie(token, maxAge = 3600) {
+  return CSRF_COOKIE + '=' + encodeURIComponent(token) + '; Max-Age=' + maxAge + '; Path=/; HttpOnly; Secure; SameSite=Strict';
+}
+function validCsrf(request) {
+  const cookie = parseCookies(request.headers.get('cookie') || '')[CSRF_COOKIE];
+  const header = request.headers.get(CSRF_HEADER);
+  return Boolean(cookie && header && cookie.length === header.length && cookie === header);
+}
+
 async function readJson(request) {
   try {
     const body = await request.json();
@@ -61,13 +78,13 @@ function pageShell(title, body, script = '') {
 
 function loginPage() {
   const body = `<header class="top"><div class="brand"><span class="mark">Q</span><span>قبس الرقمية</span></div><a href="/">الصفحة الرئيسية</a></header><main class="wrap"><section class="card"><div class="hero"><div class="eyebrow">QABS DIGITAL PORTAL</div><h1>مرحبًا بعودتك</h1><p>سجّل الدخول إلى مساحة أعمالك لمتابعة الخدمات والطلبات بطريقة أوضح.</p></div><div id="notice" class="notice info">بيئة Staging للاختبار فقط — لا تستخدم بيانات حساسة.</div><form id="login"><label class="label" for="email">البريد الإلكتروني</label><input id="email" name="email" type="email" autocomplete="username" required><label class="label" for="password">كلمة المرور</label><input id="password" name="password" type="password" autocomplete="current-password" minlength="12" required><button id="submit" type="submit">تسجيل الدخول</button></form><button id="signup" class="secondary" type="button">إنشاء حساب تجريبي</button><div class="links"><a href="/">العودة للرئيسية</a><span>جلسة آمنة مؤقتة</span></div><p class="meta">لا يتم تفعيل الدفع أو تنفيذ الطلبات من خلال هذه النسخة. الحسابات هنا مخصصة لاختبار المصادقة وعزل الصلاحيات.</p></section></main>`;
-  const script = `<script>(()=>{const form=document.querySelector('#login'),notice=document.querySelector('#notice'),submit=document.querySelector('#submit'),signup=document.querySelector('#signup');const message=(text,kind='info')=>{notice.textContent=text;notice.className='notice '+kind};async function post(path,payload){const r=await window['fetch'](path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});let b={};try{b=await r.json()}catch{}if(!r.ok)throw new Error(b.error||'تعذر إتمام العملية');return b}form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;message('جارٍ التحقق من بيانات الدخول...');try{await post('/api/auth/login',{email:form.email.value,password:form.password.value});location.href='/workspace'}catch(err){message('البريد أو كلمة المرور غير صحيحة.', 'error')}finally{submit.disabled=false}});signup.addEventListener('click',async()=>{if(!form.reportValidity()){message('أدخل بريدًا صحيحًا وكلمة مرور من ١٢ حرفًا على الأقل.','error');return}const email=form.email.value,password=form.password.value;signup.disabled=true;try{await post('/api/auth/signup',{email,password});location.href='/workspace'}catch(err){const messages={ACCOUNT_EXISTS:'الحساب موجود؛ استخدم تسجيل الدخول.',INVALID_EMAIL:'أدخل بريدًا إلكترونيًا صحيحًا.',INVALID_PASSWORD:'كلمة المرور يجب أن تكون ١٢ حرفًا على الأقل.'};message(messages[err.message]||'تعذر إنشاء الحساب التجريبي.','error')}finally{signup.disabled=false}})})();</script>`;
+  const script = `<script>(()=>{const form=document.querySelector('#login'),notice=document.querySelector('#notice'),submit=document.querySelector('#submit'),signup=document.querySelector('#signup');const message=(text,kind='info')=>{notice.textContent=text;notice.className='notice '+kind};async function post(path,payload){const c=await window['fetch']('/api/auth/csrf',{credentials:'same-origin'});const t=await c.json();if(!c.ok||!t.csrfToken)throw new Error('CSRF_UNAVAILABLE');const r=await window['fetch'](path,{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-csrf-token':t.csrfToken},body:JSON.stringify(payload)});let b={};try{b=await r.json()}catch{}if(!r.ok)throw new Error(b.error||'تعذر إتمام العملية');return b}form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;message('جارٍ التحقق من بيانات الدخول...');try{await post('/api/auth/login',{email:form.email.value,password:form.password.value});location.href='/workspace'}catch(err){message('البريد أو كلمة المرور غير صحيحة.', 'error')}finally{submit.disabled=false}});signup.addEventListener('click',async()=>{if(!form.reportValidity()){message('أدخل بريدًا صحيحًا وكلمة مرور من ١٢ حرفًا على الأقل.','error');return}const email=form.email.value,password=form.password.value;signup.disabled=true;try{await post('/api/auth/signup',{email,password});location.href='/workspace'}catch(err){const messages={ACCOUNT_EXISTS:'الحساب موجود؛ استخدم تسجيل الدخول.',INVALID_EMAIL:'أدخل بريدًا إلكترونيًا صحيحًا.',INVALID_PASSWORD:'كلمة المرور يجب أن تكون ١٢ حرفًا على الأقل.'};message(messages[err.message]||'تعذر إنشاء الحساب التجريبي.','error')}finally{signup.disabled=false}})})();</script>`;
   return pageShell('تسجيل الدخول إلى قبس', body, script);
 }
 
 function workspacePage(user) {
   const body = `<header class="top"><div class="brand"><span class="mark">Q</span><span>مساحة عمل قبس</span></div><button id="logout" type="button" style="width:auto;margin:0;padding:10px 16px;background:#fff;color:#081b36">تسجيل الخروج</button></header><main class="wrap workspace"><div class="eyebrow">حساب تجريبي مصادق</div><h1 style="color:#081b36">مرحبًا ${escapeHtml(user.email)}</h1><p class="meta">الدور الحالي: ${escapeHtml(user.role)} · هذه مساحة Staging معزولة.</p><div class="grid"><article class="tile"><span class="badge">غير مفعّل</span><h2>طلبات الخدمات</h2><p>ستظهر هنا الطلبات بعد ربط دورة الطلبات الآمنة.</p></article><article class="tile"><span class="badge">غير مفعّل</span><h2>المستندات</h2><p>الرفع غير مفعّل حتى يتم اعتماد تخزين خاص وروابط مؤقتة.</p></article><article class="tile"><span class="badge">غير مفعّل</span><h2>المتاجر</h2><p>إنشاء المتاجر والدفع غير مفعّلين في هذه النسخة.</p></article></div></main>`;
-  const script = `<script>document.querySelector('#logout').addEventListener('click',async()=>{await window['fetch']('/api/auth/logout',{method:'POST'});location.href='/login?portal=workspace'});</script>`;
+  const script = `<script>document.querySelector('#logout').addEventListener('click',async()=>{const c=await window['fetch']('/api/auth/csrf',{credentials:'same-origin'});const t=await c.json();await window['fetch']('/api/auth/logout',{method:'POST',credentials:'same-origin',headers:{'x-csrf-token':t.csrfToken}});location.href='/login?portal=workspace'});</script>`;
   return pageShell('مساحة عمل قبس', body, script);
 }
 
@@ -75,12 +92,23 @@ const worker = {
   async fetch(request, env) {
     try { assertIsolatedRuntime(env); } catch (error) { return json({ status: 'blocked', error: error.message }, 500); }
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/recovered-formation/')) return env.RECOVERED_FORMATION.fetch(request);
+    if (url.pathname.startsWith('/recovered-dashboard/')) return env.RECOVERED_DASHBOARD.fetch(request);
+    if (url.pathname.startsWith('/recovered-commerce/')) return env.RECOVERED_COMMERCE.fetch(request);
+    if (url.pathname.startsWith('/studio/api/')) url.pathname = '/api' + url.pathname.slice('/studio/api'.length);
     if (request.method === 'GET' && (url.pathname === '/health' || url.pathname === '/diagnostic')) return json(diagnosticPayload());
-    if (request.method === 'GET' && url.pathname === '/') return html(pageShell('قبس الرقمية — Staging', `<header class="top"><div class="brand"><span class="mark">Q</span><span>قبس الرقمية</span></div><a href="/login?portal=workspace">تسجيل الدخول</a></header><main class="wrap"><section class="card"><div class="eyebrow">QABS STAGING</div><span class="badge">تجريبي — غير مفعّل للإنتاج</span><h1 style="color:#081b36">بوابة قبس الرقمية</h1><p>نسخة اختبار معزولة للمصادقة والرحلة الأساسية. لا معاملات مالية أو بيانات إنتاج.</p><a href="/login?portal=workspace"><button type="button">فتح صفحة الدخول</button></a><div class="links"><a href="/health">Health</a><a href="/control-center/">مركز التحكم</a></div></section></main>`));
+    if (request.method === 'GET' && url.pathname === '/api/auth/csrf') {
+      const token = csrfToken();
+      return json({ csrfToken: token }, 200, { 'set-cookie': csrfCookie(token) });
+    }
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
+      if (!isSameOrigin(request)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
+      if (!validCsrf(request)) return json({ error: 'CSRF_INVALID' }, 403);
+    }
+    if (request.method === 'GET' && url.pathname === '/') return html(pageShell('قبس الرقمية — Staging', `<header class="top"><div class="brand"><span class="mark">Q</span><span>قبس الرقمية</span></div><a href="/login?portal=workspace">تسجيل الدخول</a></header><main class="wrap"><section class="card"><div class="eyebrow">QABS STAGING</div><span class="badge">تجريبي — غير مفعّل للإنتاج</span><h1 style="color:#081b36">بوابة قبس الرقمية</h1><p>نسخة اختبار معزولة للمصادقة والرحلة الأساسية. لا معاملات مالية أو بيانات إنتاج.</p><p class="meta">خدمات التأسيس: تأسيس الشركات الأمريكية · الامتثال والتجديدات. خدمات قبس الأخرى غير المرتبطة بالمتاجر: الدفع وحسابات الأعمال · الهوية البصرية · المواقع والأنظمة المخصصة · التسويق وإدارة التواصل · الاستشارات وتنظيم الأعمال · الحلول الرقمية والأتمتة.</p><a href="/login?portal=workspace"><button type="button">فتح صفحة الدخول</button></a><div class="links"><a href="/health">Health</a><a href="/control-center/">مركز التحكم</a></div></section></main>`));
     if (request.method === 'GET' && url.pathname === '/login') return html(loginPage());
     if (request.method === 'GET' && url.pathname === '/workspace') { const user = await currentUser(env.DB, request); return user ? html(workspacePage(user)) : redirect('/login?portal=workspace'); }
     if (url.pathname.startsWith('/api/auth/')) {
-      if (request.method === 'POST' && !isSameOrigin(request)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
       try {
         if (request.method === 'POST' && url.pathname === '/api/auth/login') { const body = await readJson(request); const limit = await consumeAuthRateLimit(env.DB, request, 'login', body.email); if (!limit.allowed) return json({ error: 'RATE_LIMITED' }, 429, { 'retry-after': String(limit.retryAfter) }); const result = await logIn(env.DB, body.email, body.password); return json(result.body, result.status, result.cookie ? { 'set-cookie': result.cookie } : {}); }
         if (request.method === 'POST' && url.pathname === '/api/auth/signup') { const body = await readJson(request); const limit = await consumeAuthRateLimit(env.DB, request, 'signup', body.email); if (!limit.allowed) return json({ error: 'RATE_LIMITED' }, 429, { 'retry-after': String(limit.retryAfter) }); const result = await signUp(env.DB, body.email, body.password); return json(result.body, result.status, result.cookie ? { 'set-cookie': result.cookie } : {}); }

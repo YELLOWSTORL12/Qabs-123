@@ -8,6 +8,7 @@ const SCHEMA = [
   "CREATE INDEX IF NOT EXISTS idx_staging_documents_tenant_created ON staging_documents(tenant_id, created_at DESC)",
   "CREATE TABLE IF NOT EXISTS staging_stores (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, name TEXT NOT NULL, slug TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', created_at TEXT NOT NULL, UNIQUE (tenant_id, slug))",
   "CREATE INDEX IF NOT EXISTS idx_staging_stores_tenant ON staging_stores(tenant_id)",
+  "CREATE TABLE IF NOT EXISTS staging_store_configs (store_id TEXT PRIMARY KEY REFERENCES staging_stores(id) ON DELETE CASCADE, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, platform TEXT, template_id TEXT, currency TEXT, description TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS staging_products (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, name TEXT NOT NULL, sku TEXT NOT NULL, price_cents INTEGER NOT NULL, stock INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE (store_id, sku))",
   "CREATE INDEX IF NOT EXISTS idx_staging_products_store ON staging_products(store_id, updated_at DESC)",
   "CREATE TABLE IF NOT EXISTS staging_orders (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, customer_email TEXT, status TEXT NOT NULL DEFAULT 'pending', total_cents INTEGER NOT NULL, currency TEXT NOT NULL DEFAULT 'USD', payload_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
@@ -125,6 +126,7 @@ export async function commerceRoute(request, env, url) {
       const createdAt = now();
       try { await env.DB.prepare('INSERT INTO staging_stores (id, tenant_id, name, slug, status, created_at) VALUES (?1, ?2, ?3, ?4, \'draft\', ?5)').bind(storeId, tenantId, name, slug, createdAt).run(); }
       catch (error) { if (String(error?.message || error).toLowerCase().includes('unique')) return json({ error: 'STORE_SLUG_EXISTS' }, 409); throw error; }
+      await env.DB.prepare('INSERT INTO staging_store_configs (store_id, tenant_id, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)').bind(storeId, tenantId, createdAt).run();
       await audit(env.DB, tenantId, user.id, 'store.created', 'store', storeId, { slug });
       const store = await storeFor(env.DB, tenantId, storeId);
       return json({ store: publicStore(store) }, 201);
@@ -275,6 +277,52 @@ export async function commerceRoute(request, env, url) {
       catch (error) { if (String(error?.message || error).toLowerCase().includes('unique')) return json({ error: 'STAFF_ALREADY_ASSIGNED' }, 409); throw error; }
       await audit(env.DB, tenantId, user.id, 'staff.assigned', 'user', target.id, { role });
       return json({ staff: { userId: target.id, email: target.email, role, createdAt } }, 201);
+    }
+    const storeConfigMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/config' + String.fromCharCode(36)));
+    if (storeConfigMatch && request.method === 'GET') {
+      const storeId = decodePart(storeConfigMatch[1]);
+      const store = await storeFor(env.DB, tenantId, storeId);
+      if (!store) return json({ error: 'NOT_FOUND' }, 404);
+      const config = await env.DB.prepare(
+        'SELECT platform, template_id, currency, description, created_at, updated_at FROM staging_store_configs WHERE store_id = ?1 AND tenant_id = ?2'
+      ).bind(storeId, tenantId).first();
+      if (!config) return json({ error: 'NOT_FOUND' }, 404);
+      return json({ store: publicStore(store), config });
+    }
+    if (storeConfigMatch && request.method === 'PATCH') {
+      const storeId = decodePart(storeConfigMatch[1]);
+      const store = await storeFor(env.DB, tenantId, storeId);
+      if (!store) return json({ error: 'NOT_FOUND' }, 404);
+      const input = await body(request);
+      const allowed = ['platform', 'template_id', 'currency', 'description'];
+      if (!input || Object.keys(input).length === 0 || Object.keys(input).some(key => !allowed.includes(key))) {
+        return json({ error: 'INVALID_STORE_CONFIG' }, 400);
+      }
+      const current = await env.DB.prepare(
+        'SELECT platform, template_id, currency, description FROM staging_store_configs WHERE store_id = ?1 AND tenant_id = ?2'
+      ).bind(storeId, tenantId).first();
+      const platform = Object.hasOwn(input, 'platform') ? text(input.platform, 40) : current?.platform ?? null;
+      const templateId = Object.hasOwn(input, 'template_id') ? text(input.template_id, 100) : current?.template_id ?? null;
+      const currency = Object.hasOwn(input, 'currency') ? text(input.currency, 3)?.toUpperCase() : current?.currency ?? null;
+      const description = Object.hasOwn(input, 'description')
+        ? (input.description === null || input.description === '' ? null : text(input.description, 1000))
+        : current?.description ?? null;
+      if ((Object.hasOwn(input, 'platform') && !platform)
+        || (Object.hasOwn(input, 'template_id') && !templateId)
+        || (Object.hasOwn(input, 'currency') && (!currency || !/^[A-Z]{3}$/.test(currency)))
+        || (Object.hasOwn(input, 'description') && input.description !== null && input.description !== '' && !description)) {
+        return json({ error: 'INVALID_STORE_CONFIG' }, 400);
+      }
+      const timestamp = now();
+      await env.DB.prepare(
+        'INSERT INTO staging_store_configs (store_id, tenant_id, platform, template_id, currency, description, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7) ON CONFLICT(store_id) DO UPDATE SET platform = excluded.platform, template_id = excluded.template_id, currency = excluded.currency, description = excluded.description, updated_at = excluded.updated_at WHERE staging_store_configs.tenant_id = excluded.tenant_id'
+      ).bind(storeId, tenantId, platform, templateId, currency, description, timestamp).run();
+      const config = await env.DB.prepare(
+        'SELECT platform, template_id, currency, description, created_at, updated_at FROM staging_store_configs WHERE store_id = ?1 AND tenant_id = ?2'
+      ).bind(storeId, tenantId).first();
+      if (!config) return json({ error: 'NOT_FOUND' }, 404);
+      await audit(env.DB, tenantId, user.id, 'store.config.updated', 'store', storeId, { platform, templateId, currency });
+      return json({ store: publicStore(store), config });
     }
     return null;
   } catch (error) {
