@@ -132,3 +132,25 @@ test('password recovery endpoints remain explicitly unavailable until a secure m
     assert.equal((await response.json()).error, 'password_recovery_not_configured');
   }
 });
+
+test('public registration fails closed until email verification is implemented', async () => {
+  const env = {
+    APP_ORIGIN: 'https://preview.example.test',
+    DB: {
+      prepare() { throw new Error('registration_must_not_touch_database'); },
+      batch() { throw new Error('registration_must_not_touch_database'); }
+    }
+  };
+  const response = await worker.fetch(new Request('https://preview.example.test/studio/api/auth/register', {
+    method: 'POST',
+    headers: { Origin: 'https://preview.example.test', 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'new-customer@example.test',
+      password: 'a-strong-test-password',
+      displayName: 'New Customer',
+      businessType: 'individual'
+    })
+  }), env);
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, 'registration_disabled_until_email_verification');
+});
