@@ -147,11 +147,14 @@ async function handleLogin(request, env) {
   return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(session.token, env) });
 }
 async function handleMe(request, env) {
+  if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
   const row = await currentSession(request, env);
   if (!row) return json({ error: 'authentication_required' }, 401);
   return json(profile(row));
 }
 async function handleLogout(request, env) {
+  if (!originAllowed(request, env)) return json({ error: 'origin_not_allowed' }, 403);
+  if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
   const row = await currentSession(request, env);
   if (!row) return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', env, 0) });
   if (request.headers.get('X-CSRF-Token') !== row.csrf_token) return json({ error: 'csrf_rejected' }, 403);
