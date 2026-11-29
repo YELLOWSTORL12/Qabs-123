@@ -40,6 +40,14 @@ test('login and registration do not require an existing CSRF session', async () 
   assert.ok(calls.every(x=>!new Headers(x.options.headers).has('X-CSRF-Token')));
 });
 
+test('registration sends profile fields and individual-business default to the server', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => { calls.push({ url, options }); return json(201, { ok: true }); }});
+  await api.register({ email: 'new@example.test', password: 'not-a-real-password', displayName: 'Test Customer', businessName: null, businessType: 'individual' });
+  assert.equal(calls[0].url, '/studio/api/auth/register');
+  assert.deepEqual(JSON.parse(calls[0].options.body), { email: 'new@example.test', password: 'not-a-real-password', displayName: 'Test Customer', businessName: null, businessType: 'individual' });
+  assert.equal(calls[0].options.credentials, 'same-origin');
+});
 test('password recovery uses unauthenticated same-origin endpoints', async () => {
   const calls = [];
   const api = createStudioApi({ fetchImpl: async (url, options) => {

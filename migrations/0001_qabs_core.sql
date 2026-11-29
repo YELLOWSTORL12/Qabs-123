@@ -5,6 +5,8 @@ CREATE TABLE IF NOT EXISTS users (
   email TEXT NOT NULL COLLATE NOCASE UNIQUE,
   password_hash TEXT NOT NULL,
   display_name TEXT NOT NULL,
+  business_name TEXT,
+  business_type TEXT NOT NULL DEFAULT 'individual' CHECK (business_type IN ('individual','registered_company')),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','pending','suspended','closed')),
   email_verified_at TEXT,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
