@@ -14,7 +14,7 @@ test('preview auth password hashes are salted and verified without storing plain
   const first = await hashPassword('correct-horse-123');
   const second = await hashPassword('correct-horse-123');
   assert.notEqual(first, second);
-  assert.match(first, /^pbkdf2-sha256\\$100000\\$/);
+  assert.match(first, /^pbkdf2-sha256\$100000\$/);
   assert.equal(await verifyPassword('correct-horse-123', first), true);
   assert.equal(await verifyPassword('wrong-password', first), false);
 });
@@ -24,6 +24,6 @@ test('preview session cookie is secure, httpOnly and host-only', () => {
   assert.match(cookie, /HttpOnly/);
   assert.match(cookie, /Secure/);
   assert.match(cookie, /SameSite=Lax/);
-  assert.match(cookie, /Path=\\//);
+  assert.match(cookie, /Path=\//);
   assert.doesNotMatch(cookie, /Domain=/i);
 });

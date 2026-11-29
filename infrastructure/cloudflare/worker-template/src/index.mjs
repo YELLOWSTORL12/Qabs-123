@@ -1,7 +1,7 @@
 const encoder = new TextEncoder();
 const PASSWORD_ITERATIONS = 100000;
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
-const EMAIL_RE = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function base64url(bytes) {
   let binary = '';
@@ -125,7 +125,7 @@ async function handleRegister(request, env) {
     ]);
   } catch (error) {
     const message = String(error?.message || error);
-    if (/UNIQUE constraint failed: users\\.email/i.test(message)) return json({ error: 'email_unavailable' }, 409);
+    if (/UNIQUE constraint failed: users\.email/i.test(message)) return json({ error: 'email_unavailable' }, 409);
     throw error;
   }
   const session = await createSession(env.DB, userId);
