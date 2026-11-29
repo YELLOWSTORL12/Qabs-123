@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   token_hash TEXT NOT NULL UNIQUE,
+  csrf_token TEXT NOT NULL,
   expires_at TEXT NOT NULL,
   revoked_at TEXT,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
@@ -98,3 +99,19 @@ CREATE INDEX IF NOT EXISTS idx_audit_actor_created ON audit_events(actor_user_id
 
 -- No default owner/admin account and no seeded customer data.
 -- Server-side authorization and tenant scoping remain mandatory.
+
+CREATE TABLE IF NOT EXISTS auth_rate_limits (
+  key_hash TEXT PRIMARY KEY,
+  window_started_at INTEGER NOT NULL,
+  attempts INTEGER NOT NULL CHECK (attempts >= 0)
+);
+CREATE INDEX IF NOT EXISTS idx_auth_rate_limits_window ON auth_rate_limits(window_started_at);
+
+INSERT OR IGNORE INTO roles(id, role_key, label) VALUES
+  ('role_owner','owner','Owner'),
+  ('role_admin','admin','Administrator'),
+  ('role_staff','staff','Staff'),
+  ('role_customer','customer','Customer'),
+  ('role_partner','partner','Partner'),
+  ('role_store_owner','store_owner','Store owner'),
+  ('role_store_staff','store_staff','Store staff');
