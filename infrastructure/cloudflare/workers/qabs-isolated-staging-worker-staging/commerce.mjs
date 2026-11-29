@@ -130,10 +130,44 @@ export async function commerceRoute(request, env, url) {
       return json({ store: publicStore(store) }, 201);
     }
     const storeMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)$'));
+    const productMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/products/([^/]+)$'));
+    const orderMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/orders/([^/]+)$'));
     const nestedMatch = url.pathname.match(new RegExp('^' + base + '/stores/([^/]+)/(products|orders)$'));
     if (storeMatch && request.method === 'GET') {
       const store = await storeFor(env.DB, tenantId, decodePart(storeMatch[1]));
       return store ? json({ store: publicStore(store) }) : json({ error: 'NOT_FOUND' }, 404);
+    }
+    if (productMatch && request.method === 'PATCH') {
+      const storeId = decodePart(productMatch[1]);
+      const productId = decodePart(productMatch[2]);
+      const store = await storeFor(env.DB, tenantId, storeId);
+      if (!store) return json({ error: 'NOT_FOUND' }, 404);
+      const existing = await env.DB.prepare('SELECT id, name, sku, price_cents, stock FROM staging_products WHERE id = ?1 AND store_id = ?2 AND tenant_id = ?3').bind(productId, storeId, tenantId).first();
+      if (!existing) return json({ error: 'NOT_FOUND' }, 404);
+      const input = await body(request);
+      const stock = Number(input?.stock);
+      if (!Number.isInteger(stock) || stock < 0 || stock > 100000000) return json({ error: 'INVALID_STOCK' }, 400);
+      const updatedAt = now();
+      await env.DB.prepare('UPDATE staging_products SET stock = ?1, updated_at = ?2 WHERE id = ?3 AND store_id = ?4 AND tenant_id = ?5').bind(stock, updatedAt, productId, storeId, tenantId).run();
+      await audit(env.DB, tenantId, user.id, 'product.stock.updated', 'product', productId, { storeId, stock });
+      const product = await env.DB.prepare('SELECT id, tenant_id, store_id, name, sku, price_cents, stock, created_at, updated_at FROM staging_products WHERE id = ?1').bind(productId).first();
+      return json({ product: publicProduct(product) });
+    }
+    if (orderMatch && request.method === 'PATCH') {
+      const storeId = decodePart(orderMatch[1]);
+      const orderId = decodePart(orderMatch[2]);
+      const store = await storeFor(env.DB, tenantId, storeId);
+      if (!store) return json({ error: 'NOT_FOUND' }, 404);
+      const existing = await env.DB.prepare('SELECT id, status FROM staging_orders WHERE id = ?1 AND store_id = ?2 AND tenant_id = ?3').bind(orderId, storeId, tenantId).first();
+      if (!existing) return json({ error: 'NOT_FOUND' }, 404);
+      const input = await body(request);
+      const status = text(input?.status, 40);
+      if (!status || !['pending', 'processing', 'fulfilled', 'cancelled'].includes(status)) return json({ error: 'INVALID_ORDER_STATUS' }, 400);
+      const updatedAt = now();
+      await env.DB.prepare('UPDATE staging_orders SET status = ?1, updated_at = ?2 WHERE id = ?3 AND store_id = ?4 AND tenant_id = ?5').bind(status, updatedAt, orderId, storeId, tenantId).run();
+      await audit(env.DB, tenantId, user.id, 'order.status.updated', 'order', orderId, { storeId, status });
+      const order = await env.DB.prepare('SELECT id, tenant_id, store_id, customer_email, status, total_cents, currency, payload_json, created_at, updated_at FROM staging_orders WHERE id = ?1').bind(orderId).first();
+      return json({ order: publicOrder(order), paymentEnabled: false });
     }
     if (nestedMatch) {
       const storeId = decodePart(nestedMatch[1]);
