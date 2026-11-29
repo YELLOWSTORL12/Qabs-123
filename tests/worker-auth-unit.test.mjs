@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  validateRegistration,
+  normalizeEmail,
+  hashPassword,
+  verifyPassword,
+  sessionCookie
+} from '../infrastructure/cloudflare/worker-template/src/index.mjs';
+
+test('normalizes and validates registration profile fields', () => {
+  const result = validateRegistration({
+    email: '  PERSON@Example.Test ',
+    password: 'a-strong-test-password',
+    displayName: '  Customer Name ',
+    businessName: '  My Activity ',
+    businessType: 'individual'
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.email, 'person@example.test');
+  assert.equal(result.displayName, 'Customer Name');
+  assert.equal(result.businessName, 'My Activity');
+  assert.equal(result.businessType, 'individual');
+});
+
+test('allows an omitted optional business name and rejects unsupported business types', () => {
+  const valid = validateRegistration({
+    email: 'person@example.test',
+    password: 'a-strong-test-password',
+    displayName: 'Customer'
+  });
+  assert.equal(valid.ok, true);
+  assert.equal(valid.businessName, null);
+  assert.deepEqual(
+    validateRegistration({
+      email: 'person@example.test',
+      password: 'a-strong-test-password',
+      displayName: 'Customer',
+      businessType: 'limited_company'
+    }),
+    { ok: false, error: 'unsupported_business_type' }
+  );
+});
+
+test('rejects weak passwords, malformed emails and oversized profile values', () => {
+  for (const input of [
+    { email: 'bad-email', password: 'a-strong-test-password', displayName: 'Customer' },
+    { email: 'person@example.test', password: 'short', displayName: 'Customer' },
+    { email: 'person@example.test', password: 'a-strong-test-password', displayName: 'x' },
+    { email: 'person@example.test', password: 'a-strong-test-password', displayName: 'Customer', businessName: 'x'.repeat(121) }
+  ]) {
+    assert.equal(validateRegistration(input).ok, false);
+  }
+  assert.equal(normalizeEmail('not-an-email'), '');
+});
+
+test('password hashes are salted and verify only the correct password', async () => {
+  const first = await hashPassword('a-strong-test-password');
+  const second = await hashPassword('a-strong-test-password');
+  assert.notEqual(first, second);
+  assert.equal(await verifyPassword('a-strong-test-password', first), true);
+  assert.equal(await verifyPassword('wrong-password', first), false);
+  assert.equal(await verifyPassword('a-strong-test-password', 'plaintext'), false);
+});
+
+test('session cookie is Secure, HttpOnly and SameSite=Lax', () => {
+  const cookie = sessionCookie('opaque-token', { SESSION_COOKIE_NAME: 'qabs_preview_session' });
+  assert.match(cookie, /^qabs_preview_session=opaque-token;/);
+  assert.match(cookie, /Secure/);
+  assert.match(cookie, /HttpOnly/);
+  assert.match(cookie, /SameSite=Lax/);
+  assert.doesNotMatch(cookie, /Domain=/);
+});
