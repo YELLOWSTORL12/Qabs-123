@@ -72,13 +72,11 @@ async function authProxy(request, url) {
   return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
 }
 
-async function authMe(request) {
-  const meUrl = new URL('/api/v1/auth/me', request.url);
-  const response = await authProxy(new Request(meUrl, { method: 'GET', headers: request.headers }), meUrl);
-  if (!response || !response.ok) return null;
+async function authMe(request, env) {
   try {
-    const payload = await response.json();
-    return payload.user || null;
+    // All Staging pages use the same local session resolver as platform APIs.
+    // It accepts the local session and safely bridges the upstream auth cookie.
+    return await currentUser(env.DB, request);
   } catch {
     return null;
   }
@@ -219,10 +217,10 @@ const worker = {
     if (request.method === 'GET' && url.pathname === '/login') return html(loginPage());
     if (request.method === 'GET' && url.pathname === '/register') return html(registerPage());
     if (request.method === 'GET' && (url.pathname === '/verify' || url.pathname === '/verify-email')) return html(verifyPage(url.searchParams.get('email') || ''));
-    if (request.method === 'GET' && url.pathname === '/workspace') { const user = await authMe(request); return user ? html(workspacePage(user)) : redirect('/login?portal=workspace'); }
+    if (request.method === 'GET' && url.pathname === '/workspace') { const user = await authMe(request, env); return user ? html(workspacePage(user)) : redirect('/login?portal=workspace'); }
     const workspaceSectionPaths = new Set(['/workspace/orders','/workspace/documents','/workspace/billing','/workspace/credits','/workspace/crypto','/workspace/support','/workspace/settings','/workspace/service-requests','/service-requests']);
-    if (request.method === 'GET' && workspaceSectionPaths.has(url.pathname)) { const user = await authMe(request); return user ? html(workspaceSectionPage(user, url.pathname, pageShell)) : redirect('/login?portal=workspace'); }
-    if (request.method === 'GET' && url.pathname === '/stores-v2/my-stores') { const user = await authMe(request); return user ? html(storesPage(user)) : redirect('/login?portal=workspace'); }
+    if (request.method === 'GET' && workspaceSectionPaths.has(url.pathname)) { const user = await authMe(request, env); return user ? html(workspaceSectionPage(user, url.pathname, pageShell)) : redirect('/login?portal=workspace'); }
+    if (request.method === 'GET' && url.pathname === '/stores-v2/my-stores') { const user = await authMe(request, env); return user ? html(storesPage(user)) : redirect('/login?portal=workspace'); }
     const formationServicesResult = await formationServicesRoute(request, env, url);
     if (formationServicesResult) return formationServicesResult;
     if (url.pathname.startsWith('/api/auth/')) {
