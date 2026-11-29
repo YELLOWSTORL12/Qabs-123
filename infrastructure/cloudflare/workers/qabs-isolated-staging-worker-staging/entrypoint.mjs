@@ -237,6 +237,7 @@ const worker = {
       }
     }
     if (request.method === 'GET' && (url.pathname === '/control-center/' || url.pathname === '/control-center')) return html(pageShell('مركز تحكم قبس', `<header class="top"><div class="brand"><span class="mark">Q</span><span>مركز تحكم قبس</span></div><a href="/">بوابة Staging</a></header><main class="wrap"><section class="card"><div class="eyebrow">PUBLIC STAGING PREVIEW</div><span class="badge">معاينة عامة — بدون تسجيل دخول</span><h1 style="color:#081b36">مركز التحكم</h1><p>هذه واجهة معاينة عامة للـStaging فقط. لا توجد عمليات إدارية أو بيانات عملاء متصلة، ولا يُسمح باستخدامها للإنتاج.</p><div class="links"><a href="/health">Health</a><a href="/recovered-formation/studio/formation">تأسيس الشركات</a></div></section></main>`));
+    if (request.method === 'GET' && url.pathname === '/recovered-formation/studio/formation') return redirect('/company-formation');
     const nativeCommerceResult = await nativeStoreCommerceRoute(request, env, url);
     if (nativeCommerceResult) return nativeCommerceResult;
     const commerceResult = await commerceRoute(request, env, url);
