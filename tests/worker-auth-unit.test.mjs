@@ -7,6 +7,7 @@ import {
   verifyPassword,
   sessionCookie
 } from '../infrastructure/cloudflare/worker-template/src/index.mjs';
+import worker from '../infrastructure/cloudflare/worker-template/src/index.mjs';
 
 test('normalizes and validates registration profile fields', () => {
   const result = validateRegistration({
@@ -70,4 +71,35 @@ test('session cookie is Secure, HttpOnly and SameSite=Lax', () => {
   assert.match(cookie, /HttpOnly/);
   assert.match(cookie, /SameSite=Lax/);
   assert.doesNotMatch(cookie, /Domain=/);
+});
+
+test('health endpoint is available without a database and is marked non-production', async () => {
+  const response = await worker.fetch(new Request('https://preview.example.test/health'), {});
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.productionReady, false);
+  assert.equal(body.environment, 'preview');
+});
+
+test('session endpoints fail closed when the D1 binding is missing', async () => {
+  const env = { APP_ORIGIN: 'https://preview.example.test' };
+  const me = await worker.fetch(new Request('https://preview.example.test/studio/api/me'), env);
+  assert.equal(me.status, 503);
+  assert.equal((await me.json()).error, 'auth_database_unavailable');
+
+  const logout = await worker.fetch(new Request('https://preview.example.test/studio/api/auth/logout', {
+    method: 'POST',
+    headers: { Origin: 'https://preview.example.test' }
+  }), env);
+  assert.equal(logout.status, 503);
+  assert.equal((await logout.json()).error, 'auth_database_unavailable');
+});
+
+test('logout rejects a cross-origin request before accessing session storage', async () => {
+  const response = await worker.fetch(new Request('https://preview.example.test/studio/api/auth/logout', {
+    method: 'POST',
+    headers: { Origin: 'https://attacker.example.test' }
+  }), { APP_ORIGIN: 'https://preview.example.test' });
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, 'origin_not_allowed');
 });
