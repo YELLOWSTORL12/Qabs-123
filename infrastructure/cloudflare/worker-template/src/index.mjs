@@ -109,6 +109,8 @@ function profile(row) {
 }
 async function handleRegister(request, env) {
   if (!originAllowed(request, env)) return json({ error: 'origin_not_allowed' }, 403);
+  // Fail closed: public signup stays disabled until email verification is implemented and tested.
+  return json({ error: 'registration_disabled_until_email_verification' }, 503);
   if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
   const data = await readJson(request);
   const valid = validateRegistration(data);
