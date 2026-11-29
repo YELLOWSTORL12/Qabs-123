@@ -2,7 +2,7 @@ export type Language = 'ar' | 'en';
 
 export type AppMode = 'landing' | 'portal' | 'store_builder' | 'billing' | 'admin' | 'template_hub';
 
-export type UserRole = 'super_admin' | 'merchant' | 'support_agent' | 'compliance_officer';
+export type UserRole = 'super_admin' | 'admin' | 'merchant' | 'support_agent' | 'compliance_officer';
 
 export interface UserProfile {
   id: string;
@@ -324,6 +324,7 @@ export interface StoreInstance {
   currency: string;
   theme: StoreThemeType;
   templateId?: string;
+  editorUrl?: string | null;
   primaryColor?: string;
   accentColor?: string;
   fontFamily?: string;

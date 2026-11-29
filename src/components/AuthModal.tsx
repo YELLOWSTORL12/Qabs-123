@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import { X, Lock, Mail, User, Building, ShieldCheck, CheckCircle2 } from 'lucide-react';
 
 export const AuthModal: React.FC = () => {
   const {
     language,
+    setLanguage,
     authModalOpen,
     setAuthModalOpen,
     authMode,
@@ -12,10 +13,17 @@ export const AuthModal: React.FC = () => {
     login,
     register,
     showToast,
-    requestPasswordReset
+    requestPasswordReset,
+    authCapabilities
   } = useApp();
 
   const isAr = language === 'ar';
+
+  useEffect(() => {
+    if (!authCapabilities.loaded) return;
+    if (authMode === 'register' && !authCapabilities.registration) setAuthMode('login');
+    if (authMode === 'recover' && !authCapabilities.passwordRecovery) setAuthMode('login');
+  }, [authCapabilities, authMode, setAuthMode]);
 
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
@@ -72,12 +80,25 @@ export const AuthModal: React.FC = () => {
               </p>
             </div>
           </div>
-          <button
-            onClick={() => setAuthModalOpen(false)}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setLanguage(isAr ? 'en' : 'ar')}
+              aria-label={isAr ? 'Switch to English' : 'التحويل إلى العربية'}
+              title={isAr ? 'Switch to English' : 'التحويل إلى العربية'}
+              className="rounded-lg border border-[#D4AF37]/40 px-2.5 py-1.5 text-[11px] font-bold text-[#F3E5AB] hover:bg-[#D4AF37]/10 transition-colors"
+            >
+              {isAr ? 'EN' : 'عربي'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(false)}
+              aria-label={isAr ? 'إغلاق' : 'Close'}
+              className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Tab switcher */}
@@ -92,26 +113,30 @@ export const AuthModal: React.FC = () => {
           >
             {isAr ? 'تسجيل الدخول' : 'Sign In'}
           </button>
-          <button
-            onClick={() => setAuthMode('register')}
-            className={`flex-1 py-2.5 font-medium transition-colors cursor-pointer text-center ${
-              authMode === 'register'
-                ? 'text-[#00A389] border-b-2 border-[#00A389] font-bold bg-[#082030]'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            {isAr ? 'حساب جديد' : 'Register'}
-          </button>
-          <button
-            onClick={() => setAuthMode('recover')}
-            className={`flex-1 py-2.5 font-medium transition-colors cursor-pointer text-center ${
-              authMode === 'recover'
-                ? 'text-cyan-400 border-b-2 border-cyan-400 font-bold bg-[#082030]'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            {isAr ? 'استعادة' : 'Recover'}
-          </button>
+          {authCapabilities.loaded && authCapabilities.registration && (
+            <button
+              onClick={() => setAuthMode('register')}
+              className={`flex-1 py-2.5 font-medium transition-colors cursor-pointer text-center ${
+                authMode === 'register'
+                  ? 'text-[#00A389] border-b-2 border-[#00A389] font-bold bg-[#082030]'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {isAr ? 'حساب جديد' : 'Register'}
+            </button>
+          )}
+          {authCapabilities.loaded && authCapabilities.passwordRecovery && (
+            <button
+              onClick={() => setAuthMode('recover')}
+              className={`flex-1 py-2.5 font-medium transition-colors cursor-pointer text-center ${
+                authMode === 'recover'
+                  ? 'text-cyan-400 border-b-2 border-cyan-400 font-bold bg-[#082030]'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {isAr ? 'استعادة' : 'Recover'}
+            </button>
+          )}
         </div>
 
         {/* Form Body */}

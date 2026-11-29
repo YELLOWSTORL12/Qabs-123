@@ -57,26 +57,42 @@ test('password recovery uses unauthenticated same-origin endpoints', async () =>
   assert.ok(calls.every(call => !new Headers(call.options.headers).has('X-CSRF-Token')));
 });
 
-test('rejects preview.qabs1.store because this client is portal-only', async () => {
-  let called = false;
-  const api = createStudioApi({
-    locationLike: { hostname: 'preview.qabs1.store' },
-    fetchImpl: async () => { called = true; return json(200, { ok: true }); }
-  });
-  await assert.rejects(api.me(), error => error.message.includes('approved same-origin'));
-  assert.equal(called, false);
-});
-
-test('blocks authentication and data mutations outside the portal host', async () => {
+test('allows the isolated preview hostname with same-origin cookie credentials', async () => {
   const calls = [];
   const api = createStudioApi({
     locationLike: { hostname: 'preview.qabs1.store' },
-    fetchImpl: async (url) => { calls.push(url); return json(200, { ok: true }); }
+    fetchImpl: async (url, options) => {
+      calls.push({ url, options });
+      return json(200, { id: 'preview-user', email: 'preview@example.test', csrfToken: 'preview-csrf' });
+    }
   });
-  await assert.rejects(api.login({ email: 'demo@example.test', password: 'not-a-real-password' }), error => error.message.includes('approved same-origin'));
-  await assert.rejects(api.register({ email: 'new@example.test', password: 'not-a-real-password' }), error => error.message.includes('approved same-origin'));
-  await assert.rejects(api.createStoreDraft({ name: 'blocked' }), error => error.message.includes('approved same-origin'));
-  assert.deepEqual(calls, []);
+  const profile = await api.me();
+  assert.equal(profile.id, 'preview-user');
+  assert.equal(calls[0].url, '/studio/api/me');
+  assert.equal(calls[0].options.credentials, 'same-origin');
+});
+
+test('allows preview authentication and CSRF-protected mutations on the approved host', async () => {
+  const calls = [];
+  const api = createStudioApi({
+    locationLike: { hostname: 'preview.qabs1.store' },
+    fetchImpl: async (url, options) => {
+      calls.push({ url, options });
+      if (url.endsWith('/me')) return json(200, { id: 'preview-user', email: 'preview@example.test', csrfToken: 'preview-csrf' });
+      return json(200, { ok: true });
+    }
+  });
+  await api.login({ email: 'preview@example.test', password: 'test-password' });
+  await api.register({ email: 'new@example.test', password: 'test-password' });
+  await api.createStoreDraft({ name: 'preview draft' });
+  assert.deepEqual(calls.map(call => call.url), [
+    '/studio/api/auth/login',
+    '/studio/api/auth/register',
+    '/studio/api/me',
+    '/studio/api/store-drafts'
+  ]);
+  assert.equal(new Headers(calls[3].options.headers).get('X-CSRF-Token'), 'preview-csrf');
+  assert.ok(calls.every(call => call.options.credentials === 'same-origin'));
 });
 
 test('blocks unapproved cross-origin hosts before making a request', async () => {
@@ -143,4 +159,94 @@ test('exposes non-store formation and service workflows through the same-origin 
     assert.equal(new Headers(call.options.headers).get('X-CSRF-Token'), 'csrf-services');
     assert.equal(call.options.credentials, 'same-origin');
   }
+});
+
+
+test('creates workspace store drafts through same-origin CSRF-protected endpoints', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith('/me')) return json(200, { csrfToken: 'csrf-workspace' });
+    return json(201, { ok: true });
+  }});
+  await api.projectCatalog();
+  await api.createProjectWorkspace({ name: 'QABS Workspace', display_name: 'Owner' });
+  await api.createWorkspaceStore({
+    workspace_id: '123e4567-e89b-12d3-a456-426614174000',
+    attempt_id: '123e4567-e89b-12d3-a456-426614174001',
+    name: 'Preview store',
+    description: 'Digital products',
+    template_key: 'digital-store',
+    store_setup: { kind: 'digital', language: 'ar', country: 'GB', currency: 'GBP', time_zone: 'Asia/Aden' }
+  });
+  assert.deepEqual(calls.map(call => call.url), [
+    '/studio/api/project-catalog',
+    '/studio/api/me',
+    '/studio/api/project-workspaces',
+    '/studio/api/workspace-stores'
+  ]);
+  assert.ok(calls.every(call => call.options.credentials === 'same-origin' && call.options.redirect === 'error'));
+  for (const call of calls.filter(call => call.options.method === 'POST')) {
+    assert.equal(new Headers(call.options.headers).get('X-CSRF-Token'), 'csrf-workspace');
+  }
+  assert.ok(calls.every(call => !new Headers(call.options.headers).has('Authorization')));
+});
+
+
+test('lists service requests with encoded filters through the same-origin API', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    return json(200, { requests: [] });
+  }});
+  await api.listServiceRequests({ service: 'formation', status: 'under_review', page: 2, workspace_id: 'workspace id' });
+  assert.equal(calls[0].url, '/studio/api/services/requests?service=formation&status=under_review&page=2&workspace_id=workspace+id');
+  assert.equal(calls[0].options.credentials, 'same-origin');
+});
+
+test('creates and submits service requests with CSRF protection', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith('/me')) return json(200, { csrfToken: 'csrf-service-test' });
+    return json(200, { request: { id: '123e4567-e89b-12d3-a456-426614174000' } });
+  }});
+  const payload = {
+    service: 'formation',
+    title: 'Example LLC formation',
+    payload: { company_name: 'Example LLC', state: 'WY', activity: 'Software services' },
+    attempt_id: '123e4567-e89b-12d3-a456-426614174001'
+  };
+  await api.createServiceRequest(payload);
+  await api.submitServiceRequest('123e4567-e89b-12d3-a456-426614174000', 1);
+  assert.deepEqual(calls.map(call => call.url), [
+    '/studio/api/me',
+    '/studio/api/services/requests',
+    '/studio/api/services/requests/123e4567-e89b-12d3-a456-426614174000/submit'
+  ]);
+  for (const call of calls.slice(1)) {
+    assert.equal(new Headers(call.options.headers).get('X-CSRF-Token'), 'csrf-service-test');
+    assert.equal(call.options.credentials, 'same-origin');
+  }
+  assert.deepEqual(JSON.parse(calls[1].options.body), payload);
+  assert.deepEqual(JSON.parse(calls[2].options.body), { revision: 1, confirm: true });
+});
+
+
+test('updates service request drafts with the current revision and CSRF token', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith('/me')) return json(200, { csrfToken: 'csrf-service-edit' });
+    return json(200, { saved: true });
+  }});
+  const details = { revision: 3, title: 'Updated LLC request', payload: { company_name: 'Updated LLC', state: 'WY', activity: 'Updated activity' } };
+  await api.updateServiceRequest('123e4567-e89b-12d3-a456-426614174000', details);
+  assert.deepEqual(calls.map(call => call.url), [
+    '/studio/api/me',
+    '/studio/api/services/requests/123e4567-e89b-12d3-a456-426614174000'
+  ]);
+  assert.equal(calls[1].options.method, 'PUT');
+  assert.equal(new Headers(calls[1].options.headers).get('X-CSRF-Token'), 'csrf-service-edit');
+  assert.deepEqual(JSON.parse(calls[1].options.body), details);
 });

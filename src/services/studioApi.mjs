@@ -4,7 +4,7 @@ const API_PREFIX = '/studio/api';
 export class StudioApiError extends Error {
   constructor(message, status, payload) { super(message); this.name = 'StudioApiError'; this.status = status; this.payload = payload; }
 }
-export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, locationLike = typeof window !== 'undefined' ? window.location : null, allowedHosts = ['portal.qabs1.store', 'localhost', '127.0.0.1'] } = {}) {
+export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, locationLike = typeof window !== 'undefined' ? window.location : null, allowedHosts = ['portal.qabs1.store', 'preview.qabs1.store', 'localhost', '127.0.0.1'] } = {}) {
   let csrfToken = null;
   async function request(path, { method = 'GET', body, headers = {} } = {}) {
     if (locationLike?.hostname && !allowedHosts.includes(locationLike.hostname)) { throw new Error('Studio API client is restricted to approved same-origin QABS hosts'); }
@@ -46,6 +46,8 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     logout: async () => { const result = await request('/auth/logout', { method: 'POST', body: {} }); csrfToken = null; return result; },
     listRequests: () => request('/requests'),
     projectWorkspaces: () => request('/project-workspaces'),
+    projectCatalog: () => request('/project-catalog'),
+    createProjectWorkspace: details => request('/project-workspaces', { method: 'POST', body: details }),
     listStoreOptions: () => request('/workspace-store-options'),
     workspaceStores: (workspaceId, filters = {}) => {
       if (!workspaceId) throw new Error('workspace_id_required');
@@ -56,6 +58,7 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
       }
       return request(`/workspace-stores?${params.toString()}`);
     },
+    createWorkspaceStore: details => request('/workspace-stores', { method: 'POST', body: details }),
     listStoreDrafts: () => request('/store-drafts'),
     createRequest: details => request('/requests', { method: 'POST', body: details }),
     listFormationDocuments: (formationId) => {
@@ -65,6 +68,28 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     },
     submitFormationSelection: details => request('/formation-selections', { method: 'POST', body: details }),
     listServiceCatalog: () => request('/services/catalog'),
+    listServiceRequests: (filters = {}) => {
+      const params = new URLSearchParams();
+      for (const key of ['service', 'status', 'page', 'workspace_id']) {
+        const value = filters[key];
+        if (value !== undefined && value !== '') params.set(key, String(value));
+      }
+      const query = params.toString();
+      return request(`/services/requests${query ? `?${query}` : ''}`);
+    },
+    createServiceRequest: details => request('/services/requests', { method: 'POST', body: details }),
+    updateServiceRequest: (requestId, details) => {
+      if (!requestId) throw new Error('request_id_required');
+      return request(`/services/requests/${encodeURIComponent(requestId)}`, { method: 'PUT', body: details });
+    },
+    submitServiceRequest: (requestId, revision) => {
+      if (!requestId) throw new Error('request_id_required');
+      if (!Number.isSafeInteger(revision) || revision < 0) throw new Error('request_revision_required');
+      return request(`/services/requests/${encodeURIComponent(requestId)}/submit`, {
+        method: 'POST',
+        body: { revision, confirm: true }
+      });
+    },
     // The deployed worker exposes an unfiltered admin queue and status transitions
     // on the owner-scoped request resource; do not advertise unsupported filters/routes.
     listAdminRequests: () => request('/admin/requests'),

@@ -362,8 +362,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
                 {isAr
-                  ? 'متجر إلكتروني مستقل لكل عميل مع لوحة تحكم متكاملة واستوديو تصميم مرئي وعزل كامل للبيانات.'
-                  : 'Independent online store per client with 16-section dashboard, visual QABS Studio, and full isolation.'}
+                  ? 'واجهة معاينة لإدارة المتاجر والتصميم؛ حفظ بيانات المتاجر والمنتجات والطلبات على الخادم وعزل المستأجرين لم يكتمل بعد.'
+                  : 'Preview interface for store management and design; server-side store, product and order persistence and tenant isolation are not yet complete.'}
               </p>
             </div>
             <span className="text-xs font-black text-[#00A896] flex items-center gap-1">
