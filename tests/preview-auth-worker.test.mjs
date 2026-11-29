@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hashPassword, verifyPassword, normalizeEmail, validateRegistration, sessionCookie } from '../infrastructure/cloudflare/worker-template/src/index.ts';
+import { hashPassword, verifyPassword, normalizeEmail, validateRegistration, sessionCookie } from '../infrastructure/cloudflare/worker-template/src/index.mjs';
 
 test('preview auth normalizes email and enforces individual registration fields', () => {
   assert.equal(normalizeEmail('  USER@Example.COM '), 'user@example.com');
@@ -14,7 +14,7 @@ test('preview auth password hashes are salted and verified without storing plain
   const first = await hashPassword('correct-horse-123');
   const second = await hashPassword('correct-horse-123');
   assert.notEqual(first, second);
-  assert.match(first, /^pbkdf2-sha256\\$120000\\$/);
+  assert.match(first, /^pbkdf2-sha256\\$100000\\$/);
   assert.equal(await verifyPassword('correct-horse-123', first), true);
   assert.equal(await verifyPassword('wrong-password', first), false);
 });
