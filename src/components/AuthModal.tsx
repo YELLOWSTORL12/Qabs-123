@@ -37,7 +37,7 @@ export const AuthModal: React.FC = () => {
     e.preventDefault();
     if (!email || !name || isSubmitting) return;
     setIsSubmitting(true);
-    try { await register(name, email, companyName.trim() || (isAr ? 'نشاط فردي' : 'Individual business'), password); } finally { setIsSubmitting(false); }
+    try { await register(name, email, companyName.trim(), password); } finally { setIsSubmitting(false); }
   };
 
   const handleRecoverSubmit = async (e: React.FormEvent) => {
