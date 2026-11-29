@@ -25,7 +25,7 @@
 
 | المسار | الحالة |
 |---|---|
-| `POST /studio/api/auth/register` | ينشئ الحساب والجلسة في D1 |
+| `POST /studio/api/auth/register` | مغلق مؤقتاً؛ يعيد 503 قبل لمس D1 حتى يكتمل تحقق البريد |
 | `POST /studio/api/auth/login` | يتحقق من كلمة المرور وينشئ الجلسة |
 | `GET /studio/api/me` | يعيد الملف الشخصي والجلسة |
 | `POST /studio/api/auth/logout` | يتطلب Origin مسموحاً وCSRF token |
