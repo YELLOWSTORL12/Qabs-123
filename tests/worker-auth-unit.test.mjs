@@ -103,3 +103,32 @@ test('logout rejects a cross-origin request before accessing session storage', a
   assert.equal(response.status, 403);
   assert.equal((await response.json()).error, 'origin_not_allowed');
 });
+
+test('registration and login reject cross-origin requests before touching D1', async () => {
+  const env = { APP_ORIGIN: 'https://preview.example.test' };
+  for (const route of ['/auth/register', '/auth/login']) {
+    const response = await worker.fetch(new Request(`https://preview.example.test/studio/api${route}`, {
+      method: 'POST',
+      headers: {
+        Origin: 'https://attacker.example.test',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ email: 'person@example.test', password: 'a-strong-test-password', displayName: 'Customer' })
+    }), env);
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).error, 'origin_not_allowed');
+  }
+});
+
+test('password recovery endpoints remain explicitly unavailable until a secure mail flow exists', async () => {
+  const env = { APP_ORIGIN: 'https://preview.example.test' };
+  for (const route of ['/auth/password/forgot', '/auth/password/reset']) {
+    const response = await worker.fetch(new Request(`https://preview.example.test/studio/api${route}`, {
+      method: 'POST',
+      headers: { Origin: 'https://preview.example.test', 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    }), env);
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).error, 'password_recovery_not_configured');
+  }
+});
