@@ -34,7 +34,7 @@ export const AuthModal: React.FC = () => {
   const handleRegisterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !name) return;
-    register(name, email, companyName || 'QABS Merchant LLC', password);
+    register(name, email, companyName.trim() || (isAr ? 'نشاط فردي' : 'Individual business'), password);
   };
 
   const handleRecoverSubmit = async (e: React.FormEvent) => {
@@ -199,13 +199,13 @@ export const AuthModal: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  {isAr ? 'اسم الشركة أو العلامة التجارية' : 'Company or Brand Name'}
+                  {isAr ? 'اسم النشاط أو العلامة التجارية (اختياري)' : 'Business or brand name (optional)'}
                 </label>
                 <div className="relative">
                   <Building className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
                   <input
                     type="text"
-                    placeholder="e.g. Atlas Ventures LLC"
+                    placeholder={isAr ? 'مثال: متجر الأفق' : 'e.g. Horizon Store'}
                     value={companyName}
                     onChange={e => setCompanyName(e.target.value)}
                     className="w-full bg-[#051724] border border-cyan-950 rounded-lg pl-9 pr-3 py-2 text-xs text-white"
