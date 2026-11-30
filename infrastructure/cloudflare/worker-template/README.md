@@ -27,7 +27,9 @@ An isolated D1 database named `qabs-179-preview-20261130` was created on 2026-11
 
 ## Store draft API implementation
 
-The Worker source now includes a minimal owner-scoped draft lifecycle (list, create, edit, submit). All mutations require an allowed Origin, an authenticated session and the session CSRF token. SQL updates include `owner_user_id` and allowed status predicates; no admin review/publish endpoint is exposed yet. The routes remain source-only until the Worker is safely deployed and integrated with the isolated D1 database.
+The Worker source includes an owner-scoped draft lifecycle (list, create, edit, submit) and an owner/admin review queue and review mutation. All mutations require an allowed Origin, an authenticated session and the session CSRF token. SQL updates include `owner_user_id` and allowed status predicates.
+
+The current `POST /studio/api/store-drafts` contract accepts `{ "name": "Store name" }` and returns `{ "store": { "id", "name", "slug", "status", "created_at", "updated_at" } }`. The Worker generates the slug server-side. It does not currently accept template metadata or an idempotency key; the client must not claim that either is persisted or enforced. Admin review uses `GET /studio/api/admin/store-reviews` and `POST /studio/api/admin/store-drafts/:id/review`; supported transitions include approve, mark_published (workflow state only), request_changes, reject and suspend. These routes remain source-only until the Worker is safely deployed and integrated with the isolated D1 database.
 
 ## Remaining before Worker integration
 
