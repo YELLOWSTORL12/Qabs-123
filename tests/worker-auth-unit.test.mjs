@@ -154,3 +154,20 @@ test('public registration fails closed until email verification is implemented',
   assert.equal(response.status, 503);
   assert.equal((await response.json()).error, 'registration_disabled_until_email_verification');
 });
+
+test('store draft validation accepts a trimmed name and rejects invalid payloads', async () => {
+  const { validateStoreDraft } = await import('../infrastructure/cloudflare/worker-template/src/index.mjs');
+  assert.deepEqual(validateStoreDraft({ name: '  QABS Store  ' }), { ok: true, name: 'QABS Store' });
+  assert.deepEqual(validateStoreDraft({ name: 'x' }), { ok: false, error: 'invalid_store_name' });
+  assert.deepEqual(validateStoreDraft({ name: 'x'.repeat(101) }), { ok: false, error: 'invalid_store_name' });
+  assert.deepEqual(validateStoreDraft([]), { ok: false, error: 'invalid_json' });
+});
+
+test('store draft endpoints fail closed without a D1 binding or authenticated session', async () => {
+  const noDb = await worker.fetch(new Request('https://preview.example.test/studio/api/store-drafts'), {});
+  assert.equal(noDb.status, 503);
+  const db = { prepare() { return { bind() { return this; }, first: async () => null, all: async () => ({ results: [] }) }; } };
+  const env = { APP_ORIGIN: 'https://preview.example.test', DB: db };
+  const list = await worker.fetch(new Request('https://preview.example.test/studio/api/store-drafts'), env);
+  assert.equal(list.status, 401);
+});
