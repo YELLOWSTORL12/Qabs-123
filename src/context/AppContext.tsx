@@ -241,7 +241,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
   const [companies, setCompanies] = useState<CompanyFormation[]>(readLocalValue(savedWorkspace, 'companies', INITIAL_COMPANIES));
   const [stores, setStores] = useState<StoreInstance[]>(savedStores);
-  const storeDraftAttemptIds = useRef(new Map<string, string>());
   const [activeStoreId, setActiveStoreId] = useState<string>(() => {
     const savedActiveId = savedWorkspace.activeStoreId;
     return typeof savedActiveId === 'string' && savedStores.some(store => store.id === savedActiveId)
@@ -539,7 +538,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     const cleanName = storeData.name.trim();
     const cleanSubdomain = storeData.subdomain.trim().toLowerCase();
-    const slug = cleanSubdomain.replace(/\\.qabs1\\.store$/, '');
+    const slug = cleanSubdomain.replace(/\.qabs1\.store$/, '');
     if (cleanName.length < 2 || !/^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?$/.test(slug)) {
       showToast(language === 'ar' ? 'اسم المتجر أو الرابط الفرعي غير صالح.' : 'Store name or subdomain is invalid.');
       return false;
@@ -548,26 +547,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(language === 'ar' ? 'الرابط الفرعي مستخدم بالفعل.' : 'That subdomain is already in use.');
       return false;
     }
-    const templateKey = storeData.templateId || 'tpl_luxury_gold';
-    const attemptKey = `${user.id}:${cleanName.toLowerCase()}:${templateKey}`;
-    let attemptId = storeDraftAttemptIds.current.get(attemptKey);
-    if (!attemptId) {
-      attemptId = globalThis.crypto.randomUUID();
-      storeDraftAttemptIds.current.set(attemptKey, attemptId);
-    }
     try {
-      const response = await studioApi.createStoreDraft({
-        name: cleanName,
-        template_key: templateKey,
-        attempt_id: attemptId
-      });
-      const serverDraft = response?.draft || response?.storeDraft || response?.data?.draft;
-      const serverId = serverDraft?.id || response?.id || response?.draft_id;
+      const response = await studioApi.createStoreDraft({ name: cleanName });
+      const serverStore = response?.store || response?.data?.store;
+      const serverId = serverStore?.id;
+      const serverSlug = serverStore?.slug;
       if (typeof serverId !== 'string' || !serverId) {
-        throw new Error('server_draft_id_missing');
+        throw new Error('server_store_id_missing');
       }
-      addStore({ ...storeData, name: cleanName, id: serverId });
-      storeDraftAttemptIds.current.delete(attemptKey);
+      addStore({
+        ...storeData,
+        name: cleanName,
+        ...(typeof serverSlug === 'string' && serverSlug ? { subdomain: serverSlug + '.qabs1.store' } : {}),
+        id: serverId
+      });
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'store_creation_failed';
