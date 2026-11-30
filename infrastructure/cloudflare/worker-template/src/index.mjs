@@ -135,7 +135,7 @@ async function handleCreateStoreDraft(request, env) {
   const valid = validateStoreDraft(data);
   if (!valid.ok) return json({ error: valid.error }, 400);
   const id = crypto.randomUUID();
-  const slugBase = valid.name.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'store';
+  const slugBase = valid.name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'store';
   const slug = `${slugBase}-${randomToken(6).toLowerCase()}`;
   const now = new Date().toISOString();
   await env.DB.prepare(
@@ -223,9 +223,9 @@ export default {
 
     if (request.method === 'GET' && path === '/store-drafts') return handleListStoreDrafts(request, env);
     if (request.method === 'POST' && path === '/store-drafts') return handleCreateStoreDraft(request, env);
-    const storeDraftMatch = path.match(/^\\/store-drafts\\/([A-Za-z0-9-]+)$/);
+    const storeDraftMatch = path.match(/^\/store-drafts\/([A-Za-z0-9-]+)$/);
     if (storeDraftMatch && request.method === 'PATCH') return handleUpdateStoreDraft(request, env, storeDraftMatch[1]);
-    const submitStoreMatch = path.match(/^\\/store-drafts\\/([A-Za-z0-9-]+)\\/submit$/);
+    const submitStoreMatch = path.match(/^\/store-drafts\/([A-Za-z0-9-]+)\/submit$/);
     if (submitStoreMatch && request.method === 'POST') return handleSubmitStoreDraft(request, env, submitStoreMatch[1]);
     if (request.method === 'POST' && path === '/auth/register') return handleRegister(request, env);
     if (request.method === 'POST' && path === '/auth/login') return handleLogin(request, env);
