@@ -22,31 +22,35 @@ export const AuthModal: React.FC = () => {
   const [companyName, setCompanyName] = useState('');
   const [password, setPassword] = useState('');
   const [resetSent, setResetSent] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!authModalOpen) return null;
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) return;
-    login(email, password);
+    if (!email || isSubmitting) return;
+    setIsSubmitting(true);
+    try { await login(email, password); } finally { setIsSubmitting(false); }
   };
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !name) return;
-    register(name, email, companyName || 'QABS Merchant LLC', password);
+    if (!email || !name || isSubmitting) return;
+    setIsSubmitting(true);
+    try { await register(name, email, companyName.trim(), password); } finally { setIsSubmitting(false); }
   };
 
   const handleRecoverSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) return;
+    if (!email || isSubmitting) return;
+    setIsSubmitting(true);
     setResetSent(false);
-    setResetSent(await requestPasswordReset(email));
+    try { setResetSent(await requestPasswordReset(email)); } finally { setIsSubmitting(false); }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-      <div className="bg-[#082030] border border-cyan-950/80 rounded-xl shadow-2xl max-w-md w-full text-slate-100 flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in" dir={isAr ? 'rtl' : 'ltr'}>
+      <div role="dialog" aria-modal="true" aria-labelledby="qabs-auth-title" className="bg-[#082030] border border-cyan-950/80 rounded-xl shadow-2xl max-w-md w-full text-slate-100 flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-cyan-950/60 bg-[#03131D]/80">
           <div className="flex items-center gap-2">
@@ -54,7 +58,7 @@ export const AuthModal: React.FC = () => {
               <Lock className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-white">
+              <h2 id="qabs-auth-title" className="text-sm font-bold text-white">
                 {authMode === 'login'
                   ? isAr
                     ? 'تسجيل الدخول إلى منصة قبس'
@@ -73,6 +77,8 @@ export const AuthModal: React.FC = () => {
             </div>
           </div>
           <button
+            type="button"
+            aria-label={isAr ? 'إغلاق نافذة المصادقة' : 'Close authentication dialog'}
             onClick={() => setAuthModalOpen(false)}
             className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
           >
@@ -83,6 +89,7 @@ export const AuthModal: React.FC = () => {
         {/* Tab switcher */}
         <div className="flex border-b border-cyan-950/40 bg-[#051724] text-xs">
           <button
+            type="button"
             onClick={() => setAuthMode('login')}
             className={`flex-1 py-2.5 font-medium transition-colors cursor-pointer text-center ${
               authMode === 'login'
@@ -93,6 +100,7 @@ export const AuthModal: React.FC = () => {
             {isAr ? 'تسجيل الدخول' : 'Sign In'}
           </button>
           <button
+            type="button"
             onClick={() => setAuthMode('register')}
             className={`flex-1 py-2.5 font-medium transition-colors cursor-pointer text-center ${
               authMode === 'register'
@@ -103,6 +111,7 @@ export const AuthModal: React.FC = () => {
             {isAr ? 'حساب جديد' : 'Register'}
           </button>
           <button
+            type="button"
             onClick={() => setAuthMode('recover')}
             className={`flex-1 py-2.5 font-medium transition-colors cursor-pointer text-center ${
               authMode === 'recover'
@@ -154,9 +163,11 @@ export const AuthModal: React.FC = () => {
 
               <button
                 type="submit"
+                disabled={isSubmitting}
+                aria-busy={isSubmitting}
                 className="w-full py-2.5 bg-gradient-to-r from-[#D4AF37] to-[#F3E5AB] text-slate-950 font-bold rounded-lg text-xs hover:from-[#C59B27] hover:to-[#E5D28A] transition-all cursor-pointer shadow-md"
               >
-                {isAr ? 'تسجيل الدخول' : 'Sign In Now'}
+                {isSubmitting ? (isAr ? 'جارٍ تسجيل الدخول...' : 'Signing in...') : (isAr ? 'تسجيل الدخول' : 'Sign In Now')}
               </button>
             </form>
           )}
@@ -199,13 +210,13 @@ export const AuthModal: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  {isAr ? 'اسم الشركة أو العلامة التجارية' : 'Company or Brand Name'}
+                  {isAr ? 'اسم النشاط أو العلامة التجارية (اختياري)' : 'Business or brand name (optional)'}
                 </label>
                 <div className="relative">
                   <Building className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
                   <input
                     type="text"
-                    placeholder="e.g. Atlas Ventures LLC"
+                    placeholder={isAr ? 'مثال: متجر الأفق' : 'e.g. Horizon Store'}
                     value={companyName}
                     onChange={e => setCompanyName(e.target.value)}
                     className="w-full bg-[#051724] border border-cyan-950 rounded-lg pl-9 pr-3 py-2 text-xs text-white"
@@ -233,9 +244,11 @@ export const AuthModal: React.FC = () => {
 
               <button
                 type="submit"
+                disabled={isSubmitting}
+                aria-busy={isSubmitting}
                 className="w-full py-2.5 bg-gradient-to-r from-[#00A389] to-[#2DD4BF] text-slate-950 font-bold rounded-lg text-xs hover:from-[#008F78] hover:to-[#14B8A6] transition-all cursor-pointer shadow-md"
               >
-                {isAr ? 'إنشاء الحساب وبدء التجربة' : 'Create Free Account'}
+                {isSubmitting ? (isAr ? 'جارٍ إنشاء الحساب...' : 'Creating account...') : (isAr ? 'إنشاء الحساب وبدء التجربة' : 'Create Free Account')}
               </button>
             </form>
           )}
@@ -259,7 +272,7 @@ export const AuthModal: React.FC = () => {
                     required
                     placeholder="user@example.com"
                     value={email}
-                    onChange={e => setEmail(e.target.value)}
+                    onChange={e => { setEmail(e.target.value); setResetSent(false); }}
                     className="w-full bg-[#051724] border border-cyan-950 rounded-lg pl-9 pr-3 py-2 text-xs text-white"
                   />
                 </div>
@@ -274,9 +287,11 @@ export const AuthModal: React.FC = () => {
 
               <button
                 type="submit"
+                disabled={isSubmitting}
+                aria-busy={isSubmitting}
                 className="w-full py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-lg text-xs transition-colors cursor-pointer"
               >
-                {isAr ? 'إرسال رابط الاستعادة' : 'Send Recovery Link'}
+                {isSubmitting ? (isAr ? 'جارٍ إرسال الطلب...' : 'Sending request...') : (isAr ? 'إرسال رابط الاستعادة' : 'Send Recovery Link')}
               </button>
             </form>
           )}

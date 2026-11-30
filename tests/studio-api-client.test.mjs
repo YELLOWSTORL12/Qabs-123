@@ -40,6 +40,14 @@ test('login and registration do not require an existing CSRF session', async () 
   assert.ok(calls.every(x=>!new Headers(x.options.headers).has('X-CSRF-Token')));
 });
 
+test('registration sends profile fields and individual-business default to the server', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => { calls.push({ url, options }); return json(201, { ok: true }); }});
+  await api.register({ email: 'new@example.test', password: 'not-a-real-password', displayName: 'Test Customer', businessName: null, businessType: 'individual' });
+  assert.equal(calls[0].url, '/studio/api/auth/register');
+  assert.deepEqual(JSON.parse(calls[0].options.body), { email: 'new@example.test', password: 'not-a-real-password', displayName: 'Test Customer', businessName: null, businessType: 'individual' });
+  assert.equal(calls[0].options.credentials, 'same-origin');
+});
 test('password recovery uses unauthenticated same-origin endpoints', async () => {
   const calls = [];
   const api = createStudioApi({ fetchImpl: async (url, options) => {
@@ -143,4 +151,22 @@ test('exposes non-store formation and service workflows through the same-origin 
     assert.equal(new Headers(call.options.headers).get('X-CSRF-Token'), 'csrf-services');
     assert.equal(call.options.credentials, 'same-origin');
   }
+});
+
+test('store draft update and submit use owner API routes with CSRF protection', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    return url.endsWith('/me') ? json(200, { csrfToken: 'csrf-store' }) : json(200, { ok: true });
+  }});
+  await api.updateStoreDraft('store-123', { name: 'Updated Store' });
+  await api.submitStoreDraft('store-123');
+  assert.deepEqual(calls.map(call => call.url), [
+    '/studio/api/me',
+    '/studio/api/store-drafts/store-123',
+    '/studio/api/store-drafts/store-123/submit'
+  ]);
+  assert.equal(calls[1].options.method, 'PATCH');
+  assert.equal(calls[2].options.method, 'POST');
+  assert.ok(calls.slice(1).every(call => new Headers(call.options.headers).get('X-CSRF-Token') === 'csrf-store'));
 });

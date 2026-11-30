@@ -7,7 +7,6 @@ import React, { useEffect, useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext.tsx';
 import { CustomizerProvider } from './context/CustomizerContext.tsx';
 import { Header } from './components/Header.tsx';
-import { PreviewStatusBanner } from './components/PreviewStatusBanner.tsx';
 import { LandingView } from './components/LandingView.tsx';
 import { PortalView } from './components/PortalView.tsx';
 import { StoreBuilderView } from './components/StoreBuilderView.tsx';
@@ -89,14 +88,11 @@ const MainLayout: React.FC = () => {
         </div>
       )}
 
-      {/* Header */}
       <Header
         onOpenFormationModal={() => handleOpenFormationWithState()}
         onOpenStoreModal={() => setStoreModalOpen(true)}
       />
 
-      {/* Visible, truthful release state for the showcase and dashboard */}
-      <PreviewStatusBanner />
       {workspaceStorageBlocked && (
         <div role="alert" className="bg-amber-100 text-amber-950 px-4 py-3 text-sm font-bold">
           {language === 'ar'
@@ -105,7 +101,6 @@ const MainLayout: React.FC = () => {
         </div>
       )}
 
-      {/* Main View Router */}
       <main className="flex-1">
         {mode === 'landing' && (
           <LandingView
@@ -141,10 +136,8 @@ const MainLayout: React.FC = () => {
         )}
       </main>
 
-      {/* Footer */}
       <Footer />
 
-      {/* Global Modals */}
       <FormationWizardModal
         isOpen={formationModalOpen}
         onClose={() => setFormationModalOpen(false)}
@@ -162,7 +155,6 @@ const MainLayout: React.FC = () => {
       />
 
       <AuthModal />
-
       <ContentEditorModal />
 
       {/* Offline-first data portability: exports locally without external services. */}

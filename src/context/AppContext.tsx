@@ -1273,15 +1273,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
-  const applyServerUser = (profile: { id: string; email: string; role?: string }, displayName = '', companyName = '') => {
+  const applyServerUser = (profile: { id: string; email: string; role?: string; displayName?: string; display_name?: string; businessName?: string | null; business_name?: string | null }, displayName = '', companyName = '') => {
     const normalizedEmail = String(profile.email || '').trim().toLowerCase();
+    const persistedName = String(profile.displayName || profile.display_name || displayName).trim();
+    const persistedBusinessName = String(profile.businessName || profile.business_name || companyName).trim();
     setUser({
       id: profile.id,
-      name: displayName.trim() || normalizedEmail.split('@')[0] || 'QABS User',
+      name: persistedName || normalizedEmail.split('@')[0] || 'QABS User',
       email: normalizedEmail,
       role: profile.role === 'admin' ? 'super_admin' : 'merchant',
       avatar: '',
-      ...(companyName.trim() ? { companyName: companyName.trim() } : {}),
+      ...(persistedBusinessName ? { companyName: persistedBusinessName } : {}),
       credits: 0
     });
   };
@@ -1322,7 +1324,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
     try {
-      await studioApi.register({ email: normalizedEmail, password });
+      await studioApi.register({
+        email: normalizedEmail,
+        password,
+        displayName: name.trim(),
+        businessName: companyName.trim() || null,
+        businessType: 'individual'
+      });
       const profile = await studioApi.me();
       if (!profile?.id || !profile?.email) throw new Error('registered_profile_unavailable');
       applyServerUser(profile, name, companyName);
