@@ -31,7 +31,7 @@ The existing Pages project `qabs-phase1-preview` now has a preview-only service 
 - Production deployments remain disabled.
 - Production environment configuration was not changed, apart from preserving its existing `fail_open: true` value required by Cloudflare's project validation.
 
-The Pages project has not yet produced a deployment for this branch. Wait for the branch-triggered build and verify its deployment before treating the frontend/API path as live.
+The Pages project has not yet produced a deployment for this branch. A direct Pages deployment request returned Cloudflare error 8000032 (`Unable to find a branch with the provided name`). Inspection shows the Pages project's GitHub source still reports the former personal owner `velouraa12-design` (owner ID `350841917`), while the canonical repository is owned by the `YELLOWSTORL12` organization (owner ID `353515879`). Cloudflare's project update API accepted the preview branch allowlist but ignored attempts to change this source owner. The project must be reconnected to the organization repository through Cloudflare's GitHub integration before branch builds can work. Production deployments remain disabled.
 
 ## Explicit release blockers
 
@@ -40,6 +40,7 @@ The Pages project has not yet produced a deployment for this branch. Wait for th
 3. No owner/admin account exists in the isolated database; privileged store-review flows therefore cannot yet be exercised end-to-end.
 4. The D1 Worker is deployed, but browser-level login, session, CSRF, tenant-isolation and store-lifecycle integration tests through the Pages service binding remain to be run.
 5. The current Worker does not support template metadata or an idempotency key for store creation. The client sends only the supported `name` field and uses the server-generated `id` and `slug`.
+6. The Pages preview branch cannot currently build because the GitHub integration is tied to the former personal owner rather than the canonical organization repository; reconnect the Cloudflare Workers & Pages GitHub app to `YELLOWSTORL12/Qabs-123`.
 6. No real email, payments, custom domains, production DNS, Shopify settings, or production data are connected.
 
 ## Release policy
