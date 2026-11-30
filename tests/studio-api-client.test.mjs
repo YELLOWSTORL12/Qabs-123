@@ -180,8 +180,8 @@ test('admin store review client routes use CSRF-protected same-origin requests',
   await api.listAdminStoreReviews();
   await api.reviewStoreDraft('store-456', { action: 'request_changes', note: 'Add missing details' });
   assert.deepEqual(calls.map(call => call.url), [
-    '/studio/api/me',
     '/studio/api/admin/store-reviews',
+    '/studio/api/me',
     '/studio/api/admin/store-drafts/store-456/review'
   ]);
   assert.equal(calls[2].options.method, 'POST');
