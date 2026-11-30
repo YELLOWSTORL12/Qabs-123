@@ -104,6 +104,77 @@ async function currentSession(request, env) {
     WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND u.status='active' AND r.role_key IN ('customer','owner','admin','staff','partner','store_owner','store_staff')
     ORDER BY CASE r.role_key WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END LIMIT 1`).bind(tokenHash, new Date().toISOString()).first();
 }
+
+export function validateStoreDraft(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: 'invalid_json' };
+  const name = typeof data.name === 'string' ? data.name.trim() : '';
+  if (name.length < 2 || name.length > 100) return { ok: false, error: 'invalid_store_name' };
+  return { ok: true, name };
+}
+async function mutationSession(request, env) {
+  if (!originAllowed(request, env)) return { error: json({ error: 'origin_not_allowed' }, 403) };
+  if (!env.DB) return { error: json({ error: 'auth_database_unavailable' }, 503) };
+  const row = await currentSession(request, env);
+  if (!row) return { error: json({ error: 'authentication_required' }, 401) };
+  if (request.headers.get('X-CSRF-Token') !== row.csrf_token) return { error: json({ error: 'csrf_rejected' }, 403) };
+  return { row };
+}
+async function handleListStoreDrafts(request, env) {
+  if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
+  const row = await currentSession(request, env);
+  if (!row) return json({ error: 'authentication_required' }, 401);
+  const result = await env.DB.prepare(
+    "SELECT id,name,slug,status,review_note,created_at,updated_at FROM stores WHERE owner_user_id=? ORDER BY updated_at DESC LIMIT 100"
+  ).bind(row.id).all();
+  return json({ stores: result.results || [] });
+}
+async function handleCreateStoreDraft(request, env) {
+  const auth = await mutationSession(request, env);
+  if (auth.error) return auth.error;
+  const data = await readJson(request);
+  const valid = validateStoreDraft(data);
+  if (!valid.ok) return json({ error: valid.error }, 400);
+  const id = crypto.randomUUID();
+  const slugBase = valid.name.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'store';
+  const slug = `${slugBase}-${randomToken(6).toLowerCase()}`;
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    "INSERT INTO stores(id,owner_user_id,name,slug,status,created_at,updated_at) VALUES(?,?,?,?, 'draft',?,?)"
+  ).bind(id, auth.row.id, valid.name, slug, now, now).run();
+  await env.DB.prepare(
+    "INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'store.draft.create','store',?,'success')"
+  ).bind(crypto.randomUUID(), auth.row.id, id).run();
+  return json({ store: { id, name: valid.name, slug, status: 'draft', created_at: now, updated_at: now } }, 201);
+}
+async function handleUpdateStoreDraft(request, env, storeId) {
+  const auth = await mutationSession(request, env);
+  if (auth.error) return auth.error;
+  const data = await readJson(request);
+  const valid = validateStoreDraft(data);
+  if (!valid.ok) return json({ error: valid.error }, 400);
+  const now = new Date().toISOString();
+  const updated = await env.DB.prepare(
+    "UPDATE stores SET name=?,updated_at=? WHERE id=? AND owner_user_id=? AND status IN ('draft','changes_requested') RETURNING id,name,slug,status,review_note,created_at,updated_at"
+  ).bind(valid.name, now, storeId, auth.row.id).first();
+  if (!updated) return json({ error: 'store_not_found_or_not_editable' }, 404);
+  await env.DB.prepare(
+    "INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'store.draft.update','store',?,'success')"
+  ).bind(crypto.randomUUID(), auth.row.id, storeId).run();
+  return json({ store: updated });
+}
+async function handleSubmitStoreDraft(request, env, storeId) {
+  const auth = await mutationSession(request, env);
+  if (auth.error) return auth.error;
+  const now = new Date().toISOString();
+  const updated = await env.DB.prepare(
+    "UPDATE stores SET status='submitted',review_note=NULL,updated_at=? WHERE id=? AND owner_user_id=? AND status IN ('draft','changes_requested') RETURNING id,name,slug,status,created_at,updated_at"
+  ).bind(now, storeId, auth.row.id).first();
+  if (!updated) return json({ error: 'store_not_found_or_not_submittable' }, 404);
+  await env.DB.prepare(
+    "INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'store.draft.submit','store',?,'success')"
+  ).bind(crypto.randomUUID(), auth.row.id, storeId).run();
+  return json({ store: updated });
+}
 function profile(row) {
   return { id: row.id, email: row.email, displayName: row.display_name, businessName: row.business_name, businessType: row.business_type, role: row.role, csrfToken: row.csrf_token };
 }
@@ -149,6 +220,13 @@ export default {
     if (url.pathname === '/health' && request.method === 'GET') return json({ service: 'QABS Preview Auth API', environment: env.APP_ENV || 'preview', productionReady: false });
     if (!url.pathname.startsWith('/studio/api/')) return json({ error: 'not_found' }, 404);
     const path = url.pathname.slice('/studio/api'.length);
+
+    if (request.method === 'GET' && path === '/store-drafts') return handleListStoreDrafts(request, env);
+    if (request.method === 'POST' && path === '/store-drafts') return handleCreateStoreDraft(request, env);
+    const storeDraftMatch = path.match(/^\\/store-drafts\\/([A-Za-z0-9-]+)$/);
+    if (storeDraftMatch && request.method === 'PATCH') return handleUpdateStoreDraft(request, env, storeDraftMatch[1]);
+    const submitStoreMatch = path.match(/^\\/store-drafts\\/([A-Za-z0-9-]+)\\/submit$/);
+    if (submitStoreMatch && request.method === 'POST') return handleSubmitStoreDraft(request, env, submitStoreMatch[1]);
     if (request.method === 'POST' && path === '/auth/register') return handleRegister(request, env);
     if (request.method === 'POST' && path === '/auth/login') return handleLogin(request, env);
     if (request.method === 'GET' && path === '/me') return handleMe(request, env);
