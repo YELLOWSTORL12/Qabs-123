@@ -1,5 +1,5 @@
 -- One-time authentication tokens for email verification and password recovery.
--- This migration is intentionally additive and has NOT been applied to any D1 database.
+-- Apply this additive migration only to an isolated preview D1 database after reviewing the target.
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS auth_action_tokens (
