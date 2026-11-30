@@ -286,11 +286,11 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
             </button>
             <button
               type="submit"
-              disabled={!name.trim()}
+              disabled={!name.trim() || isSubmitting}
               className="px-6 py-2.5 text-xs font-black text-white bg-gradient-to-r from-[#004457] to-[#00A896] hover:opacity-95 rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-40 flex items-center gap-2"
             >
               <Globe className="w-4 h-4" />
-              {isAr ? 'حفظ مسودة تجريبية محلية' : 'Save Local Demo Draft'}
+              {isSubmitting ? (isAr ? 'جارٍ الحفظ...' : 'Saving...') : (isAr ? 'إنشاء مسودة المتجر' : 'Create Store Draft')}
             </button>
           </div>
         </form>
