@@ -8,7 +8,7 @@ interface NewStoreModalProps {
 }
 
 export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose }) => {
-  const { language, addStore, storeTemplates, user } = useApp();
+  const { language, createServerStoreDraft, storeTemplates, user } = useApp();
   const isAr = language === 'ar';
 
   const [name, setName] = useState('');
@@ -19,6 +19,7 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
   const [currency, setCurrency] = useState('SAR');
   const [templateId, setTemplateId] = useState(storeTemplates[0]?.id || 'tpl_luxury_gold');
   const [gatewayType, setGatewayType] = useState<'Stripe' | 'Tap' | 'Moyasar'>('Tap');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
@@ -34,11 +35,12 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
 
   const selectedTemplate = storeTemplates.find(t => t.id === templateId) || storeTemplates[0];
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
 
-    addStore({
+    setIsSubmitting(true);
+    const created = await createServerStoreDraft({
       name,
       ownerName: user.name,
       ownerEmail: user.email,
@@ -60,6 +62,8 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
       paymentApprovalStatus: 'unconfigured',
       gatewayType
     });
+    setIsSubmitting(false);
+    if (!created) return;
 
     onClose();
     setName('');
@@ -81,12 +85,13 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
               </h2>
               <p className="text-xs text-teal-100">
                 {isAr
-                  ? 'نموذج معاينة محلي فقط — لا ينشئ متجراً خادمياً أو عزلاً فعلياً للبيانات'
-                  : 'Local preview only — no server-side store or tenant isolation is created here'}
+                  ? 'يُحفظ كمسودة في حسابك بعد التحقق من جلسة الدخول'
+                  : 'Saved as a server-side draft under your authenticated account'}
               </p>
             </div>
           </div>
           <button
+            disabled={isSubmitting}
             onClick={onClose}
             className="p-1.5 text-white/70 hover:text-white rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
           >
