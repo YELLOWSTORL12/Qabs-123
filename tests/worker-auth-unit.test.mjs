@@ -5,7 +5,8 @@ import {
   normalizeEmail,
   hashPassword,
   verifyPassword,
-  sessionCookie
+  sessionCookie,
+  validateStoreReview
 } from '../infrastructure/cloudflare/worker-template/src/index.mjs';
 import worker from '../infrastructure/cloudflare/worker-template/src/index.mjs';
 
@@ -170,4 +171,13 @@ test('store draft endpoints fail closed without a D1 binding or authenticated se
   const env = { APP_ORIGIN: 'https://preview.example.test', DB: db };
   const list = await worker.fetch(new Request('https://preview.example.test/studio/api/store-drafts'), env);
   assert.equal(list.status, 401);
+});
+
+test('store review actions enforce valid actions and mandatory review notes', () => {
+  assert.deepEqual(validateStoreReview({ action: 'approve' }), { ok: true, action: 'approve', note: '' });
+  assert.deepEqual(validateStoreReview({ action: 'request_changes', note: 'Please add store details' }), { ok: true, action: 'request_changes', note: 'Please add store details' });
+  assert.deepEqual(validateStoreReview({ action: 'request_changes', note: ' ' }), { ok: false, error: 'review_note_required' });
+  assert.deepEqual(validateStoreReview({ action: 'reject', note: ' ' }), { ok: false, error: 'review_note_required' });
+  assert.deepEqual(validateStoreReview({ action: 'publish' }), { ok: false, error: 'invalid_review_action' });
+  assert.deepEqual(validateStoreReview({ action: 'approve', note: 'x'.repeat(1001) }), { ok: false, error: 'invalid_review_note' });
 });
