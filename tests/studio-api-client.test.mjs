@@ -152,3 +152,21 @@ test('exposes non-store formation and service workflows through the same-origin 
     assert.equal(call.options.credentials, 'same-origin');
   }
 });
+
+test('store draft update and submit use owner API routes with CSRF protection', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    return url.endsWith('/me') ? json(200, { csrfToken: 'csrf-store' }) : json(200, { ok: true });
+  }});
+  await api.updateStoreDraft('store-123', { name: 'Updated Store' });
+  await api.submitStoreDraft('store-123');
+  assert.deepEqual(calls.map(call => call.url), [
+    '/studio/api/me',
+    '/studio/api/store-drafts/store-123',
+    '/studio/api/store-drafts/store-123/submit'
+  ]);
+  assert.equal(calls[1].options.method, 'PATCH');
+  assert.equal(calls[2].options.method, 'POST');
+  assert.ok(calls.slice(1).every(call => new Headers(call.options.headers).get('X-CSRF-Token') === 'csrf-store'));
+});
