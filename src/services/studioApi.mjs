@@ -72,7 +72,20 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
       if (!requestId) throw new Error('request_id_required');
       return request(`/requests/${encodeURIComponent(requestId)}/status`, { method: 'POST', body: details });
     },
-    createStoreDraft: details => request('/store-drafts', { method: 'POST', body: details }),
+    createStoreDraft: details => {
+      const name = typeof details?.name === 'string' ? details.name.trim() : '';
+      const templateKey = details?.template_key || details?.templateId;
+      const attemptId = details?.attempt_id || globalThis.crypto?.randomUUID?.();
+      if (name.length < 2) throw new Error('store_name_required');
+      if (typeof templateKey !== 'string' || !/^[a-zA-Z0-9_-]{2,80}$/.test(templateKey)) throw new Error('store_template_key_required');
+      if (typeof attemptId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(attemptId)) throw new Error('store_attempt_id_invalid');
+      // The deployed preview Worker contract accepts only these three fields.
+      // Rich UI-only metadata must not be sent until the server schema supports it.
+      return request('/store-drafts', {
+        method: 'POST',
+        body: { attempt_id: attemptId, template_key: templateKey, name },
+      });
+    },
     updateStoreDraft: (storeId, details) => {
       if (!storeId) throw new Error('store_id_required');
       return request(`/store-drafts/${encodeURIComponent(storeId)}`, { method: 'PATCH', body: details });
