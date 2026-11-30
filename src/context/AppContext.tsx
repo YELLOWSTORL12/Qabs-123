@@ -67,7 +67,8 @@ interface AppContextType {
   stores: StoreInstance[];
   activeStoreId: string;
   setActiveStoreId: (id: string) => void;
-  addStore: (store: Omit<StoreInstance, 'id' | 'productsCount' | 'ordersCount' | 'totalRevenue' | 'createdAt'>) => void;
+  addStore: (store: Omit<StoreInstance, 'id' | 'productsCount' | 'ordersCount' | 'totalRevenue' | 'createdAt'> & { id?: string }) => void;
+  createServerStoreDraft: (store: Omit<StoreInstance, 'id' | 'productsCount' | 'ordersCount' | 'totalRevenue' | 'createdAt'>) => Promise<boolean>;
   updateStoreTheme: (id: string, theme: StoreInstance['theme'], customDomain?: string) => void;
   updateStoreDetails: (id: string, updates: Partial<StoreInstance>) => void;
   submitStoreForApproval: (storeId: string) => void;
@@ -400,7 +401,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // --- QABS STORES MULTI-TENANT ACTIONS ---
   const addStore = (
-    storeData: Omit<StoreInstance, 'id' | 'productsCount' | 'ordersCount' | 'totalRevenue' | 'createdAt'>
+    storeData: Omit<StoreInstance, 'id' | 'productsCount' | 'ordersCount' | 'totalRevenue' | 'createdAt'> & { id?: string }
   ) => {
     const cleanName = storeData.name.trim();
     const cleanSubdomain = storeData.subdomain.trim().toLowerCase();
@@ -413,7 +414,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(language === 'ar' ? 'الرابط الفرعي مستخدم بالفعل.' : 'That subdomain is already in use.');
       return;
     }
-    const newStoreId = `store_${Date.now()}`;
+    const newStoreId = storeData.id || `store_${Date.now()}`;
     const today = new Date().toISOString().split('T')[0];
     const newStore: StoreInstance = {
       ...storeData,
@@ -526,6 +527,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ? `تم إنشاء متجر "${storeData.name}" بنجاح! يمكنك الآن تخصيصه وإضافة منتجاته.`
         : `Store "${storeData.name}" created! Customize and add products now.`
     );
+  };
+
+  const createServerStoreDraft = async (
+    storeData: Omit<StoreInstance, 'id' | 'productsCount' | 'ordersCount' | 'totalRevenue' | 'createdAt'>
+  ): Promise<boolean> => {
+    if (!user.id || user.id === 'guest') {
+      showToast(language === 'ar' ? 'سجّل الدخول أولاً لإنشاء متجر محفوظ.' : 'Sign in before creating a saved store.');
+      return false;
+    }
+    try {
+      const response = await studioApi.createStoreDraft({
+        name: storeData.name,
+        template_key: storeData.templateId || 'tpl_luxury_gold'
+      });
+      const serverDraft = response?.draft || response?.storeDraft || response?.data?.draft;
+      const serverId = serverDraft?.id || response?.id || response?.draft_id;
+      if (typeof serverId !== 'string' || !serverId) {
+        throw new Error('server_draft_id_missing');
+      }
+      addStore({ ...storeData, id: serverId });
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'store_creation_failed';
+      showToast(language === 'ar' ? `تعذر حفظ المتجر على الخادم: ${message}` : `Could not save store on server: ${message}`);
+      return false;
+    }
   };
 
   const updateStoreTheme = (id: string, newTheme: StoreInstance['theme'], customDomain?: string) => {
@@ -1418,6 +1445,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activeStoreId,
         setActiveStoreId,
         addStore,
+        createServerStoreDraft,
         updateStoreTheme,
         updateStoreDetails,
         submitStoreForApproval,
