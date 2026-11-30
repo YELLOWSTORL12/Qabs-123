@@ -175,10 +175,10 @@ test('store draft endpoints fail closed without a D1 binding or authenticated se
 
 test('store review actions enforce valid actions and mandatory review notes', () => {
   assert.deepEqual(validateStoreReview({ action: 'approve' }), { ok: true, action: 'approve', note: '' });
-  assert.deepEqual(validateStoreReview({ action: 'publish' }), { ok: true, action: 'publish', note: '' });
+  assert.deepEqual(validateStoreReview({ action: 'mark_published' }), { ok: true, action: 'mark_published', note: '' });
   assert.deepEqual(validateStoreReview({ action: 'request_changes', note: 'Please add store details' }), { ok: true, action: 'request_changes', note: 'Please add store details' });
   assert.deepEqual(validateStoreReview({ action: 'request_changes', note: ' ' }), { ok: false, error: 'review_note_required' });
   assert.deepEqual(validateStoreReview({ action: 'reject', note: ' ' }), { ok: false, error: 'review_note_required' });
-  assert.deepEqual(validateStoreReview({ action: 'publish' }), { ok: false, error: 'invalid_review_action' });
+  assert.deepEqual(validateStoreReview({ action: 'go_live' }), { ok: false, error: 'invalid_review_action' });
   assert.deepEqual(validateStoreReview({ action: 'approve', note: 'x'.repeat(1001) }), { ok: false, error: 'invalid_review_note' });
 });
