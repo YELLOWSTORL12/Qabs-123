@@ -178,7 +178,7 @@ async function handleSubmitStoreDraft(request, env, storeId) {
 export function validateStoreReview(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: 'invalid_json' };
   const action = data.action;
-  if (!['approve', 'request_changes', 'reject', 'suspend'].includes(action)) return { ok: false, error: 'invalid_review_action' };
+  if (!['approve', 'publish', 'request_changes', 'reject', 'suspend'].includes(action)) return { ok: false, error: 'invalid_review_action' };
   const note = data.note == null ? '' : typeof data.note === 'string' ? data.note.trim() : null;
   if (note === null || note.length > 1000) return { ok: false, error: 'invalid_review_note' };
   if (action === 'request_changes' && note.length < 3) return { ok: false, error: 'review_note_required' };
@@ -208,6 +208,7 @@ async function handleStoreReview(request, env, storeId) {
   if (!valid.ok) return json({ error: valid.error }, 400);
   const transitions = {
     approve: { from: ['submitted'], to: 'approved', audit: 'store.review.approve' },
+    publish: { from: ['approved'], to: 'published', audit: 'store.review.publish' },
     request_changes: { from: ['submitted'], to: 'changes_requested', audit: 'store.review.request_changes' },
     reject: { from: ['submitted'], to: 'rejected', audit: 'store.review.reject' },
     suspend: { from: ['approved', 'published'], to: 'suspended', audit: 'store.review.suspend' }
