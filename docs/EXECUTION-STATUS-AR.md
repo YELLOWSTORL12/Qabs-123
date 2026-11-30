@@ -2,7 +2,7 @@
 
 **المستودع المعتمد:** `YELLOWSTORL12/Qabs-123`  
 **PR:** #179 — `template/qabs-complete-blueprint-20261130`  
-**آخر رأس تم التحقق منه:** `9c41bd7d1dac6f86c7b4fe8e80075207f930a113`  
+**آخر رأس تم التحقق منه:** `32b76738e509d82daf456dd724a70e00ff94c7ea`  
 **القرار الحالي:** معاينة ثابتة ناجحة؛ المنصة ليست جاهزة لاستقبال العملاء أو الإنتاج.
 
 ## ما ثبت نجاحه
@@ -10,9 +10,9 @@
 | المجال | الحالة المثبتة | الدليل/الحد |
 |---|---|---|
 | GitHub PR | مفتوح، غير مدمج، قابل للدمج | PR #179 |
-| GitHub Actions | نجاح lint وtests وbuild وفحص أنماط الأسرار الأساسي | Run #1377 على الرأس أعلاه |
+| GitHub Actions | نجاح lint وtests وbuild وفحص أنماط الأسرار الأساسي | Run #1379 على الرأس أعلاه |
 | Vite build | ناجح | سجل Cloudflare Workers Builds |
-| Cloudflare Preview | نجاح نشر معاينة فرع | Build `4898ae0e-04cd-4556-806d-8501f32558ac` |
+| Cloudflare Preview | نجاح نشر معاينة فرع | Build `011990b2-c216-4259-848d-b81b7c8d52bb` |
 | رابط المعاينة | متاح على نطاق الفرع | `https://template-qabs-complete-blueprint-20261130.q.qabs1.store` |
 | واجهة المعاينة | ملفات ثابتة من `dist` فقط | 18 ملفاً؛ لا ربط API أو D1 في إعداد المعاينة |
 | إعداد Workers Static Assets | موجود في `wrangler.jsonc` | يتضمن SPA fallback وكتلة previews |
