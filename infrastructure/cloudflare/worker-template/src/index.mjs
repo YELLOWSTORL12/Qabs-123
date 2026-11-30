@@ -175,6 +175,55 @@ async function handleSubmitStoreDraft(request, env, storeId) {
   ).bind(crypto.randomUUID(), auth.row.id, storeId).run();
   return json({ store: updated });
 }
+export function validateStoreReview(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: 'invalid_json' };
+  const action = data.action;
+  if (!['approve', 'request_changes', 'reject', 'suspend'].includes(action)) return { ok: false, error: 'invalid_review_action' };
+  const note = data.note == null ? '' : typeof data.note === 'string' ? data.note.trim() : null;
+  if (note === null || note.length > 1000) return { ok: false, error: 'invalid_review_note' };
+  if (action === 'request_changes' && note.length < 3) return { ok: false, error: 'review_note_required' };
+  if (action === 'reject' && note.length < 3) return { ok: false, error: 'review_note_required' };
+  return { ok: true, action, note };
+}
+async function requireStoreReviewer(request, env) {
+  const auth = await mutationSession(request, env);
+  if (auth.error) return auth;
+  if (!['owner', 'admin'].includes(auth.row.role)) return { error: json({ error: 'store_review_forbidden' }, 403) };
+  return auth;
+}
+async function handleStoreReviewQueue(request, env) {
+  if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
+  const row = await currentSession(request, env);
+  if (!row) return json({ error: 'authentication_required' }, 401);
+  if (!['owner', 'admin'].includes(row.role)) return json({ error: 'store_review_forbidden' }, 403);
+  const result = await env.DB.prepare(
+    "SELECT id,owner_user_id,name,slug,status,review_note,created_at,updated_at FROM stores WHERE status IN ('submitted','approved','published','changes_requested','rejected','suspended') ORDER BY CASE status WHEN 'submitted' THEN 0 ELSE 1 END,updated_at ASC LIMIT 100"
+  ).all();
+  return json({ stores: result.results || [] });
+}
+async function handleStoreReview(request, env, storeId) {
+  const auth = await requireStoreReviewer(request, env);
+  if (auth.error) return auth.error;
+  const valid = validateStoreReview(await readJson(request));
+  if (!valid.ok) return json({ error: valid.error }, 400);
+  const transitions = {
+    approve: { from: ['submitted'], to: 'approved', audit: 'store.review.approve' },
+    request_changes: { from: ['submitted'], to: 'changes_requested', audit: 'store.review.request_changes' },
+    reject: { from: ['submitted'], to: 'rejected', audit: 'store.review.reject' },
+    suspend: { from: ['approved', 'published'], to: 'suspended', audit: 'store.review.suspend' }
+  };
+  const transition = transitions[valid.action];
+  const placeholders = transition.from.map(() => '?').join(',');
+  const now = new Date().toISOString();
+  const updated = await env.DB.prepare(
+    `UPDATE stores SET status=?,review_note=?,updated_at=? WHERE id=? AND status IN (${placeholders}) RETURNING id,owner_user_id,name,slug,status,review_note,created_at,updated_at`
+  ).bind(transition.to, valid.note || null, now, storeId, ...transition.from).first();
+  if (!updated) return json({ error: 'store_not_found_or_invalid_transition' }, 409);
+  await env.DB.prepare(
+    'INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome,metadata_json) VALUES(?,?,?,?,?,?,?)'
+  ).bind(crypto.randomUUID(), auth.row.id, transition.audit, 'store', storeId, 'success', JSON.stringify({ from: transition.from, to: transition.to, note: valid.note || null })).run();
+  return json({ store: updated });
+}
 function profile(row) {
   return { id: row.id, email: row.email, displayName: row.display_name, businessName: row.business_name, businessType: row.business_type, role: row.role, csrfToken: row.csrf_token };
 }
@@ -221,6 +270,9 @@ export default {
     if (!url.pathname.startsWith('/studio/api/')) return json({ error: 'not_found' }, 404);
     const path = url.pathname.slice('/studio/api'.length);
 
+    if (request.method === 'GET' && path === '/admin/store-reviews') return handleStoreReviewQueue(request, env);
+    const storeReviewMatch = path.match(/^\\/admin\\/store-drafts\\/([A-Za-z0-9-]+)\\/review$/);
+    if (storeReviewMatch && request.method === 'POST') return handleStoreReview(request, env, storeReviewMatch[1]);
     if (request.method === 'GET' && path === '/store-drafts') return handleListStoreDrafts(request, env);
     if (request.method === 'POST' && path === '/store-drafts') return handleCreateStoreDraft(request, env);
     const storeDraftMatch = path.match(/^\/store-drafts\/([A-Za-z0-9-]+)$/);
