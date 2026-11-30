@@ -1,8 +1,10 @@
 # Cloudflare Worker Template — Preview Only
 
-This directory contains an initial authentication Worker template and a sanitized D1 configuration example. It is present in Git and is **not deployed or bound to a live D1 database** by this PR. The repository-root `wrangler.jsonc` configures a separate static-assets preview for the React build only; it does not expose this Worker or bind D1.
+This directory contains an initial authentication Worker template. The repository-root `wrangler.jsonc` deploys the React static-assets preview separately; it does not expose this Worker or bind D1.
 
-## Implemented routes
+An isolated D1 database named `qabs-179-preview-20261130` was created on 2026-11-30 in APAC. Migrations `0001_qabs_core.sql` and `0002_auth_action_tokens.sql` were applied successfully and the expected tables/roles were verified. The database is empty and is **not yet bound to this Worker**.
+
+## Implemented routes in source
 
 - `POST /studio/api/auth/register` — intentionally blocked with 503 until email verification is implemented; it does not touch D1.
 - `POST /studio/api/auth/login` — verifies the password hash and creates a session.
@@ -11,22 +13,28 @@ This directory contains an initial authentication Worker template and a sanitize
 - `GET /health` — reports `productionReady: false`.
 - Password forgot/reset routes deliberately return 503 until a verified email-delivery workflow exists.
 
-## Preview setup
+## Preview database
 
-1. Copy `wrangler.toml.example` into an independently maintained Worker package.
-2. Replace the sample D1 database UUID with the isolated preview database ID.
-3. Keep production account IDs, routes, domains and secrets out of this example.
-4. Apply reviewed migrations to preview only.
-5. Add secrets with `wrangler secret put` in the preview environment; never commit secret values.
-6. Set `APP_ORIGIN` to the exact preview origin and use a separate preview D1 database.
-7. Run the repository tests and inspect the Worker source before connecting the preview frontend.
-8. Do not bind this Worker to production hostnames or production databases.
+- Database: `qabs-179-preview-20261130` (isolated, APAC).
+- Applied schema: core users/sessions/roles/stores/requests/invoices/audit/rate-limit tables and one-time auth action token table.
+- Verified seeded roles: owner, admin, staff, customer, partner, store_owner, store_staff.
+- Verified zero rows in users, sessions, stores, service_requests, invoices and auth_action_tokens.
+- No real customer data, email credentials, payment secrets or production bindings.
+
+## Remaining before Worker integration
+
+1. Bind this Worker to the isolated D1 database only.
+2. Add D1 integration tests for login/session/CSRF/rate limiting and tenant isolation.
+3. Implement email verification and password recovery with one-time hashed tokens.
+4. Configure an email provider only in isolated preview after separate approval; no email has been sent.
+5. Connect the frontend after the API contract and security tests pass.
 
 ## Security and release limitations
 
-- Public registration is intentionally disabled with 503 until email verification is implemented and tested.
+- Public registration remains intentionally disabled with 503.
 - Password recovery is not implemented.
-- The current Worker only exposes the authentication routes listed above; it is not the full workspace, stores, billing or admin API.
-- The migration has not been applied to a real D1 database as part of this PR.
+- This Worker is not the full workspace, stores, billing or admin API.
+- The isolated D1 database is provisioned and migrated, but not bound to the Worker.
 - CI success does not prove D1 connectivity, deployment, email delivery or production readiness.
-- No route, custom domain, production environment or live payment binding is configured in this example.
+- No custom domain, production route, production database, payment integration or live secret is configured.
+- Do not bind this Worker to production hostnames or production databases.
