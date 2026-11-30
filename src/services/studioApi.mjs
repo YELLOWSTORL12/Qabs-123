@@ -77,6 +77,11 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
       if (!storeId) throw new Error('store_id_required');
       return request(`/store-drafts/${encodeURIComponent(storeId)}`, { method: 'PATCH', body: details });
     },
+    listAdminStoreReviews: () => request('/admin/store-reviews'),
+    reviewStoreDraft: (storeId, details) => {
+      if (!storeId) throw new Error('store_id_required');
+      return request(`/admin/store-drafts/${encodeURIComponent(storeId)}/review`, { method: 'POST', body: details });
+    },
     submitStoreDraft: storeId => {
       if (!storeId) throw new Error('store_id_required');
       return request(`/store-drafts/${encodeURIComponent(storeId)}/submit`, { method: 'POST', body: {} });
