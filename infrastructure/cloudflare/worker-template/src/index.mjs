@@ -111,27 +111,6 @@ async function handleRegister(request, env) {
   if (!originAllowed(request, env)) return json({ error: 'origin_not_allowed' }, 403);
   // Fail closed: public signup stays disabled until email verification is implemented and tested.
   return json({ error: 'registration_disabled_until_email_verification' }, 503);
-  if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
-  const data = await readJson(request);
-  const valid = validateRegistration(data);
-  if (!valid.ok) return json({ error: valid.error }, 400);
-  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-  if (!await rateLimit(env.DB, `register:${valid.email}:${ip}`, 5, 3600)) return json({ error: 'too_many_attempts' }, 429);
-  const passwordHash = await hashPassword(valid.password);
-  const userId = crypto.randomUUID();
-  try {
-    await env.DB.batch([
-      env.DB.prepare(`INSERT INTO users(id,email,password_hash,display_name,business_name,business_type,status) VALUES(?,?,?,?,?,?,'active')`).bind(userId, valid.email, passwordHash, valid.displayName, valid.businessName, valid.businessType),
-      env.DB.prepare(`INSERT INTO user_roles(user_id,role_id) VALUES(?, 'role_customer')`).bind(userId),
-      env.DB.prepare(`INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome,metadata_json) VALUES(?,?,'auth.register','user',?,'success',?)`).bind(crypto.randomUUID(), userId, userId, JSON.stringify({ businessType: valid.businessType }))
-    ]);
-  } catch (error) {
-    const message = String(error?.message || error);
-    if (/UNIQUE constraint failed: users\.email/i.test(message)) return json({ error: 'email_unavailable' }, 409);
-    throw error;
-  }
-  const session = await createSession(env.DB, userId);
-  return json({ ok: true }, 201, { 'Set-Cookie': sessionCookie(session.token, env) });
 }
 async function handleLogin(request, env) {
   if (!originAllowed(request, env)) return json({ error: 'origin_not_allowed' }, 403);
