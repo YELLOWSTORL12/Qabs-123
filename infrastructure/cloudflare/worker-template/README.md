@@ -11,6 +11,10 @@ An isolated D1 database named `qabs-179-preview-20261130` was created on 2026-11
 - `GET /studio/api/me` — returns the authenticated profile and CSRF token.
 - `POST /studio/api/auth/logout` — checks Origin and CSRF before revoking the session.
 - `GET /health` — reports `productionReady: false`.
+- `GET /studio/api/store-drafts` — lists only stores owned by the authenticated user.
+- `POST /studio/api/store-drafts` — creates an owner-scoped draft after Origin and CSRF checks.
+- `PATCH /studio/api/store-drafts/:id` — edits only an owned draft or changes-requested store.
+- `POST /studio/api/store-drafts/:id/submit` — submits only an owned draft or changes-requested store.
 - Password forgot/reset routes deliberately return 503 until a verified email-delivery workflow exists.
 
 ## Preview database
@@ -20,6 +24,10 @@ An isolated D1 database named `qabs-179-preview-20261130` was created on 2026-11
 - Verified seeded roles: owner, admin, staff, customer, partner, store_owner, store_staff.
 - Verified zero rows in users, sessions, stores, service_requests, invoices and auth_action_tokens.
 - No real customer data, email credentials, payment secrets or production bindings.
+
+## Store draft API implementation
+
+The Worker source now includes a minimal owner-scoped draft lifecycle (list, create, edit, submit). All mutations require an allowed Origin, an authenticated session and the session CSRF token. SQL updates include `owner_user_id` and allowed status predicates; no admin review/publish endpoint is exposed yet. The routes remain source-only until the Worker is safely deployed and integrated with the isolated D1 database.
 
 ## Remaining before Worker integration
 
