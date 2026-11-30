@@ -46,7 +46,7 @@ npm run build
 
 ## التحقق الحالي
 
-- GitHub Actions نجح على رأس PR رقم 179، commit `9c41bd7d1dac6f86c7b4fe8e80075207f930a113`: TypeScript/Lint والاختبارات والبناء وفحص أنماط الأسرار الأساسي داخل `src/`.
+- GitHub Actions نجح على رأس PR رقم 179، commit `32b76738e509d82daf456dd724a70e00ff94c7ea`: TypeScript/Lint والاختبارات والبناء وفحص أنماط الأسرار الأساسي داخل `src/`.
 - Cloudflare Workers Builds نجح في بناء ونشر معاينة فرع ثابتة. رابطها:
   `https://template-qabs-complete-blueprint-20261130.q.qabs1.store`
 - المعاينة الثابتة تخدم ملفات `dist` فقط؛ لا تتضمن ربط API أو D1.
