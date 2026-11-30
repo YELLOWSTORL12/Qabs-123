@@ -170,3 +170,20 @@ test('store draft update and submit use owner API routes with CSRF protection', 
   assert.equal(calls[2].options.method, 'POST');
   assert.ok(calls.slice(1).every(call => new Headers(call.options.headers).get('X-CSRF-Token') === 'csrf-store'));
 });
+
+test('admin store review client routes use CSRF-protected same-origin requests', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    return url.endsWith('/me') ? json(200, { csrfToken: 'csrf-review' }) : json(200, { ok: true });
+  }});
+  await api.listAdminStoreReviews();
+  await api.reviewStoreDraft('store-456', { action: 'request_changes', note: 'Add missing details' });
+  assert.deepEqual(calls.map(call => call.url), [
+    '/studio/api/me',
+    '/studio/api/admin/store-reviews',
+    '/studio/api/admin/store-drafts/store-456/review'
+  ]);
+  assert.equal(calls[2].options.method, 'POST');
+  assert.equal(new Headers(calls[2].options.headers).get('X-CSRF-Token'), 'csrf-review');
+});
