@@ -16,7 +16,7 @@ test('fetches CSRF state before mutations', async () => {
     calls.push({url, options});
     return url.endsWith('/me') ? json(200,{csrfToken:'csrf-test-only'}) : json(201,{ok:true});
   }});
-  await api.createStoreDraft({name:'Demo'});
+  await api.createStoreDraft({name:'Demo',template_key:'tpl_demo',attempt_id:'123e4567-e89b-42d3-a456-426614174000'});
   assert.deepEqual(calls.map(x=>x.url), ['/studio/api/me','/studio/api/store-drafts']);
   assert.equal(new Headers(calls[1].options.headers).get('X-CSRF-Token'),'csrf-test-only');
 });
@@ -87,7 +87,7 @@ test('allows authentication and CSRF-protected mutations on the primary preview 
   });
   await api.login({ email: 'demo@example.test', password: 'not-a-real-password' });
   await api.register({ email: 'new@example.test', password: 'not-a-real-password' });
-  await api.createStoreDraft({ name: 'preview draft' });
+  await api.createStoreDraft({ name: 'preview draft', template_key: 'tpl_preview', attempt_id: '123e4567-e89b-42d3-a456-426614174001' });
   assert.deepEqual(calls, ['/studio/api/auth/login', '/studio/api/auth/register', '/studio/api/me', '/studio/api/store-drafts']);
 });
 
@@ -190,4 +190,34 @@ test('admin store review client routes use CSRF-protected same-origin requests',
   ]);
   assert.equal(calls[2].options.method, 'POST');
   assert.equal(new Headers(calls[2].options.headers).get('X-CSRF-Token'), 'csrf-review');
+});
+
+test('store draft creation sends the deployed Worker contract with a stable attempt id', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    return url.endsWith('/me') ? json(200, { csrfToken: 'csrf-contract' }) : json(201, { ok: true, draft: { id: 'draft-1' } });
+  }});
+  await api.createStoreDraft({
+    name: '  My Store  ',
+    templateId: 'tpl_luxury_gold',
+    attempt_id: '123e4567-e89b-42d3-a456-426614174002',
+    activity: 'ignored until supported',
+  });
+  const call = calls.at(-1);
+  assert.equal(call.url, '/studio/api/store-drafts');
+  assert.deepEqual(JSON.parse(call.options.body), {
+    attempt_id: '123e4567-e89b-42d3-a456-426614174002',
+    template_key: 'tpl_luxury_gold',
+    name: 'My Store',
+  });
+  assert.equal(new Headers(call.options.headers).get('X-CSRF-Token'), 'csrf-contract');
+});
+
+test('store draft creation rejects missing or malformed contract fields before network access', async () => {
+  let calls = 0;
+  const api = createStudioApi({ fetchImpl: async () => { calls++; return json(200, {}); } });
+  assert.throws(() => api.createStoreDraft({ name: 'Valid Name' }), /store_template_key_required/);
+  assert.throws(() => api.createStoreDraft({ name: 'Valid Name', template_key: 'tpl_valid', attempt_id: 'bad' }), /store_attempt_id_invalid/);
+  assert.equal(calls, 0);
 });
