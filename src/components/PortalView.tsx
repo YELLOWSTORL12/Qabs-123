@@ -69,6 +69,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     activeStoreId,
     setActiveStoreId,
     addStore,
+    createServerStoreDraft,
     updateStoreDetails,
     submitStoreForApproval,
     requestPaymentActivation,
@@ -228,7 +229,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     { id: 'company_formation', labelAr: 'تأسيس الشركات', labelEn: 'Company Formation', descAr: 'تأسيس الكيانات وإدارة الملفات والوثائق', icon: Building2, badge: visibleCompanies.length }
   ];
 
-  const handleInlineCreateStore = (e: React.FormEvent) => {
+  const handleInlineCreateStore = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = newStoreName.trim();
     const cleanSlug = newStoreSubdomain.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
@@ -241,7 +242,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
       return;
     }
     const tpl = storeTemplates.find(t => t.id === newStoreTemplate) || storeTemplates[0];
-    addStore({
+    const created = await createServerStoreDraft({
       name: cleanName,
       ownerName: user.name,
       ownerEmail: user.email,
@@ -263,6 +264,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
       paymentApprovalStatus: 'unconfigured',
       gatewayType: 'Tap'
     });
+    if (!created) return;
     setNewStoreName('');
     setNewStoreSubdomain('');
     navigateToTab('overview');
