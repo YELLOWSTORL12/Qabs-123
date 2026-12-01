@@ -27,6 +27,14 @@ An isolated D1 database named `qabs-179-preview-20261130` (ID `a8cdb6bd-f39b-467
 - Verified zero rows in users, sessions, stores, service_requests, invoices and auth_action_tokens.
 - No real customer data, email credentials, payment secrets or production bindings.
 
+## Canonical RBAC contract
+
+The core D1 schema, Worker session allowlist, and Studio role mapper use the same seven role keys: `owner`, `admin`, `staff`, `customer`, `partner`, `store_owner`, and `store_staff`. Studio maps them one-to-one to `super_admin`, `admin`, `staff`, `customer`, `partner`, `store_owner`, and `store_staff`. Unknown roles, `support_agent`, and `compliance_officer` fail closed. No schema migration is needed or applied.
+
+The Worker uses an explicit permission matrix for privileged operations: only `owner` may manage platform/template administration; `owner` and `admin` may access the store review queue and perform review transitions. Staff and customer-facing roles are denied these privileged routes. Store draft endpoints remain owner-scoped in SQL. The full contract is documented in `docs/security/QABS_RBAC_ROLE_CONTRACT.md`.
+
+Support, billing, staff administration, and other demo-only UI modules are not granted operational server permissions by this change. Each requires a dedicated Worker endpoint and route-level authorization before activation.
+
 ## Store draft API implementation
 
 The Worker source includes an owner-scoped draft lifecycle (list, create, edit, submit) and an owner/admin review queue and review mutation. All mutations require an allowed Origin, an authenticated session and the session CSRF token. SQL updates include `owner_user_id` and allowed status predicates.
