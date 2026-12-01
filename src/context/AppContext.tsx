@@ -406,7 +406,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const cleanName = storeData.name.trim();
     const cleanSubdomain = storeData.subdomain.trim().toLowerCase();
     const slug = cleanSubdomain.replace(/\.qabs1\.store$/, '');
-    if (cleanName.length < 2 || !/^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?$/.test(slug)) {
+    if (cleanName.length < 2 || !/^[a-z0-9](?:[a-z0-9-]{0,53}[a-z0-9])?$/.test(slug)) {
       showToast(language === 'ar' ? 'اسم المتجر أو الرابط الفرعي غير صالح.' : 'Store name or subdomain is invalid.');
       return;
     }
@@ -539,7 +539,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const cleanName = storeData.name.trim();
     const cleanSubdomain = storeData.subdomain.trim().toLowerCase();
     const slug = cleanSubdomain.replace(/\.qabs1\.store$/, '');
-    if (cleanName.length < 2 || !/^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?$/.test(slug)) {
+    if (cleanName.length < 2 || !/^[a-z0-9](?:[a-z0-9-]{0,53}[a-z0-9])?$/.test(slug)) {
       showToast(language === 'ar' ? 'اسم المتجر أو الرابط الفرعي غير صالح.' : 'Store name or subdomain is invalid.');
       return false;
     }
