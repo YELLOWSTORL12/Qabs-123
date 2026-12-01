@@ -285,7 +285,11 @@ async function handleRegister(request, env) {
   const valid = validateRegistration(data);
   if (!valid.ok) return json({ error: valid.error }, 400);
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-  if (!await rateLimit(env.DB, `register:${ip}`, 5, 900)) return json({ error: 'too_many_attempts' }, 429);
+  // Avoid blocking unrelated people behind the same mobile/carrier NAT address.
+  // Keep a broad per-IP ceiling and a stricter per-email ceiling to deter abuse.
+  const ipAllowed = await rateLimit(env.DB, `register-ip:${ip}`, 30, 900);
+  const emailAllowed = await rateLimit(env.DB, `register-email:${valid.email}`, 5, 900);
+  if (!ipAllowed || !emailAllowed) return json({ error: 'too_many_attempts' }, 429);
   const existing = await env.DB.prepare('SELECT id,status FROM users WHERE email=? COLLATE NOCASE').bind(valid.email).first();
   if (existing?.status === 'active') return json({ ok: true, message: 'If registration can proceed, a verification email will be sent.' }, 202);
   let userId = existing?.id;
