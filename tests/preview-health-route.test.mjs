@@ -78,6 +78,6 @@ test('store API aliases forward to the canonical Studio API namespace', async ()
       }
     });
     assert.equal(response.status, 200);
-    assert.equal(forwardedPath, path.replace(/^\\/api/, '/studio/api'));
+    assert.equal(forwardedPath, path.replace(/^\/api/, '/studio/api'));
   }
 });
