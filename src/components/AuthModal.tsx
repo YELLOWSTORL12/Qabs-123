@@ -101,8 +101,10 @@ export const AuthModal: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => setAuthMode('register')}
-            className={`flex-1 py-2.5 font-medium transition-colors cursor-pointer text-center ${
+            disabled
+            aria-disabled="true"
+            title={isAr ? 'التسجيل غير متاح في المعاينة حالياً' : 'Registration is unavailable in preview'}
+            className={`flex-1 py-2.5 font-medium transition-colors cursor-not-allowed opacity-50 text-center ${
               authMode === 'register'
                 ? 'text-[#00A389] border-b-2 border-[#00A389] font-bold bg-[#082030]'
                 : 'text-slate-400 hover:text-white'
@@ -112,8 +114,10 @@ export const AuthModal: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => setAuthMode('recover')}
-            className={`flex-1 py-2.5 font-medium transition-colors cursor-pointer text-center ${
+            disabled
+            aria-disabled="true"
+            title={isAr ? 'استعادة كلمة المرور غير متاحة في المعاينة حالياً' : 'Password recovery is unavailable in preview'}
+            className={`flex-1 py-2.5 font-medium transition-colors cursor-not-allowed opacity-50 text-center ${
               authMode === 'recover'
                 ? 'text-cyan-400 border-b-2 border-cyan-400 font-bold bg-[#082030]'
                 : 'text-slate-400 hover:text-white'
@@ -125,6 +129,13 @@ export const AuthModal: React.FC = () => {
 
         {/* Form Body */}
         <div className="p-6 space-y-4">
+          {authMode !== 'login' && (
+            <div role="status" className="rounded-lg border border-amber-700/70 bg-amber-950/40 px-3 py-2.5 text-xs leading-6 text-amber-200">
+              {isAr
+                ? 'التسجيل واستعادة كلمة المرور غير متاحين حالياً في بيئة المعاينة. لم يتم تفعيل إرسال البريد بعد.'
+                : 'Registration and password recovery are currently unavailable in preview. Email delivery has not been enabled.'}
+            </div>
+          )}
           {authMode === 'login' && (
             <form onSubmit={handleLoginSubmit} className="space-y-4">
               <div>
@@ -244,7 +255,8 @@ export const AuthModal: React.FC = () => {
 
               <button
                 type="submit"
-                disabled={isSubmitting}
+                disabled
+                aria-disabled="true"
                 aria-busy={isSubmitting}
                 className="w-full py-2.5 bg-gradient-to-r from-[#00A389] to-[#2DD4BF] text-slate-950 font-bold rounded-lg text-xs hover:from-[#008F78] hover:to-[#14B8A6] transition-all cursor-pointer shadow-md"
               >
@@ -257,8 +269,8 @@ export const AuthModal: React.FC = () => {
             <form onSubmit={handleRecoverSubmit} className="space-y-4">
               <p className="text-xs text-slate-300 leading-relaxed">
                 {isAr
-                  ? 'أدخل بريد حسابك. إذا كان الحساب موجوداً وكان إرسال البريد متاحاً، فسيصلك رابط صالح لمدة 15 دقيقة.'
-                  : 'Enter your account email. If the account exists and email delivery is available, a 15-minute reset link will be sent.'}
+                  ? 'استعادة كلمة المرور متوقفة في بيئة المعاينة حتى تفعيل خدمة البريد واختبارها.'
+                  : 'Password recovery is disabled in preview until email delivery is configured and tested.'}
               </p>
 
               <div>
@@ -287,7 +299,8 @@ export const AuthModal: React.FC = () => {
 
               <button
                 type="submit"
-                disabled={isSubmitting}
+                disabled
+                aria-disabled="true"
                 aria-busy={isSubmitting}
                 className="w-full py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-lg text-xs transition-colors cursor-pointer"
               >
