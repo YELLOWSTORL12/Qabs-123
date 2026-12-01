@@ -114,3 +114,14 @@ test('preview health keeps registration and recovery disabled when email configu
   assert.equal(body.registrationEnabled, false);
   assert.equal(body.passwordRecoveryEnabled, false);
 });
+
+test('valid email verification stays pending and does not consume its token when password-setup email is unavailable', async () => {
+  const DB = noWriteDb();
+  const response = await worker.fetch(post('/auth/verify-email', { token: 'a'.repeat(64) }), {
+    APP_ORIGIN: 'https://preview.example.test',
+    DB
+  });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: 'email_delivery_not_configured' });
+  assert.equal(DB.state.writes, 0);
+});
