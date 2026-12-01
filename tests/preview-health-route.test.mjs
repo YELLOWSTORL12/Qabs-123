@@ -56,3 +56,28 @@ test('preview health fails closed when the Worker is unavailable or not the isol
   assert.equal(response.status, 503);
   assert.equal((await response.json()).status, 'degraded');
 });
+
+import { onRequest as onStoreDraftsRequest } from '../functions/api/store-drafts/[[path]].js';
+import { onRequest as onStoreContentRequest } from '../functions/api/store-content/[[path]].js';
+
+test('store API aliases forward to the canonical Studio API namespace', async () => {
+  for (const [handler, path] of [
+    [onStoreDraftsRequest, '/api/store-drafts'],
+    [onStoreContentRequest, '/api/store-content/products']
+  ]) {
+    let forwardedPath = '';
+    const response = await handler({
+      request: new Request('https://preview.example' + path),
+      env: {
+        STUDIO_API: {
+          fetch: async request => {
+            forwardedPath = new URL(request.url).pathname;
+            return Response.json({ ok: true });
+          }
+        }
+      }
+    });
+    assert.equal(response.status, 200);
+    assert.equal(forwardedPath, path.replace(/^\\/api/, '/studio/api'));
+  }
+});
