@@ -104,6 +104,29 @@ export const AdminView: React.FC = () => {
     );
   }
 
+  // Fail closed: this view still reads and mutates browser-local demo state.
+  // Keep privileged controls hidden until every admin operation is backed by
+  // authenticated server APIs and audited end-to-end.
+  return (
+    <div className="max-w-2xl mx-auto px-4 py-16 text-center">
+      <div className="rounded-2xl border border-amber-300 bg-amber-50 p-8 text-amber-950">
+        <AlertTriangle className="w-10 h-10 mx-auto mb-3" />
+        <h2 className="text-lg font-black">
+          {isAr ? 'وحدة الإدارة غير مفعّلة في المعاينة' : 'Admin workspace is unavailable in preview'}
+        </h2>
+        <p className="mt-3 text-sm leading-7">
+          {isAr
+            ? 'صلاحية حسابك الإدارية معروفة، لكن أدوات الإدارة لم تُربط بعد بالكامل بخدمات خادمية موثوقة. أوقفنا إجراءات الإدارة التجريبية مؤقتاً لمنع تسجيل تغييرات محلية على أنها عمليات حقيقية.'
+            : 'Your administrator role is recognized, but admin tools are not yet fully connected to trusted server services. Demo-only controls are temporarily hidden to prevent local changes from appearing as real operations.'}
+        </p>
+        <p className="mt-3 text-xs text-amber-800">
+          {isAr ? 'ستُتاح هذه الوحدة بعد اكتمال واجهات الإدارة واختبارات الصلاحيات والتدقيق.' : 'This workspace will reopen after admin APIs, authorization, and audit tests are complete.'}
+        </p>
+      </div>
+    </div>
+  );
+
+  /* Existing local-only admin UI is intentionally retained below for later API integration.
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       {/* Central Control Header */}
