@@ -241,3 +241,11 @@ test('lists authenticated store drafts through the same-origin server API', asyn
   assert.equal(calls[0].options.credentials, 'same-origin');
   assert.deepEqual(result, { stores: [] });
 });
+
+
+test('fails closed for missing, malformed, and case-mismatched server roles', async () => {
+  const { mapServerRole } = await import('../src/services/studioApi.mjs');
+  for (const role of [undefined, null, '', 'Admin', 'SUPER_ADMIN', {}, 0]) {
+    assert.equal(mapServerRole(role), null, `unexpected role mapping for ${String(role)}`);
+  }
+});
