@@ -31,7 +31,7 @@ export const ResetPasswordView: React.FC<Props> = ({ token, onBackToLogin }) => 
           <div className="rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-3 text-[#D4AF37]"><ShieldCheck className="h-6 w-6" /></div>
           <div>
             <h1 className="text-lg font-bold">{isAr ? 'إعادة تعيين كلمة المرور' : 'Reset your password'}</h1>
-            <p className="text-xs text-slate-400">{isAr ? 'رابط آمن لمرة واحدة وصالح لمدة 15 دقيقة' : 'Secure single-use link, valid for 15 minutes'}</p>
+            <p className="text-xs text-slate-400">{isAr ? 'رابط آمن لمرة واحدة وصالح لمدة 30 دقيقة' : 'Secure single-use link, valid for 30 minutes'}</p>
           </div>
         </div>
         {!validToken ? (
