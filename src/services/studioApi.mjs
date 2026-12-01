@@ -1,6 +1,25 @@
 // Same-origin API client for the QABS portal.
 // It never stores or returns session tokens; authentication remains in secure cookies.
 const API_PREFIX = '/studio/api';
+// Map only explicit server roles to elevated client capabilities. Unknown roles fail closed.
+export function mapServerRole(role) {
+  switch (role) {
+    case 'owner':
+    case 'admin':
+      return 'super_admin';
+    case 'staff':
+      return 'support_agent';
+    case 'compliance_officer':
+      return 'compliance_officer';
+    case 'customer':
+    case 'partner':
+    case 'store_owner':
+    case 'store_staff':
+    default:
+      return 'merchant';
+  }
+}
+
 export class StudioApiError extends Error {
   constructor(message, status, payload) { super(message); this.name = 'StudioApiError'; this.status = status; this.payload = payload; }
 }
