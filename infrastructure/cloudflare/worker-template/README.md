@@ -1,8 +1,8 @@
 # Cloudflare Worker Template — Preview Only
 
-This directory contains an initial authentication Worker template. The repository-root `wrangler.jsonc` deploys the React static-assets preview separately; it does not expose this Worker or bind D1.
+This directory contains an initial authentication Worker template. The repository-root `wrangler.jsonc` deploys the React static-assets preview separately. The authentication API runs as the isolated Worker `qabs-179-auth-preview`.
 
-An isolated D1 database named `qabs-179-preview-20261130` was created on 2026-11-30 in APAC. Migrations `0001_qabs_core.sql` and `0002_auth_action_tokens.sql` were applied successfully and the expected tables/roles were verified. The database is empty and is **not yet bound to this Worker**.
+An isolated D1 database named `qabs-179-preview-20261130` (ID `a8cdb6bd-f39b-467f-9e09-0ee46a0a56d7`) was created on 2026-11-30 in APAC. Migrations `0001_qabs_core.sql` and `0002_auth_action_tokens.sql` were applied successfully and the expected tables/roles were verified. A read-only Cloudflare settings check on 2026-12-01 confirms the Worker has a `DB` binding pointing to this exact isolated database. The database was verified empty at the last recorded D1 inspection; no customer or owner account was created.
 
 ## Implemented routes in source
 
@@ -33,10 +33,10 @@ The current `POST /studio/api/store-drafts` contract accepts `{ "name": "Store n
 
 ## Remaining before Worker integration
 
-1. Bind this Worker to the isolated D1 database only.
-2. Add D1 integration tests for login/session/CSRF/rate limiting and tenant isolation.
-3. Implement email verification and password recovery with one-time hashed tokens.
-4. Configure an email provider only in isolated preview after separate approval; no email has been sent.
+1. Add live D1 integration tests for login/session/CSRF/rate limiting, token lifecycle, and tenant isolation against this isolated database.
+2. Implement email verification and password recovery with one-time hashed tokens using the existing `auth_action_tokens` table.
+3. Configure the selected email provider only in isolated preview after explicit approval; no email has been sent and no provider secret is currently bound.
+4. Keep signup and recovery UI disabled until delivery and token lifecycle are verified end to end.
 5. Connect the frontend after the API contract and security tests pass.
 
 ## Security and release limitations
@@ -44,7 +44,7 @@ The current `POST /studio/api/store-drafts` contract accepts `{ "name": "Store n
 - Public registration remains intentionally disabled with 503.
 - Password recovery is not implemented.
 - This Worker is not the full workspace, stores, billing or admin API.
-- The isolated D1 database is provisioned and migrated, but not bound to the Worker.
+- The isolated D1 database is provisioned, migrated, and its exact ID is confirmed in the Worker `DB` binding. This configuration check does not itself prove that every API query succeeds against D1.
 - CI success does not prove D1 connectivity, deployment, email delivery or production readiness.
 - No custom domain, production route, production database, payment integration or live secret is configured.
 - Do not bind this Worker to production hostnames or production databases.
