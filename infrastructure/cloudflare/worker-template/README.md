@@ -6,7 +6,8 @@ An isolated D1 database named `qabs-179-preview-20261130` (ID `a8cdb6bd-f39b-467
 
 ## Implemented routes in source
 
-- `POST /studio/api/auth/register` — intentionally blocked with 503 until email verification is implemented; it does not touch D1.
+- `POST /studio/api/auth/register` — creates a pending customer account and sends a verification link only when `RESEND_API_KEY` and `MAIL_FROM` are configured; otherwise fails closed with 503 before D1 writes.
+- `POST /studio/api/auth/verify-email` — consumes a 32-byte random, SHA-256-hashed, single-use token and activates the pending account; token expires after 30 minutes.
 - `POST /studio/api/auth/login` — verifies the password hash and creates a session.
 - `GET /studio/api/me` — returns the authenticated profile and CSRF token.
 - `POST /studio/api/auth/logout` — checks Origin and CSRF before revoking the session.
@@ -15,7 +16,8 @@ An isolated D1 database named `qabs-179-preview-20261130` (ID `a8cdb6bd-f39b-467
 - `POST /studio/api/store-drafts` — creates an owner-scoped draft after Origin and CSRF checks.
 - `PATCH /studio/api/store-drafts/:id` — edits only an owned draft or changes-requested store.
 - `POST /studio/api/store-drafts/:id/submit` — submits only an owned draft or changes-requested store.
-- Password forgot/reset routes deliberately return 503 until a verified email-delivery workflow exists.
+- `POST /studio/api/auth/password/forgot` — returns a generic response for unknown accounts and sends a single-use reset link for verified accounts when Resend is configured.
+- `POST /studio/api/auth/password/reset` — validates and consumes a single-use token, changes the password, and revokes existing sessions. Reset tokens expire after 30 minutes.
 
 ## Preview database
 
@@ -34,17 +36,18 @@ The current `POST /studio/api/store-drafts` contract accepts `{ "name": "Store n
 ## Remaining before Worker integration
 
 1. Add live D1 integration tests for login/session/CSRF/rate limiting, token lifecycle, and tenant isolation against this isolated database.
-2. Implement email verification and password recovery with one-time hashed tokens using the existing `auth_action_tokens` table.
-3. Configure the selected email provider only in isolated preview after explicit approval; no email has been sent and no provider secret is currently bound.
-4. Keep signup and recovery UI disabled until delivery and token lifecycle are verified end to end.
-5. Connect the frontend after the API contract and security tests pass.
+1. Configure `RESEND_API_KEY` as a Worker secret and `MAIL_FROM` as a non-secret sender setting on the isolated preview Worker only, after the owner authorizes the sender/domain. No provider secret is currently bound and no email has been sent.
+2. Add D1 integration tests for token creation, expiration, single-use, password update and session revocation; current CI tests cover fail-closed behavior but do not yet exercise successful delivery or D1 token transactions.
+3. Keep signup and recovery UI disabled until the provider is configured and a controlled delivery test is approved and passes.
+4. Confirm the verification/reset links use the deployed preview origin and complete browser acceptance before enabling customer-facing controls.
 
 ## Security and release limitations
 
-- Public registration remains intentionally disabled with 503.
-- Password recovery is not implemented.
+- Public registration and password recovery backend flows are implemented in source but fail closed with 503 while Resend configuration is absent.
+- Signup and recovery UI remain intentionally disabled pending an approved sender/domain, secret binding, and successful end-to-end email tests.
+- No actual email has been sent from this implementation.
 - This Worker is not the full workspace, stores, billing or admin API.
 - The isolated D1 database is provisioned, migrated, and its exact ID is confirmed in the Worker `DB` binding. This configuration check does not itself prove that every API query succeeds against D1.
 - CI success does not prove D1 connectivity, deployment, email delivery or production readiness.
-- No custom domain, production route, production database, payment integration or live secret is configured.
+- No email provider secret, custom production domain, production route, production database, payment integration or live secret is configured.
 - Do not bind this Worker to production hostnames or production databases.
