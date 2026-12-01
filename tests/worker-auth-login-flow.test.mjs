@@ -107,3 +107,55 @@ test('preview login rejects invalid credentials without issuing a session', asyn
   assert.equal(DB.state.session, null);
   assert.equal(DB.state.audits.length, 0);
 });
+
+
+test('login rate limit blocks the eleventh attempt in the configured window', async () => {
+  const passwordHash = await hashPassword('strong-test-password-123');
+  const DB = memoryDb({
+    id: 'synthetic-customer-rate-limit',
+    email: 'customer@example.test',
+    password_hash: passwordHash,
+    status: 'active',
+    display_name: 'Synthetic Customer',
+    business_name: null,
+    business_type: 'individual'
+  });
+  const env = { APP_ORIGIN: 'https://preview.example.test', DB };
+  let lastResponse;
+  for (let attempt = 0; attempt < 11; attempt += 1) {
+    lastResponse = await worker.fetch(new Request('https://preview.example.test/studio/api/auth/login', {
+      method: 'POST',
+      headers: { Origin: 'https://preview.example.test', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'customer@example.test', password: 'incorrect-password' })
+    }), env);
+  }
+  assert.equal(lastResponse.status, 429);
+  assert.deepEqual(await lastResponse.json(), { error: 'too_many_attempts' });
+  assert.equal(DB.state.rateAttempts, 11);
+  assert.equal(DB.state.session, null);
+  assert.equal(DB.state.audits.length, 0);
+});
+
+test('login persists only a hash of the opaque session token', async () => {
+  const passwordHash = await hashPassword('strong-test-password-123');
+  const DB = memoryDb({
+    id: 'synthetic-customer-token-hash',
+    email: 'customer@example.test',
+    password_hash: passwordHash,
+    status: 'active',
+    display_name: 'Synthetic Customer',
+    business_name: null,
+    business_type: 'individual'
+  });
+  const env = { APP_ORIGIN: 'https://preview.example.test', DB };
+  const response = await worker.fetch(new Request('https://preview.example.test/studio/api/auth/login', {
+    method: 'POST',
+    headers: { Origin: 'https://preview.example.test', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'customer@example.test', password: 'strong-test-password-123' })
+  }), env);
+  assert.equal(response.status, 200);
+  const token = response.headers.get('Set-Cookie').split(';', 1)[0].split('=')[1];
+  assert.ok(DB.state.session.tokenHash);
+  assert.notEqual(DB.state.session.tokenHash, token);
+  assert.equal(DB.state.session.tokenHash.length, 43);
+});
