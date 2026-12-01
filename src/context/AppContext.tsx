@@ -1231,7 +1231,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const resolveTicket = (id: string) => {
-    if (user.role !== 'super_admin' && user.role !== 'support_agent') {
+    if (!['super_admin', 'admin', 'staff'].includes(user.role)) {
       showToast(language === 'ar' ? 'ليس لديك صلاحية إغلاق تذاكر الدعم.' : 'You are not allowed to resolve support tickets.');
       return;
     }
