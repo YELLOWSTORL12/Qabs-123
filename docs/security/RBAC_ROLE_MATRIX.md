@@ -34,3 +34,11 @@ This change does not implement full staff ticket permissions, store-member assig
 ## Validation still required
 
 Automated policy tests validate D1/Worker/Studio role-list parity, mapping, and the endpoint permission matrix. Before deployment, run the same positive and negative checks against a dedicated isolated D1 and browser E2E sessions for all seven roles. Do not apply schema changes to any live database as part of this PR.
+
+## Preview deployment contract
+
+- The customer-facing preview is built by the Cloudflare Pages project `qabs-portal-preview`.
+- The Pages production branch remains `fix/store-draft-contract-20261130`, which serves the preview hostname `preview.qabs1.store`; this PR branch is configured as a separate Pages preview deployment.
+- `wrangler.jsonc` remains Pages-only. Worker-only `previews` and `assets` fields must not be added to that file because Pages rejects them.
+- Branch-specific Workers Builds triggers run the application build check only and intentionally skip Worker deployment. The `qabs-1232` production Worker remains untouched.
+- No production DNS, Worker route, live database, email delivery, or payment configuration is changed by this PR.
