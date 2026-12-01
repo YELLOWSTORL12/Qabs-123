@@ -329,8 +329,6 @@ async function handleVerifyEmail(request, env) {
       .bind(now, now, tokenHash, now),
     env.DB.prepare("UPDATE auth_action_tokens SET consumed_at=? WHERE token_hash=? AND purpose='email_verification' AND consumed_at IS NULL AND invalidated_at IS NULL AND expires_at>?")
       .bind(now, tokenHash, now),
-    env.DB.prepare("UPDATE auth_action_tokens SET invalidated_at=? WHERE user_id=(SELECT user_id FROM auth_action_tokens WHERE token_hash=? AND purpose='email_verification') AND purpose='email_verification' AND token_hash<>? AND consumed_at IS NULL AND invalidated_at IS NULL")
-      .bind(now, tokenHash, tokenHash)
   ]);
   if (!result?.[0]?.results?.length) return json({ error: 'invalid_or_expired_token' }, 400);
   const user = result[0].results[0];
@@ -377,14 +375,12 @@ async function handleResetPassword(request, env) {
   const result = await env.DB.batch([
     env.DB.prepare("UPDATE users SET password_hash=?,updated_at=? WHERE id=(SELECT user_id FROM auth_action_tokens WHERE token_hash=? AND purpose='password_reset' AND consumed_at IS NULL AND invalidated_at IS NULL AND expires_at>?) AND status='active' RETURNING id")
       .bind(passwordHash, now, tokenHash, now),
-    env.DB.prepare("UPDATE auth_action_tokens SET consumed_at=? WHERE token_hash=? AND purpose='password_reset' AND consumed_at IS NULL AND invalidated_at IS NULL AND expires_at>?")
+    env.DB.prepare("UPDATE sessions SET revoked_at=? WHERE user_id=(SELECT user_id FROM auth_action_tokens WHERE token_hash=? AND purpose='password_reset' AND consumed_at IS NULL AND invalidated_at IS NULL AND expires_at>?) AND revoked_at IS NULL")
       .bind(now, tokenHash, now),
-    env.DB.prepare("UPDATE auth_action_tokens SET invalidated_at=? WHERE user_id=(SELECT user_id FROM auth_action_tokens WHERE token_hash=? AND purpose='password_reset') AND purpose='password_reset' AND token_hash<>? AND consumed_at IS NULL AND invalidated_at IS NULL")
-      .bind(now, tokenHash, tokenHash),
-    env.DB.prepare("UPDATE sessions SET revoked_at=? WHERE user_id=(SELECT user_id FROM auth_action_tokens WHERE token_hash=? AND purpose='password_reset') AND revoked_at IS NULL")
-      .bind(now, tokenHash),
-    env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) SELECT ?,id,'auth.password_reset_completed','user',id,'success' FROM users WHERE id=(SELECT user_id FROM auth_action_tokens WHERE token_hash=? AND purpose='password_reset')")
-      .bind(crypto.randomUUID(), tokenHash)
+    env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) SELECT ?,id,'auth.password_reset_completed','user',id,'success' FROM users WHERE id=(SELECT user_id FROM auth_action_tokens WHERE token_hash=? AND purpose='password_reset' AND consumed_at IS NULL AND invalidated_at IS NULL AND expires_at>?)")
+      .bind(crypto.randomUUID(), tokenHash, now),
+    env.DB.prepare("UPDATE auth_action_tokens SET consumed_at=? WHERE token_hash=? AND purpose='password_reset' AND consumed_at IS NULL AND invalidated_at IS NULL AND expires_at>?")
+      .bind(now, tokenHash, now)
   ]);
   if (!result?.[0]?.results?.length) return json({ error: 'invalid_or_expired_token_or_password' }, 400);
   return json({ ok: true, message: 'password_reset_complete' });
