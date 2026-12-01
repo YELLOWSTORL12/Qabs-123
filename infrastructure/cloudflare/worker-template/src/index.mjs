@@ -6,13 +6,13 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Canonical role catalogue shared by session validation and route authorization.
 export const ROLE_KEYS = Object.freeze(['owner', 'admin', 'staff', 'customer', 'partner', 'store_owner', 'store_staff']);
 export const ROLE_PERMISSIONS = Object.freeze({
-  owner: Object.freeze(['platform:manage', 'stores:review', 'stores:read_all', 'tickets:resolve', 'templates:manage']),
-  admin: Object.freeze(['stores:review', 'tickets:resolve']),
-  staff: Object.freeze(['tickets:resolve']),
-  customer: Object.freeze(['stores:manage_own', 'requests:manage_own']),
-  partner: Object.freeze(['partner:manage_own']),
-  store_owner: Object.freeze(['stores:manage_own']),
-  store_staff: Object.freeze(['stores:manage_assigned'])
+  owner: Object.freeze(['platform:manage', 'stores:review', 'templates:manage']),
+  admin: Object.freeze(['stores:review']),
+  staff: Object.freeze([]),
+  customer: Object.freeze([]),
+  partner: Object.freeze([]),
+  store_owner: Object.freeze([]),
+  store_staff: Object.freeze([])
 });
 export function roleCan(role, permission) {
   return ROLE_KEYS.includes(role) && ROLE_PERMISSIONS[role].includes(permission);
