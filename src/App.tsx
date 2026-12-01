@@ -100,7 +100,7 @@ const MainLayout: React.FC = () => {
 
       <Header
         onOpenFormationModal={() => handleOpenFormationWithState()}
-        onOpenStoreModal={() => setStoreModalOpen(true)}
+        onOpenStoreModal={openStoreModal}
       />
 
       {workspaceStorageBlocked && (
@@ -157,7 +157,7 @@ const MainLayout: React.FC = () => {
         {mode === 'billing' && isAuthenticated && <BillingSubscriptionView />}
         {mode === 'admin' && isAuthenticated && <AdminView />}
         {mode === 'template_hub' && isAuthenticated && <TemplateHubView />}
-      </main>/main>
+      </main>
 
       <Footer />
 
