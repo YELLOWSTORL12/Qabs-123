@@ -42,9 +42,10 @@ export async function onRequest({ request, env }) {
       api: ok ? 'ok' : 'unavailable',
       productionReady: false,
       payments: false,
-      email: 'not_configured',
-      registrationEnabled: false,
-      passwordRecoveryEnabled: false
+      email: payload?.emailConfigured === true ? 'configured_unverified' : 'not_configured',
+      emailDeliveryVerified: payload?.emailDeliveryVerified === true,
+      registrationEnabled: payload?.emailConfigured === true && payload?.registrationEnabled === true,
+      passwordRecoveryEnabled: payload?.emailConfigured === true && payload?.passwordRecoveryEnabled === true
     }, { status: ok ? 200 : 503, headers });
   } catch {
     return Response.json({
