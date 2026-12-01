@@ -1,3 +1,5 @@
+/** @typedef {import('../types/index.ts').StoreInstance} StoreInstance */
+
 const LIFECYCLE = {
   draft: { status: 'draft', approvalStatus: 'draft' },
   submitted: { status: 'pending_approval', approvalStatus: 'pending_review' },
@@ -19,7 +21,7 @@ function dateOnly(value) {
  * Local template/design choices are intentionally not inferred as persisted fields.
  * @param {unknown} rows
  * @param {{id?: string, email?: string, displayName?: string, display_name?: string}} profile
- * @returns {Array<Record<string, any>>}
+ * @returns {StoreInstance[]}
  */
 export function mapServerStoreDrafts(rows, profile) {
   if (!Array.isArray(rows) || typeof profile?.id !== 'string' || !profile.id || typeof profile?.email !== 'string' || !profile.email) return [];
