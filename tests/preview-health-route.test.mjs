@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { onRequest } from '../functions/health.js';
+
+test('Pages Functions route manifests include health and Studio API endpoints', async () => {
+  for (const relativePath of ['../_routes.json', '../public/_routes.json']) {
+    const manifest = JSON.parse(await readFile(new URL(relativePath, import.meta.url), 'utf8'));
+    assert.ok(manifest.include.includes('/health'), `${relativePath} must route /health through Pages Functions`);
+    assert.ok(manifest.include.includes('/studio/api/*'), `${relativePath} must route Studio API requests through Pages Functions`);
+  }
+});
 
 test('preview health probes the Worker root health endpoint', async () => {
   let requestedUrl = '';
