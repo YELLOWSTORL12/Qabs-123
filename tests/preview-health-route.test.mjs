@@ -3,11 +3,15 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { onRequest } from '../functions/health.js';
 
-test('Pages Functions route manifests include health and Studio API endpoints', async () => {
+test('Pages Functions route manifests include API, storefront and Studio endpoints', async () => {
   for (const relativePath of ['../_routes.json', '../public/_routes.json']) {
     const manifest = JSON.parse(await readFile(new URL(relativePath, import.meta.url), 'utf8'));
     assert.ok(manifest.include.includes('/health'), `${relativePath} must route /health through Pages Functions`);
-    assert.ok(manifest.include.includes('/studio/api/*'), `${relativePath} must route Studio API requests through Pages Functions`);
+    assert.ok(manifest.include.includes('/api/*'), `${relativePath} must route API endpoints through Pages Functions`);
+    assert.ok(manifest.include.includes('/storefront-assets/*'), `${relativePath} must route storefront asset proxy requests through Pages Functions`);
+    assert.ok(manifest.include.includes('/storefront/*'), `${relativePath} must route storefront requests through Pages Functions`);
+    assert.ok(manifest.include.includes('/templates/*'), `${relativePath} must route template requests through Pages Functions`);
+    assert.ok(manifest.include.includes('/studio/*'), `${relativePath} must route Studio requests through Pages Functions`);
   }
 });
 
