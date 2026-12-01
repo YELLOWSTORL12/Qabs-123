@@ -169,7 +169,6 @@ export const Header: React.FC<HeaderProps> = ({ onOpenFormationModal, onOpenStor
             <button
               onClick={() => {
                 setActionMenuOpen(!actionMenuOpen);
-                setRoleMenuOpen(false);
               }}
               className="px-3.5 py-2 text-xs font-bold text-white bg-gradient-to-r from-[#004457] via-[#006D77] to-[#00A896] hover:opacity-95 rounded-lg shadow-sm transition-all cursor-pointer flex items-center gap-1.5"
             >
