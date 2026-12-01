@@ -33,13 +33,13 @@ The Worker source includes an owner-scoped draft lifecycle (list, create, edit, 
 
 The current `POST /studio/api/store-drafts` contract accepts `{ "name": "Store name" }` and returns `{ "store": { "id", "name", "slug", "status", "created_at", "updated_at" } }`. The Worker generates the slug server-side. It does not currently accept template metadata or an idempotency key; the client must not claim that either is persisted or enforced. Admin review uses `GET /studio/api/admin/store-reviews` and `POST /studio/api/admin/store-drafts/:id/review`; supported transitions include approve, mark_published (workflow state only), request_changes, reject and suspend. These routes remain source-only until the Worker is safely deployed and integrated with the isolated D1 database.
 
-## Remaining before Worker integration
+## Remaining before customer-facing activation
 
-1. Add live D1 integration tests for login/session/CSRF/rate limiting, token lifecycle, and tenant isolation against this isolated database.
-1. Configure `RESEND_API_KEY` as a Worker secret and `MAIL_FROM` as a non-secret sender setting on the isolated preview Worker only, after the owner authorizes the sender/domain. No provider secret is currently bound and no email has been sent.
-2. Add D1 integration tests for token creation, expiration, single-use, password update and session revocation; current CI tests cover fail-closed behavior but do not yet exercise successful delivery or D1 token transactions.
-3. Keep signup and recovery UI disabled until the provider is configured and a controlled delivery test is approved and passes.
-4. Confirm the verification/reset links use the deployed preview origin and complete browser acceptance before enabling customer-facing controls.
+1. Add live D1 integration tests for login/session/CSRF/rate limiting, token creation, expiry, single-use, password updates and session revocation. Current tests cover fail-closed behavior only.
+2. Configure `RESEND_API_KEY` as a Worker secret and `MAIL_FROM` as a non-secret sender setting on the isolated preview Worker only, after the owner authorizes the sender/domain. No provider secret is currently bound and no email has been sent.
+3. After separate approval, send a controlled test email and verify delivery, token consumption and expiry on the isolated D1 database.
+4. Keep signup and recovery UI disabled until provider setup, D1 tests, and controlled delivery pass.
+5. Complete authenticated browser acceptance before enabling customer-facing controls.
 
 ## Security and release limitations
 
