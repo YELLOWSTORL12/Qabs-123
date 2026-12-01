@@ -10,11 +10,16 @@ export const VerifyEmailView: React.FC<Props> = ({ token }) => {
   const { language } = useApp();
   const isAr = language === 'ar';
   const [state, setState] = useState<'loading' | 'success' | 'error'>('loading');
+  const [passwordSetupEmailSent, setPasswordSetupEmailSent] = useState<boolean | null>(null);
 
   useEffect(() => {
     let active = true;
     api.verifyEmail(token)
-      .then(() => { if (active) setState('success'); })
+      .then((result: any) => {
+        if (!active) return;
+        setPasswordSetupEmailSent(result?.passwordSetupEmailSent === true);
+        setState('success');
+      })
       .catch(() => { if (active) setState('error'); });
     return () => { active = false; };
   }, [token]);
@@ -30,12 +35,14 @@ export const VerifyEmailView: React.FC<Props> = ({ token }) => {
           {state === 'loading'
             ? (isAr ? 'جارٍ التحقق من الرابط...' : 'Checking your verification link...')
             : state === 'success'
-              ? (isAr ? 'تم تأكيد بريدك الإلكتروني وتفعيل الحساب. يمكنك الآن تسجيل الدخول.' : 'Your email is verified and your account is active. You can now sign in.')
+              ? (passwordSetupEmailSent
+                ? (isAr ? 'تم تأكيد ملكية البريد. أرسلنا رسالة منفصلة لتعيين كلمة مرور جديدة. لن تتمكن من الدخول قبل إكمال هذه الخطوة.' : 'Your email is verified. We sent a separate link to set a new password. You cannot sign in until you complete that step.')
+                : (isAr ? 'تم تأكيد البريد، لكن تعذر إرسال رابط تعيين كلمة المرور. الحساب محمي ولا يمكن الدخول إليه بعد. استخدم استعادة كلمة المرور لطلب رابط جديد.' : 'Your email is verified, but we could not send the password setup link. The account remains locked. Use password recovery to request a new link.'))
               : (isAr ? 'الرابط غير صالح أو منتهي الصلاحية أو سبق استخدامه. اطلب رسالة تحقق جديدة.' : 'This link is invalid, expired, or already used. Request a new verification email.')}
         </p>
         {state === 'success' && (
-          <a href="/login" className="mt-6 inline-flex w-full justify-center rounded-lg bg-gradient-to-r from-[#D4AF37] to-[#F3E5AB] px-4 py-3 text-sm font-bold text-slate-950">
-            {isAr ? 'الانتقال لتسجيل الدخول' : 'Continue to sign in'}
+          <a href="/forgot-password" className="mt-6 inline-flex w-full justify-center rounded-lg bg-gradient-to-r from-[#D4AF37] to-[#F3E5AB] px-4 py-3 text-sm font-bold text-slate-950">
+            {isAr ? 'طلب رابط تعيين كلمة المرور' : 'Request a password setup link'}
           </a>
         )}
       </section>

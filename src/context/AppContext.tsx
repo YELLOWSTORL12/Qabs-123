@@ -1365,11 +1365,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const normalizedEmail = String(profile.email || '').trim().toLowerCase();
     const persistedName = String(profile.displayName || profile.display_name || displayName).trim();
     const persistedBusinessName = String(profile.businessName || profile.business_name || companyName).trim();
+    const mappedRole = mapServerRole(profile.role);
+    if (!mappedRole) throw new Error('unsupported_server_role');
     setUser({
       id: profile.id,
       name: persistedName || normalizedEmail.split('@')[0] || 'QABS User',
       email: normalizedEmail,
-      role: mapServerRole(profile.role),
+      role: mappedRole,
       avatar: '',
       ...(persistedBusinessName ? { companyName: persistedBusinessName } : {}),
       credits: 0
@@ -1402,6 +1404,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(language === 'ar' ? 'تم تسجيل الدخول والتحقق من الجلسة.' : 'Signed in; server session verified.');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'authentication_failed';
+      if (message === 'unsupported_server_role') {
+        // A valid session with an unknown role must not remain active in the browser.
+        try { await studioApi.logout(); } catch { /* Fail closed in the UI even if revocation cannot be confirmed. */ }
+      }
       showToast(language === 'ar' ? `تعذر تسجيل الدخول: ${message}` : `Sign-in failed: ${message}`);
     }
   };

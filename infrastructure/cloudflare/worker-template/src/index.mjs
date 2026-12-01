@@ -96,14 +96,24 @@ async function createSession(db, userId) {
   await db.prepare('INSERT INTO sessions(id,user_id,token_hash,csrf_token,expires_at) VALUES(?,?,?,?,?)').bind(id, userId, await sha256(token), csrfToken, expiresAt).run();
   return { token, csrfToken, expiresAt };
 }
+export const SERVER_ROLE_KEYS = Object.freeze(['owner', 'admin', 'staff', 'customer', 'partner', 'store_owner', 'store_staff']);
+const SERVER_ROLE_SET = new Set(SERVER_ROLE_KEYS);
+const STORE_DRAFT_ROLES = new Set(['owner', 'customer', 'partner', 'store_owner']);
+export function canManageOwnStoreDrafts(role) {
+  return SERVER_ROLE_SET.has(role) && STORE_DRAFT_ROLES.has(role);
+}
+export function canReviewStores(role) {
+  return SERVER_ROLE_SET.has(role) && (role === 'owner' || role === 'admin');
+}
+
 async function currentSession(request, env) {
   const token = getCookie(request, cookieName(env));
   if (!/^[A-Za-z0-9_-]{40,64}$/.test(token)) return null;
   const tokenHash = await sha256(token);
   return env.DB.prepare(`SELECT s.id AS session_id,s.csrf_token,s.expires_at,u.id,u.email,u.display_name,u.business_name,u.business_type,u.status,r.role_key AS role
     FROM sessions s JOIN users u ON u.id=s.user_id JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id
-    WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND u.status='active' AND r.role_key IN ('customer','owner','admin','staff','partner','store_owner','store_staff')
-    ORDER BY CASE r.role_key WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END LIMIT 1`).bind(tokenHash, new Date().toISOString()).first();
+    WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND u.status='active' AND r.role_key IN ('owner','admin','staff','customer','partner','store_owner','store_staff')
+    ORDER BY CASE r.role_key WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'store_owner' THEN 2 WHEN 'customer' THEN 3 WHEN 'partner' THEN 4 WHEN 'store_staff' THEN 5 WHEN 'staff' THEN 6 ELSE 99 END LIMIT 1`).bind(tokenHash, new Date().toISOString()).first();
 }
 
 export function validateStoreDraft(data) {
@@ -124,6 +134,7 @@ async function handleListStoreDrafts(request, env) {
   if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
   const row = await currentSession(request, env);
   if (!row) return json({ error: 'authentication_required' }, 401);
+  if (!canManageOwnStoreDrafts(row.role)) return json({ error: 'store_draft_forbidden' }, 403);
   const result = await env.DB.prepare(
     "SELECT id,name,slug,status,review_note,created_at,updated_at FROM stores WHERE owner_user_id=? ORDER BY updated_at DESC LIMIT 100"
   ).bind(row.id).all();
@@ -132,6 +143,7 @@ async function handleListStoreDrafts(request, env) {
 async function handleCreateStoreDraft(request, env) {
   const auth = await mutationSession(request, env);
   if (auth.error) return auth.error;
+  if (!canManageOwnStoreDrafts(auth.row.role)) return json({ error: 'store_draft_forbidden' }, 403);
   const data = await readJson(request);
   const valid = validateStoreDraft(data);
   if (!valid.ok) return json({ error: valid.error }, 400);
@@ -150,6 +162,7 @@ async function handleCreateStoreDraft(request, env) {
 async function handleUpdateStoreDraft(request, env, storeId) {
   const auth = await mutationSession(request, env);
   if (auth.error) return auth.error;
+  if (!canManageOwnStoreDrafts(auth.row.role)) return json({ error: 'store_draft_forbidden' }, 403);
   const data = await readJson(request);
   const valid = validateStoreDraft(data);
   if (!valid.ok) return json({ error: valid.error }, 400);
@@ -166,6 +179,7 @@ async function handleUpdateStoreDraft(request, env, storeId) {
 async function handleSubmitStoreDraft(request, env, storeId) {
   const auth = await mutationSession(request, env);
   if (auth.error) return auth.error;
+  if (!canManageOwnStoreDrafts(auth.row.role)) return json({ error: 'store_draft_forbidden' }, 403);
   const now = new Date().toISOString();
   const updated = await env.DB.prepare(
     "UPDATE stores SET status='submitted',review_note=NULL,updated_at=? WHERE id=? AND owner_user_id=? AND status IN ('draft','changes_requested') RETURNING id,name,slug,status,created_at,updated_at"
@@ -189,14 +203,14 @@ export function validateStoreReview(data) {
 async function requireStoreReviewer(request, env) {
   const auth = await mutationSession(request, env);
   if (auth.error) return auth;
-  if (!['owner', 'admin'].includes(auth.row.role)) return { error: json({ error: 'store_review_forbidden' }, 403) };
+  if (!canReviewStores(auth.row.role)) return { error: json({ error: 'store_review_forbidden' }, 403) };
   return auth;
 }
 async function handleStoreReviewQueue(request, env) {
   if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
   const row = await currentSession(request, env);
   if (!row) return json({ error: 'authentication_required' }, 401);
-  if (!['owner', 'admin'].includes(row.role)) return json({ error: 'store_review_forbidden' }, 403);
+  if (!canReviewStores(row.role)) return json({ error: 'store_review_forbidden' }, 403);
   const result = await env.DB.prepare(
     "SELECT id,owner_user_id,name,slug,status,review_note,created_at,updated_at FROM stores WHERE status IN ('submitted','approved','published','changes_requested','rejected','suspended') ORDER BY CASE status WHEN 'submitted' THEN 0 ELSE 1 END,updated_at ASC LIMIT 100"
   ).all();
@@ -328,19 +342,42 @@ async function handleVerifyEmail(request, env) {
   const data = await readJson(request, 2048);
   const token = typeof data?.token === 'string' ? data.token : '';
   if (!/^[a-f0-9]{64}$/i.test(token)) return json({ error: 'invalid_or_expired_token' }, 400);
+  // Verification must not activate an account unless the mailbox owner can receive
+  // the separate password-setup link. Otherwise the pending account stays locked.
+  if (!emailProviderReady(env)) return json({ error: 'email_delivery_not_configured' }, 503);
   const now = new Date().toISOString();
   const tokenHash = await sha256(token);
+  // Discard the password chosen before mailbox ownership was proven. A random,
+  // undisclosed credential keeps the account non-loginable until the mailbox owner
+  // completes the one-time password-reset/setup flow.
+  const lockedPasswordHash = await hashPassword(randomToken(48));
   const result = await env.DB.batch([
-    env.DB.prepare("UPDATE users SET status='active',email_verified_at=?,updated_at=? WHERE id=(SELECT user_id FROM auth_action_tokens WHERE token_hash=? AND purpose='email_verification' AND consumed_at IS NULL AND invalidated_at IS NULL AND expires_at>?) AND status='pending' RETURNING id")
-      .bind(now, now, tokenHash, now),
+    env.DB.prepare("UPDATE users SET password_hash=?,status='active',email_verified_at=?,updated_at=? WHERE id=(SELECT user_id FROM auth_action_tokens WHERE token_hash=? AND purpose='email_verification' AND consumed_at IS NULL AND invalidated_at IS NULL AND expires_at>?) AND status='pending' RETURNING id,email")
+      .bind(lockedPasswordHash, now, now, tokenHash, now),
     env.DB.prepare("UPDATE auth_action_tokens SET consumed_at=? WHERE token_hash=? AND purpose='email_verification' AND consumed_at IS NULL AND invalidated_at IS NULL AND expires_at>?")
       .bind(now, tokenHash, now),
   ]);
   if (!result?.[0]?.results?.length) return json({ error: 'invalid_or_expired_token' }, 400);
   const user = result[0].results[0];
-  await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'auth.email_verified','user',?,'success')")
+  const setupAction = await createActionToken(env.DB, user.id, 'password_reset');
+  const delivery = await sendAuthEmail(env, {
+    to: user.email,
+    purpose: 'password_reset',
+    token: setupAction.token,
+    tokenId: setupAction.tokenId
+  });
+  if (!delivery.ok) {
+    await env.DB.prepare('UPDATE auth_action_tokens SET invalidated_at=? WHERE id=? AND consumed_at IS NULL')
+      .bind(new Date().toISOString(), setupAction.tokenId).run();
+    await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'auth.email_verified_password_setup_delivery_failed','user',?,'failure')")
+      .bind(crypto.randomUUID(), user.id, user.id).run();
+    // Verification succeeded, but the account remains inaccessible. The user can
+    // request another password-reset link after mail delivery is restored.
+    return json({ ok: true, passwordSetupEmailSent: false, message: 'email_verified_password_setup_unavailable' }, 202);
+  }
+  await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'auth.email_verified_password_setup_sent','user',?,'success')")
     .bind(crypto.randomUUID(), user.id, user.id).run();
-  return json({ ok: true, message: 'email_verified' });
+  return json({ ok: true, passwordSetupEmailSent: true, message: 'email_verified_password_setup_sent' });
 }
 async function handleForgotPassword(request, env) {
   if (!originAllowed(request, env)) return json({ error: 'origin_not_allowed' }, 403);
@@ -427,7 +464,18 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Allow': 'GET, POST, OPTIONS', 'Cache-Control': 'no-store' } });
-    if (url.pathname === '/health' && request.method === 'GET') return json({ service: 'QABS Preview Auth API', environment: env.APP_ENV || 'preview', productionReady: false });
+    if (url.pathname === '/health' && request.method === 'GET') {
+      const emailConfigured = emailProviderReady(env);
+      return json({
+        service: 'QABS Preview Auth API',
+        environment: env.APP_ENV || 'preview',
+        productionReady: false,
+        emailConfigured,
+        emailDeliveryVerified: false,
+        registrationEnabled: emailConfigured,
+        passwordRecoveryEnabled: emailConfigured
+      });
+    }
     if (!url.pathname.startsWith('/studio/api/')) return json({ error: 'not_found' }, 404);
     const path = url.pathname.slice('/studio/api'.length);
 

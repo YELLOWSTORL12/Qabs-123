@@ -22,7 +22,11 @@ test('preview health probes the Worker root health endpoint', async () => {
           return Response.json({
             service: 'QABS Preview Auth API',
             environment: 'preview',
-            productionReady: false
+            productionReady: false,
+            emailConfigured: true,
+            emailDeliveryVerified: false,
+            registrationEnabled: true,
+            passwordRecoveryEnabled: true
           });
         }
       }
@@ -34,8 +38,10 @@ test('preview health probes the Worker root health endpoint', async () => {
   assert.equal(body.api, 'ok');
   assert.equal(body.productionReady, false);
   assert.equal(body.payments, false);
-  assert.equal(body.registrationEnabled, false);
-  assert.equal(body.passwordRecoveryEnabled, false);
+  assert.equal(body.email, 'configured_unverified');
+  assert.equal(body.emailDeliveryVerified, false);
+  assert.equal(body.registrationEnabled, true);
+  assert.equal(body.passwordRecoveryEnabled, true);
 });
 
 test('preview health fails closed when the Worker is unavailable or not the isolated preview API', async () => {
