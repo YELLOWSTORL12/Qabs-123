@@ -1420,13 +1420,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         businessName: companyName.trim() || null,
         businessType: 'individual'
       });
-      const profile = await studioApi.me();
-      if (!profile?.id || !profile?.email) throw new Error('registered_profile_unavailable');
-      applyServerUser(profile, name, companyName);
       setAuthModalOpen(false);
+      setAuthMode('login');
       showToast(language === 'ar'
-        ? 'تم إنشاء الحساب والتحقق من الجلسة.'
-        : 'Account created and session verified.');
+        ? 'تم استلام طلب التسجيل. افحص بريدك الوارد والرسائل غير المرغوب فيها واضغط رابط التحقق قبل تسجيل الدخول.'
+        : 'Registration request received. Check your inbox and spam folder, then use the verification link before signing in.');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'registration_failed';
       showToast(language === 'ar' ? `تعذر إنشاء الحساب: ${message}` : `Account creation failed: ${message}`);
@@ -1441,7 +1439,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     try {
       const result = await studioApi.requestPasswordReset(normalizedEmail);
-      if (result?.accepted !== true) throw new Error('password_recovery_unavailable');
+      if (result?.ok !== true) throw new Error('password_recovery_unavailable');
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'password_recovery_failed';
@@ -1457,7 +1455,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     try {
       const result = await studioApi.resetPassword({ token, password });
-      if (result?.passwordChanged !== true) throw new Error('password_reset_unconfirmed');
+      if (result?.ok !== true) throw new Error('password_reset_unconfirmed');
       setUser({ id: 'guest', name: 'زائر متاجر قبس', email: 'guest@qabs1.store', role: 'merchant', avatar: '', credits: 0 });
       showToast(language === 'ar' ? 'تم تغيير كلمة المرور. سجّل الدخول مجدداً.' : 'Password changed. Please sign in again.');
       return true;
