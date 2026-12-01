@@ -1,6 +1,6 @@
 import { inspectLocalWorkspace, isLocalSnapshotCurrent, writeLocalSnapshot } from '../utils/local-workspace-guard.mjs';
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
-import { createStudioApi } from '../services/studioApi.mjs';
+import { createStudioApi, mapServerRole } from '../services/studioApi.mjs';
 
 const studioApi = createStudioApi();
 import {
@@ -1322,7 +1322,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: profile.id,
       name: persistedName || normalizedEmail.split('@')[0] || 'QABS User',
       email: normalizedEmail,
-      role: profile.role === 'admin' ? 'super_admin' : 'merchant',
+      role: mapServerRole(profile.role),
       avatar: '',
       ...(persistedBusinessName ? { companyName: persistedBusinessName } : {}),
       credits: 0
