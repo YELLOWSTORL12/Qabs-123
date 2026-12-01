@@ -97,8 +97,8 @@ export const AdminView: React.FC = () => {
       <div className="max-w-2xl mx-auto px-4 py-16 text-center">
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-8 text-amber-900">
           <ShieldCheck className="w-10 h-10 mx-auto mb-3" />
-          <h2 className="text-lg font-black">{isAr ? 'هذه لوحة معاينة الإدارة العليا فقط' : 'Super-admin demo preview only'}</h2>
-          <p className="mt-2 text-sm">{isAr ? 'بدّل دور العرض التجريبي إلى الإدارة العليا للمتابعة. هذا ليس نظام صلاحيات إنتاجياً.' : 'Switch the demo preview role to super admin to continue. This is not production authorization.'}</p>
+          <h2 className="text-lg font-black">{isAr ? 'غير مصرح لك بالوصول إلى لوحة الإدارة' : 'Admin access required'}</h2>
+          <p className="mt-2 text-sm">{isAr ? 'تحتاج إلى حساب يحمل صلاحية الإدارة للوصول إلى هذه الصفحة.' : 'This account does not have the required server-assigned administrator role.'}</p>
         </div>
       </div>
     );
