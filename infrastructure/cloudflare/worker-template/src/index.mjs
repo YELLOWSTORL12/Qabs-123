@@ -321,7 +321,7 @@ async function handleVerifyEmail(request, env) {
   if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
   const data = await readJson(request, 2048);
   const token = typeof data?.token === 'string' ? data.token : '';
-  if (!/^[A-Za-z0-9_-]{40,64}$/.test(token)) return json({ error: 'invalid_or_expired_token' }, 400);
+  if (!/^[a-f0-9]{64}$/i.test(token)) return json({ error: 'invalid_or_expired_token' }, 400);
   const now = new Date().toISOString();
   const tokenHash = await sha256(token);
   const result = await env.DB.batch([
@@ -368,7 +368,7 @@ async function handleResetPassword(request, env) {
   const data = await readJson(request, 4096);
   const token = typeof data?.token === 'string' ? data.token : '';
   const password = typeof data?.password === 'string' ? data.password : '';
-  if (!/^[A-Za-z0-9_-]{40,64}$/.test(token) || password.length < 12 || password.length > 128) {
+  if (!/^[a-f0-9]{64}$/i.test(token) || password.length < 12 || password.length > 128) {
     return json({ error: 'invalid_or_expired_token_or_password' }, 400);
   }
   const tokenHash = await sha256(token);
