@@ -112,3 +112,53 @@ test('store update rejects missing CSRF before querying or writing tenant data',
   assert.equal(state.writes.length, 0);
   assert.equal(state.auditEvents.length, 0);
 });
+
+
+test('store submission cannot transition a draft owned by a different customer', async () => {
+  const state = { update: null, auditEvents: [] };
+  const session = {
+    session_id: 'synthetic-session-a',
+    csrf_token: 'csrf-token-a',
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    id: 'customer-a',
+    email: 'customer-a@example.test',
+    display_name: 'Customer A',
+    business_name: null,
+    business_type: 'individual',
+    status: 'active',
+    role: 'customer'
+  };
+  const DB = {
+    prepare(sql) {
+      let values = [];
+      return {
+        bind(...args) { values = args; return this; },
+        async first() {
+          if (sql.includes('SELECT s.id AS session_id')) return session;
+          if (sql.includes("UPDATE stores SET status='submitted'")) {
+            state.update = { sql, values };
+            // Simulate D1 owner predicate: the target belongs to customer B.
+            return null;
+          }
+          return null;
+        },
+        async run() {
+          if (sql.includes('INSERT INTO audit_events')) state.auditEvents.push({ sql, values });
+          return { success: true };
+        },
+        async all() { return { results: [] }; }
+      };
+    }
+  };
+  const { request, env } = authenticatedRequest('/store-drafts/store-owned-by-b/submit', {
+    method: 'POST'
+  });
+  const response = await worker.fetch(request, { ...env, DB });
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { error: 'store_not_found_or_not_submittable' });
+  assert.ok(state.update);
+  assert.match(state.update.sql, /id=\\? AND owner_user_id=\\?/);
+  assert.equal(state.update.values[1], 'store-owned-by-b');
+  assert.equal(state.update.values[2], 'customer-a');
+  assert.equal(state.auditEvents.length, 0);
+});
