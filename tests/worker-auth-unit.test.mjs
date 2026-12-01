@@ -182,3 +182,103 @@ test('store review actions enforce valid actions and mandatory review notes', ()
   assert.deepEqual(validateStoreReview({ action: 'go_live' }), { ok: false, error: 'invalid_review_action' });
   assert.deepEqual(validateStoreReview({ action: 'approve', note: 'x'.repeat(1001) }), { ok: false, error: 'invalid_review_note' });
 });
+
+
+test('store draft submission requires the authenticated session CSRF token', async () => {
+  const token = 'a'.repeat(40);
+  let lifecycleWriteAttempted = false;
+  const sessionRow = {
+    session_id: 'session-1',
+    csrf_token: 'csrf-submit-test',
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    id: 'user-1',
+    email: 'customer@example.test',
+    display_name: 'Customer',
+    business_name: null,
+    business_type: 'individual',
+    role: 'customer'
+  };
+  const env = {
+    APP_ORIGIN: 'https://preview.example.test',
+    DB: {
+      prepare(sql) {
+        return {
+          bind() { return this; },
+          first: async () => {
+            if (sql.includes('SELECT s.id AS session_id')) return sessionRow;
+            if (sql.includes("UPDATE stores SET status='submitted'")) {
+              lifecycleWriteAttempted = true;
+              return { id: 'store-1', status: 'submitted' };
+            }
+            return null;
+          },
+          run: async () => ({ success: true })
+        };
+      }
+    }
+  };
+  const cookie = sessionCookie(token, env).split(';')[0];
+  const response = await worker.fetch(new Request('https://preview.example.test/studio/api/store-drafts/store-1/submit', {
+    method: 'POST',
+    headers: { Origin: 'https://preview.example.test', Cookie: cookie, 'Content-Type': 'application/json' },
+    body: '{}'
+  }), env);
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, 'csrf_rejected');
+  assert.equal(lifecycleWriteAttempted, false);
+});
+
+test('store draft submission updates only the authenticated owner draft and records an audit event', async () => {
+  const token = 'b'.repeat(40);
+  const statements = [];
+  const sessionRow = {
+    session_id: 'session-2',
+    csrf_token: 'csrf-submit-ok',
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    id: 'owner-user-1',
+    email: 'customer@example.test',
+    display_name: 'Customer',
+    business_name: null,
+    business_type: 'individual',
+    role: 'customer'
+  };
+  const env = {
+    APP_ORIGIN: 'https://preview.example.test',
+    DB: {
+      prepare(sql) {
+        return {
+          values: [],
+          bind(...values) { this.values = values; return this; },
+          first: async () => {
+            if (sql.includes('SELECT s.id AS session_id')) return sessionRow;
+            if (sql.includes("UPDATE stores SET status='submitted'")) {
+              statements.push({ sql, values: this.values });
+              return { id: 'store-1', owner_user_id: 'owner-user-1', name: 'QABS Store', slug: 'qabs-store-a1b2c3', status: 'submitted' };
+            }
+            return null;
+          },
+          run: async () => { statements.push({ sql, values: this.values }); return { success: true }; }
+        };
+      }
+    }
+  };
+  const cookie = sessionCookie(token, env).split(';')[0];
+  const response = await worker.fetch(new Request('https://preview.example.test/studio/api/store-drafts/store-1/submit', {
+    method: 'POST',
+    headers: {
+      Origin: 'https://preview.example.test',
+      Cookie: cookie,
+      'X-CSRF-Token': 'csrf-submit-ok',
+      'Content-Type': 'application/json'
+    },
+    body: '{}'
+  }), env);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.store.id, 'store-1');
+  assert.equal(body.store.status, 'submitted');
+  const lifecycle = statements.find(item => item.sql.includes("UPDATE stores SET status='submitted'"));
+  assert.ok(lifecycle);
+  assert.ok(lifecycle.sql.includes('owner_user_id=?'));
+  assert.ok(statements.some(item => item.sql.includes('store.draft.submit')));
+});
