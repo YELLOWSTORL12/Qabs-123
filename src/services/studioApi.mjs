@@ -5,8 +5,10 @@ const API_PREFIX = '/studio/api';
 export function mapServerRole(role) {
   switch (role) {
     case 'owner':
-    case 'admin':
       return 'super_admin';
+    case 'admin':
+      // The current UI has no distinct admin role. Keep non-owner admins out of owner-only controls.
+      return 'support_agent';
     case 'staff':
       return 'support_agent';
     case 'compliance_officer':
@@ -15,8 +17,9 @@ export function mapServerRole(role) {
     case 'partner':
     case 'store_owner':
     case 'store_staff':
-    default:
       return 'merchant';
+    default:
+      return null;
   }
 }
 
