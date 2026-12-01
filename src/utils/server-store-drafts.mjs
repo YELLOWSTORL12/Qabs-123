@@ -1,0 +1,65 @@
+const LIFECYCLE = {
+  draft: { status: 'draft', approvalStatus: 'draft' },
+  submitted: { status: 'pending_approval', approvalStatus: 'pending_review' },
+  approved: { status: 'draft', approvalStatus: 'approved_published' },
+  published: { status: 'draft', approvalStatus: 'approved_published' },
+  changes_requested: { status: 'draft', approvalStatus: 'changes_requested' },
+  rejected: { status: 'suspended', approvalStatus: 'rejected' },
+  suspended: { status: 'suspended', approvalStatus: 'rejected' }
+};
+
+function dateOnly(value) {
+  if (typeof value !== 'string') return new Date().toISOString().slice(0, 10);
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+}
+
+/**
+ * Build the authenticated user's store list exclusively from server-owned records.
+ * Local template/design choices are intentionally not inferred as persisted fields.
+ * @param {unknown} rows
+ * @param {{id?: string, email?: string, displayName?: string, display_name?: string}} profile
+ * @returns {Array<Record<string, any>>}
+ */
+export function mapServerStoreDrafts(rows, profile) {
+  if (!Array.isArray(rows) || typeof profile?.id !== 'string' || !profile.id || typeof profile?.email !== 'string' || !profile.email) return [];
+  const ownerEmail = profile.email.trim().toLowerCase();
+  const ownerName = String(profile.displayName || profile.display_name || ownerEmail.split('@')[0] || 'QABS User').trim();
+
+  return rows.flatMap(row => {
+    if (!row || typeof row !== 'object') return [];
+    const id = typeof row.id === 'string' ? row.id.trim() : '';
+    const name = typeof row.name === 'string' ? row.name.trim() : '';
+    const slug = typeof row.slug === 'string' ? row.slug.trim().toLowerCase() : '';
+    if (!id || name.length < 2 || name.length > 100 || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(slug)) return [];
+    const lifecycle = LIFECYCLE[String(row.status || '')] || LIFECYCLE.draft;
+    return [{
+      id,
+      ownerId: profile.id,
+      ownerName,
+      ownerEmail,
+      name,
+      activityAr: '',
+      activityEn: '',
+      country: '',
+      defaultLanguage: 'ar',
+      subdomain: `${slug}.qabs1.store`,
+      currency: 'SAR',
+      theme: 'gold_executive',
+      productsCount: 0,
+      ordersCount: 0,
+      totalRevenue: 0,
+      status: lifecycle.status,
+      approvalStatus: lifecycle.approvalStatus,
+      adminFeedback: typeof row.review_note === 'string' ? row.review_note : undefined,
+      paymentConnected: false,
+      paymentApprovalStatus: 'unconfigured',
+      gatewayType: 'Stripe',
+      domainStatus: 'none',
+      domainVerified: false,
+      createdAt: dateOnly(row.created_at),
+      sections: [],
+      designVersions: []
+    }];
+  });
+}

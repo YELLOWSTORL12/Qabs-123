@@ -1,6 +1,7 @@
 import { inspectLocalWorkspace, isLocalSnapshotCurrent, writeLocalSnapshot } from '../utils/local-workspace-guard.mjs';
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { createStudioApi, mapServerRole } from '../services/studioApi.mjs';
+import { mapServerStoreDrafts } from '../utils/server-store-drafts.mjs';
 
 const studioApi = createStudioApi();
 import {
@@ -178,6 +179,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
   const [initialWorkspace] = useState(() => inspectLocalWorkspace(workspaceStorage, LOCAL_WORKSPACE_KEY));
   const persistenceRef = useRef(initialWorkspace);
+  const serverStoreHydrationRef = useRef(0);
   const [workspaceStorageBlocked, setWorkspaceStorageBlocked] = useState(!initialWorkspace.writable);
   const savedWorkspace: LocalWorkspaceData = initialWorkspace.data;
 
@@ -269,6 +271,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [refunds, setRefunds] = useState<RefundRecord[]>(savedRefunds);
 
   // Auth modal states
+  const [serverStoresLoading, setServerStoresLoading] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'recover'>('login');
 
@@ -406,7 +409,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const cleanName = storeData.name.trim();
     const cleanSubdomain = storeData.subdomain.trim().toLowerCase();
     const slug = cleanSubdomain.replace(/\.qabs1\.store$/, '');
-    if (cleanName.length < 2 || !/^[a-z0-9](?:[a-z0-9-]{0,53}[a-z0-9])?$/.test(slug)) {
+    if (cleanName.length < 2 || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(slug)) {
       showToast(language === 'ar' ? 'اسم المتجر أو الرابط الفرعي غير صالح.' : 'Store name or subdomain is invalid.');
       return;
     }
@@ -532,6 +535,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const createServerStoreDraft = async (
     storeData: Omit<StoreInstance, 'id' | 'productsCount' | 'ordersCount' | 'totalRevenue' | 'createdAt'>
   ): Promise<boolean> => {
+    if (serverStoresLoading) {
+      showToast(language === 'ar' ? 'جارٍ تحميل متاجرك المحفوظة، حاول بعد لحظة.' : 'Your saved stores are still loading. Try again in a moment.');
+      return false;
+    }
     if (!user.id || user.id === 'guest') {
       showToast(language === 'ar' ? 'سجّل الدخول أولاً لإنشاء متجر محفوظ.' : 'Sign in before creating a saved store.');
       return false;
@@ -1325,6 +1332,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
+  const hydrateServerStoreDrafts = async (profile: { id: string; email: string; displayName?: string; display_name?: string }) => {
+    const requestId = ++serverStoreHydrationRef.current;
+    setServerStoresLoading(true);
+    // Never expose browser-local demo stores as the authenticated account's server records.
+    setStores([]);
+    setActiveStoreId('');
+    try {
+      const payload = await studioApi.listStoreDrafts();
+      if (requestId !== serverStoreHydrationRef.current) return;
+      const serverStores = mapServerStoreDrafts(payload?.stores, profile);
+      setStores(serverStores);
+      setActiveStoreId(serverStores[0]?.id || '');
+    } catch {
+      if (requestId === serverStoreHydrationRef.current) {
+        setStores([]);
+        setActiveStoreId('');
+      }
+    } finally {
+      if (requestId === serverStoreHydrationRef.current) setServerStoresLoading(false);
+    }
+  };
+
+  const clearServerStoreState = () => {
+    serverStoreHydrationRef.current += 1;
+    setServerStoresLoading(false);
+    setStores([]);
+    setActiveStoreId('');
+  };
+
   const applyServerUser = (profile: { id: string; email: string; role?: string; displayName?: string; display_name?: string; businessName?: string | null; business_name?: string | null }, displayName = '', companyName = '') => {
     const normalizedEmail = String(profile.email || '').trim().toLowerCase();
     const persistedName = String(profile.displayName || profile.display_name || displayName).trim();
@@ -1338,6 +1374,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...(persistedBusinessName ? { companyName: persistedBusinessName } : {}),
       credits: 0
     });
+    void hydrateServerStoreDrafts({ ...profile, email: normalizedEmail, displayName: persistedName });
   };
 
   useEffect(() => {
@@ -1439,6 +1476,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(language === 'ar' ? `تعذر تأكيد الخروج من الخادم: ${message}` : `Server sign-out could not be confirmed: ${message}`);
       return;
     }
+    clearServerStoreState();
     setUser({
       id: 'guest',
       name: 'زائر متاجر قبس',

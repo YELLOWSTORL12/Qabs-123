@@ -228,3 +228,16 @@ test('maps explicit server roles to least-privilege UI roles', async () => {
   assert.equal(mapServerRole('unexpected'), 'merchant');
   assert.equal(mapServerRole(undefined), 'merchant');
 });
+
+
+test('lists authenticated store drafts through the same-origin server API', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    return json(200, { stores: [] });
+  }});
+  const result = await api.listStoreDrafts();
+  assert.deepEqual(calls.map(call => call.url), ['/studio/api/store-drafts']);
+  assert.equal(calls[0].options.credentials, 'same-origin');
+  assert.deepEqual(result, { stores: [] });
+});
