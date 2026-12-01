@@ -13,7 +13,7 @@ QABS has one account identity and one authentication lifecycle per person: one n
 - The portal Worker currently reads a single users.role field; GET /api/me returns that scalar role.
 - New registrations are created with role client.
 - Studio maps only the seven persisted D1 roles explicitly: owner → super_admin, admin → admin, staff → staff, customer → customer, partner → partner, store_owner → store_owner, and store_staff → store_staff. Unknown or unpersisted roles fail closed.
-- Admin navigation is gated by the single user.role value.
+- Admin navigation is shown only for the server-assigned owner/admin effective role; privileged tools remain unavailable until server-backed admin APIs are complete.
 - Thus a shared login already exists, but simultaneous customer + admin capabilities are not implemented end-to-end.
 
 ## Target additive data model
