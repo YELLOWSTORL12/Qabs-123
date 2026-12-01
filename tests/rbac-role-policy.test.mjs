@@ -7,7 +7,7 @@ import { SERVER_ROLE_KEYS, canManageOwnStoreDrafts, canReviewStores } from '../i
 test('D1, Worker and Studio share the exact seven-role server contract', () => {
   const expected = ['owner', 'admin', 'staff', 'customer', 'partner', 'store_owner', 'store_staff'];
   const schema = readFileSync(new URL('../migrations/0001_qabs_core.sql', import.meta.url), 'utf8');
-  const roleConstraint = schema.match(/role_key TEXT NOT NULL UNIQUE CHECK \\(role_key IN \\(([^)]+)\\)\\)/)?.[1] || '';
+  const roleConstraint = schema.split("role_key TEXT NOT NULL UNIQUE CHECK (role_key IN (")[1]?.split("))")[0] || '';
   const schemaRoles = [...roleConstraint.matchAll(/'([^']+)'/g)].map(match => match[1]);
   assert.deepEqual(schemaRoles, expected);
   assert.deepEqual(SERVER_ROLE_KEYS, expected);
