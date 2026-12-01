@@ -101,7 +101,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenFormationModal, onOpenStor
             }`}
           >
             <Shield className="w-3.5 h-3.5 text-[#007F8B]" />
-            <span>Super Admin</span>
+            <span>{user.role === 'super_admin' ? 'Super Admin' : (isAr ? 'الإدارة' : 'Admin')}</span>
           </button>
           )}
 
