@@ -18,6 +18,7 @@ import { NewStoreModal } from './components/NewStoreModal.tsx';
 import { AIChatModal } from './components/AIChatModal.tsx';
 import { AuthModal } from './components/AuthModal.tsx';
 import { ResetPasswordView } from './components/ResetPasswordView.tsx';
+import { VerifyEmailView } from './components/VerifyEmailView.tsx';
 import { ContentEditorModal } from './components/ContentEditorModal.tsx';
 import { Footer } from './components/Footer.tsx';
 import { LocalBackupButton } from './components/LocalBackupButton.tsx';
@@ -30,7 +31,13 @@ const MainLayout: React.FC = () => {
     const value = window.location.hash.startsWith(prefix) ? window.location.hash.slice(prefix.length) : '';
     return value.length === 64 && [...value].every(char => '0123456789abcdefABCDEF'.includes(char)) ? value : '';
   };
+  const readVerifyToken = () => {
+    const prefix = '#/verify-email/';
+    const value = window.location.hash.startsWith(prefix) ? window.location.hash.slice(prefix.length) : '';
+    return /^[a-f0-9]{64}$/i.test(value) ? value : '';
+  };
   const [resetToken, setResetToken] = useState(readResetToken);
+  const [verifyToken, setVerifyToken] = useState(readVerifyToken);
 
   // Deep links must open the matching authentication screen; otherwise /login
   // renders the public showcase with a closed modal and appears non-functional.
@@ -52,9 +59,9 @@ const MainLayout: React.FC = () => {
   }, [setMode, setAuthMode, setAuthModalOpen]);
 
   useEffect(() => {
-    const syncResetRoute = () => setResetToken(readResetToken());
-    window.addEventListener('hashchange', syncResetRoute);
-    return () => window.removeEventListener('hashchange', syncResetRoute);
+    const syncAuthRoutes = () => { setResetToken(readResetToken()); setVerifyToken(readVerifyToken()); };
+    window.addEventListener('hashchange', syncAuthRoutes);
+    return () => window.removeEventListener('hashchange', syncAuthRoutes);
   }, []);
 
   const returnToLogin = () => {
@@ -86,6 +93,7 @@ const MainLayout: React.FC = () => {
     setFormationModalOpen(true);
   };
 
+  if (verifyToken) return <VerifyEmailView token={verifyToken} />;
   if (resetToken) return <ResetPasswordView token={resetToken} onBackToLogin={returnToLogin} />;
 
   return (
