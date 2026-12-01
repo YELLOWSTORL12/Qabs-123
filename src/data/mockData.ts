@@ -1030,7 +1030,7 @@ export const INITIAL_STAFF: StaffMember[] = [
     id: 'stf_02',
     name: 'سارة المنصوري',
     email: 'sara.m@qabs1.store',
-    role: 'compliance_officer',
+    role: 'staff',
     department: 'مراجعة واعتماد المتاجر والمدفوعات',
     permissions: ['store_review', 'domain_verification', 'payment_audit'],
     status: 'active',
