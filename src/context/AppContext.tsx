@@ -602,7 +602,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast(language === 'ar' ? 'تم حفظ إعدادات وتصميم المتجر محلياً' : 'Store settings & design saved locally');
   };
 
-  const submitStoreForApproval = (storeId: string) => {
+  const submitStoreForApproval = async (storeId: string): Promise<void> => {
     const targetStore = stores.find(s => s.id === storeId);
     if (!canAccessStore(storeId)) {
       showToast(language === 'ar' ? 'لا تملك الوصول إلى هذا المتجر.' : 'You do not have access to this store.');
@@ -612,33 +612,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(language === 'ar' ? 'المتجر المحدد غير موجود.' : 'Selected store was not found.');
       return;
     }
-    if (!targetStore.name.trim() || !targetStore.subdomain.trim()) {
-      showToast(language === 'ar' ? 'أكمل اسم المتجر والنطاق الفرعي أولاً.' : 'Complete the store name and subdomain first.');
+    if (!targetStore.name.trim()) {
+      showToast(language === 'ar' ? 'أدخل اسم المتجر أولاً.' : 'Enter a valid store name first.');
       return;
     }
-    setStores(prev =>
-      prev.map(s =>
-        s.id === storeId
-          ? {
-              ...s,
-              status: 'pending_approval',
-              approvalStatus: 'pending_review',
-              adminFeedback: undefined
-            }
-          : s
-      )
-    );
-    appendAudit(
-      `إرسال المتجر (${targetStore?.name || storeId}) إلى إدارة قبس للمراجعة والاعتماد قبل النشر`,
-      `Submitted store (${targetStore?.name || storeId}) to QABS Admin for publication review`,
-      targetStore?.subdomain || storeId,
-      'info'
-    );
-    showToast(
-      language === 'ar'
-        ? 'تم تسجيل طلب المراجعة محلياً في الوضع التجريبي؛ لم يُرسل إلى خادم.'
-        : 'Review request recorded locally in demo mode; nothing was sent to a server.'
-    );
+    try {
+      // The Worker validates ownership and the current lifecycle state before submission.
+      await studioApi.submitStoreDraft(storeId);
+      setStores(prev =>
+        prev.map(s =>
+          s.id === storeId
+            ? {
+                ...s,
+                status: 'pending_approval',
+                approvalStatus: 'pending_review',
+                adminFeedback: undefined
+              }
+            : s
+        )
+      );
+      appendAudit(
+        `تم إرسال المتجر (${targetStore.name}) إلى إدارة قبس للمراجعة`,
+        `Store (${targetStore.name}) submitted to QABS for review`,
+        targetStore.subdomain || storeId,
+        'info'
+      );
+      showToast(
+        language === 'ar'
+          ? 'تم إرسال مسودة المتجر إلى الخادم بنجاح، وهي بانتظار المراجعة.'
+          : 'Store draft was submitted to the server and is awaiting review.'
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'store_submission_failed';
+      showToast(
+        language === 'ar'
+          ? `تعذر إرسال المتجر للمراجعة: ${message}`
+          : `Could not submit the store for review: ${message}`
+      );
+    }
   };
 
   const reviewStoreApproval = (
