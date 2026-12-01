@@ -115,7 +115,7 @@ export const AuthModal: React.FC = () => {
             type="button"
             onClick={() => setAuthMode('recover')}
             title={isAr ? 'استعادة كلمة المرور' : 'Recover password'}
-            className={`flex-1 py-2.5 font-medium transition-colors cursor-not-allowed opacity-50 text-center ${
+            className={`flex-1 py-2.5 font-medium transition-colors cursor-pointer text-center ${
               authMode === 'recover'
                 ? 'text-cyan-400 border-b-2 border-cyan-400 font-bold bg-[#082030]'
                 : 'text-slate-400 hover:text-white'
@@ -266,8 +266,8 @@ export const AuthModal: React.FC = () => {
             <form onSubmit={handleRecoverSubmit} className="space-y-4">
               <p className="text-xs text-slate-300 leading-relaxed">
                 {isAr
-                  ? 'استعادة كلمة المرور متوقفة في بيئة المعاينة حتى تفعيل خدمة البريد واختبارها.'
-                  : 'Password recovery is disabled in preview until email delivery is configured and tested.'}
+                  ? 'سنرسل رابطاً صالحاً لمدة 30 دقيقة إذا كان البريد مرتبطاً بحساب.'
+                  : 'We will send a link valid for 30 minutes if this email belongs to an account.'}
               </p>
 
               <div>
