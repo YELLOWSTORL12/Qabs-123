@@ -146,7 +146,7 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              {isAr ? 'اقتراح نطاق فرعي (غير محجوز)' : 'Suggested Subdomain (Not Reserved)'}
+              {isAr ? 'اقتراح نطاق فرعي (غير محجوز — سيولّد الخادم الرابط النهائي)' : 'Suggested Subdomain (Not Reserved — server generates the final slug)'}
             </label>
             <div className="flex items-center" dir="ltr">
               <span className="px-3 py-2.5 bg-slate-100 border border-r-0 border-slate-300 rounded-l-xl text-xs text-slate-500 font-mono">
@@ -271,8 +271,8 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
                 {isAr ? 'سياسة الأمان والحوكمة في متاجر قبس:' : 'QABS Stores Governance Policy:'}
               </span>{' '}
               {isAr
-                ? 'سيُحفظ اسم المتجر ومعرّفه ورابطه المولّد كمسودة على الخادم. إعدادات القالب والنشاط والبلد والعملة وبوابة الدفع في هذه المعاينة محلية فقط، ولا تُحفظ خادمياً حالياً. لا يحجز هذا الإجراء نطاقاً ولا يفعّل بوابة دفع ولا ينشر المتجر.'
-                : 'The store name, ID, and server-generated slug are saved as a server-side draft. Template, activity, country, currency, and gateway selections in this preview remain local and are not persisted to the server yet. This does not reserve a domain, activate payments, or publish the store.'}
+                ? 'اقتراح النطاق الذي تدخله هنا لا يُحفظ؛ ينشئ الخادم رابطاً فرعياً نهائياً تلقائياً عند حفظ المسودة. يُحفظ اسم المتجر ومعرّفه والرابط الذي أنشأه الخادم كمسودة. إعدادات القالب والنشاط والبلد والعملة وبوابة الدفع في هذه المعاينة محلية فقط، ولا تُحفظ خادمياً حالياً. لا يحجز هذا الإجراء نطاقاً ولا يفعّل بوابة دفع ولا ينشر المتجر.'
+                : 'The suggested subdomain entered above is not saved; the server generates the final slug automatically. The store name, ID, and server-generated slug are saved as a server-side draft. Template, activity, country, currency, and gateway selections in this preview remain local and are not persisted to the server yet. This does not reserve a domain, activate payments, or publish the store.'}
             </div>
           </div>
 
