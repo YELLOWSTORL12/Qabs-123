@@ -33,6 +33,9 @@ type CentralAdminTab =
   | 'reports'
   | 'audit_logs';
 
+// Keep this disabled until privileged admin actions are fully server-backed and audited.
+const isAdminWorkspaceEnabled = (): boolean => false;
+
 export const AdminView: React.FC = () => {
   const {
     language,
@@ -107,7 +110,8 @@ export const AdminView: React.FC = () => {
   // Fail closed: this view still reads and mutates browser-local demo state.
   // Keep privileged controls hidden until every admin operation is backed by
   // authenticated server APIs and audited end-to-end.
-  return (
+  if (!isAdminWorkspaceEnabled()) {
+    return (
     <div className="max-w-2xl mx-auto px-4 py-16 text-center">
       <div className="rounded-2xl border border-amber-300 bg-amber-50 p-8 text-amber-950">
         <AlertTriangle className="w-10 h-10 mx-auto mb-3" />
@@ -124,7 +128,8 @@ export const AdminView: React.FC = () => {
         </p>
       </div>
     </div>
-  );
+    );
+  }
 
   /* Existing local-only admin UI is intentionally retained below for later API integration. */
   return (
