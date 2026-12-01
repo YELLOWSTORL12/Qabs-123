@@ -319,6 +319,8 @@ async function handleRegister(request, env) {
 async function handleVerifyEmail(request, env) {
   if (!originAllowed(request, env)) return json({ error: 'origin_not_allowed' }, 403);
   if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  if (!await rateLimit(env.DB, `verify-email:${ip}`, 10, 900)) return json({ error: 'too_many_attempts' }, 429);
   const data = await readJson(request, 2048);
   const token = typeof data?.token === 'string' ? data.token : '';
   if (!/^[a-f0-9]{64}$/i.test(token)) return json({ error: 'invalid_or_expired_token' }, 400);
@@ -369,6 +371,8 @@ async function handleResetPassword(request, env) {
   if (!/^[a-f0-9]{64}$/i.test(token) || password.length < 12 || password.length > 128) {
     return json({ error: 'invalid_or_expired_token_or_password' }, 400);
   }
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  if (!await rateLimit(env.DB, `password-reset-complete:${ip}`, 5, 900)) return json({ error: 'too_many_attempts' }, 429);
   const tokenHash = await sha256(token);
   const now = new Date().toISOString();
   const passwordHash = await hashPassword(password);
