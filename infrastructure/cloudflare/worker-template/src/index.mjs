@@ -96,13 +96,14 @@ async function createSession(db, userId) {
   await db.prepare('INSERT INTO sessions(id,user_id,token_hash,csrf_token,expires_at) VALUES(?,?,?,?,?)').bind(id, userId, await sha256(token), csrfToken, expiresAt).run();
   return { token, csrfToken, expiresAt };
 }
-const SESSION_ROLE_KEYS = Object.freeze(['owner', 'admin', 'staff', 'customer', 'partner', 'store_owner', 'store_staff']);
+export const SERVER_ROLE_KEYS = Object.freeze(['owner', 'admin', 'staff', 'customer', 'partner', 'store_owner', 'store_staff']);
+const SERVER_ROLE_SET = new Set(SERVER_ROLE_KEYS);
 const STORE_DRAFT_ROLES = new Set(['owner', 'customer', 'partner', 'store_owner']);
 export function canManageOwnStoreDrafts(role) {
-  return STORE_DRAFT_ROLES.has(role);
+  return SERVER_ROLE_SET.has(role) && STORE_DRAFT_ROLES.has(role);
 }
 export function canReviewStores(role) {
-  return role === 'owner' || role === 'admin';
+  return SERVER_ROLE_SET.has(role) && (role === 'owner' || role === 'admin');
 }
 
 async function currentSession(request, env) {
@@ -112,7 +113,7 @@ async function currentSession(request, env) {
   return env.DB.prepare(`SELECT s.id AS session_id,s.csrf_token,s.expires_at,u.id,u.email,u.display_name,u.business_name,u.business_type,u.status,r.role_key AS role
     FROM sessions s JOIN users u ON u.id=s.user_id JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id
     WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND u.status='active' AND r.role_key IN ('owner','admin','staff','customer','partner','store_owner','store_staff')
-    ORDER BY CASE r.role_key WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'staff' THEN 2 WHEN 'store_owner' THEN 3 WHEN 'store_staff' THEN 4 WHEN 'partner' THEN 5 WHEN 'customer' THEN 6 ELSE 99 END LIMIT 1`).bind(tokenHash, new Date().toISOString()).first();
+    ORDER BY CASE r.role_key WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'store_owner' THEN 2 WHEN 'customer' THEN 3 WHEN 'partner' THEN 4 WHEN 'store_staff' THEN 5 WHEN 'staff' THEN 6 ELSE 99 END LIMIT 1`).bind(tokenHash, new Date().toISOString()).first();
 }
 
 export function validateStoreDraft(data) {
