@@ -1,8 +1,8 @@
 # Cloudflare Worker Template — Preview Only
 
-This directory contains an initial authentication Worker template. The repository-root `wrangler.jsonc` deploys the React static-assets preview separately. The authentication API runs as the isolated Worker `qabs-179-auth-preview`.
+This directory contains the authentication Worker implementation deployed to the isolated preview Worker `qabs-179-auth-preview`. The React static-assets preview is deployed separately through Cloudflare Pages.
 
-An isolated D1 database named `qabs-179-preview-20261130` (ID `a8cdb6bd-f39b-467f-9e09-0ee46a0a56d7`) was created on 2026-11-30 in APAC. Migrations `0001_qabs_core.sql` and `0002_auth_action_tokens.sql` were applied successfully and the expected tables/roles were verified. A read-only Cloudflare settings check on 2026-12-01 confirms the Worker has a `DB` binding pointing to this exact isolated database. The database was verified empty at the last recorded D1 inspection; no customer or owner account was created.
+An isolated D1 database named `qabs-179-preview-20261130` (ID `a8cdb6bd-f39b-467f-9e09-0ee46a0a56d7`) was created on 2026-11-30 in APAC. Migrations `0001_qabs_core.sql` and `0002_auth_action_tokens.sql` were applied successfully and the expected tables/roles were verified. A read-only Cloudflare settings check on 2026-12-01 confirms the Worker has a `DB` binding pointing to this exact isolated database. The email-flow Worker source was uploaded to this preview Worker on 2026-12-01; the `DB` binding and existing non-email settings were preserved. The database was verified empty at the last recorded D1 inspection; no customer or owner account was created.
 
 ## Implemented routes in source
 
@@ -46,6 +46,8 @@ The current `POST /studio/api/store-drafts` contract accepts `{ "name": "Store n
 - Public registration and password recovery backend flows are implemented in source but fail closed with 503 while Resend configuration is absent.
 - Signup and recovery UI remain intentionally disabled pending an approved sender/domain, secret binding, and successful end-to-end email tests.
 - No actual email has been sent from this implementation.
+- The preview Worker was deployed, but `RESEND_API_KEY` and `MAIL_FROM` remain absent; signup and recovery requests therefore fail closed.
+- CI run #1467 (GitHub Actions run ID `46715294042`) passed TypeScript/lint, all automated tests, Vite build, and the configured source secret-pattern scan. These are code-level checks, not live D1 token-lifecycle tests.
 - This Worker is not the full workspace, stores, billing or admin API.
 - The isolated D1 database is provisioned, migrated, and its exact ID is confirmed in the Worker `DB` binding. This configuration check does not itself prove that every API query succeeds against D1.
 - CI success does not prove D1 connectivity, deployment, email delivery or production readiness.
