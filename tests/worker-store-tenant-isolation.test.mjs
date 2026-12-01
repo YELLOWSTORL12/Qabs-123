@@ -157,7 +157,7 @@ test('store submission cannot transition a draft owned by a different customer',
   assert.equal(response.status, 404);
   assert.deepEqual(await response.json(), { error: 'store_not_found_or_not_submittable' });
   assert.ok(state.update);
-  assert.match(state.update.sql, /id=\\? AND owner_user_id=\\?/);
+  assert.ok(state.update.sql.includes('id=? AND owner_user_id=?'));
   assert.equal(state.update.values[1], 'store-owned-by-b');
   assert.equal(state.update.values[2], 'customer-a');
   assert.equal(state.auditEvents.length, 0);
