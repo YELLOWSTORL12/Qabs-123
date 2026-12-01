@@ -38,7 +38,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
   onOpenStoreModal,
   onOpenAIModal
 }) => {
-  const { language, setMode } = useApp();
+  const { language, setMode, user } = useApp();
   const { siteContent, setEditorOpen } = useCustomizer();
   const isAr = language === 'ar';
 
@@ -148,6 +148,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                   </button>
                 )}
 
+                {user.role === 'super_admin' && (
                 <button
                   onClick={() => setEditorOpen(true)}
                   className="px-3.5 py-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-[#004457] dark:text-slate-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
@@ -156,6 +157,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                   <Edit3 className="w-3.5 h-3.5 text-[#00A896]" />
                   <span>{isAr ? 'تخصيص الواجهة' : 'Customize'}</span>
                 </button>
+                )}
               </div>
 
               {/* Official Quick Links Strip */}
