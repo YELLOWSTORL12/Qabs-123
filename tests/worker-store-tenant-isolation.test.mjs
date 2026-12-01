@@ -162,3 +162,47 @@ test('store submission cannot transition a draft owned by a different customer',
   assert.equal(state.update.values[2], 'customer-a');
   assert.equal(state.auditEvents.length, 0);
 });
+
+
+test('store submission rejects missing CSRF before attempting the tenant-scoped update', async () => {
+  const state = { prepared: [], auditEvents: [] };
+  const session = {
+    session_id: 'synthetic-session-a',
+    csrf_token: 'csrf-token-a',
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    id: 'customer-a',
+    email: 'customer-a@example.test',
+    display_name: 'Customer A',
+    business_name: null,
+    business_type: 'individual',
+    status: 'active',
+    role: 'customer'
+  };
+  const DB = {
+    prepare(sql) {
+      state.prepared.push(sql);
+      return {
+        bind() { return this; },
+        async first() {
+          if (sql.includes('SELECT s.id AS session_id')) return session;
+          return null;
+        },
+        async run() {
+          if (sql.includes('INSERT INTO audit_events')) state.auditEvents.push(sql);
+          return { success: true };
+        },
+        async all() { return { results: [] }; }
+      };
+    }
+  };
+  const { request, env } = authenticatedRequest('/store-drafts/store-owned-by-a/submit', {
+    method: 'POST',
+    csrf: false
+  });
+  const response = await worker.fetch(request, { ...env, DB });
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: 'csrf_rejected' });
+  assert.equal(state.prepared.length, 1, 'only the session lookup may occur before CSRF rejection');
+  assert.equal(state.prepared.some(sql => sql.includes("UPDATE stores SET status='submitted'")), false);
+  assert.equal(state.auditEvents.length, 0);
+});
