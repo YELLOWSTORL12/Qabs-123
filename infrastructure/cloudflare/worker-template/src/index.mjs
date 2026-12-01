@@ -96,14 +96,23 @@ async function createSession(db, userId) {
   await db.prepare('INSERT INTO sessions(id,user_id,token_hash,csrf_token,expires_at) VALUES(?,?,?,?,?)').bind(id, userId, await sha256(token), csrfToken, expiresAt).run();
   return { token, csrfToken, expiresAt };
 }
+const SESSION_ROLE_KEYS = Object.freeze(['owner', 'admin', 'staff', 'customer', 'partner', 'store_owner', 'store_staff']);
+const STORE_DRAFT_ROLES = new Set(['owner', 'customer', 'partner', 'store_owner']);
+export function canManageOwnStoreDrafts(role) {
+  return STORE_DRAFT_ROLES.has(role);
+}
+export function canReviewStores(role) {
+  return role === 'owner' || role === 'admin';
+}
+
 async function currentSession(request, env) {
   const token = getCookie(request, cookieName(env));
   if (!/^[A-Za-z0-9_-]{40,64}$/.test(token)) return null;
   const tokenHash = await sha256(token);
   return env.DB.prepare(`SELECT s.id AS session_id,s.csrf_token,s.expires_at,u.id,u.email,u.display_name,u.business_name,u.business_type,u.status,r.role_key AS role
     FROM sessions s JOIN users u ON u.id=s.user_id JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id
-    WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND u.status='active' AND r.role_key IN ('customer','owner','admin','staff','partner','store_owner','store_staff')
-    ORDER BY CASE r.role_key WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END LIMIT 1`).bind(tokenHash, new Date().toISOString()).first();
+    WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND u.status='active' AND r.role_key IN ('owner','admin','staff','customer','partner','store_owner','store_staff')
+    ORDER BY CASE r.role_key WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'staff' THEN 2 WHEN 'store_owner' THEN 3 WHEN 'store_staff' THEN 4 WHEN 'partner' THEN 5 WHEN 'customer' THEN 6 ELSE 99 END LIMIT 1`).bind(tokenHash, new Date().toISOString()).first();
 }
 
 export function validateStoreDraft(data) {
@@ -124,6 +133,7 @@ async function handleListStoreDrafts(request, env) {
   if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
   const row = await currentSession(request, env);
   if (!row) return json({ error: 'authentication_required' }, 401);
+  if (!canManageOwnStoreDrafts(row.role)) return json({ error: 'store_draft_forbidden' }, 403);
   const result = await env.DB.prepare(
     "SELECT id,name,slug,status,review_note,created_at,updated_at FROM stores WHERE owner_user_id=? ORDER BY updated_at DESC LIMIT 100"
   ).bind(row.id).all();
@@ -132,6 +142,7 @@ async function handleListStoreDrafts(request, env) {
 async function handleCreateStoreDraft(request, env) {
   const auth = await mutationSession(request, env);
   if (auth.error) return auth.error;
+  if (!canManageOwnStoreDrafts(auth.row.role)) return json({ error: 'store_draft_forbidden' }, 403);
   const data = await readJson(request);
   const valid = validateStoreDraft(data);
   if (!valid.ok) return json({ error: valid.error }, 400);
@@ -150,6 +161,7 @@ async function handleCreateStoreDraft(request, env) {
 async function handleUpdateStoreDraft(request, env, storeId) {
   const auth = await mutationSession(request, env);
   if (auth.error) return auth.error;
+  if (!canManageOwnStoreDrafts(auth.row.role)) return json({ error: 'store_draft_forbidden' }, 403);
   const data = await readJson(request);
   const valid = validateStoreDraft(data);
   if (!valid.ok) return json({ error: valid.error }, 400);
@@ -166,6 +178,7 @@ async function handleUpdateStoreDraft(request, env, storeId) {
 async function handleSubmitStoreDraft(request, env, storeId) {
   const auth = await mutationSession(request, env);
   if (auth.error) return auth.error;
+  if (!canManageOwnStoreDrafts(auth.row.role)) return json({ error: 'store_draft_forbidden' }, 403);
   const now = new Date().toISOString();
   const updated = await env.DB.prepare(
     "UPDATE stores SET status='submitted',review_note=NULL,updated_at=? WHERE id=? AND owner_user_id=? AND status IN ('draft','changes_requested') RETURNING id,name,slug,status,created_at,updated_at"
@@ -189,14 +202,14 @@ export function validateStoreReview(data) {
 async function requireStoreReviewer(request, env) {
   const auth = await mutationSession(request, env);
   if (auth.error) return auth;
-  if (!['owner', 'admin'].includes(auth.row.role)) return { error: json({ error: 'store_review_forbidden' }, 403) };
+  if (!canReviewStores(auth.row.role)) return { error: json({ error: 'store_review_forbidden' }, 403) };
   return auth;
 }
 async function handleStoreReviewQueue(request, env) {
   if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
   const row = await currentSession(request, env);
   if (!row) return json({ error: 'authentication_required' }, 401);
-  if (!['owner', 'admin'].includes(row.role)) return json({ error: 'store_review_forbidden' }, 403);
+  if (!canReviewStores(row.role)) return json({ error: 'store_review_forbidden' }, 403);
   const result = await env.DB.prepare(
     "SELECT id,owner_user_id,name,slug,status,review_note,created_at,updated_at FROM stores WHERE status IN ('submitted','approved','published','changes_requested','rejected','suspended') ORDER BY CASE status WHEN 'submitted' THEN 0 ELSE 1 END,updated_at ASC LIMIT 100"
   ).all();
