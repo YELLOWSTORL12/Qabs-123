@@ -427,7 +427,18 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Allow': 'GET, POST, OPTIONS', 'Cache-Control': 'no-store' } });
-    if (url.pathname === '/health' && request.method === 'GET') return json({ service: 'QABS Preview Auth API', environment: env.APP_ENV || 'preview', productionReady: false });
+    if (url.pathname === '/health' && request.method === 'GET') {
+      const emailConfigured = emailProviderReady(env);
+      return json({
+        service: 'QABS Preview Auth API',
+        environment: env.APP_ENV || 'preview',
+        productionReady: false,
+        emailConfigured,
+        emailDeliveryVerified: false,
+        registrationEnabled: emailConfigured,
+        passwordRecoveryEnabled: emailConfigured
+      });
+    }
     if (!url.pathname.startsWith('/studio/api/')) return json({ error: 'not_found' }, 404);
     const path = url.pathname.slice('/studio/api'.length);
 
