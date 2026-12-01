@@ -323,6 +323,9 @@ async function handleRegister(request, env) {
 async function handleVerifyEmail(request, env) {
   if (!originAllowed(request, env)) return json({ error: 'origin_not_allowed' }, 403);
   if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
+  // Verification must not activate an account unless the mailbox owner can receive
+  // the separate password-setup link. Otherwise the pending account stays locked.
+  if (!emailProviderReady(env)) return json({ error: 'email_delivery_not_configured' }, 503);
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   if (!await rateLimit(env.DB, `verify-email:${ip}`, 10, 900)) return json({ error: 'too_many_attempts' }, 429);
   const data = await readJson(request, 2048);
@@ -330,17 +333,37 @@ async function handleVerifyEmail(request, env) {
   if (!/^[a-f0-9]{64}$/i.test(token)) return json({ error: 'invalid_or_expired_token' }, 400);
   const now = new Date().toISOString();
   const tokenHash = await sha256(token);
+  // Discard the password chosen before mailbox ownership was proven. A random,
+  // undisclosed credential keeps the account non-loginable until the mailbox owner
+  // completes the one-time password-reset/setup flow.
+  const lockedPasswordHash = await hashPassword(randomToken(48));
   const result = await env.DB.batch([
-    env.DB.prepare("UPDATE users SET status='active',email_verified_at=?,updated_at=? WHERE id=(SELECT user_id FROM auth_action_tokens WHERE token_hash=? AND purpose='email_verification' AND consumed_at IS NULL AND invalidated_at IS NULL AND expires_at>?) AND status='pending' RETURNING id")
-      .bind(now, now, tokenHash, now),
+    env.DB.prepare("UPDATE users SET password_hash=?,status='active',email_verified_at=?,updated_at=? WHERE id=(SELECT user_id FROM auth_action_tokens WHERE token_hash=? AND purpose='email_verification' AND consumed_at IS NULL AND invalidated_at IS NULL AND expires_at>?) AND status='pending' RETURNING id,email")
+      .bind(lockedPasswordHash, now, now, tokenHash, now),
     env.DB.prepare("UPDATE auth_action_tokens SET consumed_at=? WHERE token_hash=? AND purpose='email_verification' AND consumed_at IS NULL AND invalidated_at IS NULL AND expires_at>?")
       .bind(now, tokenHash, now),
   ]);
   if (!result?.[0]?.results?.length) return json({ error: 'invalid_or_expired_token' }, 400);
   const user = result[0].results[0];
-  await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'auth.email_verified','user',?,'success')")
+  const setupAction = await createActionToken(env.DB, user.id, 'password_reset');
+  const delivery = await sendAuthEmail(env, {
+    to: user.email,
+    purpose: 'password_reset',
+    token: setupAction.token,
+    tokenId: setupAction.tokenId
+  });
+  if (!delivery.ok) {
+    await env.DB.prepare('UPDATE auth_action_tokens SET invalidated_at=? WHERE id=? AND consumed_at IS NULL')
+      .bind(new Date().toISOString(), setupAction.tokenId).run();
+    await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'auth.email_verified_password_setup_delivery_failed','user',?,'failure')")
+      .bind(crypto.randomUUID(), user.id, user.id).run();
+    // Verification succeeded, but the account remains inaccessible. The user can
+    // request another password-reset link after mail delivery is restored.
+    return json({ ok: true, passwordSetupEmailSent: false, message: 'email_verified_password_setup_unavailable' }, 202);
+  }
+  await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'auth.email_verified_password_setup_sent','user',?,'success')")
     .bind(crypto.randomUUID(), user.id, user.id).run();
-  return json({ ok: true, message: 'email_verified' });
+  return json({ ok: true, passwordSetupEmailSent: true, message: 'email_verified_password_setup_sent' });
 }
 async function handleForgotPassword(request, env) {
   if (!originAllowed(request, env)) return json({ error: 'origin_not_allowed' }, 403);
