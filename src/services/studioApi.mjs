@@ -2,24 +2,28 @@
 // It never stores or returns session tokens; authentication remains in secure cookies.
 const API_PREFIX = '/studio/api';
 // Map only explicit server roles to elevated client capabilities. Unknown roles fail closed.
+export const SERVER_ROLE_KEYS = Object.freeze([
+  'owner',
+  'admin',
+  'staff',
+  'customer',
+  'partner',
+  'store_owner',
+  'store_staff'
+]);
+
+// Preserve the server's canonical role at the UI boundary. Never promote a
+// merchant/store role to staff/admin, and reject unapproved role strings.
 export function mapServerRole(role) {
   switch (role) {
-    case 'owner':
-      return 'super_admin';
-    case 'admin':
-      // The current UI has no distinct admin role. Keep non-owner admins out of owner-only controls.
-      return 'support_agent';
-    case 'staff':
-      return 'support_agent';
-    case 'compliance_officer':
-      return 'compliance_officer';
-    case 'customer':
-    case 'partner':
-    case 'store_owner':
-    case 'store_staff':
-      return 'merchant';
-    default:
-      return null;
+    case 'owner': return 'super_admin';
+    case 'admin': return 'admin';
+    case 'staff': return 'staff';
+    case 'customer': return 'customer';
+    case 'partner': return 'partner';
+    case 'store_owner': return 'store_owner';
+    case 'store_staff': return 'store_staff';
+    default: return null;
   }
 }
 
