@@ -323,14 +323,14 @@ async function handleRegister(request, env) {
 async function handleVerifyEmail(request, env) {
   if (!originAllowed(request, env)) return json({ error: 'origin_not_allowed' }, 403);
   if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
-  // Verification must not activate an account unless the mailbox owner can receive
-  // the separate password-setup link. Otherwise the pending account stays locked.
-  if (!emailProviderReady(env)) return json({ error: 'email_delivery_not_configured' }, 503);
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   if (!await rateLimit(env.DB, `verify-email:${ip}`, 10, 900)) return json({ error: 'too_many_attempts' }, 429);
   const data = await readJson(request, 2048);
   const token = typeof data?.token === 'string' ? data.token : '';
   if (!/^[a-f0-9]{64}$/i.test(token)) return json({ error: 'invalid_or_expired_token' }, 400);
+  // Verification must not activate an account unless the mailbox owner can receive
+  // the separate password-setup link. Otherwise the pending account stays locked.
+  if (!emailProviderReady(env)) return json({ error: 'email_delivery_not_configured' }, 503);
   const now = new Date().toISOString();
   const tokenHash = await sha256(token);
   // Discard the password chosen before mailbox ownership was proven. A random,
