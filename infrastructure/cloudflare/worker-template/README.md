@@ -53,3 +53,13 @@ The current `POST /studio/api/store-drafts` contract accepts `{ "name": "Store n
 - CI success does not prove D1 connectivity, deployment, email delivery or production readiness.
 - No email provider secret, custom production domain, production route, production database, payment integration or live secret is configured.
 - Do not bind this Worker to production hostnames or production databases.
+
+## Role authorization
+
+The canonical server role set is `owner`, `admin`, `staff`, `customer`, `partner`, `store_owner`, and `store_staff`. Studio maps these one-to-one to `super_admin`, `admin`, `staff`, `customer`, `partner`, `store_owner`, and `store_staff`. Unknown values, including `compliance_officer`, are rejected by the UI mapper and are not accepted by the Worker session role allowlist.
+
+- `owner` and `admin`: global store-review queue and review transitions.
+- `owner`, `customer`, `partner`, and `store_owner`: own store-draft list/create/update/submit operations, always scoped by the session user ID.
+- `staff` and `store_staff`: no store-draft or global store-review access until dedicated scoped permissions and membership endpoints are implemented.
+
+See `docs/security/RBAC_ROLE_MATRIX.md` for the complete matrix and validation boundary.

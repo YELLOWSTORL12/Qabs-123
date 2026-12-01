@@ -95,7 +95,7 @@ export const AdminView: React.FC = () => {
 
   const totalPlatformGMV = stores.reduce((acc, s) => acc + s.totalRevenue, 0);
 
-  if (user.role !== 'super_admin') {
+  if (user.role !== 'super_admin' && user.role !== 'admin') {
     return (
       <div className="max-w-2xl mx-auto px-4 py-16 text-center">
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-8 text-amber-900">
