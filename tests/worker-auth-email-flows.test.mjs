@@ -82,3 +82,35 @@ test('email actions reject untrusted origins before accessing D1', async () => {
   assert.equal(DB.state.reads, 0);
   assert.equal(DB.state.writes, 0);
 });
+
+
+test('preview health reports configured email capability without claiming delivery was verified', async () => {
+  const response = await worker.fetch(new Request('https://preview.example.test/health'), {
+    APP_ENV: 'preview',
+    APP_ORIGIN: 'https://preview.example.test',
+    MAIL_FROM: 'noreply@example.test',
+    RESEND_API_KEY: 're_test_placeholder'
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.emailConfigured, true);
+  assert.equal(body.emailDeliveryVerified, false);
+  assert.equal(body.registrationEnabled, true);
+  assert.equal(body.passwordRecoveryEnabled, true);
+  assert.equal(body.productionReady, false);
+});
+
+test('preview health keeps registration and recovery disabled when email configuration is incomplete', async () => {
+  const response = await worker.fetch(new Request('https://preview.example.test/health'), {
+    APP_ENV: 'preview',
+    APP_ORIGIN: 'https://preview.example.test',
+    MAIL_FROM: '',
+    RESEND_API_KEY: 're_test_placeholder'
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.emailConfigured, false);
+  assert.equal(body.emailDeliveryVerified, false);
+  assert.equal(body.registrationEnabled, false);
+  assert.equal(body.passwordRecoveryEnabled, false);
+});
