@@ -6,7 +6,10 @@ import {
   hashPassword,
   verifyPassword,
   sessionCookie,
-  validateStoreReview
+  validateStoreReview,
+  ROLE_KEYS,
+  ROLE_PERMISSIONS,
+  roleCan
 } from '../infrastructure/cloudflare/worker-template/src/index.mjs';
 import worker from '../infrastructure/cloudflare/worker-template/src/index.mjs';
 
@@ -281,4 +284,28 @@ test('store draft submission updates only the authenticated owner draft and reco
   assert.ok(lifecycle);
   assert.ok(lifecycle.sql.includes('owner_user_id=?'));
   assert.ok(statements.some(item => item.sql.includes('store.draft.submit')));
+});
+
+test('canonical role catalogue and permission matrix follow least privilege', () => {
+  assert.deepEqual(ROLE_KEYS, ['owner', 'admin', 'staff', 'customer', 'partner', 'store_owner', 'store_staff']);
+  assert.deepEqual(Object.keys(ROLE_PERMISSIONS).sort(), [...ROLE_KEYS].sort());
+
+  assert.equal(roleCan('owner', 'platform:manage'), true);
+  assert.equal(roleCan('owner', 'stores:review'), true);
+  assert.equal(roleCan('admin', 'stores:review'), true);
+  assert.equal(roleCan('admin', 'platform:manage'), false);
+  assert.equal(roleCan('staff', 'tickets:resolve'), true);
+  assert.equal(roleCan('staff', 'stores:review'), false);
+  assert.equal(roleCan('customer', 'stores:manage_own'), true);
+  assert.equal(roleCan('customer', 'stores:review'), false);
+  assert.equal(roleCan('partner', 'partner:manage_own'), true);
+  assert.equal(roleCan('partner', 'platform:manage'), false);
+  assert.equal(roleCan('store_owner', 'stores:manage_own'), true);
+  assert.equal(roleCan('store_owner', 'stores:review'), false);
+  assert.equal(roleCan('store_staff', 'stores:manage_assigned'), true);
+  assert.equal(roleCan('store_staff', 'stores:manage_own'), false);
+  for (const unknown of ['compliance_officer', 'support_agent', 'Admin', '', null, undefined]) {
+    assert.equal(roleCan(unknown, 'platform:manage'), false);
+    assert.equal(roleCan(unknown, 'stores:review'), false);
+  }
 });
