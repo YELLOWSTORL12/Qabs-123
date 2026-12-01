@@ -27,6 +27,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenFormationModal, onOpenStor
   const [actionMenuOpen, setActionMenuOpen] = useState(false);
 
   const isAr = language === 'ar';
+  const canOpenAdminWorkspace = user.role === 'super_admin' || user.role === 'admin';
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white/95 dark:bg-[#002B38]/95 backdrop-blur-md border-b-2 border-[#00A896]/30 text-[#003E52] dark:text-slate-100 shadow-sm transition-colors">
@@ -91,7 +92,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenFormationModal, onOpenStor
             <span>{isAr ? 'الاشتراكات والفوترة' : 'Billing & Plans'}</span>
           </button>
 
-          {user.role === 'super_admin' && (
+          {canOpenAdminWorkspace && (
           <button
             onClick={() => setMode('admin')}
             className={`whitespace-nowrap pb-1 border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
@@ -101,7 +102,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenFormationModal, onOpenStor
             }`}
           >
             <Shield className="w-3.5 h-3.5 text-[#007F8B]" />
-            <span>Super Admin</span>
+            <span>{user.role === 'super_admin' ? 'Super Admin' : (isAr ? 'الإدارة' : 'Admin')}</span>
           </button>
           )}
 
