@@ -13,6 +13,7 @@ function fromBase64url(value) {
   return Uint8Array.from(atob(padded), char => char.charCodeAt(0));
 }
 function randomToken(bytes = 32) { return base64url(crypto.getRandomValues(new Uint8Array(bytes))); }
+function randomHexToken(bytes = 32) { return [...crypto.getRandomValues(new Uint8Array(bytes))].map(byte => byte.toString(16).padStart(2, '0')).join(''); }
 async function sha256(value) { return base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value)))); }
 export function normalizeEmail(value) {
   if (typeof value !== 'string') return '';
@@ -240,8 +241,8 @@ async function sendAuthEmail(env, { to, purpose, token, tokenId }) {
   if (!emailProviderReady(env)) return { ok: false, reason: 'provider_not_configured' };
   const verify = purpose === 'email_verification';
   const actionPath = verify ? '/verify-email' : '/reset-password';
-  const actionUrl = new URL(actionPath, env.APP_ORIGIN);
-  actionUrl.searchParams.set('token', token);
+  const actionUrl = new URL('/', env.APP_ORIGIN);
+  actionUrl.hash = `#${actionPath}/${token}`;
   const subject = verify ? 'Verify your QABS email' : 'Reset your QABS password';
   const text = verify
     ? `Verify your QABS email by opening this link: ${actionUrl.toString()}\nThis link expires in 30 minutes. If you did not request this, ignore this message.`
@@ -266,7 +267,7 @@ async function sendAuthEmail(env, { to, purpose, token, tokenId }) {
   }
 }
 async function createActionToken(db, userId, purpose) {
-  const token = randomToken(32);
+  const token = randomHexToken(32);
   const tokenId = crypto.randomUUID();
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
   const tokenHash = await sha256(token);
