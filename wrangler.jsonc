@@ -2,7 +2,11 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "qabs-portal-preview",
   "compatibility_date": "2026-11-30",
+  "previews": {},
   "pages_build_output_dir": "./dist",
+  "assets": {
+    "directory": "./dist"
+  },
   "services": [
     {
       "binding": "STUDIO_API",
