@@ -215,18 +215,18 @@ test('store draft creation rejects invalid names before network access', async (
   assert.equal(calls, 0);
 });
 
-test('maps explicit server roles to least-privilege UI roles', async () => {
+test('maps each approved server role one-to-one without privilege collapsing', async () => {
   const { mapServerRole } = await import('../src/services/studioApi.mjs');
   assert.equal(mapServerRole('owner'), 'super_admin');
-  assert.equal(mapServerRole('admin'), 'support_agent');
-  assert.equal(mapServerRole('staff'), 'support_agent');
-  assert.equal(mapServerRole('compliance_officer'), 'compliance_officer');
-  assert.equal(mapServerRole('customer'), 'merchant');
-  assert.equal(mapServerRole('partner'), 'merchant');
-  assert.equal(mapServerRole('store_owner'), 'merchant');
-  assert.equal(mapServerRole('store_staff'), 'merchant');
-  assert.equal(mapServerRole('unexpected'), null);
-  assert.equal(mapServerRole(undefined), null);
+  assert.equal(mapServerRole('admin'), 'admin');
+  assert.equal(mapServerRole('staff'), 'staff');
+  assert.equal(mapServerRole('customer'), 'customer');
+  assert.equal(mapServerRole('partner'), 'partner');
+  assert.equal(mapServerRole('store_owner'), 'store_owner');
+  assert.equal(mapServerRole('store_staff'), 'store_staff');
+  for (const unsupported of ['compliance_officer', 'support_agent', 'unexpected', undefined, null, '', 'Admin', 'SUPER_ADMIN', {}, 0]) {
+    assert.equal(mapServerRole(unsupported), null, `unsupported role must fail closed: ${String(unsupported)}`);
+  }
 });
 
 
