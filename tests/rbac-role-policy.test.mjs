@@ -1,10 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { mapServerRole, SERVER_ROLE_KEYS as UI_SERVER_ROLE_KEYS } from '../src/services/studioApi.mjs';
 import { SERVER_ROLE_KEYS, canManageOwnStoreDrafts, canReviewStores } from '../infrastructure/cloudflare/worker-template/src/index.mjs';
 
-test('Studio and Worker share the exact seven-role server contract', () => {
+test('D1, Worker and Studio share the exact seven-role server contract', () => {
   const expected = ['owner', 'admin', 'staff', 'customer', 'partner', 'store_owner', 'store_staff'];
+  const schema = readFileSync(new URL('../migrations/0001_qabs_core.sql', import.meta.url), 'utf8');
+  const roleConstraint = schema.match(/role_key TEXT NOT NULL UNIQUE CHECK \\(role_key IN \\(([^)]+)\\)\\)/)?.[1] || '';
+  const schemaRoles = [...roleConstraint.matchAll(/'([^']+)'/g)].map(match => match[1]);
+  assert.deepEqual(schemaRoles, expected);
   assert.deepEqual(SERVER_ROLE_KEYS, expected);
   assert.deepEqual(UI_SERVER_ROLE_KEYS, expected);
 });
