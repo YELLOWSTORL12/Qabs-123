@@ -121,7 +121,7 @@ test('registration and login reject cross-origin requests before touching D1', a
   }
 });
 
-test('password recovery endpoints remain explicitly unavailable until a secure mail flow exists', async () => {
+test('password recovery endpoints fail closed when the isolated D1 binding is unavailable', async () => {
   const env = { APP_ORIGIN: 'https://preview.example.test' };
   for (const route of ['/auth/password/forgot', '/auth/password/reset']) {
     const response = await worker.fetch(new Request(`https://preview.example.test/studio/api${route}`, {
@@ -130,11 +130,11 @@ test('password recovery endpoints remain explicitly unavailable until a secure m
       body: JSON.stringify({})
     }), env);
     assert.equal(response.status, 503);
-    assert.equal((await response.json()).error, 'password_recovery_not_configured');
+    assert.equal((await response.json()).error, 'auth_database_unavailable');
   }
 });
 
-test('public registration fails closed until email verification is implemented', async () => {
+test('public registration fails closed until the Resend provider is configured', async () => {
   const env = {
     APP_ORIGIN: 'https://preview.example.test',
     DB: {
@@ -153,7 +153,7 @@ test('public registration fails closed until email verification is implemented',
     })
   }), env);
   assert.equal(response.status, 503);
-  assert.equal((await response.json()).error, 'registration_disabled_until_email_verification');
+  assert.equal((await response.json()).error, 'email_delivery_not_configured');
 });
 
 test('store draft validation accepts a trimmed name and rejects invalid payloads', async () => {
