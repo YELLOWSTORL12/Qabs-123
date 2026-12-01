@@ -122,8 +122,8 @@ export const Header: React.FC<HeaderProps> = ({ onOpenFormationModal, onOpenStor
 
         {/* Zone 3: Actions (Customizer, Auth, Lang, Theme, Quick CTA) */}
         <div className="flex items-center gap-2 shrink-0">
-          {user.role === 'super_admin' && (
           {/* Live Content Customizer Trigger */}
+          {user.role === 'super_admin' && (
           <button
             onClick={() => setEditorOpen(true)}
             className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-[#004457] dark:text-[#D4AF37] bg-[#00A896]/10 hover:bg-[#00A896]/20 rounded-lg border border-[#00A896]/30 transition-colors cursor-pointer"
