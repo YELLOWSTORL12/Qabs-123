@@ -214,3 +214,17 @@ test('store draft creation rejects invalid names before network access', async (
   assert.throws(() => api.createStoreDraft({ name: 'x'.repeat(101) }), /store_name_invalid/);
   assert.equal(calls, 0);
 });
+
+test('maps explicit server roles to least-privilege UI roles', async () => {
+  const { mapServerRole } = await import('../src/services/studioApi.mjs');
+  assert.equal(mapServerRole('owner'), 'super_admin');
+  assert.equal(mapServerRole('admin'), 'super_admin');
+  assert.equal(mapServerRole('staff'), 'support_agent');
+  assert.equal(mapServerRole('compliance_officer'), 'compliance_officer');
+  assert.equal(mapServerRole('customer'), 'merchant');
+  assert.equal(mapServerRole('partner'), 'merchant');
+  assert.equal(mapServerRole('store_owner'), 'merchant');
+  assert.equal(mapServerRole('store_staff'), 'merchant');
+  assert.equal(mapServerRole('unexpected'), 'merchant');
+  assert.equal(mapServerRole(undefined), 'merchant');
+});
