@@ -271,8 +271,8 @@ export const NewStoreModal: React.FC<NewStoreModalProps> = ({ isOpen, onClose })
                 {isAr ? 'سياسة الأمان والحوكمة في متاجر قبس:' : 'QABS Stores Governance Policy:'}
               </span>{' '}
               {isAr
-                ? 'سيُنشأ سجل مسودة على الخادم لحسابك. لا يحجز هذا الإجراء نطاقاً ولا يفعّل بوابة دفع ولا ينشر المتجر.'
-                : 'This creates a server-side draft for your account. It does not reserve a domain, activate payments, or publish the store.'}
+                ? 'سيُحفظ اسم المتجر ومعرّفه ورابطه المولّد كمسودة على الخادم. إعدادات القالب والنشاط والبلد والعملة وبوابة الدفع في هذه المعاينة محلية فقط، ولا تُحفظ خادمياً حالياً. لا يحجز هذا الإجراء نطاقاً ولا يفعّل بوابة دفع ولا ينشر المتجر.'
+                : 'The store name, ID, and server-generated slug are saved as a server-side draft. Template, activity, country, currency, and gateway selections in this preview remain local and are not persisted to the server yet. This does not reserve a domain, activate payments, or publish the store.'}
             </div>
           </div>
 
