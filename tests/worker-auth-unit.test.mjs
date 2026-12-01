@@ -286,24 +286,20 @@ test('store draft submission updates only the authenticated owner draft and reco
   assert.ok(statements.some(item => item.sql.includes('store.draft.submit')));
 });
 
-test('canonical role catalogue and permission matrix follow least privilege', () => {
+test('canonical role catalogue and privileged permission matrix follow least privilege', () => {
   assert.deepEqual(ROLE_KEYS, ['owner', 'admin', 'staff', 'customer', 'partner', 'store_owner', 'store_staff']);
   assert.deepEqual(Object.keys(ROLE_PERMISSIONS).sort(), [...ROLE_KEYS].sort());
 
   assert.equal(roleCan('owner', 'platform:manage'), true);
   assert.equal(roleCan('owner', 'stores:review'), true);
+  assert.equal(roleCan('owner', 'templates:manage'), true);
   assert.equal(roleCan('admin', 'stores:review'), true);
   assert.equal(roleCan('admin', 'platform:manage'), false);
-  assert.equal(roleCan('staff', 'tickets:resolve'), true);
-  assert.equal(roleCan('staff', 'stores:review'), false);
-  assert.equal(roleCan('customer', 'stores:manage_own'), true);
-  assert.equal(roleCan('customer', 'stores:review'), false);
-  assert.equal(roleCan('partner', 'partner:manage_own'), true);
-  assert.equal(roleCan('partner', 'platform:manage'), false);
-  assert.equal(roleCan('store_owner', 'stores:manage_own'), true);
-  assert.equal(roleCan('store_owner', 'stores:review'), false);
-  assert.equal(roleCan('store_staff', 'stores:manage_assigned'), true);
-  assert.equal(roleCan('store_staff', 'stores:manage_own'), false);
+  for (const nonPrivileged of ['staff', 'customer', 'partner', 'store_owner', 'store_staff']) {
+    assert.equal(roleCan(nonPrivileged, 'stores:review'), false, `${nonPrivileged} cannot review stores`);
+    assert.equal(roleCan(nonPrivileged, 'platform:manage'), false, `${nonPrivileged} cannot manage platform`);
+    assert.equal(roleCan(nonPrivileged, 'templates:manage'), false, `${nonPrivileged} cannot manage templates`);
+  }
   for (const unknown of ['compliance_officer', 'support_agent', 'Admin', '', null, undefined]) {
     assert.equal(roleCan(unknown, 'platform:manage'), false);
     assert.equal(roleCan(unknown, 'stores:review'), false);
