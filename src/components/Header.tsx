@@ -91,7 +91,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenFormationModal, onOpenStor
             <span>{isAr ? 'الاشتراكات والفوترة' : 'Billing & Plans'}</span>
           </button>
 
-          {user.role === 'super_admin' && (
+          {(user.role === 'super_admin' || user.role === 'admin') && (
           <button
             onClick={() => setMode('admin')}
             className={`whitespace-nowrap pb-1 border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
