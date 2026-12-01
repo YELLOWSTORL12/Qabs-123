@@ -49,14 +49,14 @@ test('password recovery fails closed before touching D1 when Resend is not confi
   assert.equal(DB.state.writes, 0);
 });
 
-test('email verification rejects malformed tokens without querying D1', async () => {
+test('email verification rate-limits malformed-token attempts before token lookup', async () => {
   const DB = noWriteDb();
   const response = await worker.fetch(post('/auth/verify-email', { token: 'not-a-token' }), {
     APP_ORIGIN: 'https://preview.example.test', DB
   });
   assert.equal(response.status, 400);
   assert.deepEqual(await response.json(), { error: 'invalid_or_expired_token' });
-  assert.equal(DB.state.reads, 0);
+  assert.equal(DB.state.reads, 1); // The IP rate-limit counter is checked before token lookup.
   assert.equal(DB.state.writes, 0);
 });
 
