@@ -355,7 +355,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const canAccessStore = (storeId: string) => {
     const target = stores.find(store => store.id === storeId);
     if (!target) return false;
-    if (user.role === 'super_admin') return true;
+    if (user.role === 'super_admin' || user.role === 'admin') return true;
     const isOwner = target.ownerId === user.id || target.ownerEmail?.toLowerCase() === user.email.toLowerCase();
     const isAssignedStaff = staff.some(member => member.status === 'active' && member.storeId === storeId && member.email.toLowerCase() === user.email.toLowerCase());
     return isOwner || isAssignedStaff;
