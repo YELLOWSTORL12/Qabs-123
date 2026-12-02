@@ -27,13 +27,13 @@ test('Pages health reports the deployed isolated Studio Worker as healthy', asyn
         async fetch(request) {
           const path = new URL(request.url).pathname;
           seen.push(path);
-          return Response.json(path === '/health' ? workerPayload : configPayload);
+          return Response.json(path === '/studio/health' ? workerPayload : configPayload);
         }
       }
     }
   });
   assert.equal(response.status, 200);
-  assert.deepEqual(seen.sort(), ['/api/config', '/health']);
+  assert.deepEqual(seen.sort(), ['/studio/api/config', '/studio/health']);
   assert.deepEqual(await response.json(), {
     status: 'ok',
     environment: 'preview',
