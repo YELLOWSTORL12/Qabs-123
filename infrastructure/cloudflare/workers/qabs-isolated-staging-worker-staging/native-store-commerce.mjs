@@ -125,7 +125,7 @@ export async function nativeStoreCommerceRoute(request,env,url){
   }
   if(resource==='locations'&&request.method==='POST'){
    const b=await readBody(request),name=str(b?.name,120);if(!name)return json({error:'INVALID_LOCATION'},400);
-   const locationId=id('loc'),ts=now();await env.DB.prepare('INSERT INTO native_inventory_locations(id,tenant_id,store_id,name,created_at) VALUES(?1,?2,?3,?4,?5)').bind(locationId,tenant,storeId,name,ts).run();await log(env.DB,tenant,storeId,user.id,'inventory.location.created','location',locationId);return json({location:{id:locationId,name}},201);
+   const locationId=id('loc'),ts=now();try{await env.DB.prepare('INSERT INTO native_inventory_locations(id,tenant_id,store_id,name,created_at) VALUES(?1,?2,?3,?4,?5)').bind(locationId,tenant,storeId,name,ts).run()}catch(e){if(String(e?.message||e).toLowerCase().includes('unique'))return json({error:'LOCATION_EXISTS'},409);throw e}await log(env.DB,tenant,storeId,user.id,'inventory.location.created','location',locationId);return json({location:{id:locationId,name}},201);
   }
   return json({error:'NOT_FOUND'},404);
  }catch(error){return json({error:'NATIVE_COMMERCE_TEMPORARILY_UNAVAILABLE'},500)}
