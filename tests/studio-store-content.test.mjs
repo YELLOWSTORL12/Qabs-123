@@ -59,6 +59,7 @@ function contentConfig(template) {
     nameAr: 'متجر قبس',
     nameEn: 'QABS Store',
     slug: 'owner-preview-shop',
+    templateId: 'tpl_tech_dark',
     taglineAr: 'متجر تجريبي',
     taglineEn: 'Preview store',
     accent: '#c69a42',
@@ -105,6 +106,7 @@ test('store content GET returns a safe server default for the authenticated owne
   assert.equal(payload.payments, false);
   assert.equal(payload.config.nameEn, 'Owner Shop');
   assert.equal(payload.config.slug, '');
+  assert.equal(payload.config.templateId, 'tpl_aqua_modern');
   assert.equal(payload.config.theme.layout, template.layout);
 });
 
@@ -136,6 +138,7 @@ test('store content PUT persists a validated config with revision one and keeps 
   assert.equal(state.inserts[0].values[1], 'owner-1');
   assert.equal(JSON.parse(state.inserts[0].values[2]).nameEn, 'QABS Store');
   assert.equal(JSON.parse(state.inserts[0].values[2]).slug, 'owner-preview-shop');
+  assert.equal(JSON.parse(state.inserts[0].values[2]).templateId, 'tpl_tech_dark');
 });
 
 test('store content refuses a stale revision without reporting a successful save', async () => {
