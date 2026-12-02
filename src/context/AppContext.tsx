@@ -428,12 +428,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const submitFormationSelection = async (details: FormationSelectionInput): Promise<FormationSelectionResult> => {
     const result = await studioApi.submitFormationSelection(details) as FormationSelectionResult;
+    const requestId = ++serverRequestHydrationRef.current;
+    setServerRequestsLoading(true);
     try {
       const payload = await studioApi.listRequests();
-      setServerRequests(Array.isArray(payload?.requests) ? payload.requests as ServerFormationRequest[] : []);
-      setServerRequestsError(null);
+      if (requestId === serverRequestHydrationRef.current) {
+        setServerRequests(Array.isArray(payload?.requests) ? payload.requests as ServerFormationRequest[] : []);
+        setServerRequestsError(null);
+      }
     } catch {
-      // The draft is already saved; a later refresh can update the list.
+      if (requestId === serverRequestHydrationRef.current) {
+        setServerRequestsError('requests_unavailable');
+      }
+    } finally {
+      if (requestId === serverRequestHydrationRef.current) setServerRequestsLoading(false);
     }
     return result;
   };
