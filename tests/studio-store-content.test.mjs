@@ -8,7 +8,8 @@ import { resolveStoreTemplate } from '../infrastructure/cloudflare/workers/qabs-
 const draftId = '550e8400-e29b-41d4-a716-446655440000';
 const draft = { id: draftId, template_key: 'classic-store', name: 'Owner Shop' };
 
-function setup({ stored = null, changes = 1, ownerId = 'owner-1' } = {}) {
+function setup({ stored = null, changes = 1, ownerId = 'owner-1', templateKey = 'classic-store' } = {}) {
+  const selectedDraft = { ...draft, template_key: templateKey };
   const state = { inserts: [], updates: [], reads: [] };
   const DB = {
     prepare(sql) {
@@ -17,7 +18,7 @@ function setup({ stored = null, changes = 1, ownerId = 'owner-1' } = {}) {
         bind(...args) { values = args; return this; },
         async first() {
           if (sql.includes('SELECT id,template_key,name FROM store_drafts')) {
-            return values[0] === draftId && values[1] === ownerId ? draft : null;
+            return values[0] === draftId && values[1] === ownerId ? selectedDraft : null;
           }
           if (sql.includes('SELECT config,revision FROM store_draft_content')) {
             state.reads.push(values);
@@ -88,7 +89,7 @@ test('store content GET returns a safe server default for the authenticated owne
   console.log('QABS_PREVIEW_TEMPLATE_KEYS', templates.catalog.map(item => item.key));
   const template = resolveStoreTemplate(templates, 'classic-store', 'Owner Shop');
   assert.ok(template);
-  const { DB } = setup();
+  const { DB } = setup({ templateKey: template.key });
   const response = await storeContent(
     new Request('https://preview.qabs1.store/studio/api/store-content/' + draftId),
     { DB },
@@ -108,9 +109,10 @@ test('store content GET returns a safe server default for the authenticated owne
 
 test('store content PUT persists a validated config with revision one and keeps publication disabled', async () => {
   const templates = await getTemplates();
-  const template = templates.catalog.find(item => item.key === 'classic-store');
-  assert.ok(template);
-  const { DB, state } = setup();
+  const template = templates.catalog[0];
+  assert.ok(template, 'No packed templates were available: ' + JSON.stringify(templates.catalog));
+  
+  const { DB, state } = setup({ templateKey: template.key });
   const config = contentConfig(template);
   const response = await storeContent(
     new Request('https://preview.qabs1.store/studio/api/store-content/' + draftId, {
@@ -138,7 +140,7 @@ test('store content refuses a stale revision without reporting a successful save
   const templates = await getTemplates();
   const template = templates.catalog.find(item => item.key === 'classic-store');
   assert.ok(template);
-  const { DB, state } = setup({ changes: 0 });
+  const { DB, state } = setup({ changes: 0, templateKey: template.key });
   await assert.rejects(
     () => storeContent(
       new Request('https://preview.qabs1.store/studio/api/store-content/' + draftId, {
