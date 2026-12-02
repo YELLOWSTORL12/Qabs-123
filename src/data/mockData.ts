@@ -918,23 +918,6 @@ export const INITIAL_COMPANIES: CompanyFormation[] = [
     notes: 'Demo sample record only. No state filing, EIN issuance, bank connection or payment verification is represented.'
   },
   {
-    id: 'comp_02',
-    companyName: 'ANDALUS COMMERCE GROUP LTD',
-    jurisdiction: 'UK_LTD',
-    entityType: 'LTD',
-    registeredAgent: 'QABS UK Company Secretarial & Registered Office',
-    registeredAddress: '71-75 Shelton Street, Covent Garden, London, WC2H 9JQ, UK',
-    filingDate: '2025-06-18',
-    renewalDueDate: '2026-06-18',
-    status: 'under_review',
-    documents: [
-      { name: 'Demo sample — Certificate of Incorporation', type: 'certificate_of_inc', status: 'pending', date: '2025-06-18' },
-      { name: 'Demo sample — Articles of Association', type: 'articles', status: 'pending', date: '2025-06-18' },
-      { name: 'Demo sample — HMRC Corporation Tax UTR Confirmation', type: 'ein_letter', status: 'pending', date: '2025-06-25' }
-    ],
-    notes: 'Demo sample record only. No Companies House filing or Wise Business connection is represented.'
-  },
-  {
     id: 'comp_03',
     companyName: 'TECHVOLT VENTURES INC',
     jurisdiction: 'US_DELAWARE',
