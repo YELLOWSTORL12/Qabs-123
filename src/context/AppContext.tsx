@@ -1354,7 +1354,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
-  const hydrateServerStoreDrafts = async (profile: { id: string; email: string; displayName?: string; display_name?: string }) => {
+  const hydrateServerStoreDrafts = async (profile: { id: string; email: string; role?: string; displayName?: string; display_name?: string }) => {
     const requestId = ++serverStoreHydrationRef.current;
     setServerStoresLoading(true);
     // Never expose browser-local demo stores as the authenticated account's server records.
@@ -1363,7 +1363,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const payload = await studioApi.listStoreDrafts();
       if (requestId !== serverStoreHydrationRef.current) return;
-      const serverStores = mapServerStoreDrafts(payload?.drafts || payload?.stores, profile);
+      let serverStores = mapServerStoreDrafts(payload?.drafts || payload?.stores, profile);
+      if (profile.role === 'admin') {
+        try {
+          const reviewPayload = await studioApi.listAdminStoreReviews();
+          const reviewStores = mapServerStoreDrafts(reviewPayload?.reviews, profile);
+          const byId = new Map(serverStores.map(store => [store.id, store]));
+          for (const reviewStore of reviewStores) byId.set(reviewStore.id, reviewStore);
+          serverStores = [...byId.values()];
+        } catch {
+          // Keep the authenticated workspace usable if the admin review queue is unavailable.
+        }
+      }
+      if (requestId !== serverStoreHydrationRef.current) return;
       setStores(serverStores);
       setActiveStoreId(serverStores[0]?.id || '');
     } catch {
