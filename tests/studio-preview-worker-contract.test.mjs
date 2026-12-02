@@ -86,13 +86,16 @@ test('deployed Studio Worker lists only authenticated owner drafts using the act
     template_key: 'classic-store',
     name: 'Owner Preview Shop',
     status: 'draft',
-    created_at: '2026-12-02T00:00:00.000Z'
+    created_at: '2026-12-02T00:00:00.000Z',
+    content_config: JSON.stringify({ slug: 'owner-preview-shop' })
   };
   const { DB, state } = makeDb({ drafts: [row] });
   const response = await worker.fetch(request('/api/store-drafts'), env(DB));
   assert.equal(response.status, 200);
   const payload = await response.json();
-  assert.deepEqual(payload.drafts, [row]);
+  const { content_config, ...draft } = row;
+  assert.deepEqual(payload.drafts, [{ ...draft, slug: 'owner-preview-shop' }]);
+  assert.equal(payload.drafts[0].content_config, undefined);
   assert.equal(payload.published, false);
   assert.equal(state.listOwner, owner.id);
 });
