@@ -86,16 +86,16 @@ export const LandingView: React.FC<LandingViewProps> = ({
       aEn: 'Official IRS CP575 EIN issuance for non-SSN holders typically takes 4 to 10 business days via direct authorized agent channels.'
     },
     {
-      qAr: 'كيف يساعدني الكيان في ربط بوابات الدفع Stripe والحساب البنكي؟',
-      qEn: 'How does the entity facilitate Stripe and US banking approval?',
-      aAr: 'بمجرد صدور وثائق التأسيس والرقم الضريبي EIN وعنوان الوكيل المسجل، يصبح لديك ملف تجاري أمريكي متكامل يؤهلك لفتح حسابات بنكية أعمال (مثل Mercury و Wise Business) والتقديم على بوابات الدفع العالمية مثل Stripe و PayPal.',
-      aEn: 'With state formation papers, IRS EIN, and registered address, you possess a compliant US business profile to open business fintech accounts (Mercury, Wise) and apply for Stripe and PayPal.'
+      qAr: 'هل تضمن وثائق التأسيس قبول بوابات الدفع والحسابات البنكية؟',
+      qEn: 'Do formation documents guarantee bank or payment-provider approval?',
+      aAr: 'صدور وثائق التأسيس أو طلب EIN لا يضمن فتح حساب بنكي أو قبول بوابة دفع. يمكن استخدام المستندات للتقديم لدى مزودي الخدمات، لكن الأهلية والمتطلبات والقرار النهائي تختلف حسب بلد الإقامة والنشاط وسياسات كل مزود.',
+      aEn: 'Formation documents or an EIN do not guarantee a bank account or payment-provider approval. They may support an application, but eligibility, requirements and final decisions depend on residence, business activity and each provider’s policies.'
     },
     {
-      qAr: 'هل يمكنني إدارة متاجري الإلكترونية وتأسيس الشركات من نفس لوحة التحكم؟',
-      qEn: 'Can I manage my online stores and corporate entities from one unified portal?',
-      aAr: 'نعم تماماً! تقدم منصة قبس الموحدة لوحة تحكم واحدة تجمع إدارة ملفات تأسيس الشركات ووثائقها القانونية، إلى جانب إدارة متاجرك الإلكترونية المستقلة ومنتجاتها وطلباتها واستوديو التصميم.',
-      aEn: 'Yes! QABS provides a unified dashboard merging corporate entity filings and legal compliance with independent online stores, product catalogs, and QABS Studio design.'
+      qAr: 'ما الخدمات التي يمكنني متابعتها عبر بوابة قبس؟',
+      qEn: 'Which services can I follow through the QABS portal?',
+      aAr: 'تتيح قبس متابعة طلبات خدمات الأعمال واستخدام أدوات إدارة المتاجر واستوديو التصميم. تختلف الوظائف المتاحة حسب الخدمة، وبعض عمليات الربط والحفظ والنشر لا تزال قيد الاستكمال في بيئة المعاينة.',
+      aEn: 'QABS provides service-request, store-management and Studio tools. Available functionality depends on the service; some integrations, persistence and publishing workflows are still being completed in preview.'
     }
   ];
 
@@ -295,7 +295,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <span className="text-xs font-black text-[#00A896] uppercase">
-              {isAr ? 'منظومة قبس الرقمية المتكاملة' : 'QABS Unified Digital Ecosystem'}
+              {isAr ? 'منظومة قبس الرقمية' : 'QABS Digital Services'}
             </span>
             <h2 className="text-2xl font-black text-[#003445] dark:text-white mt-1">
               {isAr
@@ -364,12 +364,12 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 <Store className="w-5 h-5 text-[#00A896]" />
               </div>
               <h3 className="text-base font-black text-[#003445] dark:text-white">
-                {isAr ? 'منصة متاجر قبس (QABS Stores & Studio)' : 'QABS Multi-Tenant Stores & Studio'}
+                {isAr ? 'منصة متاجر قبس (QABS Stores & Studio)' : 'QABS Stores & Studio'}
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
                 {isAr
-                  ? 'متجر إلكتروني مستقل لكل عميل مع لوحة تحكم متكاملة واستوديو تصميم مرئي وعزل كامل للبيانات.'
-                  : 'Independent online store per client with 16-section dashboard, visual QABS Studio, and full isolation.'}
+                  ? 'تجربة لإدارة المتاجر عبر لوحة قبس واستوديو التصميم؛ بعض وظائف الربط والنشر وحفظ البيانات لا تزال قيد التحقق في المعاينة.'
+                  : 'Store-management tools and visual Studio are available in preview; some integrations, publishing and data-isolation workflows are still under verification.'}
               </p>
             </div>
             <span className="text-xs font-black text-[#00A896] flex items-center gap-1">
@@ -455,7 +455,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 03
               </div>
               <h3 className="text-base font-black text-[#003445] dark:text-white">
-                {isAr ? 'تفعيل البنك والدفع وإطلاق المتجر' : 'Banking, Gateways & Launch'}
+                {isAr ? 'طلبات الدفع وتجهيز المتجر' : 'Payment Applications & Store Setup'}
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
                 {isAr
@@ -723,7 +723,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
         <div className="rounded-3xl bg-gradient-to-r from-[#003445] via-[#004D5E] to-[#003445] text-white p-8 sm:p-12 shadow-2xl relative overflow-hidden flex flex-col lg:flex-row lg:items-center justify-between gap-8 border-2 border-[#00A896]/30">
           <div className="space-y-3 max-w-2xl">
             <span className="px-3 py-1 rounded-full bg-[#E5C158] text-slate-950 font-black text-xs uppercase tracking-wider inline-block">
-              {isAr ? 'انطلاقة موثوقة وسريعة' : 'Fast & Compliant Launch'}
+              {isAr ? 'خطوات واضحة للبدء' : 'Clear Next Steps'}
             </span>
             <h2 className="text-2xl sm:text-4xl font-black leading-tight">
               {isAr
@@ -732,8 +732,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
             </h2>
             <p className="text-xs sm:text-sm text-teal-100 leading-relaxed">
               {isAr
-                ? 'ابدأ اليوم بتأسيس شركتك الأمريكية، واحصل على الرقم الضريبي EIN، وأدر متاجرك الإلكترونية من لوحة واحدة موحدة.'
-                : 'Form your US company, obtain IRS EIN, and run all your e-commerce stores from one unified portal.'}
+                ? 'ابدأ بمراجعة خيار تأسيس شركتك الأمريكية وتجهيز طلب EIN، ثم تابع متجرك عبر قبس وفق الخدمات المفعّلة.'
+                : 'Review your US formation options and prepare an EIN application, then manage your store through the QABS services currently enabled.'}
             </p>
           </div>
 
