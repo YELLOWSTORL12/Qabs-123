@@ -57,6 +57,13 @@ test('repeated submission does not create another lifecycle row',async()=>{
  assert.equal(result.body.duplicate,true);assert.equal(statements.length,2);
 });
 
+test('customer may resubmit after requested changes with the prior review cleared',async()=>{
+ const {DB,statements}=submitDb({prior:'changes_requested'});const {env,h}=helpers({db:DB});
+ const result=await storeDraftLifecycleRoute(request('/api/store-drafts/'+draftId+'/submit','POST'),env,'/api/store-drafts/'+draftId+'/submit',h);
+ assert.equal(result.body.status,'submitted');
+ assert.match(statements[2].sql,/UPDATE store_draft_lifecycle SET status='submitted'/);
+ assert.match(statements[2].sql,/reviewed_by=NULL/);
+});
 test('only admin can list review queue or review a submitted draft',async()=>{
  const {DB}=submitDb();const {env,h}=helpers({db:DB});
  await assert.rejects(()=>storeDraftLifecycleRoute(request('/api/admin/store-reviews'),env,'/api/admin/store-reviews',h),e=>e.message==='admin_required'&&e.status===403);
