@@ -349,9 +349,11 @@ async function makeStudioSessionEnv(emailVerified) {
     prepare(sql) {
       let values = [];
       return {
+        sql,
         bind(...args) { values = args; return this; },
         async first() {
           statements.push({ sql, values });
+          if (sql.startsWith('INSERT INTO rate_limits')) return { count: 1 };
           if (sql.includes('SELECT s.hash,s.csrf,s.expires_at,u.id,u.email,u.role,u.email_verified')) {
             return {
               hash: 'c'.repeat(64),
@@ -369,6 +371,10 @@ async function makeStudioSessionEnv(emailVerified) {
         async run() { statements.push({ sql, values }); return { success: true, meta: { changes: 1 } }; },
         async all() { return { results: [] }; }
       };
+    },
+    async batch(items) {
+      for (const item of items) statements.push({ sql: item.sql, values: item.values, batch: true });
+      return items.map(() => ({ success: true, meta: { changes: 1 } }));
     }
   };
   return { token, statements, env: { APP_ORIGIN: 'https://preview.qabs1.store', APP_BASEPATH: '/studio', DB } };
@@ -395,4 +401,63 @@ test('active Studio Worker preserves authenticated sessions for verified custome
   assert.equal(body.role, 'client');
   assert.equal(body.emailVerified, true);
   assert.equal(statements.some(item => item.sql.includes('SELECT enabled,version FROM account_mfa')), true);
+});
+
+
+test('active Studio Worker persists an authenticated LLC selection as a draft only', async () => {
+  const { token, statements, env } = await makeStudioSessionEnv(1);
+  const response = await studioWorker.fetch(new Request('https://preview.qabs1.store/studio/api/formation-selections', {
+    method: 'POST',
+    headers: {
+      Cookie: `__Host-qdp_session=${token}`,
+      Origin: 'https://preview.qabs1.store',
+      'X-CSRF-Token': 'csrf-session-test',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      attempt_id: '123e4567-e89b-12d3-a456-426614174000',
+      entity: 'LLC',
+      state: 'WY',
+      company_name: 'QABS TEST COMPANY',
+      activity: 'Software and e-commerce services',
+      package: 'complete',
+      addons: ['agent_renew']
+    })
+  }), env);
+  assert.equal(response.status, 201);
+  const body = await response.json();
+  assert.equal(body.status, 'draft');
+  assert.equal(body.paymentConfirmed, false);
+  assert.equal(body.documentsCollected, false);
+  assert.equal(body.selection.entity, 'LLC');
+  assert.equal(body.selection.service_cents, 39800);
+  assert.equal(body.selection.governmentFeesVerified, false);
+  assert.equal(body.selection.totalPayable, null);
+  assert.deepEqual(body.selection.addons, ['agent_renew']);
+  assert.equal(statements.filter(item => item.batch).length, 2);
+});
+
+test('active Studio Worker rejects unsupported C-Corp formation selections', async () => {
+  const { token, statements, env } = await makeStudioSessionEnv(1);
+  const response = await studioWorker.fetch(new Request('https://preview.qabs1.store/studio/api/formation-selections', {
+    method: 'POST',
+    headers: {
+      Cookie: `__Host-qdp_session=${token}`,
+      Origin: 'https://preview.qabs1.store',
+      'X-CSRF-Token': 'csrf-session-test',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      attempt_id: '123e4567-e89b-12d3-a456-426614174001',
+      entity: 'C-CORP',
+      state: 'WY',
+      company_name: 'QABS TEST COMPANY',
+      activity: 'Software and e-commerce services',
+      package: 'complete',
+      addons: []
+    })
+  }), env);
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: 'invalid_selection' });
+  assert.equal(statements.some(item => item.batch), false);
 });
