@@ -53,7 +53,7 @@ export function mapServerStoreDrafts(rows, profile) {
     const ownerId = typeof row.owner_id === 'string' && row.owner_id ? row.owner_id : profile.id;
     const ownerEmail = typeof row.email === 'string' && row.email
       ? row.email.trim().toLowerCase()
-      : (ownerId === profile.id ? profile.email : '');
+      : (ownerId === profile.id ? profile.email.trim().toLowerCase() : '');
     const ownerName = typeof row.owner_name === 'string' && row.owner_name
       ? row.owner_name
       : (ownerId === profile.id ? profile.displayName || profile.name || '' : '');
@@ -63,8 +63,6 @@ export function mapServerStoreDrafts(rows, profile) {
     return [{
       id,
       ownerId,
-      ownerName,
-      ownerEmail,
       ownerName,
       ownerEmail,
       name,
