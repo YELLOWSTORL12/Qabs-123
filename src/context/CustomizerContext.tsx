@@ -46,7 +46,7 @@ const DEFAULT_SITE_CONTENT: SiteContent = {
   heroCtaLink: 'https://qabs1.store',
   heroImageUrl: '/src/assets/images/qabs_global_hero_1794351468325.jpg',
   cardImageUrl: '/src/assets/images/qabs_banking_card_1794351469053.jpg',
-  whatsappNumber: '+159 710 784 967',
+  whatsappNumber: '',
   storeDomain: 'qabs1.store',
   showcasePackageTitleAr: 'باقة انطلاقة الدفع العالمي المتكاملة',
   showcasePackageTitleEn: 'Global Formation & Payment Application Assistance',
@@ -102,7 +102,17 @@ export const CustomizerProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [siteContent, setSiteContent] = useState<SiteContent>(() => {
     try {
       const saved = localStorage.getItem('qabs_site_content');
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<SiteContent>;
+        const savedNumber = typeof parsed.whatsappNumber === 'string' ? parsed.whatsappNumber : '';
+        const digits = savedNumber.replace(/\\D/g, '');
+        return {
+          ...DEFAULT_SITE_CONTENT,
+          ...parsed,
+          // This was an unverified placeholder contact; keep it hidden until the owner confirms a real number.
+          whatsappNumber: digits === '159710784967' ? '' : savedNumber
+        };
+      }
     } catch {}
     return DEFAULT_SITE_CONTENT;
   });
