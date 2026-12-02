@@ -562,7 +562,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         tpl_tech_dark: 'digital-store',
         tpl_specialty_cafe: 'booking-store'
       };
-      const templateKey = templateKeyByUi[storeData.templateId] || 'classic-store';
+      const templateKey = templateKeyByUi[String(storeData.templateId || '')] || 'classic-store';
       const response = await studioApi.createStoreDraft({ name: cleanName, templateKey });
       const serverStore = response?.store || response?.data?.store;
       const serverId = response?.id || serverStore?.id || response?.data?.id;
