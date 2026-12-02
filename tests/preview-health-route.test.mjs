@@ -12,6 +12,8 @@ test('Pages Functions route manifests include API, storefront and Studio endpoin
     assert.ok(manifest.include.includes('/storefront/*'), `${relativePath} must route storefront requests through Pages Functions`);
     assert.ok(manifest.include.includes('/templates/*'), `${relativePath} must route template requests through Pages Functions`);
     assert.ok(manifest.include.includes('/studio/*'), `${relativePath} must route Studio requests through Pages Functions`);
+    assert.ok(manifest.include.includes('/workspace/*'), `${relativePath} must route workspace requests through Pages Functions`);
+    assert.ok(manifest.include.includes('/login'), `${relativePath} must route the dedicated login page through Pages Functions`);
   }
 });
 
