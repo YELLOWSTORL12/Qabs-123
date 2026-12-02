@@ -3,7 +3,7 @@ name: Deploy QABS Studio Preview Worker
 on:
   push:
     branches:
-      - deploy/preview-studio-worker-20261202
+      - fix/store-draft-contract-20261130
     paths:
       - "infrastructure/cloudflare/workers/qabs-digital-portal-staging/**"
       - ".github/workflows/deploy-qabs-preview-worker.yml"
@@ -18,12 +18,19 @@ concurrency:
 
 jobs:
   deploy-preview:
-    if: github.ref == 'refs/heads/deploy/preview-studio-worker-20261202'
+    if: github.ref == 'refs/heads/fix/store-draft-contract-20261130'
     runs-on: ubuntu-latest
     environment: qabs-preview
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Apply isolated preview D1 migrations
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: d1c24135f8b8eb634e49ae26346090ea
+          command: d1 migrations apply qabs-digital-portal-staging-db --remote
+          workingDirectory: infrastructure/cloudflare/workers/qabs-digital-portal-staging
       - name: Deploy preview Worker only
         uses: cloudflare/wrangler-action@v3
         with:
@@ -45,5 +52,6 @@ jobs:
           check_status "/studio/api/me" "401"
           check_status "/studio/api/workspace-stores" "401"
           check_status "/studio/api/store-drafts" "401"
+          check_status "/studio/api/admin/store-reviews" "401"
 
 # Preview route ownership was transferred to the isolated Studio Worker after confirming the previous route owner.
