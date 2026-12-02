@@ -64,7 +64,7 @@ This addendum supersedes older preview deployment observations above where the s
 
 1. Registration, email login and Google login remain disabled in the preview Worker. No real user can yet complete a normal sign-up/login journey in this environment.
 2. Password recovery and verified email delivery are not implemented end-to-end.
-3. No isolated owner/admin identity has been provisioned and tested; privileged review/approval actions are not proven.
+3. Isolated D1 contains one `admin` role row and 24 `client` rows (7 verified, 17 unverified), but no credentials were used or validated. Admin session and privileged review/approval flows remain unproven.
 4. CI now includes direct tests against the deployed Studio Worker module for authenticated draft list/create and CSRF rejection. Browser-level login/session rotation, authenticated service-binding journeys, cross-user denial and admin review still require end-to-end verification.
 5. The current Studio Worker supports authenticated draft create/list/read only. It does not yet expose draft edit, submit-for-review, admin review/approval, or publish operations. Store lifecycle and published storefront remain incomplete.
 6. The separate legacy `qabs-1232` asset-only Worker preview build failed because its `npx wrangler preview` command had no Worker entrypoint. Preview builds for that unrelated Worker are now disabled (`previews_enabled=false`); the build integration was not deleted. The Pages project is the portal preview pipeline. The separate Studio Worker `deploy-preview` workflow is the authoritative backend deployment and its latest deploy plus HTTP smoke checks passed.
