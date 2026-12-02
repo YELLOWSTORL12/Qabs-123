@@ -1391,8 +1391,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         try {
           const reviewPayload = await studioApi.listAdminStoreReviews();
           const reviewStores = mapServerStoreDrafts(reviewPayload?.reviews, profile);
-          const byId = new Map(serverStores.map(store => [store.id, store]));
-          for (const reviewStore of reviewStores) byId.set(reviewStore.id, reviewStore);
+          const byId = new Map(reviewStores.map(store => [store.id, store]));
+          for (const store of serverStores) {
+            if (!byId.has(store.id)) byId.set(store.id, store);
+          }
           serverStores = [...byId.values()];
         } catch {
           // Keep the authenticated workspace usable if the admin review queue is unavailable.
