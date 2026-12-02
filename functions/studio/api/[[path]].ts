@@ -1,6 +1,6 @@
 // Preview-only Pages Function proxy for the Studio API.
 // The production branch deliberately does not forward API traffic through this function.
-export async function onRequest(context: { request: Request; env: { STUDIO_API?: Fetcher; CF_PAGES_BRANCH?: string } }): Promise<Response> {
+export async function onRequest(context: { request: Request; env: { STUDIO_API?: { fetch: (request: Request) => Promise<Response> }; CF_PAGES_BRANCH?: string } }): Promise<Response> {
   const { request, env } = context;
   const url = new URL(request.url);
   if (env.CF_PAGES_BRANCH !== 'test/native-inventory-isolation-mainline') {
