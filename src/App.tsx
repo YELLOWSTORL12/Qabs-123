@@ -87,6 +87,11 @@ const MainLayout: React.FC = () => {
   };
 
   const handleOpenFormationWithState = (stateCode?: string) => {
+    if (!isAuthenticated) {
+      setAuthMode('login');
+      setAuthModalOpen(true);
+      return;
+    }
     if (stateCode) {
       setSelectedStateCode(stateCode);
     }
