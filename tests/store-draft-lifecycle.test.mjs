@@ -21,7 +21,7 @@ function helpers({role='client',id='customer-a',db}={}){
 }
 function submitDb({prior=null,exists=true}={}){
  const statements=[];
- const DB={prepare(sql){let values=[];return{bind(...v){values=v;return this},async first(){statements.push({sql,values});if(sql.includes('SELECT id FROM store_drafts'))return exists?{id:draftId}:null;if(sql.includes('SELECT status FROM store_draft_lifecycle'))return prior?{status:prior}:null;return null},async run(){statements.push({sql,values});return{meta:{changes:1}}}}}};
+ const DB={prepare(sql){let values=[];return{bind(...v){values=v;return this},async first(){statements.push({sql,values});if(sql.includes('SELECT id FROM store_drafts'))return exists?{id:draftId}:null;if(sql.includes('SELECT status FROM store_draft_lifecycle'))return prior?{status:prior}:null;return null},async run(){statements.push({sql,values});return{meta:{changes:1}}}}}},async batch(items){for(const item of items)statements.push({sql:item.sql,values:item.values});return items.map(()=>({meta:{changes:1}}))}};
  return{DB,statements};
 }
 
@@ -30,7 +30,7 @@ test('customer submits only their own existing draft and submission is idempoten
  const result=await storeDraftLifecycleRoute(request('/api/store-drafts/'+draftId+'/submit','POST'),env,'/api/store-drafts/'+draftId+'/submit',h);
  assert.equal(result.body.status,'submitted');assert.equal(result.body.published,false);
  assert.match(statements[0].sql,/WHERE id=\? AND owner_id=\?/);assert.deepEqual(statements[0].values,[draftId,'customer-a']);
- assert.equal(statements[2].values[1],'customer-a');assert.equal(calls.rate.length,1);
+ assert.equal(statements[2].values[1],'customer-a');assert.match(statements[3].sql,/store_draft_lifecycle_events/);assert.equal(calls.rate.length,1);
 });
 
 test('customer cannot submit another owner draft',async()=>{
