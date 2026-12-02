@@ -75,6 +75,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     createServerStoreDraft,
     updateStoreDetails,
     submitStoreForApproval,
+    reviewStoreApproval,
     requestPaymentActivation,
     requestDomainVerification,
     products,
@@ -111,6 +112,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   const [storeContentSaving, setStoreContentSaving] = useState(false);
   const [storeContentError, setStoreContentError] = useState<string | null>(null);
   const [storeContentNotice, setStoreContentNotice] = useState<string | null>(null);
+  const [reviewNote, setReviewNote] = useState('');
 
   const updateServerTheme = (patch: Record<string, unknown>) => {
     setStoreContent((current: any) => current ? {
@@ -433,14 +435,14 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
               </span>
               <span
                 className={`px-2.5 py-0.5 rounded-full text-[11px] font-black ${
-                  currentStore.approvalStatus === 'approved_published'
+                  (currentStore.approvalStatus === 'approved_published' || currentStore.approvalStatus === 'approved')
                     ? 'bg-emerald-400/20 text-emerald-200 border border-emerald-400/40'
                     : currentStore.approvalStatus === 'pending_review'
                     ? 'bg-amber-400/20 text-amber-200 border border-amber-400/40'
                     : 'bg-white/15 text-slate-200 border border-white/20'
                 }`}
               >
-                {currentStore.approvalStatus === 'approved_published'
+                {(currentStore.approvalStatus === 'approved_published' || currentStore.approvalStatus === 'approved')
                   ? isAr
                     ? 'موافقة تجريبية — غير منشور'
                     : 'Demo approved — not published'
@@ -492,7 +494,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
             <span>{isAr ? 'فتح منشئ المتاجر QABS Studio' : 'Open QABS Studio'}</span>
           </button>
 
-          {currentStore.approvalStatus !== 'approved_published' &&
+          {currentStore.approvalStatus !== 'approved_published' && currentStore.approvalStatus !== 'approved' &&
             currentStore.approvalStatus !== 'pending_review' && (
               <button
                 onClick={() => submitStoreForApproval(currentStore.id)}
@@ -504,6 +506,44 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
             )}
         </div>
       </div>
+
+      {/* Admin review is server-authorized; approval does not publish the storefront. */}
+      {(user.role === 'admin' || user.role === 'super_admin') && currentStore.approvalStatus === 'pending_review' && (
+        <section className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/30">
+          <div className="flex flex-col gap-1 mb-3">
+            <h3 className="font-black text-amber-950 dark:text-amber-100">{isAr ? 'مراجعة طلب المتجر' : 'Store review queue'}</h3>
+            <p className="text-xs text-amber-900/80 dark:text-amber-200/80">
+              {currentStore.ownerEmail || (isAr ? 'حساب العميل' : 'Customer account')} · {currentStore.subdomain}
+            </p>
+            <p className="text-xs text-amber-900/80 dark:text-amber-200/80">
+              {isAr ? 'الموافقة لا تنشر المتجر ولا تحجز النطاق.' : 'Approval does not publish the store or reserve its subdomain.'}
+            </p>
+          </div>
+          <textarea
+            value={reviewNote}
+            onChange={event => setReviewNote(event.target.value)}
+            maxLength={1000}
+            rows={3}
+            placeholder={isAr ? 'ملاحظة المراجعة، مطلوبة عند طلب التعديلات...' : 'Review note; required when requesting changes...'}
+            className="w-full rounded-xl border border-amber-200 bg-white p-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-amber-400 dark:border-amber-800 dark:bg-slate-900 dark:text-white"
+          />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              onClick={() => reviewStoreApproval(currentStore.id, 'approved_published')}
+              className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white hover:bg-emerald-700"
+            >{isAr ? 'اعتماد المسودة دون نشر' : 'Approve draft (not published)'}</button>
+            <button
+              disabled={!reviewNote.trim()}
+              onClick={() => reviewStoreApproval(currentStore.id, 'changes_requested', reviewNote.trim())}
+              className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-black text-white hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-40"
+            >{isAr ? 'طلب تعديلات' : 'Request changes'}</button>
+            <button
+              onClick={() => reviewStoreApproval(currentStore.id, 'rejected', reviewNote.trim())}
+              className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-black text-white hover:bg-rose-700"
+            >{isAr ? 'رفض الطلب' : 'Reject draft'}</button>
+          </div>
+        </section>
+      )}
 
       {/* Admin Feedback Alert if changes requested */}
       {currentStore.adminFeedback && (
@@ -673,8 +713,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                     { step: 4, title: isAr ? '4. تخصيص التصميم' : '4. Design Customized', done: true, tab: 'store_design' as ClientTab },
                     { step: 5, title: isAr ? '5. إضافة المنتجات' : '5. Products Added', done: storeProducts.length > 0, tab: 'products' as ClientTab },
                     { step: 6, title: isAr ? '6. إعداد الدفع والشحن' : '6. Payment & Shipping', done: currentStore.paymentApprovalStatus !== 'unconfigured', tab: 'payments' as ClientTab },
-                    { step: 7, title: isAr ? '7. تسجيل طلب مراجعة محلي' : '7. Local review request', done: currentStore.approvalStatus === 'pending_review' || currentStore.approvalStatus === 'approved_published', tab: 'overview' as ClientTab },
-                    { step: 8, title: isAr ? '8. اعتماد تجريبي — دون نشر فعلي' : '8. Demo approval — not published', done: currentStore.approvalStatus === 'approved_published', tab: 'overview' as ClientTab }
+                    { step: 7, title: isAr ? '7. تسجيل طلب مراجعة محلي' : '7. Local review request', done: currentStore.approvalStatus === 'pending_review' || (currentStore.approvalStatus === 'approved_published' || currentStore.approvalStatus === 'approved'), tab: 'overview' as ClientTab },
+                    { step: 8, title: isAr ? '8. اعتماد تجريبي — دون نشر فعلي' : '8. Demo approval — not published', done: (currentStore.approvalStatus === 'approved_published' || currentStore.approvalStatus === 'approved'), tab: 'overview' as ClientTab }
                   ].map(st => (
                     <div
                       key={st.step}
