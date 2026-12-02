@@ -137,16 +137,18 @@ test('store content refuses a stale revision without reporting a successful save
   const template = templates.catalog.find(item => item.key === 'classic-store');
   assert.ok(template);
   const { DB, state } = setup({ changes: 0 });
-  const response = await storeContent(
-    new Request('https://preview.qabs1.store/studio/api/store-content/' + draftId, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ revision: 1, config: contentConfig(template) })
-    }),
-    { DB },
-    '/api/store-content/' + draftId,
-    helpers()
+  await assert.rejects(
+    () => storeContent(
+      new Request('https://preview.qabs1.store/studio/api/store-content/' + draftId, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ revision: 1, config: contentConfig(template) })
+      }),
+      { DB },
+      '/api/store-content/' + draftId,
+      helpers()
+    ),
+    error => error.status === 409 && error.message === 'store_revision_conflict'
   );
-  assert.equal(response.status, 409);
   assert.equal(state.updates.length, 1);
 });
