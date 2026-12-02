@@ -37,7 +37,7 @@ test('maps lifecycle states conservatively without claiming a live storefront', 
     { id: 'd', name: 'Suspended Store', slug: 'suspended-store-123', status: 'suspended' }
   ], profile);
 
-  assert.deepEqual(mapped.map(store => store.approvalStatus), ['approved_published', 'approved_published', 'changes_requested', 'rejected']);
+  assert.deepEqual(mapped.map(store => store.approvalStatus), ['approved', 'approved_published', 'changes_requested', 'rejected']);
   assert.ok(mapped.every(store => store.status !== 'active'));
 });
 
