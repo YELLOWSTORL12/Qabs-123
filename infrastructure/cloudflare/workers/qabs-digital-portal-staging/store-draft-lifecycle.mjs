@@ -32,7 +32,7 @@ export async function storeDraftLifecycleRoute(req,env,path,h){
   }
   return json({id,status:'submitted',submitted_at:time,published:false},200);
  }
- if(u.role!=='admin')return fail(h,'admin_required',403);
+ if(!['admin','owner'].includes(u.role))return fail(h,'admin_required',403);
  if(adminQueue){
   if(req.method!=='GET')return fail(h,'method_not_allowed',405);
   const rows=(await env.DB.prepare("SELECT d.id,d.name,d.template_key,d.owner_id,u.email,l.status,l.submitted_at FROM store_drafts d JOIN store_draft_lifecycle l ON l.draft_id=d.id JOIN users u ON u.id=d.owner_id WHERE l.status='submitted' ORDER BY l.submitted_at ASC,d.id ASC LIMIT 100").all()).results||[];
