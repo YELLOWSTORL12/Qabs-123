@@ -46,7 +46,7 @@ export async function forwardStudioRequest({ request, env, rewritePrefix = '', r
         target.pathname = target.pathname.slice(rewriteFromPrefix.length) || '/';
       }
       if (rewritePrefix) target.pathname = `${rewritePrefix}${target.pathname === '/' ? '' : target.pathname}`;
-      upstreamRequest = new Request(target, request);
+      upstreamRequest = new Request(target, upstreamRequest);
     }
 
     const upstream = await binding.fetch(upstreamRequest);
