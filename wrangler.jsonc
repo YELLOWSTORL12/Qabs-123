@@ -6,7 +6,7 @@
   "services": [
     {
       "binding": "STUDIO_API",
-      "service": "qabs-179-auth-preview"
+      "service": "qabs-digital-portal-staging"
     }
   ]
 }
