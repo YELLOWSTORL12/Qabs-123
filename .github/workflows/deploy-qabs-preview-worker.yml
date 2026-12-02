@@ -53,5 +53,7 @@ jobs:
           check_status "/studio/api/workspace-stores" "401"
           check_status "/studio/api/store-drafts" "401"
           check_status "/studio/api/admin/store-reviews" "401"
+          check_status "/studio/api/store-drafts/123e4567-e89b-12d3-a456-426614174000/submit" "401"
+          check_status "/studio/api/admin/store-drafts/123e4567-e89b-12d3-a456-426614174000/review" "401"
 
 # Preview route ownership was transferred to the isolated Studio Worker after confirming the previous route owner.
