@@ -56,9 +56,13 @@ export function mapServerStoreDrafts(rows, profile) {
     const templateId = ['tpl_luxury_royal','tpl_aqua_modern','tpl_minimal_fashion','tpl_tech_dark','tpl_specialty_cafe'].includes(row.template_id)
       ? row.template_id
       : (templateKey === 'qabs-fashion' ? 'tpl_minimal_fashion' : 'tpl_aqua_modern');
-    const selectedTemplate = templateKey === 'qabs-fashion'
-      ? { templateId: 'tpl_minimal_fashion', theme: 'minimal_white' }
-      : { templateId: 'tpl_aqua_modern', theme: 'aqua_petrol' };
+    const selectedTemplate = {
+      tpl_luxury_royal: { templateId: 'tpl_luxury_royal', theme: 'luxury_gold' },
+      tpl_aqua_modern: { templateId: 'tpl_aqua_modern', theme: 'aqua_petrol' },
+      tpl_minimal_fashion: { templateId: 'tpl_minimal_fashion', theme: 'minimal_white' },
+      tpl_tech_dark: { templateId: 'tpl_tech_dark', theme: 'dark_tech' },
+      tpl_specialty_cafe: { templateId: 'tpl_specialty_cafe', theme: 'warm_cafe' }
+    }[templateId] || { templateId: 'tpl_aqua_modern', theme: 'aqua_petrol' };
     return [{
       id,
       ownerId,
