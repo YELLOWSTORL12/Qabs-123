@@ -23,6 +23,7 @@ import {getUI} from './ui-templates.mjs';
 import {getTemplates} from './templates-packed.mjs';
 import {templateResponse} from './templates-runtime.mjs';
 import {storeContent} from './store-content.mjs';
+import {storeDraftLifecycleRoute} from './store-draft-lifecycle.mjs';
 const enc=new TextEncoder(),STATES='AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' '),ITER=100000;
 const stamp=()=>new Date().toISOString(),clock=()=>Math.floor(Date.now()/1000),rand=()=>crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-',''),hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join(''),unhex=s=>Uint8Array.from(s.match(/../g)||[],v=>parseInt(v,16));
 const fail=(code,status=400)=>{throw Object.assign(new Error(code),{status})};
@@ -63,6 +64,7 @@ const aiCreditResult=await aiCreditsRoute(req,env,path,{user,json,fail,read,keys
 if(env.CONSOLE_ENABLED==='true'){const result=await consoleRoute(req,env,path,{user,json});if(result)return result;}
 if(env.WORKSPACE_STORES_ENABLED==='true'){const linked=await storeLinksRoute(req,env,path,{user,json,read,rate});if(linked)return linked;const result=await workspaceStoresRoute(req,env,path,{user,json,read,rate,getTemplates,projectsRoute});if(result)return result;}
 if(env.PROJECTS_ENABLED==='true'){const result=await projectsRoute(req,env,path,{user,json,read,rate,getTemplates});if(result)return result;await projectResourceGate(req,env,path,{user})}
+const lifecycleResult=await storeDraftLifecycleRoute(req,env,path,{user,fail,json,read,keys,rate,stamp,text});if(lifecycleResult)return lifecycleResult;
 const storeContentResult=await storeContent(req,env,path,{user,fail,json,read,keys,rate});if(storeContentResult)return storeContentResult;
 const documentResult=await formationDocuments(req,env,path,{user,fail,json,rate,hash,clock});if(documentResult)return documentResult;
 const detailsResult=await formationDetails(req,env,path,{user,fail,json,read,keys,rate,clock,hash});if(detailsResult)return detailsResult;
@@ -74,9 +76,13 @@ const u=await user(req,env);if(path.startsWith('/api/settings'))return await set
 if(path==='/api/auth/logout'&&method==='POST'){await env.DB.prepare('DELETE FROM sessions WHERE hash=?').bind(u.hash).run();return json({ok:true},200,{'Set-Cookie':'__Host-qdp_session=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'})}
 
 
-if(path==='/api/store-drafts'&&method==='GET'){return json({drafts:(await env.DB.prepare('SELECT id,template_key,name,status,created_at FROM store_drafts WHERE owner_id=? ORDER BY created_at DESC,id LIMIT 100').bind(u.id).all()).results,scope:'new_dashboard_drafts_only',published:false})}
+if(path==='/api/store-drafts'&&method==='GET'){
+ const rows=(await env.DB.prepare('SELECT d.id,d.template_key,d.name,COALESCE(l.status,d.status) status,d.created_at,l.submitted_at,l.reviewed_at,l.review_note,c.config AS content_config FROM store_drafts d LEFT JOIN store_draft_lifecycle l ON l.draft_id=d.id LEFT JOIN store_draft_content c ON c.draft_id=d.id AND c.owner_id=d.owner_id WHERE d.owner_id=? ORDER BY d.created_at DESC,d.id LIMIT 100').bind(u.id).all()).results||[];
+ const drafts=rows.map(({content_config,...row})=>{let slug='';try{const config=JSON.parse(content_config||'{}');if(typeof config.slug==='string'&&/^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/.test(config.slug))slug=config.slug}catch{}return slug?{...row,slug}:row});
+ return json({drafts,scope:'new_dashboard_drafts_only',published:false});
+}
 if(path==='/api/store-drafts'&&method==='POST'){await rate(env,'store-draft:'+u.id,30);const b=keys(await read(req,2048),['attempt_id','template_key','name']);if(![...(await getTemplates()).catalog.map(t=>t.key),'classic-store','digital-store','booking-store','classified-market'].includes(b.template_key))fail('invalid_template');if(!/^[a-f0-9-]{36}$/.test(b.attempt_id||''))fail('invalid_attempt_id');const name=text(b.name,120),payloadHash=await hash(JSON.stringify({name,template:b.template_key}));const existing=await env.DB.prepare('SELECT id,payload_hash FROM store_drafts WHERE owner_id=? AND attempt_id=?').bind(u.id,b.attempt_id).first();if(existing){if(existing.payload_hash!==payloadHash)fail('attempt_conflict',409);return json({id:existing.id,duplicate:true,published:false})}const id=crypto.randomUUID();try{await env.DB.prepare('INSERT INTO store_drafts(id,owner_id,attempt_id,template_key,name,payload_hash,created_at) VALUES(?,?,?,?,?,?,?)').bind(id,u.id,b.attempt_id,b.template_key,name,payloadHash,stamp()).run()}catch(e){const row=await env.DB.prepare('SELECT id,payload_hash FROM store_drafts WHERE owner_id=? AND attempt_id=?').bind(u.id,b.attempt_id).first();if(row?.payload_hash===payloadHash)return json({id:row.id,duplicate:true,published:false});if(row)fail('attempt_conflict',409);throw e}return json({id,status:'draft',published:false,payments:false},201)}
-const storeMatch=path.match(/^\/api\/store-drafts\/([a-f0-9-]{36})$/);if(storeMatch&&method==='GET'){const row=await env.DB.prepare('SELECT id,template_key,name,status,created_at FROM store_drafts WHERE id=? AND owner_id=?').bind(storeMatch[1],u.id).first();if(!row)fail('store_draft_not_found',404);return json({draft:row,published:false,payments:false})}
+const storeMatch=path.match(/^\/api\/store-drafts\/([a-f0-9-]{36})$/);if(storeMatch&&method==='GET'){const row=await env.DB.prepare('SELECT d.id,d.template_key,d.name,COALESCE(l.status,d.status) status,d.created_at,l.submitted_at,l.reviewed_at,l.review_note FROM store_drafts d LEFT JOIN store_draft_lifecycle l ON l.draft_id=d.id WHERE d.id=? AND d.owner_id=?').bind(storeMatch[1],u.id).first();if(!row)fail('store_draft_not_found',404);return json({draft:row,published:false,payments:false})}
 
 if(path==='/api/formation-selections'&&method==='POST'){
  await rate(env,'formation-selection:'+u.id,30);const b=await read(req,4096),v=formationSelection(b),payload=JSON.stringify(v),payloadHash=await hash(payload);
