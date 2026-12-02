@@ -37,9 +37,9 @@ function makeDb({ drafts = [], existingAttempt = null } = {}) {
           return null;
         },
         async all() {
-          if (sql.includes('FROM store_drafts WHERE owner_id=?')) {
+          if (sql.includes('FROM store_drafts d LEFT JOIN store_draft_lifecycle')) {
             state.listOwner = values[0];
-            assert.match(sql, /WHERE owner_id=\?/);
+            assert.match(sql, /WHERE d\.owner_id=\?/);
             return { results: drafts };
           }
           return { results: [] };
