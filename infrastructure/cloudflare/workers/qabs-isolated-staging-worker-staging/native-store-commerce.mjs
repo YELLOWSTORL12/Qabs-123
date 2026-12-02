@@ -105,6 +105,18 @@ export async function nativeStoreCommerceRoute(request,env,url){
    const orderId=id('ord'),ts=now();await env.DB.prepare("INSERT INTO native_store_orders(id,tenant_id,store_id,status,payment_status,total_cents,currency,created_at,updated_at) VALUES(?1,?2,?3,'pending','unpaid',?4,?5,?6,?6)").bind(orderId,tenant,storeId,total,currency,ts).run();
    await log(env.DB,tenant,storeId,user.id,'order.created','order',orderId,{paymentEnabled:false});return json({order:{id:orderId,status:'pending',payment_status:'unpaid',total_cents:total,currency,revision:1},paymentsEnabled:false},201);
   }
+  if(resource==='inventory'&&parts[5]==='initialize'&&request.method==='POST'){
+   const b=await readBody(request),variantId=str(b?.variant_id,100),locationId=str(b?.location_id,100);
+   if(!variantId||!locationId)return json({error:'INVALID_INVENTORY_INITIALIZATION'},400);
+   const variant=await env.DB.prepare('SELECT id FROM native_store_variants WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(variantId,tenant,storeId).first();
+   const location=await env.DB.prepare('SELECT id FROM native_inventory_locations WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(locationId,tenant,storeId).first();
+   if(!variant||!location)return json({error:'NOT_FOUND'},404);
+   const ts=now();
+   try{await env.DB.prepare('INSERT INTO native_inventory_levels(tenant_id,store_id,location_id,variant_id,quantity,revision,updated_at) VALUES(?1,?2,?3,?4,0,1,?5)').bind(tenant,storeId,locationId,variantId,ts).run()}
+   catch(e){if(String(e?.message||e).toLowerCase().includes('unique'))return json({error:'INVENTORY_ALREADY_INITIALIZED'},409);throw e}
+   await log(env.DB,tenant,storeId,user.id,'inventory.initialized','inventory',variantId,{locationId});
+   return json({level:{location_id:locationId,variant_id:variantId,quantity:0,revision:1,updated_at:ts}},201);
+  }
   if(resource==='inventory'&&request.method==='GET'){
    const result=await env.DB.prepare('SELECT l.location_id,l.variant_id,l.quantity,l.revision,l.updated_at FROM native_inventory_levels l WHERE l.tenant_id=?1 AND l.store_id=?2 ORDER BY l.updated_at DESC LIMIT 100').bind(tenant,storeId).all();return json({levels:result.results||[]});
   }
