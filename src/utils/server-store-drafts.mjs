@@ -53,13 +53,6 @@ export function mapServerStoreDrafts(rows, profile) {
       : createDraftSlug(name, id);
     const lifecycle = LIFECYCLE[String(row.status || '')] || LIFECYCLE.draft;
     const templateKey = String(row.template_key || '');
-    const ownerId = typeof row.owner_id === 'string' && row.owner_id ? row.owner_id : profile.id;
-    const ownerEmail = typeof row.email === 'string' && row.email
-      ? row.email.trim().toLowerCase()
-      : (ownerId === profile.id ? profile.email.trim().toLowerCase() : '');
-    const ownerName = typeof row.owner_name === 'string' && row.owner_name
-      ? row.owner_name
-      : (ownerId === profile.id ? profile.displayName || profile.name || '' : '');
     const selectedTemplate = templateKey === 'qabs-fashion'
       ? { templateId: 'tpl_minimal_fashion', theme: 'minimal_white' }
       : { templateId: 'tpl_aqua_modern', theme: 'aqua_petrol' };
