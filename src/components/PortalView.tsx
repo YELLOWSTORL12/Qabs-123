@@ -102,7 +102,10 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     addStaff,
     triggerSystemBackup,
     user,
-    companies
+    serverRequests,
+    serverRequestsLoading,
+    serverRequestsError,
+    refreshServerRequests
   } = useApp();
 
   const isAr = language === 'ar';
@@ -184,7 +187,6 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   const visibleStores = user.role === 'super_admin' || user.role === 'admin'
     ? stores
     : stores.filter(store => store.ownerId === user.id || store.ownerEmail?.toLowerCase() === user.email.toLowerCase() || staff.some(member => member.status === 'active' && member.storeId === store.id && member.email.toLowerCase() === user.email.toLowerCase()));
-  const visibleCompanies = user.role === 'super_admin' ? companies : companies.filter(company => company.ownerId === user.id);
   const currentStore = visibleStores.find(s => s.id === activeStoreId) || visibleStores[0];
 
   useEffect(() => {
@@ -270,15 +272,9 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   const [staffEmail, setStaffEmail] = useState('');
 
   // Local state for Company Formation Section
-  const [companyFilter, setCompanyFilter] = useState<'all' | 'approved' | 'in_progress'>('all');
-  const [viewingDoc, setViewingDoc] = useState<{ docName: string; companyName: string; type: string; date: string; jurisdiction?: string; ein?: string; fileNumber?: string } | null>(null);
   const [copiedText, setCopiedText] = useState<string | null>(null);
 
-  const copyToClipboard = (text: string, label: string) => {
-    navigator.clipboard?.writeText(text);
-    setCopiedText(label);
-    setTimeout(() => setCopiedText(null), 2000);
-  };
+
 
   const sidebarItems: { id: ClientTab; labelAr: string; labelEn: string; descAr: string; icon: React.ElementType; badge?: number | string }[] = [
     { id: 'overview', labelAr: 'الرئيسية', labelEn: 'Overview', descAr: 'ملخص المبيعات والطلبات', icon: LayoutDashboard },
@@ -297,7 +293,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     { id: 'apps', labelAr: 'التطبيقات', labelEn: 'Apps', descAr: 'تكاملات وإضافات', icon: Puzzle },
     { id: 'analytics', labelAr: 'التحليلات', labelEn: 'Analytics', descAr: 'المبيعات والأداء', icon: BarChart3 },
     { id: 'settings', labelAr: 'الإعدادات', labelEn: 'Settings', descAr: 'بيانات المتجر والصلاحيات', icon: Settings },
-    { id: 'company_formation', labelAr: 'تأسيس الشركات', labelEn: 'Company Formation', descAr: 'تأسيس الكيانات وإدارة الملفات والوثائق', icon: Building2, badge: visibleCompanies.length }
+    { id: 'company_formation', labelAr: 'تأسيس الشركات', labelEn: 'Company Formation', descAr: 'تأسيس الكيانات وإدارة الملفات والوثائق', icon: Building2, badge: serverRequests.length }
   ];
 
   const handleInlineCreateStore = async (e: React.FormEvent) => {
@@ -2239,401 +2235,152 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
             </div>
           )}
 
-          {/* SECTION: COMPANY FORMATION (تأسيس الشركات والوثائق الرسمية) */}
+          {/* SECTION: SERVER-BACKED COMPANY FORMATION DRAFTS */}
           {activeTab === 'company_formation' && (
             <div className="space-y-6">
-              {/* Top Banner & Corporate KPIs */}
-              <div className="bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-6">
+              <div className="bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-black text-[#00A896] uppercase tracking-wider">
-                        {isAr ? 'الخدمات الرقمية وحوكمة الشركات' : 'Corporate Governance'}
+                        {isAr ? 'طلبات محفوظة على الخادم' : 'Server-Saved Requests'}
                       </span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5C158]/20 text-[#004457] dark:text-[#E5C158]">
-                        US Company Portfolio
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
+                        LLC · Draft only
                       </span>
                     </div>
                     <h2 className="text-xl font-black text-[#004457] dark:text-white mt-1">
-                      {isAr ? 'إدارة الكيانات والشركات والوثائق الرسمية' : 'Corporate Entities & Legal Documents Vault'}
+                      {isAr ? 'مسودات طلبات تأسيس الشركات' : 'Company Formation Drafts'}
                     </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 mt-1 max-w-2xl leading-relaxed">
                       {isAr
-                        ? 'متابعة ملفات تأسيس الشركات الأمريكية، أرقام EIN الفيدرالية، والوكيل المسجل وخزينة الوثائق'
-                        : 'Track US company filings, IRS EIN letters, registered agent records & document vault'}
+                        ? 'هذه اختيارات LLC محفوظة في قاعدة بيانات المعاينة. لا تعني قبول الاسم أو دفع الرسوم أو تقديم مستندات إلى الولاية أو إصدار EIN.'
+                        : 'These LLC selections are saved in the preview database. They do not reserve a name, collect payment, file with a state, or issue an EIN.'}
                     </p>
                   </div>
-
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => void refreshServerRequests()}
+                      disabled={serverRequestsLoading}
+                      className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                      aria-label={isAr ? 'تحديث الطلبات' : 'Refresh requests'}
+                    >
+                      <RefreshCw className={`w-4 h-4 ${serverRequestsLoading ? 'animate-spin' : ''}`} />
+                    </button>
                     <button
                       onClick={onOpenFormationModal}
                       className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#004457] to-[#00A896] text-white text-xs font-black hover:opacity-95 transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
                     >
                       <Plus className="w-4 h-4" />
-                      <span>{isAr ? 'تأسيس شركة جديدة' : 'Form New Company'}</span>
+                      <span>{isAr ? 'مسودة LLC جديدة' : 'New LLC Draft'}</span>
                     </button>
                   </div>
                 </div>
 
-                {/* KPI Metrics */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                    <div className="text-xs text-slate-500 font-bold">{isAr ? 'إجمالي الكيانات' : 'Total Entities'}</div>
-                    <div className="text-2xl font-black text-[#004457] dark:text-white font-mono mt-1">
-                      {visibleCompanies.length}
-                    </div>
-                    <div className="text-[11px] text-teal-600 font-bold mt-1">
-                      {isAr ? 'أمريكية' : 'US Entities'}
-                    </div>
+                    <div className="text-[11px] text-slate-500 font-bold">{isAr ? 'إجمالي المسودات' : 'Total Drafts'}</div>
+                    <div className="text-2xl font-black text-[#004457] dark:text-white font-mono mt-1">{serverRequests.length}</div>
                   </div>
-
                   <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                    <div className="text-xs text-slate-500 font-bold">{isAr ? 'حالة تجريبية' : 'Demo status'}</div>
-                    <div className="text-2xl font-black text-emerald-600 font-mono mt-1">
-                      {visibleCompanies.filter(c => c.status === 'approved').length}
-                    </div>
-                    <div className="text-[11px] text-emerald-600 font-bold mt-1">
-                      {isAr ? 'بيانات عرض فقط — غير متحقق' : 'Demo data — not verified'}
-                    </div>
+                    <div className="text-[11px] text-slate-500 font-bold">{isAr ? 'مسودات غير مرسلة' : 'Unsubmitted Drafts'}</div>
+                    <div className="text-2xl font-black text-amber-600 font-mono mt-1">{serverRequests.filter(r => r.status === 'draft').length}</div>
                   </div>
-
                   <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                    <div className="text-xs text-slate-500 font-bold">{isAr ? 'أرقام EIN المسجلة في بيانات العرض' : 'EIN values in demo data'}</div>
-                    <div className="text-2xl font-black text-[#004457] dark:text-white font-mono mt-1">
-                      {visibleCompanies.filter(c => c.ein).length}
-                    </div>
-                    <div className="text-[11px] text-teal-600 font-bold mt-1">
-                      {isAr ? 'لا يوجد تحقق من خطاب IRS' : 'IRS letter not verified'}
-                    </div>
+                    <div className="text-[11px] text-slate-500 font-bold">{isAr ? 'مدفوعات مؤكدة' : 'Confirmed Payments'}</div>
+                    <div className="text-2xl font-black text-[#004457] dark:text-white font-mono mt-1">{serverRequests.filter(r => r.payment_status === 'paid').length}</div>
                   </div>
-
                   <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                    <div className="text-xs text-slate-500 font-bold">{isAr ? 'الامتثال السنوي' : 'Compliance Calendar'}</div>
-                    <div className="text-sm font-black text-emerald-600 mt-2 flex items-center gap-1">
-                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                      <span>{isAr ? 'غير متحقق' : 'Not verified'}</span>
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1">
-                      {isAr ? 'حالة الوكيل غير متحققة' : 'Agent status not verified'}
-                    </div>
+                    <div className="text-[11px] text-slate-500 font-bold">{isAr ? 'إيداعات حكومية' : 'Government Filings'}</div>
+                    <div className="text-2xl font-black text-[#004457] dark:text-white font-mono mt-1">{serverRequests.filter(r => ['submitted_to_state', 'filed', 'approved'].includes(r.status)).length}</div>
                   </div>
-                </div>
-
-                {/* Filter Tabs */}
-                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <button
-                    onClick={() => setCompanyFilter('all')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      companyFilter === 'all'
-                        ? 'bg-[#004457] text-white shadow-xs'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    {isAr ? 'جميع الشركات' : 'All Companies'} ({visibleCompanies.length})
-                  </button>
-                  <button
-                    onClick={() => setCompanyFilter('approved')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      companyFilter === 'approved'
-                        ? 'bg-[#004457] text-white shadow-xs'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    {isAr ? 'الموافقات التجريبية' : 'Demo approvals'} ({visibleCompanies.filter(c => c.status === 'approved').length})
-                  </button>
-                  <button
-                    onClick={() => setCompanyFilter('in_progress')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      companyFilter === 'in_progress'
-                        ? 'bg-[#004457] text-white shadow-xs'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    {isAr ? 'قيد الإيداع والمراجعة' : 'In Progress'} ({visibleCompanies.filter(c => c.status !== 'approved').length})
-                  </button>
                 </div>
               </div>
 
-              {/* Companies List Cards */}
-              <div className="space-y-5">
-                {visibleCompanies
-                  .filter(comp => {
-                    if (companyFilter === 'approved') return comp.status === 'approved';
-                    if (companyFilter === 'in_progress') return comp.status !== 'approved';
-                    return true;
-                  })
-                  .map(comp => (
-                    <div
-                      key={comp.id}
-                      className="bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-5"
-                    >
-                      {/* Company Header */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
-                        <div className="flex items-center gap-3">
-                          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#004457] to-[#00A896] text-[#E5C158] font-black text-lg flex items-center justify-center font-mono shadow-sm">
-                            <Building2 className="w-6 h-6" />
-                          </div>
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="text-base sm:text-lg font-black text-[#004457] dark:text-white">
-                                {comp.companyName}
-                              </h3>
-                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-200">
-                                {comp.entityType}
-                              </span>
-                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                {comp.jurisdiction.replace('US_', '').replace('_', ' ')}
-                              </span>
-                            </div>
-                            <div className="text-xs text-slate-500 mt-0.5">
-                              {isAr ? 'تاريخ حفظ الطلب محلياً:' : 'Local request date:'} <span className="font-mono">{comp.filingDate}</span>
-                            </div>
-                          </div>
-                        </div>
+              {serverRequestsError && (
+                <div role="alert" className="p-4 rounded-xl border border-red-200 bg-red-50 dark:bg-red-950/30 text-red-800 dark:text-red-200 text-xs font-bold flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{isAr ? 'تعذر تحميل مسودات التأسيس من الخادم. حاول التحديث أو تسجيل الدخول مجدداً.' : 'Could not load formation drafts from the server. Refresh or sign in again.'}</span>
+                </div>
+              )}
 
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-black self-start sm:self-center ${
-                            comp.status === 'approved'
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                              : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                          }`}
-                        >
-                          {comp.status === 'approved'
-                            ? isAr
-                              ? 'حالة تجريبية — غير موثقة حكومياً'
-                              : 'Demo status — not government verified'
-                            : isAr
-                            ? 'قيد الإيداع والمراجعة الحكومية'
-                            : 'Submitted to State'}
-                        </span>
-                      </div>
+              {serverRequestsLoading && (
+                <div className="p-10 text-center bg-white dark:bg-[#071D2B] rounded-2xl border border-slate-200 dark:border-slate-800 text-sm text-slate-500">
+                  <RefreshCw className="w-5 h-5 mx-auto mb-2 animate-spin text-[#00A896]" />
+                  {isAr ? 'جارٍ تحميل المسودات المحفوظة...' : 'Loading saved drafts...'}
+                </div>
+              )}
 
-                      {/* Demo Registration Data Grid */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
-                        <div>
-                          <span className="text-slate-400 block text-[11px]">
-                            {isAr ? 'رقم قيد الولاية / CRN (إن توفر)' : 'State File / CRN (if issued)'}
-                          </span>
-                          <span className="font-mono font-bold text-[#004457] dark:text-teal-300 mt-0.5 block">
-                            {comp.stateFileNumber || comp.crn || 'قيد الإصدار'}
-                          </span>
-                        </div>
+              {!serverRequestsLoading && serverRequests.length === 0 && (
+                <div className="p-12 text-center bg-white dark:bg-[#071D2B] rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
+                  <Building2 className="w-12 h-12 text-slate-300 mx-auto" />
+                  <p className="text-sm font-bold text-slate-600 dark:text-slate-400">
+                    {isAr ? 'لا توجد مسودات تأسيس محفوظة في حسابك.' : 'No formation drafts are saved in your account yet.'}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {isAr ? 'يمكنك إنشاء مسودة LLC؛ لن يتم الدفع أو الإيداع الحكومي من المعاينة.' : 'Create an LLC draft selection; preview does not collect payment or submit a government filing.'}
+                  </p>
+                  <button
+                    onClick={onOpenFormationModal}
+                    className="px-5 py-2.5 rounded-xl bg-[#004457] text-white text-xs font-black cursor-pointer"
+                  >
+                    {isAr ? 'إنشاء مسودة LLC' : 'Create LLC Draft'}
+                  </button>
+                </div>
+              )}
 
-                        <div>
-                          <div className="flex items-center justify-between">
-                            <span className="text-slate-400 text-[11px]">
-                              {isAr ? 'الرقم الضريبي الفيدرالي EIN (إن توفر)' : 'IRS Federal EIN (if issued)'}
-                            </span>
-                            {comp.ein && (
-                              <button
-                                onClick={() => copyToClipboard(comp.ein!, comp.id + '_ein')}
-                                className="text-[10px] text-[#00A896] hover:underline flex items-center gap-1 cursor-pointer"
-                              >
-                                <Copy className="w-3 h-3" />
-                                <span>{copiedText === comp.id + '_ein' ? (isAr ? 'تم النسخ!' : 'Copied!') : (isAr ? 'نسخ' : 'Copy')}</span>
-                              </button>
-                            )}
-                          </div>
-                          <span className="font-mono font-bold text-[#004457] dark:text-teal-300 mt-0.5 block">
-                            {comp.ein || (isAr ? 'غير متوفر في بيانات العرض' : 'Not present in demo data')}
-                          </span>
-                        </div>
-
-                        <div>
-                          <span className="text-slate-400 block text-[11px]">
-                            {isAr ? 'الوكيل المسجل والعنوان' : 'Registered Agent'}
-                          </span>
-                          <span className="font-medium text-slate-700 dark:text-slate-300 mt-0.5 block truncate" title={comp.registeredAddress}>
-                            {comp.registeredAddress}
-                          </span>
-                        </div>
-
-                        <div>
-                          <span className="text-slate-400 block text-[11px]">
-                            {isAr ? 'موعد متابعة تقديري (غير رسمي)' : 'Estimated follow-up date (not official)'}
-                          </span>
-                          <span className="font-mono font-bold text-amber-600 mt-0.5 block">
-                            {comp.renewalDueDate}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Official Documents Vault */}
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                          <h4 className="text-xs font-black text-[#004457] dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-                            <FileCheck className="w-4 h-4 text-[#00A896]" />
-                            <span>{isAr ? 'نماذج ووثائق تجريبية — ليست شهادات رسمية' : 'Demo document samples — not official certificates'}</span>
-                          </h4>
-                          <span className="text-[11px] text-slate-400">
-                            {comp.documents.length} {isAr ? 'نماذج تجريبية' : 'Demo samples'}
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                          {comp.documents.map((doc, dIdx) => (
-                            <div
-                              key={dIdx}
-                              className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#061824] flex items-center justify-between gap-3 shadow-2xs hover:border-[#00A896] transition-colors"
-                            >
-                              <div className="min-w-0">
-                                <div className="text-xs font-bold text-[#004457] dark:text-white truncate">
-                                  {doc.name}
-                                </div>
-                                <div className="text-[10px] text-slate-400 mt-0.5 font-mono">
-                                  {doc.date} • {isAr ? 'نموذج تجريبي — غير معتمد' : 'Demo sample — not certified'}
-                                </div>
-                              </div>
-
-                              <button
-                                onClick={() =>
-                                  setViewingDoc({
-                                    docName: doc.name,
-                                    companyName: comp.companyName,
-                                    type: doc.type,
-                                    date: doc.date,
-                                    jurisdiction: comp.jurisdiction,
-                                    ein: comp.ein,
-                                    fileNumber: comp.stateFileNumber || comp.crn
-                                  })
-                                }
-                                className="px-2.5 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-950 text-[#004457] dark:text-teal-300 hover:bg-teal-100 text-[11px] font-bold shrink-0 cursor-pointer flex items-center gap-1"
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                                <span>{isAr ? 'معاينة' : 'View'}</span>
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Linked Banking & Store Quick Actions */}
-                      <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+              {!serverRequestsLoading && serverRequests.map(request => {
+                const date = new Date(request.created_at);
+                const dateLabel = Number.isNaN(date.getTime())
+                  ? request.created_at
+                  : date.toLocaleString(isAr ? 'ar' : 'en-US');
+                const isDraft = request.status === 'draft';
+                const isPaid = request.payment_status === 'paid';
+                return (
+                  <div key={request.id} className="bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-slate-500 font-bold">{isAr ? 'حالة الربط (تجريبية):' : 'Connection status (demo):'}</span>
-                          <span className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold flex items-center gap-1">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>{isAr ? 'Mercury / Wise — غير مربوط' : 'Mercury / Wise — not connected'}</span>
-                          </span>
-                          <span className="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 font-bold flex items-center gap-1">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>{isAr ? 'Stripe — غير مربوط' : 'Stripe — not connected'}</span>
+                          <h3 className="text-base font-black text-[#004457] dark:text-white">{request.company_name} {request.entity}</h3>
+                          <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">{request.state}</span>
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-black ${isDraft ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200' : 'bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-200'}`}>
+                            {isDraft ? (isAr ? 'مسودة' : 'Draft') : request.status}
                           </span>
                         </div>
-
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => navigateToTab('my_stores')}
-                            className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs cursor-pointer hover:bg-slate-200"
-                          >
-                            {isAr ? 'ربط بمتجر إلكتروني' : 'Link to Store'}
-                          </button>
-                          <button
-                            onClick={onOpenFormationModal}
-                            className="px-3 py-1.5 rounded-lg bg-[#004457] text-white font-bold text-xs cursor-pointer hover:bg-[#003342]"
-                          >
-                            {isAr ? '+ تأسيس كيان إضافي' : '+ Add Another Entity'}
-                          </button>
-                        </div>
+                        <p className="text-[10px] text-slate-500 font-mono mt-1 break-all">{request.id}</p>
+                      </div>
+                      <div className="text-xs text-slate-500 flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>{dateLabel}</span>
                       </div>
                     </div>
-                  ))}
 
-                {visibleCompanies.length === 0 && (
-                  <div className="p-12 text-center bg-white dark:bg-[#071D2B] rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
-                    <Building2 className="w-12 h-12 text-slate-300 mx-auto" />
-                    <p className="text-sm font-bold text-slate-600 dark:text-slate-400">
-                      {isAr ? 'لم تقم بتأسيس أي شركة بعد' : 'No corporate entities registered yet'}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                        <div className="text-slate-500 mb-1">{isAr ? 'حالة الدفع' : 'Payment status'}</div>
+                        <div className={`font-bold ${isPaid ? 'text-emerald-600' : 'text-amber-600'}`}>{isPaid ? (isAr ? 'مدفوع' : 'Paid') : (isAr ? 'غير مدفوع' : 'Unpaid')}</div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                        <div className="text-slate-500 mb-1">{isAr ? 'الإيداع الحكومي' : 'Government filing'}</div>
+                        <div className="font-bold text-slate-700 dark:text-slate-200">{['submitted_to_state', 'filed', 'approved'].includes(request.status) ? (isAr ? 'تم بدء الإجراء — راجع الدعم' : 'Process started — contact support') : (isAr ? 'لم يبدأ' : 'Not started')}</div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                        <div className="text-slate-500 mb-1">{isAr ? 'رقم المراجعة' : 'Revision'}</div>
+                        <div className="font-bold text-slate-700 dark:text-slate-200">#{request.revision}</div>
+                      </div>
+                    </div>
+
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      {isAr
+                        ? 'المسودة محفوظة في قاعدة بيانات المعاينة. لا يوجد حجز اسم أو تعيين وكيل أو تحصيل رسوم أو تقديم حكومي.'
+                        : 'Draft saved in the preview database. No name reservation, agent assignment, payment collection, or government filing has occurred.'}
                     </p>
-                    <button
-                      onClick={onOpenFormationModal}
-                      className="px-5 py-2.5 rounded-xl bg-[#004457] text-white text-xs font-black cursor-pointer"
-                    >
-                      {isAr ? 'ابدأ تأسيس شركتك الأولى الآن' : 'Start Your First Formation'}
-                    </button>
                   </div>
-                )}
-              </div>
+                );
+              })}
             </div>
           )}
 
-          {/* DOCUMENT PREVIEW MODAL */}
-          {viewingDoc && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-              <div className="bg-white dark:bg-[#071D2B] border-2 border-[#00A896] rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 shadow-2xl relative">
-                <button
-                  onClick={() => setViewingDoc(null)}
-                  className="absolute top-5 left-5 rtl:left-auto rtl:right-5 p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-
-                {/* Certificate Header */}
-                <div className="text-center space-y-2 border-b-2 border-[#00A896]/30 pb-5">
-                  <div className="inline-block p-3 rounded-2xl bg-[#004457] text-[#E5C158] font-mono shadow-md mb-1">
-                    <ShieldCheck className="w-8 h-8" />
-                  </div>
-                  <div className="text-xs uppercase font-extrabold tracking-widest text-[#00A896]">
-                    DEMO DOCUMENT PREVIEW — NOT OFFICIAL
-                  </div>
-                  <h3 className="text-xl sm:text-2xl font-black text-[#003445] dark:text-white">
-                    {viewingDoc.docName}
-                  </h3>
-                  <div className="text-xs text-slate-500 font-mono">
-                    Jurisdiction: {viewingDoc.jurisdiction || 'US Registry'}
-                  </div>
-                </div>
-
-                {/* Simulated Certificate Body */}
-                <div className="p-6 rounded-2xl bg-amber-50/50 dark:bg-slate-900/80 border border-amber-200/60 dark:border-slate-800 space-y-4 text-xs font-mono leading-relaxed">
-                  <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
-                    <span className="font-bold text-slate-500">ENTITY LEGAL NAME:</span>
-                    <span className="font-black text-[#004457] dark:text-[#E5C158]">{viewingDoc.companyName}</span>
-                  </div>
-                  <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
-                    <span className="font-bold text-slate-500">REGISTRATION FILE NUMBER:</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.fileNumber || (isAr ? 'غير متوفر — نموذج تجريبي' : 'Not provided — demo sample')}</span>
-                  </div>
-                  <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
-                    <span className="font-bold text-slate-500">IRS FEDERAL EIN (IF ISSUED):</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.ein || (isAr ? 'غير متوفر — نموذج تجريبي' : 'Not provided — demo sample')}</span>
-                  </div>
-                  <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
-                    <span className="font-bold text-slate-500">DEMO RECORD DATE:</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.date}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-500">STATUS:</span>
-                    <span className="font-bold text-emerald-600 uppercase">SAMPLE DATA — NOT AN OFFICIAL FILING</span>
-                  </div>
-                </div>
-
-                {/* Actions */}
-                <div className="flex items-center justify-between pt-2">
-                  <span className="text-[11px] text-slate-400 font-mono">
-                    DEMO PREVIEW — NOT A GOVERNMENT DOCUMENT
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => {
-                        window.print();
-                      }}
-                      className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-[#004457] dark:text-slate-200 text-xs font-bold cursor-pointer flex items-center gap-1.5"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>{isAr ? 'طباعة نموذج تجريبي' : 'Print Demo Sample'}</span>
-                    </button>
-                    <button
-                      onClick={() => setViewingDoc(null)}
-                      className="px-5 py-2 rounded-xl bg-[#004457] text-white text-xs font-black cursor-pointer hover:bg-[#003342]"
-                    >
-                      {isAr ? 'إغلاق' : 'Close'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
         </main>
       </div>
     </div>
