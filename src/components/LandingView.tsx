@@ -320,8 +320,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
                 {isAr
-                  ? 'مساعدة في طلبات تأسيس LLC أو C-Corp في الولايات المتحدة وفق الولاية والأهلية وتوفر الخدمة.'
-                  : 'Assistance with US LLC or C-Corp formation requests subject to state eligibility and service availability.'}
+                  ? 'مساعدة في طلبات تأسيس LLC في الولايات المتحدة؛ طلبات C-Corp تتطلب مراجعة يدوية ولا تتوفر حالياً كخيار عبر API المعاينة.'
+                  : 'Assistance with US LLC applications; C-Corp requests require manual review and are not currently enabled in the preview API.'}
               </p>
             </div>
             <span className="text-xs font-black text-[#00A896] flex items-center gap-1">
@@ -397,7 +397,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </p>
             </div>
             <span className="text-xs font-black text-[#00A896] flex items-center gap-1">
-              <span>{isAr ? 'عرض الباقات والمدفوعات' : 'View Plans & Banking'}</span>
+              <span>{isAr ? 'عرض الباقات والأسعار' : 'View Packages & Pricing'}</span>
               <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
             </span>
           </div>
@@ -733,7 +733,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
             <p className="text-xs sm:text-sm text-teal-100 leading-relaxed">
               {isAr
                 ? 'ابدأ بمراجعة خيار تأسيس شركتك الأمريكية وتجهيز طلب EIN، ثم تابع متجرك عبر قبس وفق الخدمات المفعّلة.'
-                : 'Review your US formation options and prepare an EIN application, then manage your store through the QABS services currently enabled.'}
+                : 'Review a US LLC option and prepare an EIN application; C-Corp requests require manual review. Manage your store through the QABS services currently enabled.'}
             </p>
           </div>
 
