@@ -54,7 +54,7 @@
 ### الكيان القانوني (CompanyFormation)
 - `id`: المعرف الفريد.
 - `companyName`: الاسم التجاري للشركة.
-- `jurisdiction`: ولاية أو دولة التأسيس (`US_WYOMING` | `US_DELAWARE` | `UK_LTD`).
+- `jurisdiction`: ولاية التأسيس الأمريكية (`US_WYOMING` | `US_DELAWARE` | `US_NEW_MEXICO`).
 - `ein`: الرقم الضريبي الفيدرالي الأمريكي.
 - `registeredAgent`: الوكيل المسجل المعتمد.
 - `status`: حالة الطلب (`draft` | `under_review` | `submitted_to_state` | `approved`).
