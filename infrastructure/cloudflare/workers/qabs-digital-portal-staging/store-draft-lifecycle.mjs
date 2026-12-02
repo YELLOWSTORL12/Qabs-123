@@ -14,11 +14,14 @@ export async function storeDraftLifecycleRoute(req,env,path,h){
   if(!draft)return fail(h,'store_not_found',404);
   const prior=await env.DB.prepare('SELECT status FROM store_draft_lifecycle WHERE draft_id=? AND owner_id=?').bind(id,u.id).first();
   if(prior?.status==='submitted')return json({id,status:'submitted',duplicate:true,published:false});
-  if(prior)return fail(h,'store_not_submittable',409);
+  if(prior&&prior.status!=='changes_requested')return fail(h,'store_not_submittable',409);
   const time=stamp();
   try{
+   const lifecycleWrite=prior
+    ? env.DB.prepare("UPDATE store_draft_lifecycle SET status='submitted',submitted_at=?,reviewed_at=NULL,reviewed_by=NULL,review_note='',updated_at=? WHERE draft_id=? AND owner_id=? AND status='changes_requested'").bind(time,time,id,u.id)
+    : env.DB.prepare("INSERT INTO store_draft_lifecycle(draft_id,owner_id,status,submitted_at,updated_at) VALUES(?,?,'submitted',?,?)").bind(id,u.id,time,time);
    const results=await env.DB.batch([
-    env.DB.prepare("INSERT INTO store_draft_lifecycle(draft_id,owner_id,status,submitted_at,updated_at) VALUES(?,?,'submitted',?,?)").bind(id,u.id,time,time),
+    lifecycleWrite,
     env.DB.prepare("INSERT INTO store_draft_lifecycle_events(draft_id,actor_id,action,note,created_at) SELECT ?,?,'submitted','',? WHERE EXISTS(SELECT 1 FROM store_draft_lifecycle WHERE draft_id=? AND owner_id=? AND status='submitted')").bind(id,u.id,time,id,u.id)
    ]);
    if(results[0]?.meta?.changes!==1)throw new Error('store_submission_conflict');
