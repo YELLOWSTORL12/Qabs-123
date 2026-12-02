@@ -91,6 +91,27 @@ test('allows authentication and CSRF-protected mutations on the primary preview 
   assert.deepEqual(calls, ['/studio/api/auth/login', '/studio/api/auth/register', '/studio/api/me', '/studio/api/store-drafts']);
 });
 
+test('allows authenticated API calls on isolated QABS Pages preview deployments', async () => {
+  let called = false;
+  const api = createStudioApi({
+    locationLike: { hostname: '5764f1f4.qabs-portal-preview.pages.dev' },
+    fetchImpl: async () => { called = true; return json(200, { id: 'preview-user', email: 'preview@example.test' }); }
+  });
+  const profile = await api.me();
+  assert.equal(profile.id, 'preview-user');
+  assert.equal(called, true);
+});
+
+test('does not allow unrelated Cloudflare Pages preview hosts', async () => {
+  let called = false;
+  const api = createStudioApi({
+    locationLike: { hostname: '5764f1f4.some-other-project.pages.dev' },
+    fetchImpl: async () => { called = true; return json(200, { ok: true }); }
+  });
+  await assert.rejects(api.me(), error => error.message.includes('approved same-origin'));
+  assert.equal(called, false);
+});
+
 test('blocks unapproved cross-origin hosts before making a request', async () => {
   let called = false;
   const api = createStudioApi({
