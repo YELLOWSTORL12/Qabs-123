@@ -81,12 +81,12 @@ test('workspace gateway delegates Studio session checks to the canonical Studio 
     } }
   });
   assert.equal(response.status, 200);
-  assert.deepEqual(calls, ['/workspace']);
+  assert.deepEqual(calls, ['/studio']);
   assert.match(await response.text(), /X-Qabs-Workspace|workspace/);
 });
 
 
-test('workspace session check uses the portal worker workspace alias and redirects unauthenticated users', async () => {
+test('workspace session check uses the Studio API alias and redirects unauthenticated users', async () => {
   const calls = [];
   const response = await workspaceGateway(new Request('https://portal.qabs1.store/workspace', {
     headers: { cookie: 'qs_session=linked-commerce' }
@@ -94,13 +94,13 @@ test('workspace session check uses the portal worker workspace alias and redirec
     STUDIO: { async fetch(request) {
       const path = new URL(request.url).pathname;
       calls.push(path);
-      if (path === '/workspace/api/me') return Response.json({ error: 'authentication_required' }, { status: 401 });
+      if (path === '/studio/api/me') return Response.json({ error: 'authentication_required' }, { status: 401 });
       return Response.json({ ok: true });
     } }
   });
   assert.equal(response.status, 302);
   assert.equal(response.headers.get('location'), '/login?portal=workspace');
-  assert.deepEqual(calls, ['/workspace/api/me']);
+  assert.deepEqual(calls, ['/studio/api/me']);
 });
 
 test('workspace session check forwards the page only after a valid session response', async () => {
@@ -111,12 +111,12 @@ test('workspace session check forwards the page only after a valid session respo
     STUDIO: { async fetch(request) {
       const path = new URL(request.url).pathname;
       calls.push(path);
-      if (path === '/workspace/api/me') return Response.json({ user: { id: 'test-user' } });
+      if (path === '/studio/api/me') return Response.json({ user: { id: 'test-user' } });
       return new Response('<html>workspace</html>', { headers: { 'content-type': 'text/html; charset=utf-8' } });
     } }
   });
   assert.equal(response.status, 200);
-  assert.deepEqual(calls, ['/workspace/api/me', '/workspace']);
+  assert.deepEqual(calls, ['/studio/api/me', '/studio']);
   assert.match(await response.text(), /workspace/);
 });
 
@@ -149,6 +149,41 @@ test('Studio landing accepts the dedicated QDP session without requiring a comme
     } }
   });
   assert.equal(response.status, 200);
-  assert.deepEqual(calls, ['/workspace']);
+  assert.deepEqual(calls, ['/studio']);
   assert.match(await response.text(), /Studio home/);
+});
+
+
+test('gateway preserves method, origin, cookie and body when forwarding Studio mutations', async () => {
+  let seen;
+  const response = await workspaceGateway(new Request('https://portal.qabs1.store/studio/api/auth/login', {
+    method: 'POST', headers: {'content-type': 'application/json', origin: 'https://portal.qabs1.store', cookie: 'synthetic=1'}, body: '{"email":"synthetic@example.invalid"}'
+  }), { STUDIO: { async fetch(request) {
+    seen = { path: new URL(request.url).pathname, method: request.method, origin: request.headers.get('origin'), cookie: request.headers.get('cookie'), body: await request.text() };
+    return Response.json({ error: 'authentication_required' }, { status: 401 });
+  } } });
+  assert.equal(response.status, 401);
+  assert.deepEqual(seen, {path:'/studio/api/auth/login', method:'POST', origin:'https://portal.qabs1.store', cookie:'synthetic=1', body:'{"email":"synthetic@example.invalid"}'});
+});
+
+test('gateway keeps protected workspace unavailable on failed session verification', async () => {
+  const paths=[];
+  const response=await workspaceGateway(new Request('https://portal.qabs1.store/workspace'), { STUDIO: { async fetch(req) { paths.push(new URL(req.url).pathname); return new Response('upstream error', {status: 500}); } } });
+  assert.equal(response.status, 503);
+  assert.deepEqual(paths, ['/studio/api/me']);
+});
+
+test('gateway maps workspace API aliases to the Studio API without changing requests', async () => {
+  let seen;
+  const response=await workspaceGateway(new Request('https://portal.qabs1.store/workspace/api/store-drafts', {method:'POST',headers:{'content-type':'application/json','x-csrf-token':'synthetic'},body:'{"name":"example"}'}), { STUDIO: { async fetch(req) { seen={path:new URL(req.url).pathname,method:req.method,csrf:req.headers.get('x-csrf-token'),body:await req.text()};return Response.json({error:'authentication_required'}, {status:401}); } } });
+  assert.equal(response.status,401);
+  assert.deepEqual(seen,{path:'/studio/api/store-drafts',method:'POST',csrf:'synthetic',body:'{"name":"example"}'});
+});
+
+
+test('formation routes retain the existing workspace path and service binding', async () => {
+  let seen;
+  const response=await workspaceGateway(new Request('https://portal.qabs1.store/studio/formation/details'), { STUDIO:{async fetch(){throw new Error('wrong service');}}, FORMATION:{async fetch(req){seen=new URL(req.url).pathname;return Response.json({ok:true});}} });
+  assert.equal(response.status,200);
+  assert.equal(seen,'/workspace/formation/details');
 });
