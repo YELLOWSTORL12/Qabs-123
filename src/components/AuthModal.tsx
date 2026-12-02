@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createStudioApi } from '../services/studioApi.mjs';
 import { useApp } from '../context/AppContext.tsx';
 import { X, Lock, Mail, User, Building, ShieldCheck, CheckCircle2 } from 'lucide-react';
+
+const studioApi = createStudioApi();
 
 export const AuthModal: React.FC = () => {
   const {
@@ -23,6 +26,25 @@ export const AuthModal: React.FC = () => {
   const [password, setPassword] = useState('');
   const [resetSent, setResetSent] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [authFeatures, setAuthFeatures] = useState({ loaded: false, registration: false, passwordRecovery: false });
+
+  useEffect(() => {
+    if (!authModalOpen) return;
+    let active = true;
+    studioApi.config().then(config => {
+      if (!active) return;
+      const registration = config?.registration === true;
+      const passwordRecovery = config?.passwordRecovery === true;
+      setAuthFeatures({ loaded: true, registration, passwordRecovery });
+      if (!registration && !passwordRecovery) setAuthMode('login');
+    }).catch(() => {
+      if (active) {
+        setAuthFeatures({ loaded: true, registration: false, passwordRecovery: false });
+        setAuthMode('login');
+      }
+    });
+    return () => { active = false; };
+  }, [authModalOpen]);
 
   if (!authModalOpen) return null;
 
@@ -99,7 +121,7 @@ export const AuthModal: React.FC = () => {
           >
             {isAr ? 'تسجيل الدخول' : 'Sign In'}
           </button>
-          <button
+          {authFeatures.registration && <button
             type="button"
             onClick={() => setAuthMode('register')}
             className={`flex-1 py-2.5 font-medium transition-colors cursor-pointer text-center ${
@@ -109,8 +131,8 @@ export const AuthModal: React.FC = () => {
             }`}
           >
             {isAr ? 'حساب جديد' : 'Register'}
-          </button>
-          <button
+          </button>}
+          {authFeatures.passwordRecovery && <button
             type="button"
             onClick={() => setAuthMode('recover')}
             className={`flex-1 py-2.5 font-medium transition-colors cursor-pointer text-center ${
@@ -120,12 +142,13 @@ export const AuthModal: React.FC = () => {
             }`}
           >
             {isAr ? 'استعادة' : 'Recover'}
-          </button>
+          </button>}
         </div>
 
         {/* Form Body */}
         <div className="p-6 space-y-4">
-          {authMode === 'login' && (
+          {!authFeatures.loaded && <p className="text-center text-xs text-slate-400">{isAr ? 'جارٍ التحقق من خدمات الحساب...' : 'Checking account services...'}</p>}
+          {authFeatures.loaded && authMode === 'login' && (
             <form onSubmit={handleLoginSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
@@ -172,7 +195,7 @@ export const AuthModal: React.FC = () => {
             </form>
           )}
 
-          {authMode === 'register' && (
+          {authFeatures.loaded && authFeatures.registration && authMode === 'register' && (
             <form onSubmit={handleRegisterSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
@@ -253,7 +276,7 @@ export const AuthModal: React.FC = () => {
             </form>
           )}
 
-          {authMode === 'recover' && (
+          {authFeatures.loaded && authFeatures.passwordRecovery && authMode === 'recover' && (
             <form onSubmit={handleRecoverSubmit} className="space-y-4">
               <p className="text-xs text-slate-300 leading-relaxed">
                 {isAr
