@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createStudioApi, StudioApiError } from '../src/services/studioApi.mjs';
+import { createStudioApi, StudioApiError, mapServerRole } from '../src/services/studioApi.mjs';
 const json = (status, payload) => ({ ok: status >= 200 && status < 300, status, headers: { get: () => 'application/json' }, json: async () => payload });
 test('uses same-origin cookie session without bearer tokens', async () => {
   const calls = [];
@@ -309,4 +309,19 @@ test('storefront content client rejects missing ids and invalid revisions before
   assert.throws(() => api.saveStoreContent('draft-1', { revision: -1, config: {} }), /invalid_store_content_revision/);
   assert.throws(() => api.saveStoreContent('draft-1', { revision: 0, config: [] }), /invalid_store_content_config/);
   assert.equal(calls, 0);
+});
+
+
+test('maps the active Studio Worker client role to customer without privilege escalation', () => {
+  assert.equal(mapServerRole('client'), 'customer');
+  assert.equal(mapServerRole('customer'), 'customer');
+  assert.equal(mapServerRole('admin'), 'admin');
+  assert.equal(mapServerRole('owner'), 'super_admin');
+  assert.equal(mapServerRole('staff'), 'staff');
+  assert.equal(mapServerRole('partner'), 'partner');
+  assert.equal(mapServerRole('store_owner'), 'store_owner');
+  assert.equal(mapServerRole('store_staff'), 'store_staff');
+  assert.equal(mapServerRole('support_agent'), null);
+  assert.equal(mapServerRole('compliance_officer'), null);
+  assert.equal(mapServerRole('unknown'), null);
 });
