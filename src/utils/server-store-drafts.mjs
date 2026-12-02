@@ -16,6 +16,17 @@ function dateOnly(value) {
   return Number.isFinite(timestamp) ? new Date(timestamp).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
 }
 
+export function createDraftSlug(name, id) {
+  const base = String(name || '').normalize('NFKD')
+    .replace(/[\\u0300-\\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 45) || 'store';
+  const suffix = String(id || '').replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 8) || 'draft';
+  return `${base}-${suffix}`.slice(0, 63);
+}
+
 /**
  * Build the authenticated user's store list exclusively from server-owned records.
  * Local template/design choices are intentionally not inferred as persisted fields.
