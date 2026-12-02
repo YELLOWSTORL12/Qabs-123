@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
+import { createStudioApi } from '../services/studioApi.mjs';
+
+const studioApi = createStudioApi();
 import {
   LayoutDashboard,
   Store,
@@ -102,6 +105,72 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   } = useApp();
 
   const isAr = language === 'ar';
+  const [storeContent, setStoreContent] = useState<any>(null);
+  const [storeContentRevision, setStoreContentRevision] = useState(0);
+  const [storeContentLoading, setStoreContentLoading] = useState(false);
+  const [storeContentSaving, setStoreContentSaving] = useState(false);
+  const [storeContentError, setStoreContentError] = useState<string | null>(null);
+  const [storeContentNotice, setStoreContentNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!currentStore?.id) {
+      setStoreContent(null);
+      setStoreContentRevision(0);
+      return;
+    }
+    setStoreContentLoading(true);
+    setStoreContentError(null);
+    setStoreContentNotice(null);
+    studioApi.getStoreContent(currentStore.id)
+      .then((result: any) => {
+        if (cancelled) return;
+        setStoreContent(result?.config || null);
+        setStoreContentRevision(Number.isSafeInteger(result?.revision) ? result.revision : 0);
+      })
+      .catch((error: any) => {
+        if (cancelled) return;
+        setStoreContent(null);
+        setStoreContentError(error?.message || (isAr ? 'تعذّر تحميل محتوى المتجر المحفوظ.' : 'Could not load saved storefront content.'));
+      })
+      .finally(() => { if (!cancelled) setStoreContentLoading(false); });
+    return () => { cancelled = true; };
+  }, [currentStore?.id, isAr]);
+
+  const updateServerTheme = (patch: Record<string, unknown>) => {
+    setStoreContent((current: any) => current ? {
+      ...current,
+      theme: { ...current.theme, ...patch }
+    } : current);
+    setStoreContentNotice(null);
+  };
+
+  const saveServerStoreDesign = async () => {
+    if (!currentStore?.id || !storeContent) return;
+    setStoreContentSaving(true);
+    setStoreContentError(null);
+    setStoreContentNotice(null);
+    try {
+      const result: any = await studioApi.saveStoreContent(currentStore.id, {
+        revision: storeContentRevision,
+        config: storeContent
+      });
+      setStoreContent(result?.config || storeContent);
+      setStoreContentRevision(result?.revision ?? storeContentRevision + 1);
+      updateStoreDetails(currentStore.id, {
+        primaryColor: storeContent.theme?.foreground || currentStore.primaryColor,
+        accentColor: storeContent.accent || currentStore.accentColor
+      });
+      setStoreContentNotice(isAr ? 'تم حفظ تصميم المسودة في الخادم. المتجر لم يُنشر.' : 'Draft design saved to the server. The store remains unpublished.');
+    } catch (error: any) {
+      setStoreContentError(error?.status === 409
+        ? (isAr ? 'تعارض إصدار: أعد تحميل التصميم قبل الحفظ.' : 'Revision conflict: reload the design before saving.')
+        : (error?.message || (isAr ? 'فشل حفظ التصميم.' : 'Could not save the design.')));
+    } finally {
+      setStoreContentSaving(false);
+    }
+  };
+
   const tabSlugs: Record<ClientTab, string> = {
     overview: 'overview', my_stores: 'stores', create_store: 'create-store', store_design: 'design',
     pages: 'pages', products: 'products', inventory: 'inventory', orders: 'orders',
@@ -994,6 +1063,28 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                 </button>
               </div>
 
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                    {storeContentLoading
+                      ? (isAr ? 'جارٍ تحميل التصميم المحفوظ...' : 'Loading saved design...')
+                      : storeContent
+                        ? (isAr ? 'التصميم مرتبط بمسودة محفوظة على الخادم' : 'Design is connected to the server draft')
+                        : (isAr ? 'لا توجد بيانات تصميم خادمية متاحة' : 'No server design data available')}
+                  </div>
+                  <button type="button" disabled={!storeContent || storeContentLoading || storeContentSaving}
+                    onClick={saveServerStoreDesign}
+                    className="px-4 py-2 rounded-xl bg-[#004457] text-white text-xs font-black disabled:opacity-50">
+                    {storeContentSaving ? (isAr ? 'جارٍ الحفظ...' : 'Saving...') : (isAr ? 'حفظ التصميم على الخادم' : 'Save design to server')}
+                  </button>
+                </div>
+                {storeContentError && <p role="alert" className="text-xs text-red-600">{storeContentError}</p>}
+                {storeContentNotice && <p role="status" className="text-xs text-emerald-700">{storeContentNotice}</p>}
+                <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                  {isAr ? 'يحفظ هذا الإجراء إعدادات مسودة التصميم فقط؛ لا ينشر المتجر ولا يفعّل الدفع أو الشحن.' : 'This saves draft design settings only; it does not publish the store or enable payments or shipping.'}
+                </p>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
@@ -1002,8 +1093,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   <div className="flex items-center gap-2">
                     <input
                       type="color"
-                      value={currentStore.primaryColor || '#004457'}
-                      onChange={e => updateStoreDetails(currentStore.id, { primaryColor: e.target.value })}
+                      value={storeContent?.theme?.foreground || currentStore.primaryColor || '#004457'}
+                      onChange={e => updateServerTheme({ foreground: e.target.value })}
                       className="w-10 h-10 rounded-lg border border-slate-300 cursor-pointer"
                     />
                     <span className="text-xs font-mono">{currentStore.primaryColor || '#004457'}</span>
@@ -1017,8 +1108,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   <div className="flex items-center gap-2">
                     <input
                       type="color"
-                      value={currentStore.accentColor || '#C8A24A'}
-                      onChange={e => updateStoreDetails(currentStore.id, { accentColor: e.target.value })}
+                      value={storeContent?.accent || currentStore.accentColor || '#C8A24A'}
+                      onChange={e => setStoreContent((current: any) => current ? { ...current, accent: e.target.value } : current)}
                       className="w-10 h-10 rounded-lg border border-slate-300 cursor-pointer"
                     />
                     <span className="text-xs font-mono">{currentStore.accentColor || '#C8A24A'}</span>
@@ -1030,14 +1121,12 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                     {isAr ? 'الخط الرسمي للمتجر' : 'Store Typography'}
                   </label>
                   <select
-                    value={currentStore.fontFamily || 'Cairo'}
-                    onChange={e => updateStoreDetails(currentStore.id, { fontFamily: e.target.value as any })}
+                    value={storeContent?.theme?.font === 'serif' ? 'serif' : 'sans'}
+                    onChange={e => updateServerTheme({ font: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2.5 text-xs font-bold"
                   >
-                    <option value="Cairo">Cairo (كايرو العصري)</option>
-                    <option value="Tajawal">Tajawal (تجوال للتجارة)</option>
-                    <option value="IBM Plex Sans Arabic">IBM Plex Sans Arabic</option>
-                    <option value="Readex Pro">Readex Pro</option>
+                    <option value="sans">{isAr ? "خط sans" : "Sans"}</option>
+                    <option value="serif">{isAr ? "خط serif" : "Serif"}</option>
                   </select>
                 </div>
               </div>
