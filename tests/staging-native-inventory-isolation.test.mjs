@@ -188,3 +188,19 @@ test('native inventory locations and stock adjustments are tenant-isolated and r
   assert.equal(actions.filter(action => action === 'inventory.initialized').length, 1);
   assert.equal(actions.filter(action => action === 'inventory.adjusted').length, 2);
 });
+
+
+test('inventory endpoints enforce same-origin and same-store boundaries', async t => {
+  const {db,call}=await setupInventory(); t.after(async()=>db.close());
+  const url='https://test.example.invalid/api/native-commerce/stores/store-a/locations';
+  const unauth=await nativeStoreCommerceRoute(new Request(url),{DB:db},new URL(url));
+  assert.equal(unauth.status,401);
+  const crossOrigin=await nativeStoreCommerceRoute(new Request(url,{method:'POST',headers:{cookie:'qabs_staging_session=token-a',origin:'https://evil.example.invalid','content-type':'application/json'},body:JSON.stringify({name:'Bad'})}),{DB:db},new URL(url));
+  assert.equal(crossOrigin.status,403);
+  await db.prepare('INSERT INTO staging_stores (id,tenant_id,name,slug,status,created_at) VALUES (?,?,?,?,?,?)').bind('store-other','tenant-a','Other','other','draft','2026-01-01').run();
+  const product=await call('a','store-a','products','POST',{title:'A'});
+  const variant=await call('a','store-a','variants','POST',{product_id:product.body.product.id,sku:'a',price_cents:100,currency:'USD'});
+  const location=await call('a','store-other','locations','POST',{name:'Other location'});
+  assert.equal((await call('a','store-a','inventory/initialize','POST',{variant_id:variant.body.variant.id,location_id:location.body.location.id})).status,404);
+  assert.equal((await call('a','store-a','inventory/initialize/extra','POST',{variant_id:variant.body.variant.id,location_id:location.body.location.id})).status,404);
+});
