@@ -15,28 +15,37 @@ test('Pages Functions route manifests include API, storefront and Studio endpoin
   }
 });
 
-test('preview health probes the Worker root health endpoint', async () => {
-  let requestedUrl = '';
+test('preview health probes the deployed Studio Worker health and config endpoints', async () => {
+  const requestedPaths = [];
   const response = await onRequest({
     request: new Request('https://preview.example/health'),
     env: {
       STUDIO_API: {
         fetch: async request => {
-          requestedUrl = new URL(request.url).pathname;
+          const path = new URL(request.url).pathname;
+          requestedPaths.push(path);
+          if (path === '/studio/health') {
+            return Response.json({
+              service: 'Qabs Digital Portal',
+              environment: 'isolated-preview',
+              productionReady: false,
+              payments: false,
+              emailVerification: true,
+              passwordRecovery: true
+            });
+          }
           return Response.json({
-            service: 'QABS Preview Auth API',
-            environment: 'preview',
-            productionReady: false,
-            emailConfigured: true,
-            emailDeliveryVerified: false,
-            registrationEnabled: true,
-            passwordRecoveryEnabled: true
+            stage: 'isolated-preview',
+            payments: false,
+            registration: true,
+            emailVerification: true,
+            passwordRecovery: true
           });
         }
       }
     }
   });
-  assert.equal(requestedUrl, '/health');
+  assert.deepEqual(requestedPaths.sort(), ['/studio/api/config', '/studio/health']);
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.api, 'ok');
