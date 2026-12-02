@@ -898,57 +898,9 @@ export const INITIAL_STORE_APPS: StoreAppAddon[] = [
   }
 ];
 
-export const INITIAL_COMPANIES: CompanyFormation[] = [
-  {
-    id: 'comp_01',
-    companyName: 'QABS GLOBAL COMMERCE LLC',
-    jurisdiction: 'US_WYOMING',
-    entityType: 'LLC',
-    registeredAgent: 'Northwest Registered Agent LLC (Cheyenne, WY)',
-    registeredAddress: '30 N Gould St Ste R, Sheridan, WY 82801, USA',
-    filingDate: '2025-01-14',
-    renewalDueDate: '2027-01-01',
-    status: 'under_review',
-    documents: [
-      { name: 'Demo sample — Articles of Organization', type: 'articles', status: 'pending', date: '2025-01-14' },
-      { name: 'Official IRS EIN Letter (CP575)', type: 'ein_letter', status: 'pending', date: '2025-01-20' },
-      { name: 'Operating Agreement (LLC Agreement)', type: 'operating_agreement', status: 'pending', date: '2025-01-15' },
-      { name: 'Demo sample — Banking Resolution & Authority Certificate', type: 'resolution', status: 'pending', date: '2025-01-22' }
-    ],
-    notes: 'Demo sample record only. No state filing, EIN issuance, bank connection or payment verification is represented.'
-  },
-  {
-    id: 'comp_03',
-    companyName: 'TECHVOLT VENTURES INC',
-    jurisdiction: 'US_DELAWARE',
-    entityType: 'C-CORP',
-    registeredAgent: 'The Corporation Trust Company (Wilmington, DE)',
-    registeredAddress: '1209 N Orange St, Wilmington, DE 19801, USA',
-    filingDate: '2026-02-10',
-    renewalDueDate: '2027-03-01',
-    status: 'submitted_to_state',
-    documents: [
-      { name: 'Certificate of Incorporation (Filed)', type: 'certificate_of_inc', status: 'pending', date: '2026-02-10' },
-      { name: 'Federal EIN (IRS Review Pending)', type: 'ein_letter', status: 'pending', date: '2026-02-12' },
-      { name: 'Demo sample — Bylaws & Initial Shareholder Agreement', type: 'operating_agreement', status: 'pending', date: '2026-02-11' }
-    ],
-    notes: 'Demo sample record only. No state filing or IRS submission is represented.'
-  }
-];
+export const INITIAL_COMPANIES: CompanyFormation[] = [];
 
-export const INITIAL_BANKING: BankingAccount[] = [
-  {
-    id: 'bnk_01',
-    provider: 'Mercury',
-    accountName: 'DEMO — NOT A REAL BANK ACCOUNT',
-    accountNumberMasked: 'Not connected',
-    routingNumber: 'Not configured',
-    currency: 'USD',
-    balance: 0,
-    status: 'pending_verification',
-    linkedCompany: 'QABS GLOBAL COMMERCE LLC'
-  }
-];
+export const INITIAL_BANKING: BankingAccount[] = [];
 
 export const INITIAL_TICKETS: SupportTicket[] = [
   {
