@@ -562,7 +562,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         tpl_tech_dark: 'digital-store',
         tpl_specialty_cafe: 'booking-store'
       };
-      const templateKey = templateKeyByUi[String(storeData.templateId || '')] || 'classic-store';
+      const uiTemplateId = String(storeData.templateId || 'tpl_aqua_modern');
+      const templateKey = templateKeyByUi[uiTemplateId] || 'classic-store';
       const response = await studioApi.createStoreDraft({ name: cleanName, templateKey });
       const serverStore = response?.store || response?.data?.store;
       const serverId = response?.id || serverStore?.id || response?.data?.id;
@@ -580,7 +581,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         const savedContent = await studioApi.saveStoreContent(serverId, {
           revision: initialContent.revision,
-          config: { ...initialContent.config, slug, templateId: storeData.templateId }
+          config: { ...initialContent.config, slug, templateId: uiTemplateId }
         });
         if (savedContent?.config?.slug !== slug) throw new Error('store_subdomain_not_persisted');
         draftSlug = slug;
