@@ -1387,7 +1387,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const payload = await studioApi.listStoreDrafts();
       if (requestId !== serverStoreHydrationRef.current) return;
       let serverStores = mapServerStoreDrafts(payload?.drafts || payload?.stores, profile);
-      if (profile.role === 'admin') {
+      if (profile.role === 'admin' || profile.role === 'owner') {
         try {
           const reviewPayload = await studioApi.listAdminStoreReviews();
           const reviewStores = mapServerStoreDrafts(reviewPayload?.reviews, profile);
