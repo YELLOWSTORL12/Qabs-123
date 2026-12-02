@@ -25,7 +25,7 @@
     │                               │                               │
 ┌───▼──────────────┐        ┌───────▼──────────────┐        ┌───────▼──────────────┐
 │  qabs-formation  │        │   qabs-multi-store   │        │     qabs-billing     │
-│  - US LLC / LTD  │        │  - Tenant Isolation  │        │  - Subscriptions     │
+│  - US LLC / C-Corp  │        │  - Tenant Isolation  │        │  - Subscriptions     │
 │  - State Filings │        │  - Custom Domains    │        │  - Pre-paid Wallet   │
 │  - IRS EIN Hub   │        │  - Shopify Connector │        │  - Tax Invoices      │
 └───┬──────────────┘        └───┬──────────────────┘        └───┬──────────────────┘
