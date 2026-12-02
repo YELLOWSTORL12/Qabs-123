@@ -1,4 +1,5 @@
 // Preview-only Studio API worker. Pages service bindings own public routing; no production zone routes.
+// Store draft review lifecycle schema is migrated before preview deployment.
 import {emailChangeRoute} from './email-change.mjs';
 import {workspaceFilesRoute} from './workspace-files.mjs';
 import {identityProofRoute} from './identity-proof.mjs';
