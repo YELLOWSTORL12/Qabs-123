@@ -12,6 +12,7 @@ export async function onRequest({ request, env }) {
     const headers = new Headers(upstream.headers);
     headers.set('cache-control', 'no-store');
     headers.set('x-content-type-options', 'nosniff');
+    headers.set('x-qabs-api-gateway', 'pages-service-binding');
     return new Response(upstream.body, {
       status: upstream.status,
       statusText: upstream.statusText,
