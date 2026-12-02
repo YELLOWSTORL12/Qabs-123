@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { storeContent } from '../infrastructure/cloudflare/workers/qabs-digital-portal-staging/store-content.mjs';
 import { defaultTheme } from '../infrastructure/cloudflare/workers/qabs-digital-portal-staging/theme-schema.mjs';
 import { getTemplates } from '../infrastructure/cloudflare/workers/qabs-digital-portal-staging/templates-packed.mjs';
+import { resolveStoreTemplate } from '../infrastructure/cloudflare/workers/qabs-digital-portal-staging/store-content.mjs';
 
 const draftId = '550e8400-e29b-41d4-a716-446655440000';
 const draft = { id: draftId, template_key: 'classic-store', name: 'Owner Shop' };
@@ -85,7 +86,7 @@ function contentConfig(template) {
 test('store content GET returns a safe server default for the authenticated owner draft', async () => {
   const templates = await getTemplates();
   console.log('QABS_PREVIEW_TEMPLATE_KEYS', templates.catalog.map(item => item.key));
-  const template = templates.catalog.find(item => item.key === 'classic-store');
+  const template = resolveStoreTemplate(templates, 'classic-store', 'Owner Shop');
   assert.ok(template);
   const { DB } = setup();
   const response = await storeContent(
