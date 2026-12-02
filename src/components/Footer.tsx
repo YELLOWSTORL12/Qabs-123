@@ -70,12 +70,14 @@ export const Footer: React.FC = () => {
                 <Globe className="w-3.5 h-3.5 text-[#C8A24A]" />
                 <span className="font-mono">{siteContent.storeDomain}</span>
               </div>
-              <button
-                onClick={() => setEditorOpen(true)}
-                className="text-[11px] font-bold text-[#007F8B] dark:text-[#D4AF37] hover:underline flex items-center gap-1 cursor-pointer pt-1"
-              >
-                <span>✏️ {isAr ? 'تخصيص محتوى القالب' : 'Live Content Customizer'}</span>
-              </button>
+              {user.role === 'super_admin' && (
+                <button
+                  onClick={() => setEditorOpen(true)}
+                  className="text-[11px] font-bold text-[#007F8B] dark:text-[#D4AF37] hover:underline flex items-center gap-1 cursor-pointer pt-1"
+                >
+                  <span>✏️ {isAr ? 'تخصيص محتوى القالب' : 'Live Content Customizer'}</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
