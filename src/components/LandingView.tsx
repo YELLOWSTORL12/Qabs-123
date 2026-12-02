@@ -76,8 +76,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
     {
       qAr: 'ما هو الفرق بين التأسيس في وايومنغ (Wyoming) وديلاوير (Delaware)؟',
       qEn: 'What is the difference between Wyoming and Delaware formation?',
-      aAr: 'ولاية وايومنغ هي الخيار الأول للتجارة الإلكترونية والأنشطة الرقمية بفضل خصوصية الملاك العالية وانعدام ضريبة الدخل والرسوم السنوية المنخفضة ($60). بينما ولاية ديلاوير هي المعيار الذهبي للشركات التقنية الناشئة التي تخطط لجذب استثمارات ورؤوس أموال مغامرة (VC).',
-      aEn: 'Wyoming is ideal for e-commerce and digital founders due to complete privacy, zero state income tax, and low annual fees ($60). Delaware is the premier standard for tech startups seeking venture capital and institutional funding.'
+      aAr: 'لا توجد ولاية أفضل للجميع. قد تناسب وايومنغ بعض الأنشطة الصغيرة، بينما تُستخدم ديلاوير كثيراً من الشركات التي تستهدف مستثمرين. يعتمد القرار على مكان النشاط والإقامة والضرائب والالتزامات والرسوم الحالية؛ نراجع المتطلبات الرسمية قبل تقديم توصية، ولا نضمن إعفاءً ضريبياً أو خصوصية مطلقة.',
+      aEn: 'No state is best for every business. Wyoming may suit some small operations, while Delaware is commonly considered by companies seeking investors. The right choice depends on operations, residence, taxes, compliance duties and current fees; verify official requirements before deciding.'
     },
     {
       qAr: 'كم يستغرق إصدار الرقم الضريبي الفيدرالي EIN للشركات لغير المقيمين؟',
@@ -431,8 +431,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
                 {isAr
-                  ? 'اختر الولاية الأنسب لنشاطك (وايومنغ للتجارة الإلكترونية، ديلاوير للاستثمار) وقم بتحديد اسم الشركة والمدراء.'
-                  : 'Choose the best state (Wyoming for commerce, Delaware for VC) and specify company name & managers.'}
+                  ? 'قارن الولايات وفق مكان النشاط والإقامة والضرائب والالتزامات، ثم اختر الولاية واسم LLC واكتب وصف النشاط لحفظ مسودة.'
+                  : 'Compare states based on operations, residence, taxes and compliance; then choose a state, enter an LLC name and describe the activity to save a draft.'}
               </p>
             </div>
 
@@ -504,7 +504,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                     onClick={() => onOpenFormationModal('WY')}
                     className="px-3 py-1.5 rounded-lg bg-[#004457] hover:bg-[#003342] text-white font-bold text-[11px] cursor-pointer"
                   >
-                    {isAr ? 'تأسيس في وايومنغ' : 'Form in WY'}
+                    {isAr ? 'اختيار وايومنغ' : 'Select WY'}
                   </button>
                 </td>
               </tr>
@@ -559,8 +559,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </span>
               <h3 className="text-lg sm:text-xl font-black text-[#003445] dark:text-white mt-0.5">
                 {isAr
-                  ? 'تشمل جميع الباقات: رسوم سكرتير الولاية الحكومية + تأسيس (50 ولاية أمريكية)'
-                  : 'All Packages Include: Secretary of State Filing Fee + Formation (All 50 US States)'}
+                  ? 'رسوم الولاية المعروضة تقديرية وغير ملزمة؛ تُراجع الرسوم الحكومية الرسمية قبل أي عرض نهائي. لا يوجد دفع أو إيداع قانوني عبر المعاينة.'
+                  : 'State fees shown are non-binding estimates and must be checked against official state sources before a final quote. Preview does not collect payment or submit a filing.'}
               </h3>
             </div>
 
