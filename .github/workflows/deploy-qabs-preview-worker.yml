@@ -31,5 +31,19 @@ jobs:
           accountId: d1c24135f8b8eb634e49ae26346090ea
           command: deploy
           workingDirectory: infrastructure/cloudflare/workers/qabs-digital-portal-staging
+      - name: Verify preview API routing
+        shell: bash
+        run: |
+          set -euo pipefail
+          check_status() {
+            local path="$1" expected="$2" actual
+            actual="$(curl --silent --show-error --output /tmp/qabs-response --write-out '%{http_code}' "https://preview.qabs1.store${path}")"
+            echo "${path}: HTTP ${actual}"
+            if [ "$actual" != "$expected" ]; then cat /tmp/qabs-response; exit 1; fi
+          }
+          check_status "/studio/api/config" "200"
+          check_status "/studio/api/me" "401"
+          check_status "/studio/api/workspace-stores" "401"
+          check_status "/studio/api/store-drafts" "401"
 
 # Preview route ownership was transferred to the isolated Studio Worker after confirming the previous route owner.
