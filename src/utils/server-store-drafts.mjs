@@ -53,6 +53,9 @@ export function mapServerStoreDrafts(rows, profile) {
       : createDraftSlug(name, id);
     const lifecycle = LIFECYCLE[String(row.status || '')] || LIFECYCLE.draft;
     const templateKey = String(row.template_key || '');
+    const templateId = ['tpl_luxury_royal','tpl_aqua_modern','tpl_minimal_fashion','tpl_tech_dark','tpl_specialty_cafe'].includes(row.template_id)
+      ? row.template_id
+      : (templateKey === 'qabs-fashion' ? 'tpl_minimal_fashion' : 'tpl_aqua_modern');
     const selectedTemplate = templateKey === 'qabs-fashion'
       ? { templateId: 'tpl_minimal_fashion', theme: 'minimal_white' }
       : { templateId: 'tpl_aqua_modern', theme: 'aqua_petrol' };
