@@ -1,0 +1,22 @@
+name: Apply one-time preview store label patch
+on:
+  push:
+    branches: [fix/preview-store-coming-soon-20261202]
+    paths: [.github/temporary/store-labels.patch]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate source and apply
+        run: |
+          test "$(git hash-object src/components/PortalView.tsx)" = 381e6267be48d206ead1cec5f581b57ec7a44190
+          git apply --check .github/temporary/store-labels.patch
+          git apply .github/temporary/store-labels.patch
+          node --test tests/store-sections-coming-soon.test.mjs
+          git rm .github/temporary/store-labels.patch .github/workflows/temporary-store-patch.yml
+          git add src/components/PortalView.tsx
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'fix(preview): mark local-only store sections unavailable'
+          git push origin HEAD:refs/heads/fix/preview-store-coming-soon-20261202
