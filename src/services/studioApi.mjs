@@ -33,7 +33,9 @@ export class StudioApiError extends Error {
 export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, locationLike = typeof window !== 'undefined' ? window.location : null, allowedHosts = ['portal.qabs1.store', 'preview.qabs1.store', 'localhost', '127.0.0.1'] } = {}) {
   let csrfToken = null;
   async function request(path, { method = 'GET', body, headers = {} } = {}) {
-    if (locationLike?.hostname && !allowedHosts.includes(locationLike.hostname)) { throw new Error('Studio API client is restricted to approved same-origin QABS hosts'); }
+    const hostname = String(locationLike?.hostname || '').toLowerCase();
+    const approvedPagesPreview = hostname === 'qabs-portal-preview.pages.dev' || hostname.endsWith('.qabs-portal-preview.pages.dev');
+    if (hostname && !allowedHosts.includes(hostname) && !approvedPagesPreview) { throw new Error('Studio API client is restricted to approved same-origin QABS hosts'); }
     const upperMethod = method.toUpperCase();
     const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(upperMethod);
     const preSessionAuth = ['/auth/login', '/auth/register', '/auth/verify-email', '/auth/password/forgot', '/auth/password/reset'].includes(path);
