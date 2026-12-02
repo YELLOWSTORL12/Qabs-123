@@ -105,7 +105,7 @@ export const CustomizerProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       if (saved) {
         const parsed = JSON.parse(saved) as Partial<SiteContent>;
         const savedNumber = typeof parsed.whatsappNumber === 'string' ? parsed.whatsappNumber : '';
-        const digits = savedNumber.replace(/\\D/g, '');
+        const digits = savedNumber.replace(/\D/g, '');
         return {
           ...DEFAULT_SITE_CONTENT,
           ...parsed,
