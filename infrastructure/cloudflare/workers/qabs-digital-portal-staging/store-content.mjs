@@ -20,7 +20,7 @@ export function resolveStoreTemplate(templates, key, name) {
   const existing = templates.catalog.find(template => template.key === key);
   if (existing) return existing;
   if (!LEGACY_TEMPLATE_KEYS.has(key)) return null;
-  const layout = key === 'digital-store' ? 'tech' : 'classic';
+  const layout = ({ 'digital-store': 'tech', 'qabs-furniture': 'luxury', 'qabs-fashion': 'soft', 'booking-store': 'market', 'classified-market': 'market', 'qabs-sports': 'tech', 'classic-store': 'soft' })[key] || 'classic';
   return {
     key,
     layout,
