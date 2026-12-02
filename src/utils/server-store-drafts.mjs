@@ -43,9 +43,16 @@ export function mapServerStoreDrafts(rows, profile) {
     if (!row || typeof row !== 'object') return [];
     const id = typeof row.id === 'string' ? row.id.trim() : '';
     const name = typeof row.name === 'string' ? row.name.trim() : '';
-    const slug = typeof row.slug === 'string' ? row.slug.trim().toLowerCase() : '';
-    if (!id || name.length < 2 || name.length > 100 || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(slug)) return [];
+    const suppliedSlug = typeof row.slug === 'string' ? row.slug.trim().toLowerCase() : '';
+    if (!id || name.length < 2 || name.length > 100) return [];
+    const slug = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(suppliedSlug)
+      ? suppliedSlug
+      : createDraftSlug(name, id);
     const lifecycle = LIFECYCLE[String(row.status || '')] || LIFECYCLE.draft;
+    const templateKey = String(row.template_key || '');
+    const selectedTemplate = templateKey === 'qabs-fashion'
+      ? { templateId: 'tpl_minimal_fashion', theme: 'minimal_white' }
+      : { templateId: 'tpl_aqua_modern', theme: 'aqua_petrol' };
     return [{
       id,
       ownerId: profile.id,
