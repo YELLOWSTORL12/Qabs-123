@@ -1972,13 +1972,13 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
               <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
                 <div>
-                  <div className="text-xs text-slate-500">{isAr ? 'النطاق الفرعي المجاني من قبس:' : 'Default QABS Subdomain:'}</div>
+                  <div className="text-xs text-slate-500">{isAr ? 'النطاق الفرعي المقترح (غير محجوز):' : 'Proposed QABS subdomain (not reserved):'}</div>
                   <div className="text-sm font-mono font-black text-[#004457] dark:text-teal-300 mt-0.5">
                     https://{currentStore.subdomain}
                   </div>
                 </div>
                 <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
-                  {isAr ? 'SSL غير متحقق' : 'SSL not verified'}
+                  {isAr ? 'غير محجوز بعد' : 'Not reserved yet'}
                 </span>
               </div>
 
