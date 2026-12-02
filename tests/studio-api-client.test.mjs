@@ -217,7 +217,7 @@ test('store draft creation matches the deployed Worker request and response cont
   const calls = [];
   const api = createStudioApi({ fetchImpl: async (url, options) => {
     calls.push({ url, options });
-    return url.endsWith('/me') ? json(200, { csrfToken: 'csrf-contract' }) : json(201, { store: { id: 'store-1', slug: 'my-store-a1b2c3' } });
+    return url.endsWith('/me') ? json(200, { csrfToken: 'csrf-contract' }) : json(201, { id: 'store-1', status: 'draft', published: false, payments: false });
   }});
   const response = await api.createStoreDraft({
     name: '  My Store  ',
