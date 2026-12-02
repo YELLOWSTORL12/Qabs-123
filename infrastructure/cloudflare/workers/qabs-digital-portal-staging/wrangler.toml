@@ -1,0 +1,23 @@
+name = "qabs-digital-portal-staging"
+main = "worker.mjs"
+compatibility_date = "2026-11-30"
+workers_dev = false
+
+# Invoked by the qabs-portal-preview Pages STUDIO_API service binding.
+# Do not add direct zone routes; Pages Functions own /studio/api and /workspace/api.
+
+[[d1_databases]]
+binding = "DB"
+database_name = "qabs-digital-portal-staging-db"
+database_id = "cb88d911-8b7f-45d3-b361-37d88f402333"
+
+[vars]
+APP_ORIGIN = "https://preview.qabs1.store"
+APP_BASEPATH = "/studio"
+CONSOLE_ENABLED = "true"
+PROJECTS_ENABLED = "true"
+WORKSPACE_STORES_ENABLED = "true"
+REGISTRATION_ENABLED = "false"
+GOOGLE_LOGIN_ENABLED = "false"
+EMAIL_LOGIN_ENABLED = "false"
+FORMATION_DOCUMENTS = "false"
