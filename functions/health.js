@@ -20,21 +20,26 @@ export async function onRequest({ request, env }) {
     // The preview Worker exposes /health at its root. /studio/api/config
     // is not part of the Worker contract and would incorrectly mark a live API
     // as unavailable.
-    const probeUrl = new URL('/health', request.url);
-    const upstream = await binding.fetch(new Request(probeUrl, {
-      method: 'GET',
-      headers: { accept: 'application/json' }
-    }));
-    const contentType = upstream.headers.get('content-type') || '';
-    let payload = null;
-    if (contentType.toLowerCase().includes('application/json')) {
-      try { payload = await upstream.json(); } catch { payload = null; }
-    }
+    const healthUrl = new URL('/health', request.url);
+    const configUrl = new URL('/api/config', request.url);
+    const [healthResponse, configResponse] = await Promise.all([
+      binding.fetch(new Request(healthUrl, { method: 'GET', headers: { accept: 'application/json' } })),
+      binding.fetch(new Request(configUrl, { method: 'GET', headers: { accept: 'application/json' } }))
+    ]);
+    const [payload, config] = await Promise.all([
+      healthResponse.json().catch(() => null),
+      configResponse.json().catch(() => null)
+    ]);
 
-    const ok = upstream.ok
-      && payload?.service === 'QABS Preview Auth API'
-      && payload?.environment === 'preview'
-      && payload?.productionReady === false;
+    // Match the deployed qabs-digital-portal-staging Worker contract.
+    const ok = healthResponse.ok
+      && configResponse.ok
+      && payload?.service === 'Qabs Digital Portal'
+      && payload?.environment === 'isolated-preview'
+      && payload?.productionReady === false
+      && payload?.payments === false
+      && config?.stage === 'isolated-preview'
+      && config?.payments === false;
 
     return Response.json({
       status: ok ? 'ok' : 'degraded',
@@ -42,10 +47,10 @@ export async function onRequest({ request, env }) {
       api: ok ? 'ok' : 'unavailable',
       productionReady: false,
       payments: false,
-      email: payload?.emailConfigured === true ? 'configured_unverified' : 'not_configured',
-      emailDeliveryVerified: payload?.emailDeliveryVerified === true,
-      registrationEnabled: payload?.emailConfigured === true && payload?.registrationEnabled === true,
-      passwordRecoveryEnabled: payload?.emailConfigured === true && payload?.passwordRecoveryEnabled === true
+      email: config?.emailVerification === true ? 'configured_unverified' : 'not_configured',
+      emailDeliveryVerified: false,
+      registrationEnabled: config?.registration === true && config?.emailVerification === true,
+      passwordRecoveryEnabled: config?.passwordRecovery === true
     }, { status: ok ? 200 : 503, headers });
   } catch {
     return Response.json({
