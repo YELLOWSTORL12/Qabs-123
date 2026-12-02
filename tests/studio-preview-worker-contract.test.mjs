@@ -27,7 +27,7 @@ function makeDb({ drafts = [], existingAttempt = null, lifecycleStatus = null, r
             return values[0] === tokenHash ? owner : null;
           }
           if (sql.includes('SELECT enabled,version FROM account_mfa')) return null;
-          if (sql.includes('FROM rate_limits')) {
+          if (sql.includes('rate_limits')) {
             state.rateChecks += 1;
             return { count: 0 };
           }
