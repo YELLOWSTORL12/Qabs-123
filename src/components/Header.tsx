@@ -90,6 +90,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenFormationModal, onOpenStor
           >
             <CreditCard className="w-3.5 h-3.5 text-[#C8A24A]" />
             <span>{isAr ? 'الاشتراكات والفوترة' : 'Billing & Plans'}</span>
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] text-amber-900 dark:bg-amber-900/50 dark:text-amber-200">{isAr ? 'قريبًا' : 'Coming soon'}</span>
           </button>
 
           {canOpenAdminWorkspace && (
