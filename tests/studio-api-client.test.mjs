@@ -219,12 +219,19 @@ test('store draft creation matches the deployed Worker request and response cont
     calls.push({ url, options });
     return url.endsWith('/me') ? json(200, { csrfToken: 'csrf-contract' }) : json(201, { store: { id: 'store-1', slug: 'my-store-a1b2c3' } });
   }});
-  const response = await api.createStoreDraft({ name: '  My Store  ', templateId: 'ignored-until-supported' });
+  const response = await api.createStoreDraft({
+    name: '  My Store  ',
+    templateKey: 'qabs-fashion',
+    attemptId: '11111111-1111-4111-8111-111111111111'
+  });
   const call = calls.at(-1);
   assert.equal(call.url, '/studio/api/store-drafts');
-  assert.deepEqual(JSON.parse(call.options.body), { name: 'My Store' });
-  assert.equal(response.store.id, 'store-1');
-  assert.equal(response.store.slug, 'my-store-a1b2c3');
+  assert.deepEqual(JSON.parse(call.options.body), {
+    name: 'My Store',
+    template_key: 'qabs-fashion',
+    attempt_id: '11111111-1111-4111-8111-111111111111'
+  });
+  assert.equal(response.id, 'store-1');
   assert.equal(new Headers(call.options.headers).get('X-CSRF-Token'), 'csrf-contract');
 });
 
