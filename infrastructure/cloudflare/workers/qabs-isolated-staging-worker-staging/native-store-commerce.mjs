@@ -123,6 +123,9 @@ export async function nativeStoreCommerceRoute(request,env,url){
    const fulfillmentId=id('ful');await env.DB.prepare('INSERT INTO native_fulfillments(id,tenant_id,store_id,order_id,status,tracking_ref,revision,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?8)').bind(fulfillmentId,tenant,storeId,orderId,status,tracking,revision,now()).run();
    await log(env.DB,tenant,storeId,user.id,'fulfillment.created','fulfillment',fulfillmentId,{status});return json({fulfillment:{id:fulfillmentId,order_id:orderId,status,revision}},201);
   }
+  if(resource==='locations'&&request.method==='GET'){
+   const result=await env.DB.prepare('SELECT id,name,created_at FROM native_inventory_locations WHERE tenant_id=?1 AND store_id=?2 ORDER BY created_at ASC').bind(tenant,storeId).all();return json({locations:result.results||[]});
+  }
   if(resource==='locations'&&request.method==='POST'){
    const b=await readBody(request),name=str(b?.name,120);if(!name)return json({error:'INVALID_LOCATION'},400);
    const locationId=id('loc'),ts=now();try{await env.DB.prepare('INSERT INTO native_inventory_locations(id,tenant_id,store_id,name,created_at) VALUES(?1,?2,?3,?4,?5)').bind(locationId,tenant,storeId,name,ts).run()}catch(e){if(String(e?.message||e).toLowerCase().includes('unique'))return json({error:'LOCATION_EXISTS'},409);throw e}await log(env.DB,tenant,storeId,user.id,'inventory.location.created','location',locationId);return json({location:{id:locationId,name}},201);
