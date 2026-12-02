@@ -16,6 +16,17 @@ function dateOnly(value) {
   return Number.isFinite(timestamp) ? new Date(timestamp).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
 }
 
+export function createDraftSlug(name, id) {
+  const base = String(name || '').normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 45) || 'store';
+  const suffix = String(id || '').replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 8) || 'draft';
+  return `${base}-${suffix}`.slice(0, 63);
+}
+
 /**
  * Build the authenticated user's store list exclusively from server-owned records.
  * Local template/design choices are intentionally not inferred as persisted fields.
@@ -32,9 +43,16 @@ export function mapServerStoreDrafts(rows, profile) {
     if (!row || typeof row !== 'object') return [];
     const id = typeof row.id === 'string' ? row.id.trim() : '';
     const name = typeof row.name === 'string' ? row.name.trim() : '';
-    const slug = typeof row.slug === 'string' ? row.slug.trim().toLowerCase() : '';
-    if (!id || name.length < 2 || name.length > 100 || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(slug)) return [];
+    const suppliedSlug = typeof row.slug === 'string' ? row.slug.trim().toLowerCase() : '';
+    if (!id || name.length < 2 || name.length > 100) return [];
+    const slug = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(suppliedSlug)
+      ? suppliedSlug
+      : createDraftSlug(name, id);
     const lifecycle = LIFECYCLE[String(row.status || '')] || LIFECYCLE.draft;
+    const templateKey = String(row.template_key || '');
+    const selectedTemplate = templateKey === 'qabs-fashion'
+      ? { templateId: 'tpl_minimal_fashion', theme: 'minimal_white' }
+      : { templateId: 'tpl_aqua_modern', theme: 'aqua_petrol' };
     return [{
       id,
       ownerId: profile.id,
@@ -47,7 +65,8 @@ export function mapServerStoreDrafts(rows, profile) {
       defaultLanguage: 'ar',
       subdomain: `${slug}.qabs1.store`,
       currency: 'SAR',
-      theme: 'gold_executive',
+      theme: selectedTemplate.theme,
+      templateId: selectedTemplate.templateId,
       productsCount: 0,
       ordersCount: 0,
       totalRevenue: 0,

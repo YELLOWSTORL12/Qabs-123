@@ -1,7 +1,7 @@
 import { inspectLocalWorkspace, isLocalSnapshotCurrent, writeLocalSnapshot } from '../utils/local-workspace-guard.mjs';
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { createStudioApi, mapServerRole } from '../services/studioApi.mjs';
-import { mapServerStoreDrafts } from '../utils/server-store-drafts.mjs';
+import { createDraftSlug, mapServerStoreDrafts } from '../utils/server-store-drafts.mjs';
 
 const studioApi = createStudioApi();
 import {
@@ -555,17 +555,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return false;
     }
     try {
-      const response = await studioApi.createStoreDraft({ name: cleanName });
+      const templateKey = storeData.templateId === 'tpl_minimal_fashion' ? 'qabs-fashion' : 'classic-store';
+      const response = await studioApi.createStoreDraft({ name: cleanName, templateKey });
       const serverStore = response?.store || response?.data?.store;
-      const serverId = serverStore?.id;
-      const serverSlug = serverStore?.slug;
+      const serverId = response?.id || serverStore?.id || response?.data?.id;
       if (typeof serverId !== 'string' || !serverId) {
         throw new Error('server_store_id_missing');
       }
+      // The current Worker persists the draft ID/name/template, not a reserved domain.
+      // Keep a deterministic, explicitly draft-only subdomain placeholder in the UI.
+      const draftSlug = createDraftSlug(cleanName, serverId);
       addStore({
         ...storeData,
         name: cleanName,
-        ...(typeof serverSlug === 'string' && serverSlug ? { subdomain: serverSlug + '.qabs1.store' } : {}),
+        subdomain: draftSlug + '.qabs1.store',
         id: serverId
       });
       return true;
@@ -1341,7 +1344,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const payload = await studioApi.listStoreDrafts();
       if (requestId !== serverStoreHydrationRef.current) return;
-      const serverStores = mapServerStoreDrafts(payload?.stores, profile);
+      const serverStores = mapServerStoreDrafts(payload?.drafts || payload?.stores, profile);
       setStores(serverStores);
       setActiveStoreId(serverStores[0]?.id || '');
     } catch {

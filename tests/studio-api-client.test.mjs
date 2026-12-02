@@ -91,6 +91,27 @@ test('allows authentication and CSRF-protected mutations on the primary preview 
   assert.deepEqual(calls, ['/studio/api/auth/login', '/studio/api/auth/register', '/studio/api/me', '/studio/api/store-drafts']);
 });
 
+test('allows authenticated API calls on isolated QABS Pages preview deployments', async () => {
+  let called = false;
+  const api = createStudioApi({
+    locationLike: { hostname: '5764f1f4.qabs-portal-preview.pages.dev' },
+    fetchImpl: async () => { called = true; return json(200, { id: 'preview-user', email: 'preview@example.test' }); }
+  });
+  const profile = await api.me();
+  assert.equal(profile.id, 'preview-user');
+  assert.equal(called, true);
+});
+
+test('does not allow unrelated Cloudflare Pages preview hosts', async () => {
+  let called = false;
+  const api = createStudioApi({
+    locationLike: { hostname: '5764f1f4.some-other-project.pages.dev' },
+    fetchImpl: async () => { called = true; return json(200, { ok: true }); }
+  });
+  await assert.rejects(api.me(), error => error.message.includes('approved same-origin'));
+  assert.equal(called, false);
+});
+
 test('blocks unapproved cross-origin hosts before making a request', async () => {
   let called = false;
   const api = createStudioApi({
@@ -196,14 +217,21 @@ test('store draft creation matches the deployed Worker request and response cont
   const calls = [];
   const api = createStudioApi({ fetchImpl: async (url, options) => {
     calls.push({ url, options });
-    return url.endsWith('/me') ? json(200, { csrfToken: 'csrf-contract' }) : json(201, { store: { id: 'store-1', slug: 'my-store-a1b2c3' } });
+    return url.endsWith('/me') ? json(200, { csrfToken: 'csrf-contract' }) : json(201, { id: 'store-1', status: 'draft', published: false, payments: false });
   }});
-  const response = await api.createStoreDraft({ name: '  My Store  ', templateId: 'ignored-until-supported' });
+  const response = await api.createStoreDraft({
+    name: '  My Store  ',
+    templateKey: 'qabs-fashion',
+    attemptId: '11111111-1111-4111-8111-111111111111'
+  });
   const call = calls.at(-1);
   assert.equal(call.url, '/studio/api/store-drafts');
-  assert.deepEqual(JSON.parse(call.options.body), { name: 'My Store' });
-  assert.equal(response.store.id, 'store-1');
-  assert.equal(response.store.slug, 'my-store-a1b2c3');
+  assert.deepEqual(JSON.parse(call.options.body), {
+    name: 'My Store',
+    template_key: 'qabs-fashion',
+    attempt_id: '11111111-1111-4111-8111-111111111111'
+  });
+  assert.equal(response.id, 'store-1');
   assert.equal(new Headers(call.options.headers).get('X-CSRF-Token'), 'csrf-contract');
 });
 
@@ -248,4 +276,37 @@ test('fails closed for missing, malformed, and case-mismatched server roles', as
   for (const role of [undefined, null, '', 'Admin', 'SUPER_ADMIN', {}, 0]) {
     assert.equal(mapServerRole(role), null, `unexpected role mapping for ${String(role)}`);
   }
+});
+
+
+test('storefront content reads and saves through the authenticated draft API', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith('/me')) return json(200, { csrfToken: 'csrf-content' });
+    return json(200, { saved: true, revision: 2, published: false, payments: false, shipping: false });
+  }});
+  const draftId = '123e4567-e89b-12d3-a456-426614174000';
+  await api.getStoreContent(draftId);
+  const saved = await api.saveStoreContent(draftId, { revision: 1, config: { nameAr: 'متجر تجريبي' } });
+  assert.equal(saved.saved, true);
+  assert.equal(saved.published, false);
+  assert.deepEqual(calls.map(call => call.url), [
+    '/studio/api/store-content/' + draftId,
+    '/studio/api/me',
+    '/studio/api/store-content/' + draftId
+  ]);
+  assert.equal(calls[2].options.method, 'PUT');
+  assert.deepEqual(JSON.parse(calls[2].options.body), { revision: 1, config: { nameAr: 'متجر تجريبي' } });
+  assert.equal(new Headers(calls[2].options.headers).get('X-CSRF-Token'), 'csrf-content');
+  assert.equal(calls[2].options.credentials, 'same-origin');
+});
+
+test('storefront content client rejects missing ids and invalid revisions before network access', async () => {
+  let calls = 0;
+  const api = createStudioApi({ fetchImpl: async () => { calls++; return json(200, {}); } });
+  assert.throws(() => api.getStoreContent(''), /store_id_required/);
+  assert.throws(() => api.saveStoreContent('draft-1', { revision: -1, config: {} }), /invalid_store_content_revision/);
+  assert.throws(() => api.saveStoreContent('draft-1', { revision: 0, config: [] }), /invalid_store_content_config/);
+  assert.equal(calls, 0);
 });
