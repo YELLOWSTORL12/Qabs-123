@@ -119,5 +119,17 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
       if (!storeId) throw new Error('store_id_required');
       return request(`/store-drafts/${encodeURIComponent(storeId)}/submit`, { method: 'POST', body: {} });
     },
+    // Persist the supported storefront editor contract through the authenticated
+    // Studio gateway. This is draft content only; it never publishes a store.
+    getStoreContent: storeId => {
+      if (!storeId) throw new Error('store_id_required');
+      return request(`/store-content/${encodeURIComponent(storeId)}`);
+    },
+    saveStoreContent: (storeId, { revision, config }) => {
+      if (!storeId) throw new Error('store_id_required');
+      if (!Number.isSafeInteger(revision) || revision < 0) throw new Error('invalid_store_content_revision');
+      if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('invalid_store_content_config');
+      return request(`/store-content/${encodeURIComponent(storeId)}`, { method: 'PUT', body: { revision, config } });
+    },
   });
 }
