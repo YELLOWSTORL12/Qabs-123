@@ -10,6 +10,7 @@ workers_dev = false
 binding = "DB"
 database_name = "qabs-digital-portal-staging-db"
 database_id = "cb88d911-8b7f-45d3-b361-37d88f402333"
+migrations_dir = "migrations"
 
 [vars]
 APP_ORIGIN = "https://preview.qabs1.store"
