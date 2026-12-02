@@ -84,6 +84,7 @@ function contentConfig(template) {
 
 test('store content GET returns a safe server default for the authenticated owner draft', async () => {
   const templates = await getTemplates();
+  console.log('QABS_PREVIEW_TEMPLATE_KEYS', templates.catalog.map(item => item.key));
   const template = templates.catalog.find(item => item.key === 'classic-store');
   assert.ok(template);
   const { DB } = setup();
