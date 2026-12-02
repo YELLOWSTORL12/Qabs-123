@@ -33,7 +33,9 @@ export class StudioApiError extends Error {
 export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, locationLike = typeof window !== 'undefined' ? window.location : null, allowedHosts = ['portal.qabs1.store', 'preview.qabs1.store', 'localhost', '127.0.0.1'] } = {}) {
   let csrfToken = null;
   async function request(path, { method = 'GET', body, headers = {} } = {}) {
-    if (locationLike?.hostname && !allowedHosts.includes(locationLike.hostname)) { throw new Error('Studio API client is restricted to approved same-origin QABS hosts'); }
+    const hostname = String(locationLike?.hostname || '').toLowerCase();
+    const approvedPagesPreview = hostname === 'qabs-portal-preview.pages.dev' || hostname.endsWith('.qabs-portal-preview.pages.dev');
+    if (hostname && !allowedHosts.includes(hostname) && !approvedPagesPreview) { throw new Error('Studio API client is restricted to approved same-origin QABS hosts'); }
     const upperMethod = method.toUpperCase();
     const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(upperMethod);
     const preSessionAuth = ['/auth/login', '/auth/register', '/auth/verify-email', '/auth/password/forgot', '/auth/password/reset'].includes(path);
@@ -102,9 +104,22 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     createStoreDraft: details => {
       const name = typeof details?.name === 'string' ? details.name.trim() : '';
       if (name.length < 2 || name.length > 100) throw new Error('store_name_invalid');
-      // Current Worker contract persists the name and returns { store: { id, slug } }.
-      // Do not send unsupported template or idempotency fields.
-      return request('/store-drafts', { method: 'POST', body: { name } });
+      const templateKey = details?.templateKey || 'classic-store';
+      const supportedTemplateKeys = new Set([
+        'classic-store', 'qabs-fashion', 'qabs-furniture', 'qabs-sports',
+        'classified-market', 'digital-store', 'booking-store'
+      ]);
+      if (!supportedTemplateKeys.has(templateKey)) throw new Error('store_template_invalid');
+      const attemptId = details?.attemptId || globalThis.crypto?.randomUUID?.();
+      if (typeof attemptId !== 'string' || !/^[a-f0-9-]{36}$/i.test(attemptId)) {
+        throw new Error('store_attempt_id_invalid');
+      }
+      // The Worker requires an idempotency attempt and a server-supported template key.
+      // It returns the draft ID at the top level; slug is a UI-only draft placeholder.
+      return request('/store-drafts', {
+        method: 'POST',
+        body: { name, template_key: templateKey, attempt_id: attemptId }
+      });
     },
     updateStoreDraft: (storeId, details) => {
       if (!storeId) throw new Error('store_id_required');
@@ -118,6 +133,18 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     submitStoreDraft: storeId => {
       if (!storeId) throw new Error('store_id_required');
       return request(`/store-drafts/${encodeURIComponent(storeId)}/submit`, { method: 'POST', body: {} });
+    },
+    // Persist the supported storefront editor contract through the authenticated
+    // Studio gateway. This is draft content only; it never publishes a store.
+    getStoreContent: storeId => {
+      if (!storeId) throw new Error('store_id_required');
+      return request(`/store-content/${encodeURIComponent(storeId)}`);
+    },
+    saveStoreContent: (storeId, { revision, config }) => {
+      if (!storeId) throw new Error('store_id_required');
+      if (!Number.isSafeInteger(revision) || revision < 0) throw new Error('invalid_store_content_revision');
+      if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('invalid_store_content_config');
+      return request(`/store-content/${encodeURIComponent(storeId)}`, { method: 'PUT', body: { revision, config } });
     },
   });
 }

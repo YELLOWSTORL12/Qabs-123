@@ -2,7 +2,11 @@
   "version": 1,
   "include": [
     "/health",
-    "/studio/api/*"
+    "/api/*",
+    "/storefront-assets/*",
+    "/storefront/*",
+    "/templates/*",
+    "/studio/*"
   ],
   "exclude": []
 }

@@ -42,7 +42,24 @@ test('maps lifecycle states conservatively without claiming a live storefront', 
 });
 
 test('rejects malformed server records and missing session identity', () => {
-  assert.deepEqual(mapServerStoreDrafts([{ id: 'x', name: 'Bad', slug: 'bad slug' }], profile), []);
+  const [fallback] = mapServerStoreDrafts([{ id: 'x', name: 'Bad', slug: 'bad slug' }], profile);
+  assert.equal(fallback.subdomain, 'bad-x.qabs1.store');
   assert.deepEqual(mapServerStoreDrafts([{ id: 'x', name: 'Valid', slug: 'valid-123' }], { id: 'user-1' }), []);
   assert.deepEqual(mapServerStoreDrafts(null, profile), []);
+});
+test('derives a stable non-live placeholder slug when the Worker omits a persisted slug', () => {
+  const row = {
+    id: '550e8400-e29b-41d4-a716-446655440000',
+    name: 'متجر قبس Fashion',
+    template_key: 'qabs-fashion',
+    status: 'draft',
+    created_at: '2026-12-02T00:00:00.000Z'
+  };
+  const [first] = mapServerStoreDrafts([row], profile);
+  const [second] = mapServerStoreDrafts([row], profile);
+  assert.equal(first.subdomain, second.subdomain);
+  assert.match(first.subdomain, /^fashion-[a-f0-9]+[.]qabs1[.]store$/);
+  assert.equal(first.templateId, 'tpl_minimal_fashion');
+  assert.equal(first.theme, 'minimal_white');
+  assert.equal(first.approvalStatus, 'draft');
 });

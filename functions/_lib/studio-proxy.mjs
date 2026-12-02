@@ -3,12 +3,37 @@ const unavailable = () => Response.json({ error: 'studio_api_unavailable' }, {
   headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
 });
 
+export function canonicalizePreviewOrigin(request) {
+  const requestUrl = new URL(request.url);
+  const origin = request.headers.get('Origin');
+  if (!origin) return request;
+  let parsedOrigin;
+  try { parsedOrigin = new URL(origin); } catch {
+    return null;
+  }
+  if (parsedOrigin.origin !== requestUrl.origin) return null;
+  const host = requestUrl.hostname.toLowerCase();
+  const approvedHost = host === 'preview.qabs1.store'
+    || host === 'qabs-portal-preview.pages.dev'
+    || host.endsWith('.qabs-portal-preview.pages.dev');
+  if (!approvedHost) return null;
+  const headers = new Headers(request.headers);
+  headers.set('Origin', 'https://preview.qabs1.store');
+  return new Request(request, { headers });
+}
+
 export async function forwardStudioRequest({ request, env, rewritePrefix = '', rewriteFromPrefix = '' }) {
   const binding = env?.STUDIO_API;
   if (!binding || typeof binding.fetch !== 'function') return unavailable();
 
   try {
-    let upstreamRequest = request;
+    let upstreamRequest = canonicalizePreviewOrigin(request);
+    if (!upstreamRequest) {
+      return Response.json({ error: 'origin_rejected' }, {
+        status: 403,
+        headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
+      });
+    }
     if (rewritePrefix || rewriteFromPrefix) {
       const target = new URL(request.url);
       if (rewriteFromPrefix) {
