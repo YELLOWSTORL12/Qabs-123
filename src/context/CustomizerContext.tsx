@@ -69,8 +69,8 @@ const DEFAULT_SITE_CONTENT: SiteContent = {
       slug: 'about-us',
       titleAr: 'عن قبس الرقمية',
       titleEn: 'About QABS',
-      contentAr: 'قبس الرقمية هي المنصة الرائدة في تمكين رواد الأعمال والتجار العرب من التوسع العالمي عبر تأسيس الكيانات القانونية وربط بوابات الدفع الدولية.',
-      contentEn: 'QABS is the premier sovereign digital operating platform enabling Arab entrepreneurs to establish global presence and process payments worldwide.',
+      contentAr: 'قبس الرقمية منصة خدمات تساعد رواد الأعمال والتجار العرب على مراجعة خيارات تأسيس الأعمال وتجهيز طلبات الدفع وإدارة المتاجر، وفق الأهلية ومتطلبات الجهات ومزودي الخدمة.',
+      contentEn: 'QABS is a digital-services platform helping entrepreneurs review business-formation options, prepare payment-provider applications, and manage stores subject to eligibility and provider requirements.',
       active: true
     },
     {
@@ -78,8 +78,8 @@ const DEFAULT_SITE_CONTENT: SiteContent = {
       slug: 'privacy-policy',
       titleAr: 'سياسة الخصوصية والأمان',
       titleEn: 'Privacy & Security Policy',
-      contentAr: 'نلتزم بأعلى معايير تشفير البيانات وعزل بيئات المستأجرين وفق أفضل ممارسات الامتثال الدولية.',
-      contentEn: 'We adhere to the highest standard of data encryption and strict multi-tenant isolation.',
+      contentAr: 'نوضح في سياسة الخصوصية البيانات التي تُجمع وكيفية استخدامها وحقوق المستخدم. لا ترفع بيانات حقيقية إلى بيئة المعاينة، وتخضع الخدمات الخارجية لسياساتها الخاصة.',
+      contentEn: 'Our privacy notice explains data use and user rights. Do not submit real customer data to the preview environment; third-party services remain subject to their own policies.',
       active: true
     }
   ]
