@@ -1,7 +1,7 @@
 # QABS — MASTER UNIFIED PLATFORM TEMPLATE
 ## منصة قبس الرقمية المتكاملة لتأسيس الشركات والتجارة الإلكترونية والخدمات الرقمية
 
-[![GitHub Template](https://img.shields.io/badge/GitHub-Template-gold.svg)](https://github.com/velouraa12-design/QABS-UNIFIED-PLATFORM-TEMPLATE)
+[![GitHub Template](https://img.shields.io/badge/GitHub-Template-gold.svg)](https://github.com/YELLOWSTORL12/Qabs-123)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue)](https://www.typescriptlang.org/)
 [![Vite & React](https://img.shields.io/badge/Vite-8.x_React_19-teal)](https://vitejs.dev/)
@@ -10,14 +10,14 @@
 
 ---
 
-> **Verified release status (2026-11-20):** The current root app is a browser-local demonstration preview. It does not yet provide production server authentication, persistent customer data, verified tenant isolation, live payment processing, bank/gateway activation, or production DNS management. Provider names and feature screens do not prove integrations are connected. CI runs TypeScript/lint, unit tests, a production build, and a limited secret-pattern scan; passing CI is not production security certification. Do not enter real customer or payment data.
+> **Verified preview status (2026-12-02):** `preview.qabs1.store` is deployed from the isolated QABS preview branch and has a Cloudflare Studio Worker + D1 backend. Server persistence is implemented for selected areas including account/session APIs, requests, store drafts, store draft content/lifecycle, and selected workspace resources. Many workspace collections and actions still use browser-local/mock state and are not yet fully connected to persistent APIs. Public registration, email login/recovery, payments, store publication, shipping, and live bank/payment activation remain disabled or unverified. CI checks do not replace authenticated browser acceptance or a full security audit. Do not enter real customer or payment data.
 
 ## 🌟 نظرة عامة (Overview)
 
 مستودع قالب سيادي متكامل **QABS-UNIFIED-PLATFORM-TEMPLATE** مصمم لتمكين رواد الأعمال والتجار الرقميين من إطلاق وتشغيل منظومة أعمال رقمية عالمية تشمل:
-1. **تأسيس الشركات العالمية**: بوابات التأسيس في الولايات المتحدة (وايومنغ، ديلاوير) والمملكة المتحدة (UK LTD) واستخراج أرقام الضريبة الفيدرالية **IRS EIN**.
+1. **خدمات تأسيس الأعمال في الولايات المتحدة: LLC، وخيار C-Corp عند ملاءمته، وطلب رقم **IRS EIN** وخدمات الوكيل المسجل والامتثال المرتبط بها.
 2. **إدارة المتاجر المتعددة (Multi-Store & Store Builder)**: بنية عزل تامة للمستأجرين، دعم النطاقات الخاصة، وإدارة الكتالوج والمخزون والطلبات.
-3. **بوابات الدفع والبنوك الرقمية**: تكاملات معتمدة مع **Stripe Connect**، **PayPal Commerce**، **Tap Payments**، **Moyasar**، وحسابات **Mercury** و **Wise Business**.
+3. **تهيئة وربط حلول الدفع وحسابات الأعمال وفق أهلية العميل ومتطلبات كل مزوّد؛ لا يعني عرض الخدمة أن أي بوابة أو حساب مصرفي مفعّل تلقائياً.
 4. **نظام الاشتراكات والفوترة والأرصدة**: باقات شهرية وسنوية، محفظة أرصدة مسبقة الدفع، فواتير ضريبية، سجل عمولات، واستردادات مالية.
 5. **استوديو الذكاء الاصطناعي للأعمال**: محرك لصياغة القرارات القانونية وكتابة الأوصاف التسويقية وحملات الإعلانات.
 6. **لوحة تحكم الإدارة العليا (Super Admin Master)**: حوكمة المستأجرين، مصفوفة الصلاحيات RBAC، وسجل تدقيق أمني غير قابل للتعديل.
@@ -36,7 +36,7 @@ QABS-UNIFIED-PLATFORM-TEMPLATE/
 ├── qabs-customer-dashboard/    # بوابة العميل والتاجر وإدارة الشركات والطلبات
 ├── qabs-store-builder/         # محرك تصميم وتخصيص المتاجر المستقلة وإدارة الكتالوج
 ├── qabs-multi-store/           # معمارية عزل المستأجرين والنطاقات المخصصة
-├── qabs-formation/             # بوابة تأسيس الشركات الأمريكية والبريطانية والوكيل المسجل
+├── qabs-formation/             # بوابة خدمات تأسيس الأعمال الأمريكية والوكيل المسجل
 ├── qabs-compliance/            # تقويم الامتثال السنوي وتجديدات سكرتير الولاية
 ├── qabs-payments/              # تكاملات بوابات الدفع Stripe, Tap, Moyasar, PayPal
 ├── qabs-billing/               # نظام الاشتراكات، المحفظة مسبقة الدفع، والفواتير
