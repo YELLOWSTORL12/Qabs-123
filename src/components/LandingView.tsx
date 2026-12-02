@@ -521,7 +521,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                     onClick={() => onOpenFormationModal('DE')}
                     className="px-3 py-1.5 rounded-lg bg-[#004457] hover:bg-[#003342] text-white font-bold text-[11px] cursor-pointer"
                   >
-                    {isAr ? 'تأسيس في ديلاوير' : 'Form in DE'}
+                    {isAr ? 'اختيار ديلاوير' : 'Select DE'}
                   </button>
                 </td>
               </tr>
@@ -538,7 +538,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                     onClick={() => onOpenFormationModal('NM')}
                     className="px-3 py-1.5 rounded-lg bg-[#004457] hover:bg-[#003342] text-white font-bold text-[11px] cursor-pointer"
                   >
-                    {isAr ? 'تأسيس في نيو مكسيكو' : 'Form in NM'}
+                    {isAr ? 'اختيار نيو مكسيكو' : 'Select NM'}
                   </button>
                 </td>
               </tr>
@@ -554,8 +554,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
             <div>
               <span className="text-xs font-black text-[#00A896]">
                 {isAr
-                  ? 'أسعار كافة الولايات الأمريكية بشفافية تامة — شاملة الرسوم الحكومية'
-                  : 'Transparent All 50 US States Formation Pricing — Including State Filing Fees'}
+                  ? 'تقديرات أولية لرسوم الولايات الأمريكية الخمسين — تُراجع قبل التسعير النهائي'
+                  : 'Preliminary fee estimates for all 50 US states — verified before a final quote'}
               </span>
               <h3 className="text-lg sm:text-xl font-black text-[#003445] dark:text-white mt-0.5">
                 {isAr
@@ -571,11 +571,11 @@ export const LandingView: React.FC<LandingViewProps> = ({
               <span>
                 {showStatesPricing
                   ? isAr
-                    ? 'إخفاء جدول أسعار الولايات الأمريكية (50 ولاية)'
-                    : 'Hide All 50 US States Pricing'
+                    ? 'إخفاء تقديرات الولايات الأمريكية (50 ولاية)'
+                    : 'Hide All 50 US State Estimates'
                   : isAr
-                  ? 'عرض أسعار كافة الولايات الأمريكية (50 ولاية)'
-                  : 'Show All 50 US States Pricing'}
+                  ? 'عرض التقديرات الأولية للولايات الأمريكية (50 ولاية)'
+                  : 'Show Preliminary Estimates for All 50 US States'}
               </span>
               {showStatesPricing ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             </button>
