@@ -1,3 +1,4 @@
+// Re-run the isolated preview deploy and API smoke checks against the canonical preview.qabs1.store alias.
 // Preview-only Studio API worker. Pages service bindings own public routing; no production zone routes.
 import {emailChangeRoute} from './email-change.mjs';
 import {workspaceFilesRoute} from './workspace-files.mjs';
