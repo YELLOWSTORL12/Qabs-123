@@ -24,6 +24,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Apply isolated preview D1 migrations
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: d1c24135f8b8eb634e49ae26346090ea
+          command: d1 migrations apply qabs-digital-portal-staging-db --remote
+          workingDirectory: infrastructure/cloudflare/workers/qabs-digital-portal-staging
       - name: Deploy preview Worker only
         uses: cloudflare/wrangler-action@v3
         with:
