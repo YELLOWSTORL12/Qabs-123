@@ -76,7 +76,7 @@ export interface RefundRecord {
   customerName: string;
 }
 
-export type Jurisdiction = 'US_DELAWARE' | 'US_WYOMING' | 'US_NEW_MEXICO' | 'UK_LTD' | string;
+export type Jurisdiction = 'US_DELAWARE' | 'US_WYOMING' | 'US_NEW_MEXICO';
 
 export interface StatePricingItem {
   code: string;
@@ -105,7 +105,7 @@ export interface CompanyFormation {
   ownerName?: string;
   ownerEmail?: string;
   jurisdiction: Jurisdiction;
-  entityType: 'LLC' | 'C-CORP' | 'LTD';
+  entityType: 'LLC' | 'C-CORP';
   stateFileNumber?: string;
   ein?: string;
   crn?: string;
