@@ -31,3 +31,5 @@ jobs:
           accountId: d1c24135f8b8eb634e49ae26346090ea
           command: deploy
           workingDirectory: infrastructure/cloudflare/workers/qabs-digital-portal-staging
+
+# Preview route ownership was transferred to the isolated Studio Worker after confirming the previous route owner.
