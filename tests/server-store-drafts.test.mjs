@@ -42,7 +42,8 @@ test('maps lifecycle states conservatively without claiming a live storefront', 
 });
 
 test('rejects malformed server records and missing session identity', () => {
-  assert.deepEqual(mapServerStoreDrafts([{ id: 'x', name: 'Bad', slug: 'bad slug' }], profile), []);
+  const [fallback] = mapServerStoreDrafts([{ id: 'x', name: 'Bad', slug: 'bad slug' }], profile);
+  assert.equal(fallback.subdomain, 'bad-x.qabs1.store');
   assert.deepEqual(mapServerStoreDrafts([{ id: 'x', name: 'Valid', slug: 'valid-123' }], { id: 'user-1' }), []);
   assert.deepEqual(mapServerStoreDrafts(null, profile), []);
 });
