@@ -36,14 +36,17 @@ export function createDraftSlug(name, id) {
  */
 export function mapServerStoreDrafts(rows, profile) {
   if (!Array.isArray(rows) || typeof profile?.id !== 'string' || !profile.id || typeof profile?.email !== 'string' || !profile.email) return [];
-  const ownerEmail = profile.email.trim().toLowerCase();
-  const ownerName = String(profile.displayName || profile.display_name || ownerEmail.split('@')[0] || 'QABS User').trim();
+  const sessionEmail = profile.email.trim().toLowerCase();
+  const sessionName = String(profile.displayName || profile.display_name || sessionEmail.split('@')[0] || 'QABS User').trim();
 
   return rows.flatMap(row => {
     if (!row || typeof row !== 'object') return [];
     const id = typeof row.id === 'string' ? row.id.trim() : '';
     const name = typeof row.name === 'string' ? row.name.trim() : '';
     const suppliedSlug = typeof row.slug === 'string' ? row.slug.trim().toLowerCase() : '';
+    const ownerEmail = typeof row.email === 'string' && row.email.trim() ? row.email.trim().toLowerCase() : sessionEmail;
+    const ownerId = typeof row.owner_id === 'string' && row.owner_id.trim() ? row.owner_id.trim() : profile.id;
+    const ownerName = String(row.display_name || row.owner_name || (ownerEmail === sessionEmail ? sessionName : ownerEmail.split('@')[0]) || 'QABS User').trim();
     if (!id || name.length < 2 || name.length > 100) return [];
     const slug = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(suppliedSlug)
       ? suppliedSlug
