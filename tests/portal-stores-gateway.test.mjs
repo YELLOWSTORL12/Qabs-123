@@ -187,3 +187,16 @@ test('formation routes retain the existing workspace path and service binding', 
   assert.equal(response.status,200);
   assert.equal(seen,'/workspace/formation/details');
 });
+
+test('guest login routes through the portal and stores gateway to the Studio login', async () => {
+  const calls=[];
+  const gatewayEnv={STUDIO:{async fetch(req){const path=new URL(req.url).pathname;calls.push(path);if(path==='/studio/api/me')return Response.json({error:'authentication_required'},{status:401});if(path==='/studio/login')return Response.json({page:'login'});return Response.json({error:'not_found'},{status:404});}}};
+  const env={STORES:{fetch:req=>workspaceGateway(req,gatewayEnv)}};
+  const first=await portalWorker.fetch(new Request('https://portal.qabs1.store/login'),env);
+  assert.equal(first.status,302);
+  assert.equal(first.headers.get('location'),'/login?portal=workspace');
+  const next=await portalWorker.fetch(new Request('https://portal.qabs1.store/login?portal=workspace'),env);
+  assert.equal(next.status,200);
+  assert.deepEqual(await next.json(),{page:'login'});
+  assert.deepEqual(calls,['/studio/api/me','/studio/login']);
+});
