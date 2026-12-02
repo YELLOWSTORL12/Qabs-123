@@ -8,12 +8,5 @@
       "binding": "STUDIO_API",
       "service": "qabs-digital-portal-staging"
     }
-  ],
-  "previews": {},
-  "main": "worker/index.js",
-  "assets": {
-    "directory": "./dist",
-    "binding": "ASSETS",
-    "not_found_handling": "single-page-application"
-  }
+  ]
 }
