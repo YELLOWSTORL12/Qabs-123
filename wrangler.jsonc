@@ -8,5 +8,6 @@
       "binding": "STUDIO_API",
       "service": "qabs-digital-portal-staging"
     }
-  ]
+  ],
+  "previews": {}
 }
