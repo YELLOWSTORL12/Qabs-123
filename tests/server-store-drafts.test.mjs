@@ -57,7 +57,7 @@ test('derives a stable non-live placeholder slug when the Worker omits a persist
   const [first] = mapServerStoreDrafts([row], profile);
   const [second] = mapServerStoreDrafts([row], profile);
   assert.equal(first.subdomain, second.subdomain);
-  assert.match(first.subdomain, /^store-fashion-[a-f0-9]+\\.qabs1\\.store$/);
+  assert.match(first.subdomain, /^fashion-[a-f0-9]+\\.qabs1\\.store$/);
   assert.equal(first.templateId, 'tpl_minimal_fashion');
   assert.equal(first.theme, 'minimal_white');
   assert.equal(first.approvalStatus, 'draft');
