@@ -340,3 +340,59 @@ test('active Studio Worker still permits verified customer password login', asyn
   assert.match(response.headers.get('Set-Cookie') || '', /__Host-qdp_session=/);
   assert.equal(statements.some(item => item.sql.startsWith('INSERT INTO sessions')), true);
 });
+
+
+async function makeStudioSessionEnv(emailVerified) {
+  const token = 'b'.repeat(64);
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      let values = [];
+      return {
+        bind(...args) { values = args; return this; },
+        async first() {
+          statements.push({ sql, values });
+          if (sql.includes('SELECT s.hash,s.csrf,s.expires_at,u.id,u.email,u.role,u.email_verified')) {
+            return {
+              hash: 'c'.repeat(64),
+              csrf: 'csrf-session-test',
+              expires_at: Math.floor(Date.now() / 1000) + 60,
+              id: 'synthetic-client-1',
+              email: 'person@example.test',
+              role: 'client',
+              email_verified: emailVerified
+            };
+          }
+          if (sql.includes('SELECT enabled,version FROM account_mfa')) return null;
+          return null;
+        },
+        async run() { statements.push({ sql, values }); return { success: true, meta: { changes: 1 } }; },
+        async all() { return { results: [] }; }
+      };
+    }
+  };
+  return { token, statements, env: { APP_ORIGIN: 'https://preview.qabs1.store', APP_BASEPATH: '/studio', DB } };
+}
+
+test('active Studio Worker rejects existing sessions for unverified accounts', async () => {
+  const { token, statements, env } = await makeStudioSessionEnv(0);
+  const response = await studioWorker.fetch(new Request('https://preview.qabs1.store/studio/api/me', {
+    headers: { Cookie: `__Host-qdp_session=${token}` }
+  }), env);
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: 'authentication_required' });
+  assert.equal(statements.some(item => item.sql.includes('SELECT enabled,version FROM account_mfa')), false);
+});
+
+test('active Studio Worker preserves authenticated sessions for verified customers', async () => {
+  const { token, statements, env } = await makeStudioSessionEnv(1);
+  const response = await studioWorker.fetch(new Request('https://preview.qabs1.store/studio/api/me', {
+    headers: { Cookie: `__Host-qdp_session=${token}` }
+  }), env);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.id, 'synthetic-client-1');
+  assert.equal(body.role, 'client');
+  assert.equal(body.emailVerified, true);
+  assert.equal(statements.some(item => item.sql.includes('SELECT enabled,version FROM account_mfa')), true);
+});
