@@ -178,16 +178,20 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 >
                   portal.qabs1.store
                 </button>
-                <span>•</span>
-                <a
-                  href={`https://wa.me/${siteContent.whatsappNumber.replace(/[^0-9]/g, '')}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hover:text-[#00A896] font-mono font-bold flex items-center gap-1"
-                >
-                  <Phone className="w-3.5 h-3.5 text-[#C8A24A]" />
-                  <span dir="ltr">{siteContent.whatsappNumber}</span>
-                </a>
+                {siteContent.whatsappNumber.trim() && (
+                  <>
+                    <span>•</span>
+                    <a
+                      href={`https://wa.me/${siteContent.whatsappNumber.replace(/[^0-9]/g, '')}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hover:text-[#00A896] font-mono font-bold flex items-center gap-1"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-[#C8A24A]" />
+                      <span dir="ltr">{siteContent.whatsappNumber}</span>
+                    </a>
+                  </>
+                )}
               </div>
             </div>
 
@@ -746,15 +750,17 @@ export const LandingView: React.FC<LandingViewProps> = ({
             >
               {isAr ? 'الدخول إلى البوابة الموحدة' : 'Open Unified Portal'}
             </button>
-            <a
-              href={`https://wa.me/${siteContent.whatsappNumber.replace(/[^0-9]/g, '')}`}
-              target="_blank"
-              rel="noreferrer"
-              className="px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs transition-all cursor-pointer flex items-center justify-center gap-2 text-center"
-            >
-              <Phone className="w-3.5 h-3.5" />
-              <span>{isAr ? 'استشارة فورية عبر واتساب' : 'WhatsApp Consultation'}</span>
-            </a>
+            {siteContent.whatsappNumber.trim() && (
+              <a
+                href={`https://wa.me/${siteContent.whatsappNumber.replace(/[^0-9]/g, '')}`}
+                target="_blank"
+                rel="noreferrer"
+                className="px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs transition-all cursor-pointer flex items-center justify-center gap-2 text-center"
+              >
+                <Phone className="w-3.5 h-3.5" />
+                <span>{isAr ? 'استشارة فورية عبر واتساب' : 'WhatsApp Consultation'}</span>
+              </a>
+            )}
           </div>
         </div>
       </section>
