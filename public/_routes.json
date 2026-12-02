@@ -6,7 +6,9 @@
     "/storefront-assets/*",
     "/storefront/*",
     "/templates/*",
-    "/studio/*"
+    "/studio/*",
+    "/workspace/*",
+    "/login"
   ],
   "exclude": []
 }
