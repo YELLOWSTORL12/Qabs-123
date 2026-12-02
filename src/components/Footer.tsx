@@ -38,10 +38,10 @@ export const Footer: React.FC = () => {
 
             <div className="space-y-2">
               <span className="font-extrabold text-[#003445] dark:text-white block">{isAr ? 'الحوكمة والمطورين' : 'Governance'}</span>
-              {user.role === 'super_admin' && (
+              {['admin', 'super_admin'].includes(user.role) && (
                 <button onClick={() => setMode('admin')} className="block hover:text-[#00A896] cursor-pointer">
-                {isAr ? 'لوحة Super Admin' : 'Super Admin'}
-              </button>
+                  {isAr ? 'لوحة الإدارة' : 'Admin Console'}
+                </button>
               )}
               <button onClick={() => setMode('billing')} className="block hover:text-[#00A896] cursor-pointer">
                 {isAr ? 'الاشتراكات والفوترة' : 'Billing & Plans'}
