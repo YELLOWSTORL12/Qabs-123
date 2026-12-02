@@ -103,7 +103,7 @@ This addendum supersedes older preview deployment observations above where the s
 
 ### Still blocked before preview acceptance or production
 
-- Confirm the newest Pages deployment completes successfully and verify the current custom-domain response.
+- The code-bearing Pages canonical deployment is successful and carries the `preview.qabs1.store` alias. The newest skipped deployment contained documentation-only changes; no new application bundle is waiting for publication.
 - Perform authenticated browser tests with authorized test accounts for login/session/CSRF, customer ownership and cross-tenant isolation, submit/review/request-changes/resubmit, and final approval. Do not invent or expose credentials.
 - Confirm a real owner/admin account can sign in and review a merchant's draft while preserving the merchant's identity in the queue.
 - Complete the publish/domain-reservation lifecycle separately; approval does not make a store live.
