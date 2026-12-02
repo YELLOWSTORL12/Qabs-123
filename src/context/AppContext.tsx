@@ -562,9 +562,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (typeof serverId !== 'string' || !serverId) {
         throw new Error('server_store_id_missing');
       }
-      // The current Worker persists the draft ID/name/template, not a reserved domain.
-      // Keep a deterministic, explicitly draft-only subdomain placeholder in the UI.
-      const draftSlug = createDraftSlug(cleanName, serverId);
+
+      // Persist the requested subdomain as draft metadata in the server-owned content record.
+      // It remains a proposal only; domain reservation and publication are separate operations.
+      let draftSlug = createDraftSlug(cleanName, serverId);
+      try {
+        const initialContent = await studioApi.getStoreContent(serverId);
+        if (!initialContent?.config || !Number.isSafeInteger(initialContent.revision)) {
+          throw new Error('store_content_initialization_failed');
+        }
+        const savedContent = await studioApi.saveStoreContent(serverId, {
+          revision: initialContent.revision,
+          config: { ...initialContent.config, slug }
+        });
+        if (savedContent?.config?.slug !== slug) throw new Error('store_subdomain_not_persisted');
+        draftSlug = slug;
+      } catch (contentError) {
+        const warning = contentError instanceof Error ? contentError.message : 'store_subdomain_not_persisted';
+        showToast(language === 'ar'
+          ? `تم إنشاء المسودة، لكن تعذّر حفظ الرابط المقترح؛ سيظهر رابط مؤقت حتى إعادة المحاولة: ${warning}`
+          : `Draft created, but the proposed subdomain was not saved; a temporary placeholder is shown: ${warning}`);
+      }
+
       addStore({
         ...storeData,
         name: cleanName,
