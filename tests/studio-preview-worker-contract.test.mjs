@@ -124,7 +124,7 @@ test('deployed Studio Worker accepts the client template and idempotency fields 
       attempt_id: '11111111-1111-4111-8111-111111111111'
     }
   }), env(DB));
-  assert.equal(response.status, 201);
+  assert.equal(response.status, 201, await response.clone().text());
   const payload = await response.json();
   assert.equal(payload.status, 'draft');
   assert.equal(payload.published, false);
@@ -160,7 +160,7 @@ test('deployed Studio Worker accepts authenticated draft submission and records 
     method: 'POST',
     body: {}
   }), env(DB));
-  assert.equal(response.status, 200);
+  assert.equal(response.status, 200, await response.clone().text());
   const payload = await response.json();
   assert.equal(payload.status, 'submitted');
   assert.equal(payload.published, false);
