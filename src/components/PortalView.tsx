@@ -28,16 +28,10 @@ import {
   Edit3,
   Eye,
   Lock,
-  ShieldCheck,
   Database,
   RefreshCw,
   Barcode,
   Building2,
-  Download,
-  Copy,
-  ExternalLink,
-  X,
-  FileCheck
 } from 'lucide-react';
 
 interface PortalViewProps {
