@@ -1,3 +1,4 @@
+// Preview-only Studio API worker. Pages service bindings own public routing; no production zone routes.
 import {emailChangeRoute} from './email-change.mjs';
 import {workspaceFilesRoute} from './workspace-files.mjs';
 import {identityProofRoute} from './identity-proof.mjs';
