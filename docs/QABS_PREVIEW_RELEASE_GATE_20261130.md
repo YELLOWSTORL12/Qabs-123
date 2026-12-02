@@ -90,3 +90,21 @@ This addendum supersedes older preview deployment observations above where the s
 - The Pages project `qabs-portal-preview` now uses `fix/store-draft-contract-20261130` as its production branch. Its newest production deployment is `c0779046-6ecc-4ee4-95ea-89919523d39e` for commit `44c09bb8aee89813c1590bc386a095be7a1dab1f`; at this checkpoint it was still queued. The previously canonical deployment still referenced the old branch, so the custom-domain alias must not be called verified until this new deployment reaches `success`.
 - A direct Wrangler Pages deploy attempt was rejected with Cloudflare API error 10000 because the GitHub Actions `CLOUDFLARE_API_TOKEN` lacks Pages Edit permission. That temporary workflow was removed. Pages Git integration remains the intended deployment path; no secret was changed or exposed.
 - PR #198, which targeted the former Pages production branch, was closed as redundant/dirty after the Pages project was re-pointed directly to the integration branch. PR #182 remains a Draft against `main`; it has not been merged.
+
+
+### Latest repair checkpoint — 2026-12-02 03:35 UTC
+
+- Worker deployment workflow completed successfully on 2026-12-02: isolated Worker version `a1d4cbad-5216-4fdc-b115-0f904aed7c9d` was deployed to `qabs-digital-portal-staging`. The migration step reported no pending migrations.
+- Preview route smoke checks passed: `/studio/api/config` returned 200; unauthenticated `/me`, `/workspace-stores`, `/store-drafts`, admin review queue, draft submit, and review-decision routes each returned 401. This confirms the tested public auth boundary only; it does not prove successful authenticated sessions or the full browser lifecycle.
+- Latest QABS Platform CI run on commit `edc89416f794dd7287d1ebf9daa4c2da7ea851af` passed: TypeScript/lint, 165 automated tests, application bundle build, and source secret-pattern scan.
+- The latest Pages deployment for commit `edc89416f794dd7287d1ebf9daa4c2da7ea851af` is deployment `32199d2e-862f-4189-9649-9cd3a3628620`; it was still queued at the time of this checkpoint. The earlier Pages deployment `893046e5-6940-4a3d-b8bd-18c2e1e8fee1` did reach success and assigned the `preview.qabs1.store` alias, but it predates the latest template mapping and test corrections. Do not claim the newest frontend build is live until deployment `32199d2e-862f-4189-9649-9cd3a3628620` reaches success and its route is checked.
+- The template mapper now preserves a supported `template_id` returned by the server and derives the matching theme; the CI regression test validates the technology template mapping.
+- PR #182 remains Draft and unmerged. Production portal/Shopify/DNS/payment settings were not changed.
+
+### Still blocked before preview acceptance or production
+
+- Confirm the newest Pages deployment completes successfully and verify the current custom-domain response.
+- Perform authenticated browser tests with authorized test accounts for login/session/CSRF, customer ownership and cross-tenant isolation, submit/review/request-changes/resubmit, and final approval. Do not invent or expose credentials.
+- Confirm a real owner/admin account can sign in and review a merchant's draft while preserving the merchant's identity in the queue.
+- Complete the publish/domain-reservation lifecycle separately; approval does not make a store live.
+- Keep public registration, email/Google login, payments, email sending, custom domains, Shopify production, and production database migrations disabled until their dedicated acceptance and rollback plans are complete.
