@@ -92,14 +92,14 @@ This addendum supersedes older preview deployment observations above where the s
 - PR #198, which targeted the former Pages production branch, was closed as redundant/dirty after the Pages project was re-pointed directly to the integration branch. PR #182 remains a Draft against `main`; it has not been merged.
 
 
-### Latest repair checkpoint — 2026-12-02 03:35 UTC
+### Latest repair checkpoint — 2026-12-02 03:38 UTC
 
-- Worker deployment workflow completed successfully on 2026-12-02: isolated Worker deployment `1c9030f7-95fc-42df-805f-acd368fd420a`, version `a1d4cbad-5216-4fdc-b115-0f904aed7c9d` (version 111), is active at 100% traffic on `qabs-digital-portal-staging`. The migration step reported no pending migrations.
-- Preview route smoke checks passed: `/studio/api/config` returned 200; unauthenticated `/me`, `/workspace-stores`, `/store-drafts`, admin review queue, draft submit, and review-decision routes each returned 401. This confirms the tested public auth boundary only; it does not prove successful authenticated sessions or the full browser lifecycle.
-- Latest QABS Platform CI run on commit `edc89416f794dd7287d1ebf9daa4c2da7ea851af` passed: TypeScript/lint, 165 automated tests, application bundle build, and source secret-pattern scan.
-- The Pages canonical production deployment is `3941fd17-ec23-48fa-9191-f5b42c8179b9`, commit `e581453d2898e6d7ef6367a306b1b188cd8c0d1f`, status `success`, with alias `https://preview.qabs1.store`. This deployment includes the selected-template persistence mapping; the subsequent `edc89416` and `4d9457ea` commits only corrected tests and updated release documentation. The current Pages project production branch is `fix/store-draft-contract-20261130`.
-- The template mapper now preserves a supported `template_id` returned by the server and derives the matching theme; the CI regression test validates the technology template mapping.
-- PR #182 remains Draft and unmerged. Production portal/Shopify/DNS/payment settings were not changed.
+- The isolated Studio Worker deployment workflow completed after the canonical Pages alias was updated: deployment `9559db48-9dd9-4aab-b269-007eb61fd547`, version `f042a1bb-1b8d-4493-80d1-c632bf9f3cb7`, active at 100% traffic on `qabs-digital-portal-staging`. The migration step reported no pending migrations.
+- The Worker workflow's API smoke checks passed against the current canonical `preview.qabs1.store` alias: `/studio/api/config` returned 200; unauthenticated `/me`, `/workspace-stores`, `/store-drafts`, admin review queue, draft submit, and review-decision routes returned 401.
+- Latest validation run #46803906017 on commit `d10c8c85ba25eadebc8e5a9c0f7147ed90bfbdc5` passed TypeScript/lint, all 165 automated tests, the application bundle build, and the source secret-pattern scan.
+- Canonical Pages deployment `94a19d9a-0150-47f0-a96e-e69dee0d96e4` completed successfully for branch `fix/store-draft-contract-20261130`, commit `d10c8c85ba25eadebc8e5a9c0f7147ed90bfbdc5`, with alias `https://preview.qabs1.store`.
+- The production portal Worker `qabs-stores` remains unchanged at version `44f8448a-098c-4dd9-8acb-c7b72ab838fe`; no production Worker, production D1, DNS, payment, Shopify, or customer data changes were made.
+- PR #182 remains Draft and unmerged. The template mapper preserves the selected UI template, the draft slug is persisted as a proposal, and admin approval remains separate from publication.
 
 ### Still blocked before preview acceptance or production
 
