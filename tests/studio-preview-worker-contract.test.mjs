@@ -15,8 +15,8 @@ const owner = {
   email_verified: 1
 };
 
-function makeDb({ drafts = [], existingAttempt = null } = {}) {
-  const state = { listOwner: null, inserted: [], rateChecks: 0 };
+function makeDb({ drafts = [], existingAttempt = null, lifecycleStatus = null, reviews = [] } = {}) {
+  const state = { listOwner: null, inserted: [], rateChecks: 0, batchCalls: 0 };
   const DB = {
     prepare(sql) {
       let values = [];
@@ -27,9 +27,18 @@ function makeDb({ drafts = [], existingAttempt = null } = {}) {
             return values[0] === tokenHash ? owner : null;
           }
           if (sql.includes('SELECT enabled,version FROM account_mfa')) return null;
-          if (sql.includes('INSERT INTO rate_limits')) {
+          if (sql.includes('FROM rate_limits')) {
             state.rateChecks += 1;
-            return { count: 1 };
+            return { count: 0 };
+          }
+          if (sql.includes('SELECT id FROM store_drafts WHERE id=? AND owner_id=?')) {
+            return values[0] === '550e8400-e29b-41d4-a716-446655440000' && values[1] === owner.id ? { id: values[0] } : null;
+          }
+          if (sql.includes('SELECT status FROM store_draft_lifecycle WHERE draft_id=? AND owner_id=?')) {
+            return lifecycleStatus ? { status: lifecycleStatus } : null;
+          }
+          if (sql.includes('SELECT status FROM store_draft_lifecycle WHERE draft_id=?')) {
+            return lifecycleStatus ? { status: lifecycleStatus } : null;
           }
           if (sql.includes('SELECT id,payload_hash FROM store_drafts WHERE owner_id=? AND attempt_id=?')) {
             return existingAttempt;
@@ -37,6 +46,7 @@ function makeDb({ drafts = [], existingAttempt = null } = {}) {
           return null;
         },
         async all() {
+          if (sql.includes('JOIN users u')) return { results: reviews };
           if (sql.includes('FROM store_drafts')) {
             state.listOwner = values[0];
             assert.match(sql, /WHERE (?:d\.)?owner_id=\?/);
@@ -49,6 +59,10 @@ function makeDb({ drafts = [], existingAttempt = null } = {}) {
           return { success: true, meta: { changes: 1 } };
         }
       };
+    },
+    async batch(statements) {
+      state.batchCalls += 1;
+      return statements.map(() => ({ success: true, meta: { changes: 1 } }));
     }
   };
   return { DB, state };
@@ -138,4 +152,47 @@ test('deployed Studio Worker blocks draft mutations without the authenticated CS
   assert.deepEqual(await response.json(), { error: 'csrf_rejected' });
   assert.equal(state.rateChecks, 0);
   assert.equal(state.inserted.length, 0);
+});
+
+test('deployed Studio Worker accepts authenticated draft submission and records lifecycle state', async () => {
+  const { DB, state } = makeDb();
+  const response = await worker.fetch(request('/api/store-drafts/550e8400-e29b-41d4-a716-446655440000/submit', {
+    method: 'POST',
+    body: {}
+  }), env(DB));
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.status, 'submitted');
+  assert.equal(payload.published, false);
+  assert.equal(payload.id, '550e8400-e29b-41d4-a716-446655440000');
+  assert.equal(state.batchCalls, 1);
+});
+
+test('deployed Studio Worker exposes the submitted review queue only to owner/admin roles', async () => {
+  const review = {
+    id: '550e8400-e29b-41d4-a716-446655440000',
+    name: 'Customer Preview Shop',
+    template_key: 'classic-store',
+    owner_id: 'customer-1',
+    email: 'customer@example.test',
+    status: 'submitted',
+    submitted_at: '2026-12-02T00:00:00.000Z'
+  };
+  const { DB } = makeDb({ reviews: [review] });
+  const response = await worker.fetch(request('/api/admin/store-reviews'), env(DB));
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).reviews, [review]);
+});
+
+test('deployed Studio Worker persists an owner/admin review decision without publishing', async () => {
+  const { DB, state } = makeDb({ lifecycleStatus: 'submitted' });
+  const response = await worker.fetch(request('/api/admin/store-drafts/550e8400-e29b-41d4-a716-446655440000/review', {
+    method: 'POST',
+    body: { action: 'approve', note: '' }
+  }), env(DB));
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.status, 'approved');
+  assert.equal(payload.published, false);
+  assert.equal(state.batchCalls, 1);
 });
