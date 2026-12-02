@@ -52,6 +52,24 @@ import {
   DEFAULT_STORE_SECTIONS
 } from '../data/mockData.ts';
 
+type FormationSelectionInput = {
+  attempt_id: string;
+  entity: 'LLC';
+  state: string;
+  company_name: string;
+  activity: string;
+  package: 'starter' | 'complete' | 'premium';
+  addons: string[];
+};
+
+type FormationSelectionResult = {
+  id: string;
+  status?: string;
+  duplicate?: boolean;
+  paymentConfirmed?: boolean;
+  documentsCollected?: boolean;
+};
+
 interface AppContextType {
   language: Language;
   setLanguage: (lang: Language) => void;
@@ -63,6 +81,7 @@ interface AppContextType {
   switchRole: (role: UserRole) => void;
   companies: CompanyFormation[];
   addCompany: (comp: Omit<CompanyFormation, 'id' | 'filingDate' | 'status' | 'documents'>) => void;
+  submitFormationSelection: (details: FormationSelectionInput) => Promise<FormationSelectionResult>;
   updateCompanyStatus: (id: string, status: CompanyFormation['status']) => void;
   // QABS Stores Multi-Tenant Core
   stores: StoreInstance[];
@@ -385,6 +404,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast(language === 'ar'
       ? 'تم حفظ طلب التأسيس محلياً كمسودة تجريبية؛ لم يتم إرساله إلى أي جهة حكومية.'
       : 'Formation request saved locally as a demo draft; nothing was filed with a government agency.');
+  };
+
+  const submitFormationSelection = async (details: FormationSelectionInput): Promise<FormationSelectionResult> => {
+    return await studioApi.submitFormationSelection(details) as FormationSelectionResult;
   };
 
   const updateCompanyStatus = (id: string, status: CompanyFormation['status']) => {
@@ -1574,6 +1597,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         switchRole,
         companies,
         addCompany,
+        submitFormationSelection,
         updateCompanyStatus,
         stores,
         activeStoreId,
