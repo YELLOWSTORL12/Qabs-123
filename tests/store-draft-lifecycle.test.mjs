@@ -21,7 +21,19 @@ function helpers({role='client',id='customer-a',db}={}){
 }
 function submitDb({prior=null,exists=true}={}){
  const statements=[];
- const DB={prepare(sql){let values=[];return{bind(...v){values=v;return this},async first(){statements.push({sql,values});if(sql.includes('SELECT id FROM store_drafts'))return exists?{id:draftId}:null;if(sql.includes('SELECT status FROM store_draft_lifecycle'))return prior?{status:prior}:null;return null},async run(){statements.push({sql,values});return{meta:{changes:1}}}}}},async batch(items){for(const item of items)statements.push({sql:item.sql,values:item.values});return items.map(()=>({meta:{changes:1}}))}};
+ const DB={
+  prepare(sql){
+   let values=[];
+   return{
+    sql,
+    get values(){return values},
+    bind(...v){values=v;return this},
+    async first(){statements.push({sql,values});if(sql.includes('SELECT id FROM store_drafts'))return exists?{id:draftId}:null;if(sql.includes('SELECT status FROM store_draft_lifecycle'))return prior?{status:prior}:null;return null},
+    async run(){statements.push({sql,values});return{meta:{changes:1}}}
+   };
+  },
+  async batch(items){for(const item of items)statements.push({sql:item.sql,values:item.values});return items.map(()=>({meta:{changes:1}}))}
+ };
  return{DB,statements};
 }
 
