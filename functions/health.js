@@ -20,8 +20,8 @@ export async function onRequest({ request, env }) {
     // The preview Worker exposes /health at its root. /studio/api/config
     // is not part of the Worker contract and would incorrectly mark a live API
     // as unavailable.
-    const healthUrl = new URL('/health', request.url);
-    const configUrl = new URL('/api/config', request.url);
+    const healthUrl = new URL('/studio/health', request.url);
+    const configUrl = new URL('/studio/api/config', request.url);
     const [healthResponse, configResponse] = await Promise.all([
       binding.fetch(new Request(healthUrl, { method: 'GET', headers: { accept: 'application/json' } })),
       binding.fetch(new Request(configUrl, { method: 'GET', headers: { accept: 'application/json' } }))
