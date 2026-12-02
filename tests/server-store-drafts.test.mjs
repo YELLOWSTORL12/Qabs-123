@@ -41,6 +41,21 @@ test('maps lifecycle states conservatively without claiming a live storefront', 
   assert.ok(mapped.every(store => store.status !== 'active'));
 });
 
+test('maps admin review queue records to the actual merchant owner', () => {
+  const [store] = mapServerStoreDrafts([{
+    id: 'review-1',
+    owner_id: 'merchant-42',
+    email: 'merchant@example.test',
+    name: 'Merchant Store',
+    status: 'submitted',
+    created_at: '2026-12-02T00:00:00.000Z'
+  }], { id: 'admin-1', email: 'admin@example.test', role: 'admin' });
+
+  assert.equal(store.ownerId, 'merchant-42');
+  assert.equal(store.ownerEmail, 'merchant@example.test');
+  assert.equal(store.ownerName, 'merchant');
+  assert.equal(store.approvalStatus, 'pending_review');
+});
 test('rejects malformed server records and missing session identity', () => {
   const [fallback] = mapServerStoreDrafts([{ id: 'x', name: 'Bad', slug: 'bad slug' }], profile);
   assert.equal(fallback.subdomain, 'bad-x.qabs1.store');
