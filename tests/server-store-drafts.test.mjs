@@ -76,6 +76,6 @@ test('derives a stable non-live placeholder slug when the Worker omits a persist
   assert.equal(first.subdomain, second.subdomain);
   assert.match(first.subdomain, /^fashion-[a-f0-9]+[.]qabs1[.]store$/);
   assert.equal(first.templateId, 'tpl_tech_dark');
-  assert.equal(first.theme, 'minimal_white');
+  assert.equal(first.theme, 'dark_tech');
   assert.equal(first.approvalStatus, 'draft');
 });
