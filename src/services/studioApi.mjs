@@ -4,10 +4,12 @@ const API_PREFIX = '/studio/api';
 export class StudioApiError extends Error {
   constructor(message, status, payload) { super(message); this.name = 'StudioApiError'; this.status = status; this.payload = payload; }
 }
-export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, locationLike = typeof window !== 'undefined' ? window.location : null, allowedHosts = ['portal.qabs1.store', 'localhost', '127.0.0.1'] } = {}) {
+const DEFAULT_ALLOWED_HOSTS = ['portal.qabs1.store', 'preview.qabs1.store', 'localhost', '127.0.0.1'];
+const isApprovedHost = (hostname, allowedHosts) => allowedHosts.includes(hostname) || hostname === 'qabs-portal-preview.pages.dev' || hostname.endsWith('.qabs-portal-preview.pages.dev');
+export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, locationLike = typeof window !== 'undefined' ? window.location : null, allowedHosts = DEFAULT_ALLOWED_HOSTS } = {}) {
   let csrfToken = null;
   async function request(path, { method = 'GET', body, headers = {} } = {}) {
-    if (locationLike?.hostname && !allowedHosts.includes(locationLike.hostname)) { throw new Error('Studio API client is restricted to approved same-origin QABS hosts'); }
+    if (locationLike?.hostname && !isApprovedHost(locationLike.hostname, allowedHosts)) { throw new Error('Studio API client is restricted to approved same-origin QABS hosts'); }
     const upperMethod = method.toUpperCase();
     const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(upperMethod);
     const preSessionAuth = ['/auth/login', '/auth/register', '/auth/password/forgot', '/auth/password/reset'].includes(path);
