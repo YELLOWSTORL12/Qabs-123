@@ -338,7 +338,7 @@ export interface StoreInstance {
   totalRevenue: number;
   status: 'active' | 'setup' | 'paused' | 'draft' | 'pending_approval' | 'suspended';
   // Approval lifecycle (Strict rule: no store published before QABS approval)
-  approvalStatus?: 'draft' | 'pending_review' | 'approved_published' | 'changes_requested' | 'rejected';
+  approvalStatus?: 'draft' | 'pending_review' | 'approved' | 'approved_published' | 'changes_requested' | 'rejected';
   adminReviewNotes?: string;
   adminFeedback?: string;
   // Payment gateway lifecycle (Strict rule: no payment gateway activated automatically)
