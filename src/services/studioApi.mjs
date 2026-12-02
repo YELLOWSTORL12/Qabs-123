@@ -104,9 +104,22 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     createStoreDraft: details => {
       const name = typeof details?.name === 'string' ? details.name.trim() : '';
       if (name.length < 2 || name.length > 100) throw new Error('store_name_invalid');
-      // Current Worker contract persists the name and returns { store: { id, slug } }.
-      // Do not send unsupported template or idempotency fields.
-      return request('/store-drafts', { method: 'POST', body: { name } });
+      const templateKey = details?.templateKey || 'classic-store';
+      const supportedTemplateKeys = new Set([
+        'classic-store', 'qabs-fashion', 'qabs-furniture', 'qabs-sports',
+        'classified-market', 'digital-store', 'booking-store'
+      ]);
+      if (!supportedTemplateKeys.has(templateKey)) throw new Error('store_template_invalid');
+      const attemptId = details?.attemptId || globalThis.crypto?.randomUUID?.();
+      if (typeof attemptId !== 'string' || !/^[a-f0-9-]{36}$/i.test(attemptId)) {
+        throw new Error('store_attempt_id_invalid');
+      }
+      // The Worker requires an idempotency attempt and a server-supported template key.
+      // It returns the draft ID at the top level; slug is a UI-only draft placeholder.
+      return request('/store-drafts', {
+        method: 'POST',
+        body: { name, template_key: templateKey, attempt_id: attemptId }
+      });
     },
     updateStoreDraft: (storeId, details) => {
       if (!storeId) throw new Error('store_id_required');
