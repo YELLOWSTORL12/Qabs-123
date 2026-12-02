@@ -74,3 +74,11 @@ This addendum supersedes older preview deployment observations above where the s
 ### Release decision
 
 Preview Pages and isolated Studio Worker deployment are updated. The authenticated business workflow is not release-ready. Keep PR #182 and remaining integration work unmerged into `main`; do not promote this preview branch to the production customer portal until every blocker above has passing evidence and the production-specific Worker/bindings have been separately reviewed.
+
+
+### Production isolation audit — 2026-12-02
+
+- The production domain portal.qabs1.store remains bound to Worker qabs-stores, deployment ae4c859e-7aa0-415d-8363-ab357e652cb7, version 44f8448a-098c-4dd9-8acb-c7b72ab838fe (100% traffic; created 2026-11-22). No production deployment was made during this repair.
+- The production qabs-stores Worker currently has a STUDIO service binding to qabs-digital-portal-staging. The staging Worker is still configured for https://preview.qabs1.store and the isolated D1 database cb88d911-8b7f-45d3-b361-37d88f402333.
+- The production D1 database 26464e53-52d2-45e1-8fa8-c3fd64dab074 contains the separate qs_* commerce schema and does not contain the Studio Worker tables users, sessions, store_drafts, or store_draft_content. It is not a compatible replacement for the staging Studio D1.
+- Do not rebind the Studio Worker to the production commerce database or route production writes to the staging Worker. A production-ready Studio backend requires a separately designed production identity/session model, schema migration and data ownership plan, secret/binding review, backup, rollback and authenticated acceptance tests.
