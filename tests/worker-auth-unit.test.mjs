@@ -9,6 +9,7 @@ import {
   validateStoreReview
 } from '../infrastructure/cloudflare/worker-template/src/index.mjs';
 import worker from '../infrastructure/cloudflare/worker-template/src/index.mjs';
+import studioWorker from '../infrastructure/cloudflare/workers/qabs-digital-portal-staging/worker.mjs';
 
 test('normalizes and validates registration profile fields', () => {
   const result = validateRegistration({
@@ -281,4 +282,61 @@ test('store draft submission updates only the authenticated owner draft and reco
   assert.ok(lifecycle);
   assert.ok(lifecycle.sql.includes('owner_user_id=?'));
   assert.ok(statements.some(item => item.sql.includes('store.draft.submit')));
+});
+
+
+async function makeStudioLoginEnv(emailVerified) {
+  const password = 'correct-horse-battery-staple';
+  const salt = 'ab'.repeat(16);
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const digest = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: Uint8Array.from(salt.match(/../g), x => parseInt(x, 16)), iterations: 100000 }, key, 256);
+  const passwordHash = Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2, '0')).join('');
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      let values = [];
+      return {
+        bind(...args) { values = args; return this; },
+        async first() {
+          statements.push({ sql, values });
+          if (sql.startsWith('INSERT INTO rate_limits')) return { count: 1 };
+          if (sql === 'SELECT * FROM users WHERE email=?') {
+            return { id: 'synthetic-client-1', email: 'person@example.test', role: 'client', email_verified: emailVerified, salt, password_hash: passwordHash };
+          }
+          if (sql.includes('SELECT enabled,version FROM account_mfa')) return null;
+          return null;
+        },
+        async run() {
+          statements.push({ sql, values });
+          return { success: true, meta: { changes: 1 } };
+        },
+        async all() { return { results: [] }; }
+      };
+    }
+  };
+  return { password, statements, env: { APP_ORIGIN: 'https://preview.qabs1.store', APP_BASEPATH: '/studio', DB, REGISTRATION_ENABLED: 'false', EMAIL_LOGIN_ENABLED: 'false' } };
+}
+
+test('active Studio Worker denies password login for an unverified account without creating a session', async () => {
+  const { password, statements, env } = await makeStudioLoginEnv(0);
+  const response = await studioWorker.fetch(new Request('https://preview.qabs1.store/studio/api/auth/login', {
+    method: 'POST',
+    headers: { Origin: 'https://preview.qabs1.store', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'person@example.test', password })
+  }), env);
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: 'invalid_credentials' });
+  assert.equal(statements.some(item => item.sql.startsWith('INSERT INTO sessions')), false);
+});
+
+test('active Studio Worker still permits verified customer password login', async () => {
+  const { password, statements, env } = await makeStudioLoginEnv(1);
+  const response = await studioWorker.fetch(new Request('https://preview.qabs1.store/studio/api/auth/login', {
+    method: 'POST',
+    headers: { Origin: 'https://preview.qabs1.store', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'person@example.test', password })
+  }), env);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('Set-Cookie') || '', /__Host-qdp_session=/);
+  assert.equal(statements.some(item => item.sql.startsWith('INSERT INTO sessions')), true);
 });
