@@ -179,7 +179,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
   // UI-level demo scoping: non-admin profiles see only owned or explicitly assigned stores.
   // This is not a security boundary; production tenant isolation requires server authorization.
-  const visibleStores = user.role === 'super_admin'
+  const visibleStores = user.role === 'super_admin' || user.role === 'admin'
     ? stores
     : stores.filter(store => store.ownerId === user.id || store.ownerEmail?.toLowerCase() === user.email.toLowerCase() || staff.some(member => member.status === 'active' && member.storeId === store.id && member.email.toLowerCase() === user.email.toLowerCase()));
   const visibleCompanies = user.role === 'super_admin' ? companies : companies.filter(company => company.ownerId === user.id);
