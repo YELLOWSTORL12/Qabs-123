@@ -53,28 +53,27 @@ This addendum supersedes older preview deployment observations above where the s
 
 ### Completed in the current preview branch
 
-- PR #197 (authenticated storefront content API client) was merged into `fix/store-api-alias-rewrite-20261202` at merge commit `e929b9f9e5da9281931b0aa3280d9016e621b183`.
-- The Pages project `qabs-portal-preview` built and deployed that merge commit successfully (deployment `5e0f1cec-7f75-4068-8c0c-63010d145fa1`). This is the QABS preview Pages project; it is not the separate production customer portal or a production DNS change.
-- The current preview Studio Worker workflow uploaded version `9e193e26-2f45-4d95-9dcb-7d63665c99a1` in deployment `a9ccd62d-c9a9-409d-83b4-903b01e34c98` at 2026-12-02 03:07 UTC. Cloudflare reports 100% traffic to this version. Its bindings remain isolated: `APP_ORIGIN=https://preview.qabs1.store`, `APP_BASEPATH=/studio`, D1 `cb88d911-8b7f-45d3-b361-37d88f402333`. Registration, email login and Google login remain disabled.
-- The preview smoke checks passed after the latest Worker deployment: `/studio/api/config` returned HTTP 200; unauthenticated `/studio/api/me`, `/studio/api/workspace-stores`, and `/studio/api/store-drafts` each returned HTTP 401. This verifies the public config route and authentication boundary only; it is not a successful authenticated user journey.
-- The store draft client now sends the Worker-supported `name`, `template_key`, and UUID `attempt_id` fields; the app reads the Worker `drafts` list and consumes the canonical top-level draft ID. Missing server slugs are rendered as deterministic UI-only placeholders and must not be treated as reserved or published domains.
-- Client contract and draft-mapping tests were updated. Three new tests exercise the actual Studio Worker module: owner-scoped draft listing, create payload/idempotency contract, and CSRF rejection. GitHub validation run #46800399839 passed all 151 tests, lint/type checks, Vite build, and the basic source secret scan.
+- PR #197 (authenticated storefront content API client) was merged into the Pages preview branch.
+- PR #194 (correct Pages API alias routing) was merged into the store-draft contract branch. PR #193 was superseded because it duplicated the `/api` prefix and could generate `/studio/api/api/...`.
+- PR #195 (isolated Studio preview Worker deployment) was merged into the store-draft contract branch. The preview deployment workflow now runs from `fix/store-draft-contract-20261130`.
+- The isolated D1 migration `0001_store_draft_lifecycle.sql` was applied by Wrangler before the Worker deploy. It created `store_draft_lifecycle` and `store_draft_lifecycle_events`; existing draft/content rows were preserved (48 drafts, 6 content records; lifecycle tables started empty).
+- The active preview Studio Worker is deployment `fe4cc8c3-6b03-424b-92b1-537960b1b1f1`, version `169edf75-a4eb-441e-a7d8-25ba8093ad41`, with 100% traffic. It uses only the isolated preview D1, `APP_ORIGIN=https://preview.qabs1.store`, and `APP_BASEPATH=/studio`.
+- The preview Worker now supports authenticated draft create/list/read, content GET/PUT with optimistic revision checks, draft submission, owner/admin review queue, and approve/request-changes/reject decisions. Approval does not publish.
+- Legacy `classic-store` drafts now receive an editable fallback content template. Draft content also persists the proposed subdomain in its JSON config; the owner-scoped draft list returns that slug after reload. A proposed slug is not a reserved domain.
+- The workspace now loads the authenticated admin review queue and sends review decisions to the Worker. The UI explicitly states that approval does not publish or reserve a domain.
+- Pages preview branch deployment for the integrated branch passed on commit `2d437ba48732abfcaca39c6957da55d0cb0c82a6`. The Pages project's production branch was then changed to `fix/store-draft-contract-20261130` so its custom domain remains the preview domain `preview.qabs1.store`; the new production-environment deployment is still pending verification.
+- GitHub validation run #46802449920 passed all 165 tests, lint/type checks, Vite build, and the basic source secret scan. The dedicated Worker deploy workflow also passed its config/auth smoke checks.
+- The legacy `qabs-1232` Worker preview build was disabled because its old `wrangler preview` command had no Worker entrypoint. This did not disable production builds or the separate Pages preview pipeline.
 
 ### Remaining release blockers
 
-1. Registration, email login and Google login remain disabled in the preview Worker. No real user can yet complete a normal sign-up/login journey in this environment.
-2. Password recovery and verified email delivery are not implemented end-to-end.
-3. Isolated D1 contains one `admin` role row and 24 `client` rows (7 verified, 17 unverified), but no credentials were used or validated. Admin session and privileged review/approval flows remain unproven.
-4. CI now includes direct tests against the deployed Studio Worker module for authenticated draft list/create and CSRF rejection. Browser-level login/session rotation, authenticated service-binding journeys, cross-user denial and admin review still require end-to-end verification.
-5. The current Studio Worker supports authenticated draft create/list/read only. It does not yet expose draft edit, submit-for-review, admin review/approval, or publish operations. Store lifecycle and published storefront remain incomplete.
-6. The separate legacy `qabs-1232` asset-only Worker preview build failed because its `npx wrangler preview` command had no Worker entrypoint. Preview builds for that unrelated Worker are now disabled (`previews_enabled=false`); the build integration was not deleted. The Pages project is the portal preview pipeline. The separate Studio Worker `deploy-preview` workflow is the authoritative backend deployment and its latest deploy plus HTTP smoke checks passed.
-7. No real email, payment provider, custom domain provisioning, production DNS, Shopify changes, or production customer data are connected.
-8. The Pages project deployment above is only the QABS preview project. The separate `portal.qabs1.store` production customer portal has not been changed by this work.
-
-### Release decision
-
-Preview Pages and isolated Studio Worker deployment are updated. The authenticated business workflow is not release-ready. Keep PR #182 and remaining integration work unmerged into `main`; do not promote this preview branch to the production customer portal until every blocker above has passing evidence and the production-specific Worker/bindings have been separately reviewed.
-
+1. Public registration and email/Google login remain disabled. Do not enable them until email verification, session issuance, rate limiting, and provider delivery are tested end-to-end.
+2. The isolated D1 contains one `admin` role row and 24 `client` rows (7 verified, 17 unverified), but no real login credentials were used or validated. Admin browser login and review acceptance remain unproven.
+3. CI exercises the actual Worker module for draft create/list, CSRF, content persistence/revision conflicts, submission, review queue, and review decisions. Real browser tests through the Pages service binding are still required for login/session rotation, tenant isolation, and the complete customer-to-admin journey.
+4. There is no publish endpoint or domain-reservation operation. An approved draft remains unpublished; no storefront is live from this lifecycle.
+5. Email delivery, payments, custom domains, Shopify production, and customer-facing production data are not connected to this preview release.
+6. The production portal remains on Worker `qabs-stores` and its separate commerce D1 schema. Do not point the preview Studio Worker at that database or deploy this preview Worker to production. A dedicated production Studio database, identity/session model, migration, backup, rollback and acceptance plan are required.
+7. The Pages production-environment deployment on `preview.qabs1.store` must complete and its protected API responses must be checked before declaring the preview release ready.
 
 ### Production isolation audit — 2026-12-02
 
