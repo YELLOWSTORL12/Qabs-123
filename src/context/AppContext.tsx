@@ -681,13 +681,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const reviewStoreApproval = (
+  const reviewStoreApproval = async (
     storeId: string,
     decision: 'approved_published' | 'changes_requested' | 'rejected',
     feedback?: string
   ) => {
-    if (user.role !== 'super_admin' || !canAccessStore(storeId)) {
-      showToast(language === 'ar' ? 'هذه العملية متاحة لمعاينة الإدارة العليا فقط.' : 'This demo action is limited to the super-admin preview.');
+    if (user.role !== 'admin' && user.role !== 'super_admin') {
+      showToast(language === 'ar' ? 'هذه العملية متاحة لمسؤول النظام فقط.' : 'Only an authorized admin can review store drafts.');
       return;
     }
     const targetStore = stores.find(s => s.id === storeId);
@@ -695,38 +695,61 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(language === 'ar' ? 'لا يوجد طلب مراجعة صالح لهذا المتجر.' : 'No valid pending review exists for this store.');
       return;
     }
+
+    const action = decision === 'approved_published'
+      ? 'approve'
+      : decision === 'changes_requested'
+      ? 'request_changes'
+      : 'reject';
+    let serverResult;
+    try {
+      serverResult = await studioApi.reviewStoreDraft(storeId, {
+        action,
+        note: feedback || ''
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'store_review_failed';
+      showToast(language === 'ar' ? `تعذرت مراجعة المتجر: ${message}` : `Store review failed: ${message}`);
+      return;
+    }
+
+    const approvalStatus = serverResult?.status === 'approved'
+      ? 'approved'
+      : serverResult?.status === 'changes_requested'
+      ? 'changes_requested'
+      : 'rejected';
     setStores(prev =>
       prev.map(s =>
         s.id === storeId
           ? {
               ...s,
-              approvalStatus: decision,
-              // Approval is a local preview state; this browser cannot publish a live storefront.
-              status: decision === 'rejected' ? 'suspended' : 'draft',
-              adminFeedback: feedback
+              approvalStatus,
+              // Approval is not publication; publishing remains a separate disabled operation.
+              status: approvalStatus === 'rejected' ? 'suspended' : 'draft',
+              adminFeedback: serverResult?.review_note || feedback || ''
             }
           : s
       )
     );
 
     const statusLabelAr =
-      decision === 'approved_published'
-        ? 'اعتماد ونشر المتجر رسمياً'
-        : decision === 'changes_requested'
-        ? 'طلب تعديلات على المتجر قبل النشر'
-        : 'رفض طلب نشر المتجر';
+      approvalStatus === 'approved'
+        ? 'اعتماد المسودة دون نشر'
+        : approvalStatus === 'changes_requested'
+        ? 'طلب تعديلات على المسودة'
+        : 'رفض المسودة';
 
     appendAudit(
-      `${statusLabelAr}: ${targetStore?.name || storeId}`,
-      `Store review decision (${decision}): ${targetStore?.name || storeId}`,
-      targetStore?.subdomain || storeId,
-      decision === 'approved_published' ? 'info' : 'warning'
+      `${statusLabelAr}: ${targetStore.name || storeId}`,
+      `Store review decision (${approvalStatus}): ${targetStore.name || storeId}`,
+      targetStore.subdomain || storeId,
+      approvalStatus === 'approved' ? 'info' : 'warning'
     );
 
     showToast(
       language === 'ar'
-        ? `تم تحديث حالة العرض التجريبي للمتجر: ${statusLabelAr}`
-        : `Demo store review state updated: ${decision}`
+        ? `تم حفظ قرار المراجعة: ${statusLabelAr}`
+        : `Store review decision saved: ${approvalStatus}. Publication remains disabled.`
     );
   };
 
