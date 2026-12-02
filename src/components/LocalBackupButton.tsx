@@ -36,8 +36,8 @@ export const LocalBackupButton: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isRestoring, setIsRestoring] = useState(false);
 
-  // This browser-only backup contains workspace-wide local demo data; expose it only to the owner.
-  if (!user.id || user.id === 'guest' || user.role !== 'super_admin') return null;
+  // This browser-only backup contains workspace-wide local demo data; expose it only to platform admins.
+  if (!user.id || user.id === 'guest' || !['admin', 'super_admin'].includes(user.role)) return null;
 
   const exportBackup = () => {
     if (!verifyLocalWorkspaceUnchanged()) return false;
