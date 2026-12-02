@@ -249,3 +249,36 @@ test('fails closed for missing, malformed, and case-mismatched server roles', as
     assert.equal(mapServerRole(role), null, `unexpected role mapping for ${String(role)}`);
   }
 });
+
+
+test('storefront content reads and saves through the authenticated draft API', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith('/me')) return json(200, { csrfToken: 'csrf-content' });
+    return json(200, { saved: true, revision: 2, published: false, payments: false, shipping: false });
+  }});
+  const draftId = '123e4567-e89b-12d3-a456-426614174000';
+  await api.getStoreContent(draftId);
+  const saved = await api.saveStoreContent(draftId, { revision: 1, config: { nameAr: 'متجر تجريبي' } });
+  assert.equal(saved.saved, true);
+  assert.equal(saved.published, false);
+  assert.deepEqual(calls.map(call => call.url), [
+    '/studio/api/store-content/' + draftId,
+    '/studio/api/me',
+    '/studio/api/store-content/' + draftId
+  ]);
+  assert.equal(calls[2].options.method, 'PUT');
+  assert.deepEqual(JSON.parse(calls[2].options.body), { revision: 1, config: { nameAr: 'متجر تجريبي' } });
+  assert.equal(new Headers(calls[2].options.headers).get('X-CSRF-Token'), 'csrf-content');
+  assert.equal(calls[2].options.credentials, 'same-origin');
+});
+
+test('storefront content client rejects missing ids and invalid revisions before network access', async () => {
+  let calls = 0;
+  const api = createStudioApi({ fetchImpl: async () => { calls++; return json(200, {}); } });
+  assert.throws(() => api.getStoreContent(''), /store_id_required/);
+  assert.throws(() => api.saveStoreContent('draft-1', { revision: -1, config: {} }), /invalid_store_content_revision/);
+  assert.throws(() => api.saveStoreContent('draft-1', { revision: 0, config: [] }), /invalid_store_content_config/);
+  assert.equal(calls, 0);
+});
