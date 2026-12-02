@@ -86,7 +86,6 @@ function contentConfig(template) {
 
 test('store content GET returns a safe server default for the authenticated owner draft', async () => {
   const templates = await getTemplates();
-  console.log('QABS_PREVIEW_TEMPLATE_KEYS', templates.catalog.map(item => item.key));
   const template = resolveStoreTemplate(templates, 'classic-store', 'Owner Shop');
   assert.ok(template);
   const { DB } = setup({ templateKey: template.key });
@@ -138,7 +137,7 @@ test('store content PUT persists a validated config with revision one and keeps 
 
 test('store content refuses a stale revision without reporting a successful save', async () => {
   const templates = await getTemplates();
-  const template = templates.catalog.find(item => item.key === 'classic-store');
+  const template = resolveStoreTemplate(templates, 'classic-store', 'Owner Shop');
   assert.ok(template);
   const { DB, state } = setup({ changes: 0, templateKey: template.key });
   await assert.rejects(
