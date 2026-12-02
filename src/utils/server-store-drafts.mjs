@@ -3,7 +3,7 @@
 const LIFECYCLE = {
   draft: { status: 'draft', approvalStatus: 'draft' },
   submitted: { status: 'pending_approval', approvalStatus: 'pending_review' },
-  approved: { status: 'draft', approvalStatus: 'approved_published' },
+  approved: { status: 'draft', approvalStatus: 'approved' },
   published: { status: 'draft', approvalStatus: 'approved_published' },
   changes_requested: { status: 'draft', approvalStatus: 'changes_requested' },
   rejected: { status: 'suspended', approvalStatus: 'rejected' },
