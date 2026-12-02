@@ -277,7 +277,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     avatar: '',
     credits: 0
   });
-  const [companies, setCompanies] = useState<CompanyFormation[]>(readLocalValue(savedWorkspace, 'companies', INITIAL_COMPANIES));
+  const [companies, setCompanies] = useState<CompanyFormation[]>(readLocalValue<CompanyFormation[]>(savedWorkspace, 'companies', INITIAL_COMPANIES).filter(company => !String(company.notes || '').includes('Demo sample record only')));
   const [stores, setStores] = useState<StoreInstance[]>(savedStores);
   const [activeStoreId, setActiveStoreId] = useState<string>(() => {
     const savedActiveId = savedWorkspace.activeStoreId;
