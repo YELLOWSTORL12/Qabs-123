@@ -52,6 +52,18 @@ import {
   DEFAULT_STORE_SECTIONS
 } from '../data/mockData.ts';
 
+type ServerFormationRequest = {
+  id: string;
+  entity: string;
+  state: string;
+  company_name: string;
+  status: string;
+  payment_status: string;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+};
+
 type FormationSelectionInput = {
   attempt_id: string;
   entity: 'LLC';
@@ -82,6 +94,10 @@ interface AppContextType {
   companies: CompanyFormation[];
   addCompany: (comp: Omit<CompanyFormation, 'id' | 'filingDate' | 'status' | 'documents'>) => void;
   submitFormationSelection: (details: FormationSelectionInput) => Promise<FormationSelectionResult>;
+  serverRequests: ServerFormationRequest[];
+  serverRequestsLoading: boolean;
+  serverRequestsError: string | null;
+  refreshServerRequests: () => Promise<void>;
   updateCompanyStatus: (id: string, status: CompanyFormation['status']) => void;
   // QABS Stores Multi-Tenant Core
   stores: StoreInstance[];
@@ -199,6 +215,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [initialWorkspace] = useState(() => inspectLocalWorkspace(workspaceStorage, LOCAL_WORKSPACE_KEY));
   const persistenceRef = useRef(initialWorkspace);
   const serverStoreHydrationRef = useRef(0);
+  const serverRequestHydrationRef = useRef(0);
   const [workspaceStorageBlocked, setWorkspaceStorageBlocked] = useState(!initialWorkspace.writable);
   const savedWorkspace: LocalWorkspaceData = initialWorkspace.data;
 
@@ -291,6 +308,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Auth modal states
   const [serverStoresLoading, setServerStoresLoading] = useState(false);
+  const [serverRequests, setServerRequests] = useState<ServerFormationRequest[]>([]);
+  const [serverRequestsLoading, setServerRequestsLoading] = useState(false);
+  const [serverRequestsError, setServerRequestsError] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'recover'>('login');
 
@@ -407,7 +427,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const submitFormationSelection = async (details: FormationSelectionInput): Promise<FormationSelectionResult> => {
-    return await studioApi.submitFormationSelection(details) as FormationSelectionResult;
+    const result = await studioApi.submitFormationSelection(details) as FormationSelectionResult;
+    try {
+      const payload = await studioApi.listRequests();
+      setServerRequests(Array.isArray(payload?.requests) ? payload.requests as ServerFormationRequest[] : []);
+      setServerRequestsError(null);
+    } catch {
+      // The draft is already saved; a later refresh can update the list.
+    }
+    return result;
   };
 
   const updateCompanyStatus = (id: string, status: CompanyFormation['status']) => {
@@ -1451,6 +1479,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveStoreId('');
   };
 
+  const hydrateServerRequests = async () => {
+    const requestId = ++serverRequestHydrationRef.current;
+    setServerRequestsLoading(true);
+    setServerRequestsError(null);
+    setServerRequests([]);
+    try {
+      const payload = await studioApi.listRequests();
+      if (requestId !== serverRequestHydrationRef.current) return;
+      setServerRequests(Array.isArray(payload?.requests) ? payload.requests as ServerFormationRequest[] : []);
+    } catch {
+      if (requestId === serverRequestHydrationRef.current) {
+        setServerRequests([]);
+        setServerRequestsError('requests_unavailable');
+      }
+    } finally {
+      if (requestId === serverRequestHydrationRef.current) setServerRequestsLoading(false);
+    }
+  };
+
+  const clearServerRequestState = () => {
+    serverRequestHydrationRef.current += 1;
+    setServerRequestsLoading(false);
+    setServerRequestsError(null);
+    setServerRequests([]);
+  };
+
   const applyServerUser = (profile: { id: string; email: string; role?: string; displayName?: string; display_name?: string; businessName?: string | null; business_name?: string | null }, displayName = '', companyName = '') => {
     const normalizedEmail = String(profile.email || '').trim().toLowerCase();
     const persistedName = String(profile.displayName || profile.display_name || displayName).trim();
@@ -1467,6 +1521,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       credits: 0
     });
     void hydrateServerStoreDrafts({ ...profile, email: normalizedEmail, displayName: persistedName });
+    void hydrateServerRequests();
   };
 
   useEffect(() => {
@@ -1552,6 +1607,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const result = await studioApi.resetPassword({ token, password });
       if (result?.ok !== true) throw new Error('password_reset_unconfirmed');
+      clearServerStoreState();
+      clearServerRequestState();
       setUser({ id: 'guest', name: 'زائر متاجر قبس', email: 'guest@qabs1.store', role: 'merchant', avatar: '', credits: 0 });
       showToast(language === 'ar' ? 'تم تغيير كلمة المرور. سجّل الدخول مجدداً.' : 'Password changed. Please sign in again.');
       return true;
@@ -1571,6 +1628,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
     clearServerStoreState();
+    clearServerRequestState();
     setUser({
       id: 'guest',
       name: 'زائر متاجر قبس',
@@ -1598,6 +1656,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         companies,
         addCompany,
         submitFormationSelection,
+        serverRequests,
+        serverRequestsLoading,
+        serverRequestsError,
+        refreshServerRequests: hydrateServerRequests,
         updateCompanyStatus,
         stores,
         activeStoreId,
