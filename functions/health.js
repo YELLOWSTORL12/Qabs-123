@@ -17,9 +17,8 @@ export async function onRequest({ request, env }) {
   }
 
   try {
-    // The preview Worker exposes /health at its root. /studio/api/config
-    // is not part of the Worker contract and would incorrectly mark a live API
-    // as unavailable.
+    // The active Worker is mounted at APP_BASEPATH=/studio. Probe both
+    // health and feature configuration through that same service-binding prefix.
     const healthUrl = new URL('/studio/health', request.url);
     const configUrl = new URL('/studio/api/config', request.url);
     const [healthResponse, configResponse] = await Promise.all([
