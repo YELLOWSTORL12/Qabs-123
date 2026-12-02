@@ -37,10 +37,10 @@ The Pages project has not yet produced a deployment for this branch. A direct Pa
 
 1. Public registration is intentionally disabled (HTTP 503) until email verification is implemented.
 2. Password recovery is intentionally disabled (HTTP 503) until a secure one-time-token email workflow is implemented.
-3. No owner/admin account exists in the isolated database; privileged store-review flows therefore cannot yet be exercised end-to-end.
+3. The isolated database contains one verified `admin` role row, but its credentials have not been used to validate an actual login. Privileged review is covered by Worker-module tests; authenticated browser acceptance with that admin identity is still outstanding.
 4. The D1 Worker is deployed, but browser-level login, session, CSRF, tenant-isolation and store-lifecycle integration tests through the Pages service binding remain to be run.
-5. The current Worker does not support template metadata or an idempotency key for store creation. The client sends only the supported `name` field and uses the server-generated `id` and `slug`.
-7. The Pages preview branch cannot currently build because the GitHub integration is tied to the former personal owner rather than the canonical organization repository; reconnect the Cloudflare Workers & Pages GitHub app to `YELLOWSTORL12/Qabs-123`.
+5. The current Worker accepts `name`, `template_key`, and `attempt_id` for idempotent draft creation. The server generates the draft ID; a proposed subdomain is stored as draft content only and is not reserved.
+7. The Pages project is now connected to `YELLOWSTORL12/Qabs-123`, with `fix/store-draft-contract-20261130` configured as its production branch. The current production-environment deployment must finish successfully and be verified on `preview.qabs1.store` before calling the preview fully released.
 8. No real email, payments, custom domains, production DNS, Shopify settings, or production data are connected.
 
 ## Release policy
@@ -81,3 +81,12 @@ This addendum supersedes older preview deployment observations above where the s
 - The production qabs-stores Worker currently has a STUDIO service binding to qabs-digital-portal-staging. The staging Worker is still configured for https://preview.qabs1.store and the isolated D1 database cb88d911-8b7f-45d3-b361-37d88f402333.
 - The production D1 database 26464e53-52d2-45e1-8fa8-c3fd64dab074 contains the separate qs_* commerce schema and does not contain the Studio Worker tables users, sessions, store_drafts, or store_draft_content. It is not a compatible replacement for the staging Studio D1.
 - Do not rebind the Studio Worker to the production commerce database or route production writes to the staging Worker. A production-ready Studio backend requires a separately designed production identity/session model, schema migration and data ownership plan, secret/binding review, backup, rollback and authenticated acceptance tests.
+
+
+### Latest deployment verification — 2026-12-02 03:28 UTC
+
+- The isolated Studio Worker is active on deployment `fe4cc8c3-6b03-424b-92b1-537960b1b1f1`, version `169edf75-a4eb-441e-a7d8-25ba8093ad41`, with 100% traffic. It remains bound to isolated preview D1 `cb88d911-8b7f-45d3-b361-37d88f402333`.
+- D1 read-only role counts: 1 verified admin and 24 clients (7 verified, 17 unverified). No password or secret was read. The admin account's credentials have not been used for a real browser login.
+- The Pages project `qabs-portal-preview` now uses `fix/store-draft-contract-20261130` as its production branch. Its newest production deployment is `c0779046-6ecc-4ee4-95ea-89919523d39e` for commit `44c09bb8aee89813c1590bc386a095be7a1dab1f`; at this checkpoint it was still queued. The previously canonical deployment still referenced the old branch, so the custom-domain alias must not be called verified until this new deployment reaches `success`.
+- A direct Wrangler Pages deploy attempt was rejected with Cloudflare API error 10000 because the GitHub Actions `CLOUDFLARE_API_TOKEN` lacks Pages Edit permission. That temporary workflow was removed. Pages Git integration remains the intended deployment path; no secret was changed or exposed.
+- PR #198, which targeted the former Pages production branch, was closed as redundant/dirty after the Pages project was re-pointed directly to the integration branch. PR #182 remains a Draft against `main`; it has not been merged.
