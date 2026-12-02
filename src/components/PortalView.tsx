@@ -313,20 +313,27 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     setProdNameEn('');
   };
 
-  if (!currentStore) {
+  if (!currentStore && !['my_stores', 'create_store', 'company_formation'].includes(activeTab)) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-16 text-center">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#071D2B] p-8 space-y-4">
           <Store className="w-12 h-12 mx-auto text-[#00A896]" />
           <h2 className="text-xl font-black text-[#004457] dark:text-white">
-            {isAr ? 'لا توجد متاجر مرتبطة بهذا الملف التجريبي' : 'No stores are linked to this demo profile'}
+            {isAr ? 'ابدأ بإنشاء متجرك الأول' : 'Start by creating your first store'}
           </h2>
           <p className="text-sm text-slate-500">
-            {isAr ? 'أنشئ متجرك الأول لبدء إدارة المنتجات والطلبات.' : 'Create your first store to manage products and orders.'}
+            {isAr
+              ? 'هذا القسم يحتاج إلى متجر محفوظ في حسابك. يمكنك فتح متاجري أو إنشاء متجر جديد؛ ستبقى بقية الأقسام متاحة بعد إنشاء المسودة.'
+              : 'This section needs a saved store in your account. Open My Stores or create a store; store-management sections become available once your draft exists.'}
           </p>
-          <button type="button" onClick={onOpenStoreModal} className="rounded-xl bg-[#004457] px-5 py-3 text-sm font-bold text-white">
-            {isAr ? 'إنشاء متجر' : 'Create Store'}
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button type="button" onClick={() => navigateToTab('my_stores')} className="rounded-xl border border-[#004457] px-5 py-3 text-sm font-bold text-[#004457] dark:text-white">
+              {isAr ? 'متاجري' : 'My Stores'}
+            </button>
+            <button type="button" onClick={() => navigateToTab('create_store')} className="rounded-xl bg-[#004457] px-5 py-3 text-sm font-bold text-white">
+              {isAr ? 'إنشاء متجر' : 'Create Store'}
+            </button>
+          </div>
         </div>
       </div>
     );
