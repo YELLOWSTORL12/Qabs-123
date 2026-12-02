@@ -82,7 +82,7 @@ test('allows only the approved QABS preview origins and preview Pages deployment
 test('blocks authentication and data mutations outside the portal host', async () => {
   const calls = [];
   const api = createStudioApi({
-    locationLike: { hostname: 'preview.qabs1.store' },
+    locationLike: { hostname: 'untrusted.example.test' },
     fetchImpl: async (url) => { calls.push(url); return json(200, { ok: true }); }
   });
   await assert.rejects(api.login({ email: 'demo@example.test', password: 'not-a-real-password' }), error => error.message.includes('approved same-origin'));
