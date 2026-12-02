@@ -444,8 +444,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
               >
                 {(currentStore.approvalStatus === 'approved_published' || currentStore.approvalStatus === 'approved')
                   ? isAr
-                    ? 'موافقة تجريبية — غير منشور'
-                    : 'Demo approved — not published'
+                    ? 'اعتماد المسودة — غير منشور'
+                    : 'Draft approved — not published'
                   : currentStore.approvalStatus === 'pending_review'
                   ? isAr
                     ? 'قيد مراجعة إدارة قبس'
@@ -501,7 +501,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                 className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>{isAr ? 'تسجيل طلب مراجعة تجريبي' : 'Record Demo Review Request'}</span>
+                <span>{isAr ? 'طلب مراجعة قبس' : 'Request QABS Review'}</span>
               </button>
             )}
         </div>
@@ -687,20 +687,20 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-base font-black text-[#004457] dark:text-white">
-                      {isAr ? 'مسار جاهزية واعتماد المتجر (8 خطوات)' : 'Store Launch & Approval Checklist (8 Steps)'}
+                      {isAr ? 'مسار جاهزية ومراجعة المتجر (8 خطوات)' : 'Store Review Readiness (8 Steps)'}
                     </h3>
                     <p className="text-xs text-slate-500">
                       {isAr
-                        ? 'لا يتم نشر المتجر للجمهور أو تفعيل الدفع الإلكتروني إلا بعد استكمال الخطوات واعتماد قبس'
-                        : 'Store publication and live payment processing require completing these steps and QABS approval'}
+                        ? 'الموافقة على المسودة لا تعني نشر المتجر أو تفعيل الدفع؛ يلزم إجراء نشر مستقل لاحقاً'
+                        : 'Draft approval does not publish the store or enable payments; a separate publishing release is still required'}
                     </p>
                   </div>
-                  {currentStore.approvalStatus !== 'approved_published' && (
+                  {currentStore.approvalStatus !== 'approved_published' && currentStore.approvalStatus !== 'approved' && (
                     <button
                       onClick={() => submitStoreForApproval(currentStore.id)}
                       className="px-4 py-2 rounded-xl bg-[#004457] text-white text-xs font-black hover:bg-[#003342] cursor-pointer"
                     >
-                      {isAr ? 'طلب اعتماد ونشر المتجر الآن' : 'Request Publication Approval'}
+                      {isAr ? 'طلب مراجعة المسودة' : 'Request Draft Review'}
                     </button>
                   )}
                 </div>
@@ -713,8 +713,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                     { step: 4, title: isAr ? '4. تخصيص التصميم' : '4. Design Customized', done: true, tab: 'store_design' as ClientTab },
                     { step: 5, title: isAr ? '5. إضافة المنتجات' : '5. Products Added', done: storeProducts.length > 0, tab: 'products' as ClientTab },
                     { step: 6, title: isAr ? '6. إعداد الدفع والشحن' : '6. Payment & Shipping', done: currentStore.paymentApprovalStatus !== 'unconfigured', tab: 'payments' as ClientTab },
-                    { step: 7, title: isAr ? '7. تسجيل طلب مراجعة محلي' : '7. Local review request', done: currentStore.approvalStatus === 'pending_review' || (currentStore.approvalStatus === 'approved_published' || currentStore.approvalStatus === 'approved'), tab: 'overview' as ClientTab },
-                    { step: 8, title: isAr ? '8. اعتماد تجريبي — دون نشر فعلي' : '8. Demo approval — not published', done: (currentStore.approvalStatus === 'approved_published' || currentStore.approvalStatus === 'approved'), tab: 'overview' as ClientTab }
+                    { step: 7, title: isAr ? '7. إرسال طلب المراجعة' : '7. Review request submitted', done: currentStore.approvalStatus === 'pending_review' || (currentStore.approvalStatus === 'approved_published' || currentStore.approvalStatus === 'approved'), tab: 'overview' as ClientTab },
+                    { step: 8, title: isAr ? '8. اعتماد المسودة — دون نشر' : '8. Draft approved — not published', done: (currentStore.approvalStatus === 'approved_published' || currentStore.approvalStatus === 'approved'), tab: 'overview' as ClientTab }
                   ].map(st => (
                     <div
                       key={st.step}
@@ -881,8 +881,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                           >
                             {st.approvalStatus === 'approved_published'
                               ? isAr
-                                ? 'موافقة تجريبية — غير منشور'
-                                : 'Demo approved — not published'
+                                ? 'اعتماد المسودة — غير منشور'
+                                : 'Draft approved — not published'
                               : st.approvalStatus === 'pending_review'
                               ? isAr
                                 ? 'بانتظار الاعتماد'
