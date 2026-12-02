@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../infrastructure/cloudflare/worker-template/src/index.mjs';
+import worker, { hashPassword } from '../infrastructure/cloudflare/worker-template/src/index.mjs';
 
 const APP_ORIGIN = 'https://preview.example.test';
 const attackerPassword = 'attacker-selected-password-123';
@@ -87,6 +87,8 @@ function post(path, body) {
 test('mailbox verification discards the pre-verification password and requires a fresh mailbox-controlled password', async () => {
   const verificationToken = 'a'.repeat(64);
   const db = makeDb({ hash: await tokenHash(verificationToken) });
+  const attackerHash = await hashPassword(attackerPassword);
+  db.state.user.password_hash = attackerHash;
   const originalFetch = globalThis.fetch;
   const sentEmails = [];
   globalThis.fetch = async (_url, options) => {
@@ -106,7 +108,7 @@ test('mailbox verification discards the pre-verification password and requires a
     const verifyBody = await verified.json();
     assert.equal(verifyBody.passwordSetupEmailSent, true);
     assert.equal(db.state.user.status, 'active');
-    assert.notEqual(db.state.user.password_hash, 'attacker-hash');
+    assert.notEqual(db.state.user.password_hash, attackerHash);
     assert.equal(sentEmails.length, 1);
 
     const setupUrl = sentEmails[0].text.match(/https?:\/\/[^\s]+/)[0];
@@ -129,4 +131,61 @@ test('mailbox verification discards the pre-verification password and requires a
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('expired verification token cannot activate a pending account or send a setup email', async () => {
+  const token = 'b'.repeat(64);
+  const db = makeDb({ hash: await tokenHash(token) });
+  const attackerHash = await hashPassword(attackerPassword);
+  db.state.user.password_hash = attackerHash;
+  db.state.tokens[0].expires_at = new Date(Date.now() - 60000).toISOString();
+  const previousFetch = globalThis.fetch;
+  let sends = 0;
+  globalThis.fetch = async () => { sends++; return Response.json({ id: 'test-message' }); };
+  try {
+    const env = { APP_ORIGIN, DB: db, RESEND_API_KEY: 're_test_placeholder', MAIL_FROM: 'noreply@example.test' };
+    const response = await worker.fetch(post('/auth/verify-email', { token }), env);
+    assert.equal(response.status, 400);
+    assert.equal(db.state.user.status, 'pending');
+    assert.equal(db.state.user.password_hash, attackerHash);
+    assert.equal(sends, 0);
+  } finally { globalThis.fetch = previousFetch; }
+});
+
+test('mail delivery failure invalidates the setup token and leaves the old password unusable', async () => {
+  const token = 'c'.repeat(64);
+  const db = makeDb({ hash: await tokenHash(token) });
+  const attackerHash = await hashPassword(attackerPassword);
+  db.state.user.password_hash = attackerHash;
+  const previousFetch = globalThis.fetch;
+  let setupToken = '';
+  globalThis.fetch = async (_url, options) => {
+    const email = JSON.parse(options.body);
+    setupToken = email.text.match(/#\/reset-password\/([a-f0-9]{64})/)[1];
+    return new Response('unavailable', { status: 503 });
+  };
+  try {
+    const env = { APP_ORIGIN, DB: db, RESEND_API_KEY: 're_test_placeholder', MAIL_FROM: 'noreply@example.test' };
+    const response = await worker.fetch(post('/auth/verify-email', { token }), env);
+    assert.equal(response.status, 202);
+    assert.equal((await response.json()).passwordSetupEmailSent, false);
+    assert.equal(db.state.user.status, 'active');
+    assert.notEqual(db.state.user.password_hash, attackerHash);
+    const setup = db.state.tokens.find(x => x.purpose === 'password_reset');
+    assert.ok(setup?.invalidated_at);
+    assert.equal((await worker.fetch(post('/auth/login', { email: db.state.user.email, password: attackerPassword }), env)).status, 401);
+    assert.equal((await worker.fetch(post('/auth/password/reset', { token: setupToken, password: mailboxPassword }), env)).status, 400);
+    assert.equal((await worker.fetch(post('/auth/verify-email', { token }), env)).status, 400);
+  } finally { globalThis.fetch = previousFetch; }
+});
+
+test('missing email configuration cannot activate the pending account', async () => {
+  const token = 'd'.repeat(64);
+  const db = makeDb({ hash: await tokenHash(token) });
+  const attackerHash = await hashPassword(attackerPassword);
+  db.state.user.password_hash = attackerHash;
+  const response = await worker.fetch(post('/auth/verify-email', { token }), { APP_ORIGIN, DB: db });
+  assert.equal(response.status, 503);
+  assert.equal(db.state.user.status, 'pending');
+  assert.equal(db.state.tokens[0].consumed_at, null);
 });
