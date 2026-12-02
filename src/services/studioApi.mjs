@@ -19,6 +19,9 @@ export function mapServerRole(role) {
     case 'owner': return 'super_admin';
     case 'admin': return 'admin';
     case 'staff': return 'staff';
+    // The active qabs-digital-portal-staging D1 schema still emits `client`.
+    // Treat it as the customer UI role only; it grants no staff/admin permissions.
+    case 'client': return 'customer';
     case 'customer': return 'customer';
     case 'partner': return 'partner';
     case 'store_owner': return 'store_owner';
