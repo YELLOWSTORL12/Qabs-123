@@ -58,7 +58,7 @@ This addendum supersedes older preview deployment observations above where the s
 - The current preview Studio Worker workflow uploaded version `9e193e26-2f45-4d95-9dcb-7d63665c99a1` in deployment `a9ccd62d-c9a9-409d-83b4-903b01e34c98` at 2026-12-02 03:07 UTC. Cloudflare reports 100% traffic to this version. Its bindings remain isolated: `APP_ORIGIN=https://preview.qabs1.store`, `APP_BASEPATH=/studio`, D1 `cb88d911-8b7f-45d3-b361-37d88f402333`. Registration, email login and Google login remain disabled.
 - The preview smoke checks passed after the latest Worker deployment: `/studio/api/config` returned HTTP 200; unauthenticated `/studio/api/me`, `/studio/api/workspace-stores`, and `/studio/api/store-drafts` each returned HTTP 401. This verifies the public config route and authentication boundary only; it is not a successful authenticated user journey.
 - The store draft client now sends the Worker-supported `name`, `template_key`, and UUID `attempt_id` fields; the app reads the Worker `drafts` list and consumes the canonical top-level draft ID. Missing server slugs are rendered as deterministic UI-only placeholders and must not be treated as reserved or published domains.
-- Client contract and draft-mapping tests were updated. The latest validation and Pages checks on the merged PR completed successfully.
+- Client contract and draft-mapping tests were updated. Three new tests exercise the actual Studio Worker module: owner-scoped draft listing, create payload/idempotency contract, and CSRF rejection. GitHub validation run #46800399839 passed all 151 tests, lint/type checks, Vite build, and the basic source secret scan.
 
 ### Remaining release blockers
 
