@@ -112,31 +112,6 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   const [storeContentError, setStoreContentError] = useState<string | null>(null);
   const [storeContentNotice, setStoreContentNotice] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    if (!currentStore?.id) {
-      setStoreContent(null);
-      setStoreContentRevision(0);
-      return;
-    }
-    setStoreContentLoading(true);
-    setStoreContentError(null);
-    setStoreContentNotice(null);
-    studioApi.getStoreContent(currentStore.id)
-      .then((result: any) => {
-        if (cancelled) return;
-        setStoreContent(result?.config || null);
-        setStoreContentRevision(Number.isSafeInteger(result?.revision) ? result.revision : 0);
-      })
-      .catch((error: any) => {
-        if (cancelled) return;
-        setStoreContent(null);
-        setStoreContentError(error?.message || (isAr ? 'تعذّر تحميل محتوى المتجر المحفوظ.' : 'Could not load saved storefront content.'));
-      })
-      .finally(() => { if (!cancelled) setStoreContentLoading(false); });
-    return () => { cancelled = true; };
-  }, [currentStore?.id, isAr]);
-
   const updateServerTheme = (patch: Record<string, unknown>) => {
     setStoreContent((current: any) => current ? {
       ...current,
@@ -209,6 +184,31 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     : stores.filter(store => store.ownerId === user.id || store.ownerEmail?.toLowerCase() === user.email.toLowerCase() || staff.some(member => member.status === 'active' && member.storeId === store.id && member.email.toLowerCase() === user.email.toLowerCase()));
   const visibleCompanies = user.role === 'super_admin' ? companies : companies.filter(company => company.ownerId === user.id);
   const currentStore = visibleStores.find(s => s.id === activeStoreId) || visibleStores[0];
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!currentStore?.id) {
+      setStoreContent(null);
+      setStoreContentRevision(0);
+      return;
+    }
+    setStoreContentLoading(true);
+    setStoreContentError(null);
+    setStoreContentNotice(null);
+    studioApi.getStoreContent(currentStore.id)
+      .then((result: any) => {
+        if (cancelled) return;
+        setStoreContent(result?.config || null);
+        setStoreContentRevision(Number.isSafeInteger(result?.revision) ? result.revision : 0);
+      })
+      .catch((error: any) => {
+        if (cancelled) return;
+        setStoreContent(null);
+        setStoreContentError(error?.message || (isAr ? 'تعذّر تحميل محتوى المتجر المحفوظ.' : 'Could not load saved storefront content.'));
+      })
+      .finally(() => { if (!cancelled) setStoreContentLoading(false); });
+    return () => { cancelled = true; };
+  }, [currentStore?.id, isAr]);
   const storeProducts = products.filter(p => p.storeId === currentStore?.id);
   const storeOrders = orders.filter(o => o.storeId === currentStore?.id);
   const storeCustomers = customers.filter(c => c.storeId === currentStore?.id);
