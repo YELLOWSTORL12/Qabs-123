@@ -264,7 +264,7 @@ export const AdminView: React.FC = () => {
                           <td className="p-3.5">
                             <span
                               className={`px-2.5 py-1 rounded-full text-[10px] font-black ${
-                                st.approvalStatus === 'approved_published'
+                                ['approved', 'approved_published'].includes(st.approvalStatus || '')
                                   ? 'bg-emerald-100 text-emerald-800'
                                   : st.approvalStatus === 'pending_review'
                                   ? 'bg-amber-100 text-amber-800'
@@ -273,10 +273,10 @@ export const AdminView: React.FC = () => {
                                   : 'bg-slate-100 text-slate-700'
                               }`}
                             >
-                              {st.approvalStatus === 'approved_published'
+                              {['approved', 'approved_published'].includes(st.approvalStatus || '')
                                 ? isAr
-                                  ? 'موافقة تجريبية — غير منشور'
-                                  : 'Demo approved — not published'
+                                  ? 'تمت الموافقة — غير منشور'
+                                  : 'Approved — not published'
                                 : st.approvalStatus === 'pending_review'
                                 ? isAr
                                   ? 'بانتظار الموافقة'
