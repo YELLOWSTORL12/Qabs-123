@@ -55,15 +55,17 @@ export const Footer: React.FC = () => {
 
             <div className="space-y-2">
               <span className="font-extrabold text-[#003445] dark:text-white block">{isAr ? 'التواصل الرسمي' : 'Official Channels'}</span>
-              <a
-                href={`https://wa.me/${siteContent.whatsappNumber.replace(/[^0-9]/g, '')}`}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-1.5 hover:text-[#00A896] cursor-pointer font-semibold text-[#004457] dark:text-slate-300"
-              >
-                <Phone className="w-3.5 h-3.5 text-[#00A896]" />
-                <span className="font-mono" dir="ltr">{siteContent.whatsappNumber}</span>
-              </a>
+              {siteContent.whatsappNumber.trim() && (
+                <a
+                  href={`https://wa.me/${siteContent.whatsappNumber.replace(/[^0-9]/g, '')}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-1.5 hover:text-[#00A896] cursor-pointer font-semibold text-[#004457] dark:text-slate-300"
+                >
+                  <Phone className="w-3.5 h-3.5 text-[#00A896]" />
+                  <span className="font-mono" dir="ltr">{siteContent.whatsappNumber}</span>
+                </a>
+              )}
               <div className="flex items-center gap-1.5 font-semibold text-[#004457] dark:text-slate-300">
                 <Globe className="w-3.5 h-3.5 text-[#C8A24A]" />
                 <span className="font-mono">{siteContent.storeDomain}</span>
