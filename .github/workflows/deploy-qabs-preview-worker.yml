@@ -1,6 +1,12 @@
 name: Deploy QABS Studio Preview Worker
 
 on:
+  push:
+    branches:
+      - deploy/preview-studio-worker-20261202
+    paths:
+      - "infrastructure/cloudflare/workers/qabs-digital-portal-staging/**"
+      - ".github/workflows/deploy-qabs-preview-worker.yml"
   workflow_dispatch:
 
 permissions:
@@ -15,9 +21,6 @@ jobs:
     if: github.ref == 'refs/heads/deploy/preview-studio-worker-20261202'
     runs-on: ubuntu-latest
     environment: qabs-preview
-    defaults:
-      run:
-        working-directory: infrastructure/cloudflare/workers/qabs-digital-portal-staging
     steps:
       - name: Checkout
         uses: actions/checkout@v4
