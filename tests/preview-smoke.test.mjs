@@ -10,7 +10,7 @@ test('checks only safe GETs without credentials or redirects', async () => {
     const check = checks.find(x => x.path === url.pathname);
     return response(check.status, `${check.contentType}; charset=utf-8`);
   });
-  assert.equal(result.length, 4);
+  assert.equal(result.length, 7);
   assert.ok(result.every(x => x.ok));
   assert.ok(calls.every(c => c.options.method === 'GET' && c.options.redirect === 'manual' && !('body' in c.options) && !('credentials' in c.options)));
 });
@@ -29,5 +29,6 @@ test('detects SPA fallback, incorrect status, redirects and network errors', asy
     throw new Error('offline');
   });
   assert.ok(results.every(x => !x.ok));
-  assert.equal(results[3].status, null);
+  assert.equal(results.find(r => r.path === '/health').status, null);
+  assert.equal(results.find(r => r.path === '/studio/api/config').ok, false);
 });
