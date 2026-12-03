@@ -4,6 +4,9 @@ import { pathToFileURL } from 'node:url';
 
 export const checks = [
   { path: '/', status: 200, contentType: 'text/html' },
+  { path: '/login', status: 200, contentType: 'text/html' },
+  { path: '/workspace', status: 200, contentType: 'text/html' },
+  { path: '/studio/api/config', status: 200, contentType: 'application/json' },
   { path: '/health', status: 200, contentType: 'application/json' },
   { path: '/studio/api/me', status: 401, contentType: 'application/json' },
   { path: '/studio/api/store-drafts', status: 401, contentType: 'application/json' },

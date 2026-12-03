@@ -10,7 +10,7 @@ import { Header } from './components/Header.tsx';
 import { LandingView } from './components/LandingView.tsx';
 import { PortalView } from './components/PortalView.tsx';
 import { StoreBuilderView } from './components/StoreBuilderView.tsx';
-import { BillingSubscriptionView } from './components/BillingSubscriptionView.tsx';
+import { BillingComingSoon } from './components/BillingComingSoon.tsx';
 import { AdminView } from './components/AdminView.tsx';
 import { TemplateHubView } from './components/TemplateHubView.tsx';
 import { FormationWizardModal } from './components/FormationWizardModal.tsx';
@@ -51,6 +51,10 @@ const MainLayout: React.FC = () => {
       '/studio/signup': 'register',
       '/studio/forgot-password': 'recover'
     };
+    if (path === '/workspace') {
+      setMode('portal');
+      return;
+    }
     const authMode = authRoutes[path];
     if (!authMode) return;
     setMode('portal');
@@ -167,7 +171,7 @@ const MainLayout: React.FC = () => {
           <StoreBuilderView onOpenStoreModal={openStoreModal} />
         )}
 
-        {mode === 'billing' && isAuthenticated && <BillingSubscriptionView />}
+        {mode === 'billing' && isAuthenticated && <BillingComingSoon isArabic={language === 'ar'} />}
         {mode === 'admin' && isAuthenticated && <AdminView />}
         {mode === 'template_hub' && isAuthenticated && <TemplateHubView />}
       </main>
