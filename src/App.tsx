@@ -51,6 +51,10 @@ const MainLayout: React.FC = () => {
       '/studio/signup': 'register',
       '/studio/forgot-password': 'recover'
     };
+    if (path === '/workspace') {
+      setMode('portal');
+      return;
+    }
     const authMode = authRoutes[path];
     if (!authMode) return;
     setMode('portal');
