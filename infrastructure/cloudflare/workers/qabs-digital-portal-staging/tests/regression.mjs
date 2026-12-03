@@ -2,8 +2,8 @@
 // Tests the patched security.mjs and email-auth.mjs
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
-import {secureIssue} from './security.mjs';
-import {emailAuth} from './email-auth.mjs';
+import {secureIssue} from '../security.mjs';
+import {emailAuth} from '../email-auth.mjs';
 import {createHash, randomBytes} from 'node:crypto';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
