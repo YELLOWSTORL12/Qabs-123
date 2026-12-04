@@ -315,9 +315,10 @@ async function handleProducts(request, env, storeId) {
   const user = await currentSession(request, env);
   if (!user) return json({ error: 'authentication_required' }, 401);
   await ensureProductSchema(env.DB);
-  if (!await productStoreAccess(env.DB, user.id, storeId)) return json({ error: 'store_not_found' }, 404);
+  const access = await requireScopedStore(request, env, storeId, request.method !== 'GET', request.method === 'GET' ? 'products.read' : 'products.manage');
+  if (access.error) return access.error;
   if (request.method === 'GET') {
-    const result = await env.DB.prepare('SELECT id,store_id,title,description,sku,barcode,category,product_type,cost_cents,warehouse,price_cents,stock,currency,status,revision,created_at,updated_at FROM store_products WHERE store_id=? AND owner_user_id=? ORDER BY updated_at DESC LIMIT 100').bind(storeId, user.id).all();
+    const result = await env.DB.prepare('SELECT id,store_id,title,description,sku,barcode,category,product_type,cost_cents,warehouse,price_cents,stock,currency,status,revision,created_at,updated_at FROM store_products WHERE store_id=? ORDER BY updated_at DESC LIMIT 100').bind(storeId).all();
     return json({ products: result.results || [] });
   }
   if (request.method === 'POST') {
@@ -327,59 +328,59 @@ async function handleProducts(request, env, storeId) {
     if (!valid.ok) return json({ error: valid.error }, 400);
     const { title, description, sku, barcode, category, productType, costCents, warehouse, priceCents, stock, status } = valid.values;
     const id = crypto.randomUUID(), now = new Date().toISOString();
-    await env.DB.prepare('INSERT INTO store_products(id,store_id,owner_user_id,title,description,sku,barcode,category,product_type,cost_cents,warehouse,price_cents,stock,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(id, storeId, auth.row.id, title, description || '', sku || null, barcode || null, category || null, productType || 'physical', costCents ?? null, warehouse || null, priceCents, stock, status || 'draft', now, now).run();
-    await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'product.create','product',?,'success')").bind(crypto.randomUUID(), auth.row.id, id).run();
-    const product = await env.DB.prepare('SELECT id,store_id,title,description,sku,barcode,category,product_type,cost_cents,warehouse,price_cents,stock,currency,status,revision,created_at,updated_at FROM store_products WHERE id=? AND owner_user_id=?').bind(id, auth.row.id).first();
+    await env.DB.prepare('INSERT INTO store_products(id,store_id,owner_user_id,title,description,sku,barcode,category,product_type,cost_cents,warehouse,price_cents,stock,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(id, storeId, access.row.id, title, description || '', sku || null, barcode || null, category || null, productType || 'physical', costCents ?? null, warehouse || null, priceCents, stock, status || 'draft', now, now).run();
+    await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'product.create','product',?,'success')").bind(crypto.randomUUID(), access.row.id, id).run();
+    const product = await env.DB.prepare('SELECT id,store_id,title,description,sku,barcode,category,product_type,cost_cents,warehouse,price_cents,stock,currency,status,revision,created_at,updated_at FROM store_products WHERE id=? AND store_id=?').bind(id, storeId).first();
     return json({ product }, 201);
   }
   return json({ error: 'method_not_allowed' }, 405, { Allow: 'GET, POST' });
 }
 async function handleProductUpdate(request, env, storeId, productId) {
-  const auth = await mutationSession(request, env);
+  const auth = await requireScopedStore(request, env, storeId, true, 'products.manage');
   if (auth.error) return auth.error;
   await ensureProductSchema(env.DB);
-  if (!await productStoreAccess(env.DB, auth.row.id, storeId)) return json({ error: 'store_not_found' }, 404);
   const valid = validateProductInput(await readJson(request), { partial: true });
   if (!valid.ok) return json({ error: valid.error }, 400);
   const data = valid.values, revision = Number(request.headers.get('If-Match'));
   if (!Number.isSafeInteger(revision) || revision < 1) return json({ error: 'product_revision_required' }, 428);
-  const existing = await env.DB.prepare('SELECT id FROM store_products WHERE id=? AND store_id=? AND owner_user_id=?').bind(productId, storeId, auth.row.id).first();
+  const existing = await env.DB.prepare('SELECT id FROM store_products WHERE id=? AND store_id=?').bind(productId, storeId).first();
   if (!existing) return json({ error: 'product_not_found' }, 404);
   const now = new Date().toISOString();
   const updated = await env.DB.prepare(`UPDATE store_products SET
     title=COALESCE(?,title), description=COALESCE(?,description), sku=COALESCE(?,sku), barcode=COALESCE(?,barcode), category=COALESCE(?,category), product_type=COALESCE(?,product_type), cost_cents=COALESCE(?,cost_cents), warehouse=COALESCE(?,warehouse), price_cents=COALESCE(?,price_cents),
     stock=COALESCE(?,stock), status=COALESCE(?,status), revision=revision+1, updated_at=?
-    WHERE id=? AND store_id=? AND owner_user_id=? AND revision=?
+    WHERE id=? AND store_id=? AND revision=?
     RETURNING id,store_id,title,description,sku,barcode,category,product_type,cost_cents,warehouse,price_cents,stock,currency,status,revision,created_at,updated_at`
-  ).bind(data.title ?? null, data.description ?? null, data.sku ?? null, data.barcode ?? null, data.category ?? null, data.productType ?? null, data.costCents ?? null, data.warehouse ?? null, data.priceCents ?? null, data.stock ?? null, data.status ?? null, now, productId, storeId, auth.row.id, revision).first();
+  ).bind(data.title ?? null, data.description ?? null, data.sku ?? null, data.barcode ?? null, data.category ?? null, data.productType ?? null, data.costCents ?? null, data.warehouse ?? null, data.priceCents ?? null, data.stock ?? null, data.status ?? null, now, productId, storeId, revision).first();
   if (!updated) return json({ error: 'product_revision_conflict' }, 409);
   await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'product.update','product',?,'success')").bind(crypto.randomUUID(), auth.row.id, productId).run();
   return json({ product: updated });
 }
 
-async function scopedStore(db, session, storeId) {
+async function scopedStore(db, session, storeId, permission = null) {
   if (!storeId || !session) return null;
   if (['owner', 'admin'].includes(session.role)) {
     return db.prepare('SELECT id,owner_user_id,name FROM stores WHERE id=?').bind(storeId).first();
   }
   return db.prepare(`SELECT s.id,s.owner_user_id,s.name FROM stores s
     WHERE s.id=? AND (s.owner_user_id=? OR EXISTS (
-      SELECT 1 FROM store_member_permissions sm WHERE sm.store_id=s.id AND sm.user_id=?
-    ))`).bind(storeId, session.id, session.id).first();
+      SELECT 1 FROM store_member_permissions sm
+      WHERE sm.store_id=s.id AND sm.user_id=? AND (? IS NULL OR sm.permission_key=?)
+    ))`).bind(storeId, session.id, session.id, permission, permission).first();
 }
 
-async function requireScopedStore(request, env, storeId, mutate = false) {
+async function requireScopedStore(request, env, storeId, mutate = false, permission = null) {
   if (mutate) {
     const auth = await mutationSession(request, env);
     if (auth.error) return auth;
-    const store = await scopedStore(env.DB, auth.row, storeId);
+    const store = await scopedStore(env.DB, auth.row, storeId, permission);
     if (!store) return { error: json({ error: 'store_not_found' }, 404) };
     return { row: auth.row, store };
   }
   if (!env.DB) return { error: json({ error: 'database_unavailable' }, 503) };
   const row = await currentSession(request, env);
   if (!row) return { error: json({ error: 'authentication_required' }, 401) };
-  const store = await scopedStore(env.DB, row, storeId);
+  const store = await scopedStore(env.DB, row, storeId, permission);
   if (!store) return { error: json({ error: 'store_not_found' }, 404) };
   return { row, store };
 }
@@ -402,7 +403,7 @@ export function validateCustomerInput(data, { partial = false } = {}) {
 }
 
 async function handleStoreCustomerUpdate(request, env, storeId, customerId) {
-  const auth = await requireScopedStore(request, env, storeId, true);
+  const auth = await requireScopedStore(request, env, storeId, true, 'customers.manage');
   if (auth.error) return auth.error;
   const valid = validateCustomerInput(await readJson(request), { partial: true });
   if (!valid.ok) return json({ error: valid.error }, 400);
@@ -421,7 +422,7 @@ async function handleStoreCustomerUpdate(request, env, storeId, customerId) {
 }
 
 async function handleStoreCustomers(request, env, storeId) {
-  const auth = await requireScopedStore(request, env, storeId, request.method !== 'GET');
+  const auth = await requireScopedStore(request, env, storeId, request.method !== 'GET', request.method === 'GET' ? 'customers.read' : 'customers.manage');
   if (auth.error) return auth.error;
   if (request.method === 'GET') {
     const result = await env.DB.prepare(`SELECT id,store_id,user_id,name,email,phone,country,city,orders_count,total_spent_minor,last_order_at,revision,created_at,updated_at
@@ -446,7 +447,7 @@ async function handleStoreCustomers(request, env, storeId) {
 }
 
 async function handleStoreOrders(request, env, storeId, orderId = null) {
-  const auth = await requireScopedStore(request, env, storeId, request.method !== 'GET');
+  const auth = await requireScopedStore(request, env, storeId, request.method !== 'GET', request.method === 'GET' ? 'orders.read' : 'orders.manage');
   if (auth.error) return auth.error;
   if (request.method === 'GET') {
     const result = await env.DB.prepare(`SELECT id,store_id,customer_id,order_number,customer_name,customer_email,customer_country,currency,
@@ -523,7 +524,7 @@ async function handleStoreOrders(request, env, storeId, orderId = null) {
 }
 
 async function handleInventory(request, env, storeId) {
-  const auth = await requireScopedStore(request, env, storeId, request.method !== 'GET');
+  const auth = await requireScopedStore(request, env, storeId, request.method !== 'GET', request.method === 'GET' ? 'inventory.read' : 'inventory.manage');
   if (auth.error) return auth.error;
   if (request.method === 'GET') {
     const result = await env.DB.prepare(`SELECT id,product_id,actor_user_id,quantity_delta,reason,reference_type,reference_id,note,created_at
@@ -549,7 +550,7 @@ async function handleInventory(request, env, storeId) {
 }
 
 async function handleDiscounts(request, env, storeId, discountId = null) {
-  const auth = await requireScopedStore(request, env, storeId, request.method !== 'GET');
+  const auth = await requireScopedStore(request, env, storeId, request.method !== 'GET', request.method === 'GET' ? 'discounts.read' : 'discounts.manage');
   if (auth.error) return auth.error;
   if (request.method === 'GET') {
     const result = await env.DB.prepare('SELECT * FROM store_discounts WHERE store_id=? ORDER BY updated_at DESC LIMIT 200').bind(storeId).all();
@@ -581,7 +582,7 @@ async function handleDiscounts(request, env, storeId, discountId = null) {
 }
 
 async function handleShippingZones(request, env, storeId, zoneId = null) {
-  const auth = await requireScopedStore(request, env, storeId, request.method !== 'GET');
+  const auth = await requireScopedStore(request, env, storeId, request.method !== 'GET', request.method === 'GET' ? 'shipping.read' : 'shipping.manage');
   if (auth.error) return auth.error;
   if (request.method === 'GET') {
     const result = await env.DB.prepare('SELECT * FROM store_shipping_zones WHERE store_id=? ORDER BY updated_at DESC').bind(storeId).all();
@@ -609,7 +610,7 @@ async function handleShippingZones(request, env, storeId, zoneId = null) {
 }
 
 async function handleStoreDomains(request, env, storeId) {
-  const auth = await requireScopedStore(request, env, storeId, request.method !== 'GET');
+  const auth = await requireScopedStore(request, env, storeId, request.method !== 'GET', request.method === 'GET' ? 'domains.read' : 'domains.manage');
   if (auth.error) return auth.error;
   if (request.method === 'GET') {
     const result = await env.DB.prepare('SELECT id,store_id,hostname,kind,status,verified_at,created_at,updated_at FROM store_domains WHERE store_id=? ORDER BY created_at DESC').bind(storeId).all();
