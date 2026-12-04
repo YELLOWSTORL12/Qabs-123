@@ -34,16 +34,31 @@ export async function hashPassword(password, salt = crypto.getRandomValues(new U
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PASSWORD_ITERATIONS }, key, 256);
   return `pbkdf2-sha256$${PASSWORD_ITERATIONS}$${base64url(salt)}$${base64url(new Uint8Array(bits))}`;
 }
-export async function verifyPassword(password, stored) {
-  const [scheme, iterations, salt, expected] = String(stored || '').split('$');
-  if (scheme !== 'pbkdf2-sha256' || Number(iterations) !== PASSWORD_ITERATIONS || !salt || !expected) return false;
+function fromHex(value) {
+  if (typeof value !== 'string' || !/^(?:[a-f0-9]{2})+$/i.test(value)) throw new Error('invalid_hex');
+  return Uint8Array.from(value.match(/../g), part => parseInt(part, 16));
+}
+function constantTimeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let mismatch = 0;
+  for (let index = 0; index < a.length; index++) mismatch |= a.charCodeAt(index) ^ b.charCodeAt(index);
+  return mismatch === 0;
+}
+export async function verifyPassword(password, user) {
+  if (typeof password !== 'string' || !user) return false;
+  const stored = String(user.password_hash || '');
   try {
-    const candidate = await hashPassword(password, fromBase64url(salt));
-    const expectedValue = `pbkdf2-sha256$${iterations}$${salt}$${expected}`;
-    if (candidate.length !== expectedValue.length) return false;
-    let mismatch = 0;
-    for (let index = 0; index < candidate.length; index++) mismatch |= candidate.charCodeAt(index) ^ expectedValue.charCodeAt(index);
-    return mismatch === 0;
+    if (stored.startsWith('pbkdf2-sha256$')) {
+      const [scheme, iterations, salt, expected] = stored.split('$');
+      if (scheme !== 'pbkdf2-sha256' || Number(iterations) !== PASSWORD_ITERATIONS || !salt || !expected) return false;
+      return constantTimeEqual(await hashPassword(password, fromBase64url(salt)), stored);
+    }
+    const iterations = Number(user.iterations);
+    if (!/^[a-f0-9]{64}$/i.test(stored) || !Number.isInteger(iterations) || iterations < 100000 || iterations > 600000 || !user.salt) return false;
+    const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: fromHex(user.salt), iterations }, key, 256);
+    const candidate = Array.from(new Uint8Array(bits), byte => byte.toString(16).padStart(2, '0')).join('');
+    return constantTimeEqual(candidate, stored.toLowerCase());
   } catch { return false; }
 }
 function json(body, status = 200, headers = {}) {
@@ -229,8 +244,32 @@ function profile(row) {
 }
 async function handleRegister(request, env) {
   if (!originAllowed(request, env)) return json({ error: 'origin_not_allowed' }, 403);
-  // Fail closed: public signup stays disabled until email verification is implemented and tested.
-  return json({ error: 'registration_disabled_until_email_verification' }, 503);
+  if (env.APP_ENV !== 'preview' || env.PREVIEW_EMAIL_VERIFICATION_BYPASS !== 'true') return json({ error: 'registration_disabled_until_email_verification' }, 503);
+  if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
+  const data = await readJson(request);
+  const valid = validateRegistration(data);
+  if (!valid.ok) return json({ error: valid.error }, 400);
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  if (!await rateLimit(env.DB, 'register-ip:' + ip, 5, 3600)) return json({ error: 'too_many_attempts' }, 429);
+  if (!await rateLimit(env.DB, 'register-email:' + valid.email, 3, 3600)) return json({ error: 'too_many_attempts' }, 429);
+  const existing = await env.DB.prepare('SELECT id FROM users WHERE email=? COLLATE NOCASE').bind(valid.email).first();
+  if (existing) return json({ error: 'registration_unavailable' }, 409);
+  const id = crypto.randomUUID();
+  const passwordHash = await hashPassword(valid.password);
+  const now = new Date().toISOString();
+  try {
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO users(id,email,password_hash,display_name,business_name,business_type,status,email_verified_at,created_at,updated_at) VALUES(?,?,?,?,?,?,'active',NULL,?,?)").bind(id, valid.email, passwordHash, valid.displayName, valid.businessName, valid.businessType, now, now),
+      env.DB.prepare("INSERT INTO user_roles(user_id,role_id) VALUES(?, 'role_customer')").bind(id),
+      env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome,metadata_json) VALUES(?,?,'auth.register.preview','user',?,'success',?)").bind(crypto.randomUUID(), id, id, JSON.stringify({ emailVerificationBypassed: true, environment: 'preview' }))
+    ]);
+  } catch (error) {
+    const duplicate = await env.DB.prepare('SELECT id FROM users WHERE email=? COLLATE NOCASE').bind(valid.email).first();
+    if (duplicate) return json({ error: 'registration_unavailable' }, 409);
+    throw error;
+  }
+  const session = await createSession(env.DB, id);
+  return json({ ok: true, previewEmailVerificationBypassed: true }, 201, { 'Set-Cookie': sessionCookie(session.token, env) });
 }
 async function handleLogin(request, env) {
   if (!originAllowed(request, env)) return json({ error: 'origin_not_allowed' }, 403);
@@ -241,8 +280,8 @@ async function handleLogin(request, env) {
   if (!email || !password || password.length > 128) return json({ error: 'invalid_credentials' }, 400);
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   if (!await rateLimit(env.DB, `login:${email}:${ip}`, 10, 900)) return json({ error: 'too_many_attempts' }, 429);
-  const user = await env.DB.prepare("SELECT id,password_hash,status FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
-  if (!user || user.status !== 'active' || !await verifyPassword(password, user.password_hash)) return json({ error: 'invalid_credentials' }, 401);
+  const user = await env.DB.prepare("SELECT id,password_hash,salt,iterations,status FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
+  if (!user || user.status !== 'active' || !await verifyPassword(password, user)) return json({ error: 'invalid_credentials' }, 401);
   const session = await createSession(env.DB, user.id);
   await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'auth.login','user',?,'success')").bind(crypto.randomUUID(), user.id, user.id).run();
   return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(session.token, env) });
