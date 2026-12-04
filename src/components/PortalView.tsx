@@ -293,6 +293,23 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     }
   };
 
+  const handleSubmitServerStore = async (storeId: string) => {
+    if (storeMutationBusy) return;
+    setStoreMutationBusy(true);
+    try {
+      const result = await studioApi.submitStoreDraft(storeId);
+      const row = result?.store as ServerStoreDraft | undefined;
+      if (!row?.id) throw new Error('store_submit_response_invalid');
+      const mapped = toStoreInstance(row, user.id);
+      setServerStores(prev => prev.map(store => store.id === mapped.id ? mapped : store));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'store_submit_failed';
+      window.alert(isAr ? 'تعذر إرسال المتجر للمراجعة: ' + message : 'Could not submit store for review: ' + message);
+    } finally {
+      setStoreMutationBusy(false);
+    }
+  };
+
   const handleAddProductSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!prodNameAr.trim() || !currentStore) return;
@@ -448,7 +465,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
           {currentStore.approvalStatus !== 'approved_published' &&
             currentStore.approvalStatus !== 'pending_review' && (
               <button
-                onClick={() => submitStoreForApproval(currentStore.id)}
+                onClick={() => handleSubmitServerStore(currentStore.id)}
                 className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
               >
                 <Send className="w-3.5 h-3.5" />
