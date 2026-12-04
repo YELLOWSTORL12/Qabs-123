@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Menu, X, LayoutDashboard, Store, PlusCircle, Palette, FileText, ShoppingBag, Package, Truck, Users, Tag, CreditCard, Globe, Puzzle, BarChart3, Settings, Building2 } from 'lucide-react';
+import { Menu, X, LayoutDashboard, Store, PlusCircle, Palette, FileText, ShoppingBag, Package, Truck, Users, Tag, CreditCard, Globe, Puzzle, BarChart3, Settings, Building2, Headphones, Bell, Sparkles, ClipboardList } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
 
 type NavItem = { slug: string; ar: string; en: string; desc: string; icon: React.ElementType; badge?: string };
@@ -24,11 +24,15 @@ const groups: { ar: string; en: string; items: NavItem[] }[] = [
     { slug: 'shipping', ar: 'الشحن', en: 'Shipping', desc: 'المناطق والأسعار والتوصيل', icon: Truck },
     { slug: 'domains', ar: 'النطاقات', en: 'Domains', desc: 'ربط نطاق مستقل', icon: Globe },
     { slug: 'apps', ar: 'التطبيقات', en: 'Apps', desc: 'التكاملات والإضافات', icon: Puzzle },
-    { slug: 'analytics', ar: 'التحليلات', en: 'Analytics', desc: 'المبيعات والأداء', icon: BarChart3 },
+    { slug: 'analytics', ar: 'التحليلات', en: 'Analytics', desc: 'المبيعات والأداء من قاعدة البيانات', icon: BarChart3 },
+    { slug: 'wallet', ar: 'المحفظة والأرصدة', en: 'Wallet & balances', desc: 'الأرصدة وسجل الاستخدام', icon: Sparkles },
+    { slug: 'notifications', ar: 'الإشعارات', en: 'Notifications', desc: 'التنبيهات وحالة القراءة', icon: Bell },
   ]},
   { ar: 'الحساب والخدمات', en: 'Account & services', items: [
     { slug: 'settings', ar: 'الإعدادات', en: 'Settings', desc: 'بيانات المتجر والصلاحيات', icon: Settings },
     { slug: 'formation', ar: 'تأسيس الشركات', en: 'Company Formation', desc: 'الطلبات والملفات والوثائق', icon: Building2 },
+    { slug: 'services', ar: 'طلبات الخدمات', en: 'Service Requests', desc: 'إنشاء ومتابعة الطلبات', icon: ClipboardList },
+    { slug: 'support', ar: 'الدعم والتذاكر', en: 'Support & Tickets', desc: 'المراسلات ومتابعة الدعم', icon: Headphones },
   ]},
 ];
 
