@@ -701,8 +701,8 @@ async function issuePasswordResetToken(db, userId) {
 
 async function handlePasswordForgot(request, env) {
   if (!originAllowed(request, env)) return json({ error: 'origin_not_allowed' }, 403);
-  if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
   if (env.APP_ENV !== 'preview' || env.PREVIEW_EMAIL_VERIFICATION_BYPASS !== 'true') return json({ error: 'password_recovery_not_configured' }, 503);
+  if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
   const data = await readJson(request);
   const email = normalizeEmail(data?.email);
   if (!email) return json({ error: 'invalid_email' }, 400);
