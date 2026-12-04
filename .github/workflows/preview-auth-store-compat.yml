@@ -45,6 +45,7 @@ jobs:
           # actual legacy table names present in isolated Preview.
           db.executescript("""
           CREATE TABLE requests(id TEXT PRIMARY KEY);
+          CREATE TABLE formation_documents(id TEXT PRIMARY KEY, request_id TEXT, owner_id TEXT, kind TEXT, status TEXT, created_at TEXT);
           CREATE TABLE store_products(
             id TEXT PRIMARY KEY, store_id TEXT NOT NULL REFERENCES stores(id),
             owner_user_id TEXT NOT NULL REFERENCES users(id), title TEXT NOT NULL,
@@ -65,10 +66,12 @@ jobs:
           required = {'store_customers','store_orders','store_order_items','store_inventory_movements',
                       'store_discounts','store_shipping_zones','store_domains','subscriptions','invoices',
                       'subscription_invoices','payment_transactions','wallet_accounts','wallet_ledger_entries',
-                      'formation_cases','formation_documents','notifications','email_messages',
+                      'formation_cases','formation_case_documents','notifications','email_messages',
                       'support_tickets','support_ticket_messages','store_member_permissions','idempotency_keys'}
           assert required.issubset(names), required - names
           cols = {row[1] for row in db.execute("PRAGMA table_info(store_customers)")}
           assert 'revision' in cols
+          legacy_cols = {row[1] for row in db.execute('PRAGMA table_info(formation_documents)')}
+          assert 'request_id' in legacy_cols
           print('migrations 0006/0007 SQLite data-plane schema smoke test passed')
           PY
