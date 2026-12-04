@@ -45,7 +45,7 @@ function sessionCookie(response) {
 async function register(email, password, displayName) {
   const result = await request('/auth/register', {
     method: 'POST',
-    body: { email, password, displayName, businessType: 'individual' }
+    body: { email, password, displayName, businessType: 'individual', role: 'admin', roles: ['owner', 'admin'] }
   });
   assert.equal(result.response.status, 201, `synthetic registration failed: HTTP ${result.response.status}`);
   assert.equal(result.payload?.previewEmailVerificationBypassed, true);
@@ -61,6 +61,7 @@ async function profile(cookie) {
 
 const cookieA = await register(emailA, passwordA, 'Synthetic Preview A');
 const profileA = await profile(cookieA);
+assert.equal(profileA.role, 'customer', 'public registration must ignore client-supplied privileged roles');
 assert.equal(profileA.role, 'customer', 'new public signups must receive only the customer role');
 const created = await request('/store-drafts', {
   method: 'POST', cookie: cookieA, csrf: profileA.csrfToken,
@@ -77,6 +78,8 @@ assert.ok(ownList.payload?.stores?.some((store) => store.id === storeId));
 const cookieB = await register(emailB, passwordB, 'Synthetic Preview B');
 const profileB = await profile(cookieB);
 const foreignList = await request('/store-drafts', { cookie: cookieB });
+const reviewerQueueAsCustomer = await request('/admin/store-reviews', { cookie: cookieB });
+assert.equal(reviewerQueueAsCustomer.response.status, 403, 'customer must not access the reviewer queue');
 assert.equal(foreignList.response.status, 200);
 assert.equal(foreignList.payload?.stores?.some((store) => store.id === storeId), false);
 
@@ -94,11 +97,22 @@ const customerReview = await request(`/admin/store-drafts/${storeId}/review`, {
 });
 assert.equal(customerReview.response.status, 403, 'customer must not approve stores');
 
+const csrfRejectedUpdate = await request(`/store-drafts/${storeId}`, {
+  method: 'PATCH', cookie: cookieA,
+  body: { name: 'CSRF bypass attempt' }
+});
+assert.equal(csrfRejectedUpdate.response.status, 403, 'store mutation must require a valid CSRF token');
+
 const submitted = await request(`/store-drafts/${storeId}/submit`, {
   method: 'POST', cookie: cookieA, csrf: profileA.csrfToken
 });
 assert.equal(submitted.response.status, 200);
 assert.equal(submitted.payload?.store?.status, 'submitted');
+
+const csrfRejectedLogout = await request('/auth/logout', {
+  method: 'POST', cookie: cookieA, csrf: 'invalid-csrf-token'
+});
+assert.equal(csrfRejectedLogout.response.status, 403, 'logout must reject an invalid CSRF token');
 
 const logout = await request('/auth/logout', {
   method: 'POST', cookie: cookieA, csrf: profileA.csrfToken
