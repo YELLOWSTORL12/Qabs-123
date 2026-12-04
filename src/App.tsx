@@ -23,6 +23,7 @@ import { NewStoreModal } from './components/NewStoreModal.tsx';
 import { AIChatModal } from './components/AIChatModal.tsx';
 import { AuthModal } from './components/AuthModal.tsx';
 import { ResetPasswordView } from './components/ResetPasswordView.tsx';
+import { EmailVerificationView } from './components/EmailVerificationView.tsx';
 import { ContentEditorModal } from './components/ContentEditorModal.tsx';
 import { Footer } from './components/Footer.tsx';
 import { LocalBackupButton } from './components/LocalBackupButton.tsx';
@@ -34,12 +35,18 @@ const readWorkspaceRoute = () => window.location.hash.match(/^#\/workspace\/([^?
 
 const MainLayout: React.FC = () => {
   const { mode, toastMessage, language, workspaceStorageBlocked, setMode, setAuthModalOpen, setAuthMode } = useApp();
+  const readEmailVerificationToken = () => {
+    const prefix = '#/verify-email/';
+    const value = window.location.hash.startsWith(prefix) ? window.location.hash.slice(prefix.length) : '';
+    return value.length === 64 && [...value].every(char => '0123456789abcdefABCDEF'.includes(char)) ? value : '';
+  };
   const readResetToken = () => {
     const prefix = '#/reset-password/';
     const value = window.location.hash.startsWith(prefix) ? window.location.hash.slice(prefix.length) : '';
     return value.length === 64 && [...value].every(char => '0123456789abcdefABCDEF'.includes(char)) ? value : '';
   };
   const [resetToken, setResetToken] = useState(readResetToken);
+  const [emailVerificationToken, setEmailVerificationToken] = useState(readEmailVerificationToken);
   const [workspaceRoute, setWorkspaceRoute] = useState(readWorkspaceRoute);
 
   useEffect(() => {
@@ -54,7 +61,7 @@ const MainLayout: React.FC = () => {
   }, [setMode, setAuthMode, setAuthModalOpen]);
 
   useEffect(() => {
-    const syncResetRoute = () => { setResetToken(readResetToken()); setWorkspaceRoute(readWorkspaceRoute()); };
+    const syncResetRoute = () => { setResetToken(readResetToken()); setEmailVerificationToken(readEmailVerificationToken()); setWorkspaceRoute(readWorkspaceRoute()); };
     window.addEventListener('hashchange', syncResetRoute);
     window.addEventListener('popstate', syncResetRoute);
     return () => { window.removeEventListener('hashchange', syncResetRoute); window.removeEventListener('popstate', syncResetRoute); };
@@ -67,6 +74,7 @@ const MainLayout: React.FC = () => {
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const handleOpenFormationWithState = (stateCode?: string) => { if (stateCode) setSelectedStateCode(stateCode); setFormationModalOpen(true); };
   if (resetToken) return <ResetPasswordView token={resetToken} onBackToLogin={returnToLogin} />;
+  if (emailVerificationToken) return <EmailVerificationView token={emailVerificationToken} onBackToLogin={returnToLogin} />;
   const showServerCommerce = mode === 'portal' && SERVER_COMMERCE_SECTIONS.has(workspaceRoute);
   const showServerOperations = mode === 'portal' && SERVER_OPERATION_SECTIONS.has(workspaceRoute);
 
