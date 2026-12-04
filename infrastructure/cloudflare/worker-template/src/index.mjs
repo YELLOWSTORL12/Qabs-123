@@ -241,6 +241,90 @@ async function handleStoreReview(request, env, storeId) {
   ).bind(crypto.randomUUID(), auth.row.id, transition.audit, 'store', storeId, 'success', JSON.stringify({ from: transition.from, to: transition.to, note: valid.note || null })).run();
   return json({ store: updated });
 }
+
+export function validateProductInput(data, { partial = false } = {}) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: 'invalid_json' };
+  const title = data.title === undefined && partial ? undefined : typeof data.title === 'string' ? data.title.trim() : '';
+  const description = data.description === undefined && partial ? undefined : typeof data.description === 'string' ? data.description.trim() : null;
+  const priceCents = data.price_cents === undefined && partial ? undefined : Number(data.price_cents);
+  const stock = data.stock === undefined && partial ? undefined : Number(data.stock);
+  const status = data.status === undefined && partial ? undefined : data.status;
+  if (title !== undefined && (!title || title.length > 180)) return { ok: false, error: 'invalid_product_title' };
+  if (description !== undefined && (description === null || description.length > 5000)) return { ok: false, error: 'invalid_product_description' };
+  if (priceCents !== undefined && (!Number.isSafeInteger(priceCents) || priceCents < 0 || priceCents > 100000000)) return { ok: false, error: 'invalid_product_price' };
+  if (stock !== undefined && (!Number.isSafeInteger(stock) || stock < 0 || stock > 1000000)) return { ok: false, error: 'invalid_product_stock' };
+  if (status !== undefined && !['draft', 'published', 'archived'].includes(status)) return { ok: false, error: 'invalid_product_status' };
+  if (!partial && (title === undefined || priceCents === undefined || stock === undefined)) return { ok: false, error: 'missing_product_fields' };
+  if (partial && [title, description, priceCents, stock, status].every(v => v === undefined)) return { ok: false, error: 'empty_product_update' };
+  return { ok: true, values: { title, description, priceCents, stock, status } };
+}
+async function ensureProductSchema(db) {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS store_products (
+    id TEXT PRIMARY KEY,
+    store_id TEXT NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+    owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 180),
+    description TEXT NOT NULL DEFAULT '',
+    price_cents INTEGER NOT NULL CHECK(price_cents BETWEEN 0 AND 100000000),
+    stock INTEGER NOT NULL DEFAULT 0 CHECK(stock BETWEEN 0 AND 1000000),
+    currency TEXT NOT NULL DEFAULT 'USD' CHECK(length(currency)=3),
+    status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','published','archived')),
+    revision INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`).run();
+  await db.prepare('CREATE INDEX IF NOT EXISTS idx_store_products_owner_store_updated ON store_products(owner_user_id,store_id,updated_at DESC)').run();
+}
+async function productStoreAccess(db, userId, storeId) {
+  return db.prepare('SELECT id FROM stores WHERE id=? AND owner_user_id=?').bind(storeId, userId).first();
+}
+async function handleProducts(request, env, storeId) {
+  if (!env.DB) return json({ error: 'database_unavailable' }, 503);
+  const user = await currentSession(request, env);
+  if (!user) return json({ error: 'authentication_required' }, 401);
+  await ensureProductSchema(env.DB);
+  if (!await productStoreAccess(env.DB, user.id, storeId)) return json({ error: 'store_not_found' }, 404);
+  if (request.method === 'GET') {
+    const result = await env.DB.prepare('SELECT id,store_id,title,description,price_cents,stock,currency,status,revision,created_at,updated_at FROM store_products WHERE store_id=? AND owner_user_id=? ORDER BY updated_at DESC LIMIT 100').bind(storeId, user.id).all();
+    return json({ products: result.results || [] });
+  }
+  if (request.method === 'POST') {
+    const auth = await mutationSession(request, env);
+    if (auth.error) return auth.error;
+    const valid = validateProductInput(await readJson(request));
+    if (!valid.ok) return json({ error: valid.error }, 400);
+    const { title, description, priceCents, stock, status } = valid.values;
+    const id = crypto.randomUUID(), now = new Date().toISOString();
+    await env.DB.prepare('INSERT INTO store_products(id,store_id,owner_user_id,title,description,price_cents,stock,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(id, storeId, auth.row.id, title, description || '', priceCents, stock, status || 'draft', now, now).run();
+    await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'product.create','product',?,'success')").bind(crypto.randomUUID(), auth.row.id, id).run();
+    const product = await env.DB.prepare('SELECT id,store_id,title,description,price_cents,stock,currency,status,revision,created_at,updated_at FROM store_products WHERE id=? AND owner_user_id=?').bind(id, auth.row.id).first();
+    return json({ product }, 201);
+  }
+  return json({ error: 'method_not_allowed' }, 405, { Allow: 'GET, POST' });
+}
+async function handleProductUpdate(request, env, storeId, productId) {
+  const auth = await mutationSession(request, env);
+  if (auth.error) return auth.error;
+  await ensureProductSchema(env.DB);
+  if (!await productStoreAccess(env.DB, auth.row.id, storeId)) return json({ error: 'store_not_found' }, 404);
+  const valid = validateProductInput(await readJson(request), { partial: true });
+  if (!valid.ok) return json({ error: valid.error }, 400);
+  const data = valid.values, revision = Number(request.headers.get('If-Match'));
+  if (!Number.isSafeInteger(revision) || revision < 1) return json({ error: 'product_revision_required' }, 428);
+  const existing = await env.DB.prepare('SELECT id FROM store_products WHERE id=? AND store_id=? AND owner_user_id=?').bind(productId, storeId, auth.row.id).first();
+  if (!existing) return json({ error: 'product_not_found' }, 404);
+  const now = new Date().toISOString();
+  const updated = await env.DB.prepare(`UPDATE store_products SET
+    title=COALESCE(?,title), description=COALESCE(?,description), price_cents=COALESCE(?,price_cents),
+    stock=COALESCE(?,stock), status=COALESCE(?,status), revision=revision+1, updated_at=?
+    WHERE id=? AND store_id=? AND owner_user_id=? AND revision=?
+    RETURNING id,store_id,title,description,price_cents,stock,currency,status,revision,created_at,updated_at`
+  ).bind(data.title ?? null, data.description ?? null, data.priceCents ?? null, data.stock ?? null, data.status ?? null, now, productId, storeId, auth.row.id, revision).first();
+  if (!updated) return json({ error: 'product_revision_conflict' }, 409);
+  await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'product.update','product',?,'success')").bind(crypto.randomUUID(), auth.row.id, productId).run();
+  return json({ product: updated });
+}
+
 function profile(row) {
   return { id: row.id, email: row.email, displayName: row.display_name, businessName: row.business_name, businessType: row.business_type, role: row.role, csrfToken: row.csrf_token };
 }
@@ -319,6 +403,12 @@ export default {
       return json({ error: 'preview_assets_not_configured' }, 503);
     }
     const path = url.pathname.slice('/studio/api'.length);
+
+
+    const productsMatch = path.match(/^\\/stores\\/([A-Za-z0-9-]+)\\/products$/);
+    if (productsMatch && ['GET','POST'].includes(request.method)) return handleProducts(request, env, productsMatch[1]);
+    const productMatch = path.match(/^\\/stores\\/([A-Za-z0-9-]+)\\/products\\/([A-Za-z0-9-]+)$/);
+    if (productMatch && request.method === 'PATCH') return handleProductUpdate(request, env, productMatch[1], productMatch[2]);
 
     if (request.method === 'GET' && path === '/admin/store-reviews') return handleStoreReviewQueue(request, env);
     const storeReviewMatch = path.match(/^\/admin\/store-drafts\/([A-Za-z0-9-]+)\/review$/);
