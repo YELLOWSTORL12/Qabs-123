@@ -405,9 +405,9 @@ export default {
     const path = url.pathname.slice('/studio/api'.length);
 
 
-    const productsMatch = path.match(/^\\/stores\\/([A-Za-z0-9-]+)\\/products$/);
+    const productsMatch = path.match(/^\/stores\/([A-Za-z0-9-]+)\/products$/);
     if (productsMatch && ['GET','POST'].includes(request.method)) return handleProducts(request, env, productsMatch[1]);
-    const productMatch = path.match(/^\\/stores\\/([A-Za-z0-9-]+)\\/products\\/([A-Za-z0-9-]+)$/);
+    const productMatch = path.match(/^\/stores\/([A-Za-z0-9-]+)\/products\/([A-Za-z0-9-]+)$/);
     if (productMatch && request.method === 'PATCH') return handleProductUpdate(request, env, productMatch[1], productMatch[2]);
 
     if (request.method === 'GET' && path === '/admin/store-reviews') return handleStoreReviewQueue(request, env);
