@@ -1,5 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
+import { createStudioApi } from '../services/studioApi.mjs';
+import type { StoreInstance } from '../types/index.ts';
+
+const studioApi = createStudioApi();
+type ServerStoreDraft = { id: string; name: string; slug: string; status: string; review_note?: string | null; created_at: string; updated_at: string };
+const toStoreInstance = (row: ServerStoreDraft, ownerId: string): StoreInstance => ({
+  id: row.id, ownerId, name: row.name, subdomain: row.slug, currency: 'USD', theme: 'gold_executive',
+  productsCount: 0, ordersCount: 0, totalRevenue: 0, createdAt: row.created_at,
+  status: row.status === 'suspended' ? 'suspended' : row.status === 'published' ? 'active' : 'draft',
+  approvalStatus: row.status === 'submitted' ? 'pending_review' : row.status === 'changes_requested' ? 'changes_requested' : row.status === 'rejected' ? 'rejected' : row.status === 'approved' || row.status === 'published' ? 'approved_published' : 'draft',
+  adminReviewNotes: row.review_note || undefined, paymentConnected: false, paymentApprovalStatus: 'unconfigured', gatewayType: 'Tap'
+});
 import {
   LayoutDashboard,
   Store,
@@ -101,6 +113,34 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   } = useApp();
 
   const isAr = language === 'ar';
+  const [serverStores, setServerStores] = useState<StoreInstance[]>([]);
+  const [serverStoresLoaded, setServerStoresLoaded] = useState(false);
+  const [serverStoresError, setServerStoresError] = useState<string | null>(null);
+  const [storeMutationBusy, setStoreMutationBusy] = useState(false);
+  const refreshServerStores = async () => {
+    const payload = await studioApi.listStoreDrafts();
+    const rows = Array.isArray(payload?.stores) ? payload.stores as ServerStoreDraft[] : [];
+    setServerStores(rows.map(row => toStoreInstance(row, user.id)));
+    setServerStoresError(null);
+    setServerStoresLoaded(true);
+  };
+  useEffect(() => {
+    let active = true;
+    setServerStoresLoaded(false);
+    if (!user.id || user.id === 'guest') { setServerStores([]); setServerStoresLoaded(true); return () => { active = false; }; }
+    studioApi.listStoreDrafts().then(payload => {
+      if (!active) return;
+      const rows = Array.isArray(payload?.stores) ? payload.stores as ServerStoreDraft[] : [];
+      setServerStores(rows.map(row => toStoreInstance(row, user.id)));
+      setServerStoresError(null);
+      setServerStoresLoaded(true);
+    }).catch(error => {
+      if (!active) return;
+      setServerStoresError(error instanceof Error ? error.message : 'store_list_failed');
+      setServerStoresLoaded(true);
+    });
+    return () => { active = false; };
+  }, [user.id]);
   const tabSlugs: Record<ClientTab, string> = {
     overview: 'overview', my_stores: 'stores', create_store: 'create-store', store_design: 'design',
     pages: 'pages', products: 'products', inventory: 'inventory', orders: 'orders',
@@ -132,11 +172,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     };
   }, []);
 
-  // UI-level demo scoping: non-admin profiles see only owned or explicitly assigned stores.
-  // This is not a security boundary; production tenant isolation requires server authorization.
-  const visibleStores = user.role === 'super_admin'
-    ? stores
-    : stores.filter(store => store.ownerId === user.id || store.ownerEmail?.toLowerCase() === user.email.toLowerCase() || staff.some(member => member.status === 'active' && member.storeId === store.id && member.email.toLowerCase() === user.email.toLowerCase()));
+  // Store visibility comes only from the authenticated, owner-scoped API.
+  const visibleStores = serverStores;
   const visibleCompanies = user.role === 'super_admin' ? companies : companies.filter(company => company.ownerId === user.id);
   const currentStore = visibleStores.find(s => s.id === activeStoreId) || visibleStores[0];
   const storeProducts = products.filter(p => p.storeId === currentStore?.id);
@@ -228,44 +265,32 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     { id: 'company_formation', labelAr: 'تأسيس الشركات', labelEn: 'Company Formation', descAr: 'تأسيس الكيانات وإدارة الملفات والوثائق', icon: Building2, badge: visibleCompanies.length }
   ];
 
-  const handleInlineCreateStore = (e: React.FormEvent) => {
+  const handleInlineCreateStore = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = newStoreName.trim();
-    const cleanSlug = newStoreSubdomain.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
-    if (cleanName.length < 2 || !/^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?$/.test(cleanSlug)) {
-      window.alert(isAr ? 'أدخل اسم متجر صحيحاً ورابطاً فرعياً من 3 إلى 32 حرفاً إنجليزياً أو رقماً.' : 'Enter a valid store name and a 3–32 character English subdomain.');
+    if (cleanName.length < 2 || cleanName.length > 100) {
+      window.alert(isAr ? 'أدخل اسم متجر من حرفين إلى 100 حرف.' : 'Enter a store name between 2 and 100 characters.');
       return;
     }
-    if (stores.some(store => store.subdomain.toLowerCase() === `${cleanSlug}.qabs1.store`)) {
-      window.alert(isAr ? 'الرابط الفرعي مستخدم بالفعل. اختر رابطاً آخر.' : 'That subdomain is already in use. Choose another.');
-      return;
+    if (storeMutationBusy) return;
+    setStoreMutationBusy(true);
+    try {
+      const result = await studioApi.createStoreDraft({ name: cleanName });
+      const created = result?.store as ServerStoreDraft | undefined;
+      if (!created?.id) throw new Error('store_create_response_invalid');
+      const mapped = toStoreInstance(created, user.id);
+      setServerStores(prev => [mapped, ...prev.filter(store => store.id !== mapped.id)]);
+      setActiveStoreId(mapped.id);
+      setNewStoreName('');
+      setNewStoreSubdomain('');
+      setServerStoresError(null);
+      navigateToTab('overview');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'store_create_failed';
+      window.alert(isAr ? 'تعذر حفظ المتجر على الخادم: ' + message : 'The store could not be saved on the server: ' + message);
+    } finally {
+      setStoreMutationBusy(false);
     }
-    const tpl = storeTemplates.find(t => t.id === newStoreTemplate) || storeTemplates[0];
-    addStore({
-      name: cleanName,
-      ownerName: user.name,
-      ownerEmail: user.email,
-      activityAr: newStoreActivity,
-      activityEn: newStoreActivity,
-      country: newStoreCountry,
-      defaultLanguage: newStoreLang,
-      subdomain: `${cleanSlug}.qabs1.store`,
-      currency: newStoreCurrency,
-      taxRate: newStoreCountry === 'SA' ? 15 : newStoreCountry === 'AE' ? 5 : 0,
-      theme: tpl?.theme || 'gold_executive',
-      templateId: tpl?.id || 'tpl_luxury_gold',
-      primaryColor: tpl?.primaryColor || '#004457',
-      accentColor: tpl?.accentColor || '#C8A24A',
-      fontFamily: tpl?.fontFamily || 'Cairo',
-      status: 'draft',
-      approvalStatus: 'draft',
-      paymentConnected: false,
-      paymentApprovalStatus: 'unconfigured',
-      gatewayType: 'Tap'
-    });
-    setNewStoreName('');
-    setNewStoreSubdomain('');
-    navigateToTab('overview');
   };
 
   const handleAddProductSubmit = (e: React.FormEvent) => {
@@ -317,14 +342,19 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#071D2B] p-8 space-y-4">
           <Store className="w-12 h-12 mx-auto text-[#00A896]" />
           <h2 className="text-xl font-black text-[#004457] dark:text-white">
-            {isAr ? 'لا توجد متاجر مرتبطة بهذا الملف التجريبي' : 'No stores are linked to this demo profile'}
+            {serverStoresLoaded ? (isAr ? 'لا توجد متاجر محفوظة لهذا الحساب' : 'No stores saved for this account') : (isAr ? 'جارٍ تحميل متاجرك...' : 'Loading your stores...')}
           </h2>
           <p className="text-sm text-slate-500">
-            {isAr ? 'أنشئ متجرك الأول لبدء إدارة المنتجات والطلبات.' : 'Create your first store to manage products and orders.'}
+            {serverStoresError ? (isAr ? 'تعذر تحميل المتاجر من الخادم: ' + serverStoresError : 'Could not load stores from the server: ' + serverStoresError) : (isAr ? 'تُحمّل المتاجر من حسابك المحمي على الخادم.' : 'Stores are loaded from your authenticated server account.')}
           </p>
-          <button type="button" onClick={onOpenStoreModal} className="rounded-xl bg-[#004457] px-5 py-3 text-sm font-bold text-white">
-            {isAr ? 'إنشاء متجر' : 'Create Store'}
-          </button>
+          <div className="flex flex-wrap justify-center gap-3">
+            <button type="button" disabled={!serverStoresLoaded || !!serverStoresError} onClick={() => navigateToTab('create_store')} className="rounded-xl bg-[#004457] px-5 py-3 text-sm font-bold text-white disabled:opacity-50">
+              {isAr ? 'إنشاء متجر' : 'Create Store'}
+            </button>
+            <button type="button" onClick={() => refreshServerStores().catch(error => setServerStoresError(error instanceof Error ? error.message : 'store_list_failed'))} className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold">
+              {isAr ? 'إعادة التحميل' : 'Refresh'}
+            </button>
+          </div>
         </div>
       </div>
     );
