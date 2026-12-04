@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/preview-auth-schema-compat-20261204
+      - fix/preview-auth-store-schema-compat-20261204
   workflow_dispatch:
 
 permissions:
