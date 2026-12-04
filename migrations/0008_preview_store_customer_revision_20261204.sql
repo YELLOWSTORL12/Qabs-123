@@ -1,3 +1,4 @@
--- Make the customer revision used by optimistic concurrency explicit for databases
--- that already applied 0006 before the customer API change.
-ALTER TABLE store_customers ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
+-- 0006 creates revision on fresh preview databases. Keep this follow-up
+-- migration replay-safe for databases where 0006 already ran.
+CREATE INDEX IF NOT EXISTS idx_store_customers_store_revision
+  ON store_customers(store_id, revision);
