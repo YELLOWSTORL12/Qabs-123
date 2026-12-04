@@ -250,7 +250,7 @@ test('store review authorization and transitions stay enforced server-side', asy
   assert.match(source, /if \(!\['owner', 'admin'\]\.includes\(auth\.row\.role\)\)/);
   assert.match(source, /store_review_forbidden/);
   assert.ok(source.includes("path === '/admin/store-reviews'"));
-  assert.ok(source.includes("const storeReviewMatch = path.match(/^\/admin\/store-drafts\/([A-Za-z0-9-]+)\/review$/);"));
+  assert.ok(source.includes(String.raw`const storeReviewMatch = path.match(/^\/admin\/store-drafts\/([A-Za-z0-9-]+)\/review$/);`));
   assert.match(source, /approve: \{ from: \['submitted'\], to: 'approved'/);
   assert.match(source, /request_changes: \{ from: \['submitted'\], to: 'changes_requested'/);
   assert.match(source, /reject: \{ from: \['submitted'\], to: 'rejected'/);
