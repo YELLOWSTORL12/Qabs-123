@@ -37,7 +37,7 @@ const MainLayout: React.FC = () => {
   // /studio is the canonical workspace entry and must never expose the public
   // landing page as if it were the authenticated Studio application.
   useEffect(() => {
-    const path = window.location.pathname.replace(/\\/+$/, '') || '/';
+    const path = window.location.pathname.replace(/\/+$/, '') || '/';
     const authRoutes: Record<string, 'login' | 'register' | 'recover'> = {
       '/login': 'login',
       '/signup': 'register',
