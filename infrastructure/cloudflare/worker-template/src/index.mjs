@@ -306,7 +306,14 @@ export default {
     const url = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Allow': 'GET, POST, OPTIONS', 'Cache-Control': 'no-store' } });
     if (url.pathname === '/health' && request.method === 'GET') return json({ service: 'QABS Preview Auth API', environment: env.APP_ENV || 'preview', productionReady: false });
-    if (!url.pathname.startsWith('/studio/api/')) return json({ error: 'not_found' }, 404);
+    if (url.pathname.startsWith('/studio/api/')) {
+      const path = url.pathname.slice('/studio/api'.length);
+      if (request.method === 'GET' && path === '/config') return json({ environment: env.APP_ENV || 'preview', registrationEnabled: env.APP_ENV === 'preview' && env.PREVIEW_EMAIL_VERIFICATION_BYPASS === 'true', emailVerificationRequired: !(env.APP_ENV === 'preview' && env.PREVIEW_EMAIL_VERIFICATION_BYPASS === 'true'), productionReady: false });
+    } else if (env.ASSETS) {
+      return env.ASSETS.fetch(request);
+    } else {
+      return json({ error: 'preview_assets_not_configured' }, 503);
+    }
     const path = url.pathname.slice('/studio/api'.length);
 
     if (request.method === 'GET' && path === '/admin/store-reviews') return handleStoreReviewQueue(request, env);
