@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPasswordRecoveryHandler } from './passwordRecovery.mjs';
+import { createPasswordRecoveryHandler } from '../infrastructure/cloudflare/worker-template/src/passwordRecovery.mjs';
 
-const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
+const json = (body, status = 200) => new Response(JSON.stringify(body));
 const readJson = async request => request.json();
 
 test('password recovery handler ignores unrelated paths', async () => {
