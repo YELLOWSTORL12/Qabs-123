@@ -11,7 +11,9 @@ export async function emailAuth(req,env,path,h){
  if(path.endsWith('/start')){
   const email=text(b.email,254).toLowerCase();if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)||/[\r\n]/.test(email))fail('invalid_email');
   if(env.EMAIL_LOGIN_TEST_RECIPIENT&&email!==env.EMAIL_LOGIN_TEST_RECIPIENT)fail('email_login_pilot_only',403);
-  await env.DB.prepare('DELETE FROM email_login_challenges WHERE id IN (SELECT id FROM email_login_challenges WHERE expires_at<? LIMIT 100)').bind(clock()-86400).run();
+  const scoped=env.AUTH_TEST_SCOPED_CLEANUP==='true';
+  const cleanupSql=scoped?'DELETE FROM email_login_challenges WHERE id IN (SELECT id FROM email_login_challenges WHERE email=? AND expires_at<? LIMIT 100)':'DELETE FROM email_login_challenges WHERE id IN (SELECT id FROM email_login_challenges WHERE expires_at<? LIMIT 100)';
+  await env.DB.prepare(cleanupSql).bind(...(scoped?[email,clock()-86400]:[clock()-86400])).run();
   await rate(env,'email-login-ip:'+(req.headers.get('CF-Connecting-IP')||'unknown'),10);await rate(env,'email-login-address:'+email,5);
   const recent=await env.DB.prepare('SELECT id FROM email_login_challenges WHERE email=? AND created_at>? LIMIT 1').bind(email,clock()-60).first();if(recent)fail('email_login_wait',429);
   const id=crypto.randomUUID(),binding=rand();let n;do{n=crypto.getRandomValues(new Uint32Array(1))[0]}while(n>=4200000000);const code=String(n%100000000).padStart(8,'0');
