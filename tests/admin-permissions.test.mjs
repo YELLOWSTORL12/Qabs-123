@@ -26,6 +26,12 @@ test('store member input requires an existing-user email, staff role and allowed
   assert.equal(validateStoreMemberInput({
     email: 'staff@example.com', role: 'store_staff', permissions: ['payments.manage']
   }, { normalizeEmail }).error, 'invalid_member_permissions');
+  assert.deepEqual(validateStoreMemberInput({ permissions: [] }, { partial: true, normalizeEmail }), {
+    ok: true,
+    email: undefined,
+    role: undefined,
+    permissions: []
+  });
 });
 
 test('worker exposes scoped member management and audit paths', async () => {
