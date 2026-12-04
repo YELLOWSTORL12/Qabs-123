@@ -46,3 +46,7 @@ jobs:
         env:
           PREVIEW_URL: https://qabs-portal-ui-preview-20261204.httpsstagingqabs1store.workers.dev
         run: node scripts/preview-smoke.mjs "$PREVIEW_URL"
+      - name: Synthetic authentication and tenant-isolation acceptance
+        env:
+          PREVIEW_URL: https://qabs-portal-ui-preview-20261204.httpsstagingqabs1store.workers.dev
+        run: node scripts/preview-auth-acceptance.mjs "$PREVIEW_URL"
