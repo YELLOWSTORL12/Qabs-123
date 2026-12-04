@@ -192,3 +192,53 @@ test('store review actions enforce valid actions and mandatory review notes', ()
   assert.deepEqual(validateStoreReview({ action: 'publish' }), { ok: false, error: 'invalid_review_action' });
   assert.deepEqual(validateStoreReview({ action: 'approve', note: 'x'.repeat(1001) }), { ok: false, error: 'invalid_review_note' });
 });
+
+
+test('preview registration supplies legacy NOT NULL password salt and iteration columns', async () => {
+  const statements = [];
+  const db = {
+    prepare(sql) {
+      const statement = {
+        sql,
+        values: [],
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          if (sql.includes('INSERT INTO auth_rate_limits')) return { attempts: 1 };
+          return null;
+        },
+        async run() { return { success: true }; },
+        async all() { return { results: [] }; }
+      };
+      statements.push(statement);
+      return statement;
+    },
+    async batch(batchStatements) {
+      for (const statement of batchStatements) statements.push(statement);
+      return batchStatements.map(() => ({ success: true }));
+    }
+  };
+  const env = {
+    APP_ENV: 'preview',
+    PREVIEW_EMAIL_VERIFICATION_BYPASS: 'true',
+    APP_ORIGIN: 'https://preview.example.test',
+    DB: db
+  };
+  const response = await worker.fetch(new Request('https://preview.example.test/studio/api/auth/register', {
+    method: 'POST',
+    headers: { Origin: 'https://preview.example.test', 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.10' },
+    body: JSON.stringify({
+      email: 'preview-new-user@example.test',
+      password: 'a-strong-preview-password',
+      displayName: 'Preview User',
+      businessType: 'individual'
+    })
+  }), env);
+  assert.equal(response.status, 201);
+  const insert = statements.find(statement => statement.sql.includes('INSERT INTO users'));
+  assert.ok(insert, 'registration must insert a user row');
+  assert.match(insert.sql, /password_hash,salt,iterations,display_name/);
+  assert.equal(insert.values.length, 10);
+  assert.match(insert.values[3], /^[a-f0-9]{32}$/);
+  assert.equal(insert.values[4], 100000);
+  assert.equal(insert.values[2].startsWith('pbkdf2-sha256$100000$'), true);
+});
