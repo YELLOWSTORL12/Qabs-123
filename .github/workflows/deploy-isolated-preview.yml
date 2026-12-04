@@ -1,4 +1,5 @@
 name: QABS isolated preview deploy
+# Branch updates intentionally retrigger the isolated Preview workflow only.
 
 on:
   push:
