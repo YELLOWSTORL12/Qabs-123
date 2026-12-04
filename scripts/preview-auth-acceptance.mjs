@@ -61,6 +61,7 @@ async function profile(cookie) {
 
 const cookieA = await register(emailA, passwordA, 'Synthetic Preview A');
 const profileA = await profile(cookieA);
+assert.equal(profileA.role, 'customer', 'new public signups must receive only the customer role');
 const created = await request('/store-drafts', {
   method: 'POST', cookie: cookieA, csrf: profileA.csrfToken,
   body: { name: `Synthetic Store ${suffix.slice(0, 8)}` }
@@ -84,6 +85,14 @@ const foreignUpdate = await request(`/store-drafts/${storeId}`, {
   body: { name: 'Unauthorized cross-tenant update' }
 });
 assert.equal(foreignUpdate.response.status, 404);
+
+const customerQueue = await request('/admin/store-reviews', { cookie: cookieA });
+assert.equal(customerQueue.response.status, 403, 'customer must not access the admin review queue');
+const customerReview = await request(`/admin/store-drafts/${storeId}/review`, {
+  method: 'POST', cookie: cookieA, csrf: profileA.csrfToken,
+  body: { action: 'approve' }
+});
+assert.equal(customerReview.response.status, 403, 'customer must not approve stores');
 
 const submitted = await request(`/store-drafts/${storeId}/submit`, {
   method: 'POST', cookie: cookieA, csrf: profileA.csrfToken
@@ -109,5 +118,5 @@ const loginLogout = await request('/auth/logout', {
 });
 assert.equal(loginLogout.response.status, 200);
 
-console.log('PASS synthetic signup A/B, session bootstrap, store create/list/submit, cross-tenant read/write denial, login, logout and session revocation.');
+console.log('PASS synthetic signup A/B, session bootstrap, store create/list/submit, cross-tenant read/write denial, customer admin/review denial, login, logout and session revocation.');
 console.log('Synthetic records remain in the isolated Preview D1 for audit; no real email or payment was used.');
