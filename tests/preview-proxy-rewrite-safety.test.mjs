@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {forwardStudioRequest} from '../functions/_lib/studio-proxy.mjs';
+const host='https://branch.qabs-portal-preview.pages.dev';
+function request(url=host+'/api/store-drafts',origin=host){return new Request(url,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',Cookie:'qabs-test=synthetic'},body:'{"synthetic":true}'})}
+async function run(req,extra={}){let seen;const env={STUDIO_API:{fetch:async r=>{seen={origin:r.headers.get('origin'),path:new URL(r.url).pathname,body:await r.text(),cookie:r.headers.get('cookie')};return Response.json({ok:true})}}};const response=await forwardStudioRequest({request:req,env,rewriteFromPrefix:'/api',rewritePrefix:'/studio/api',...extra});return {response,seen}}
+test('rewritten POST preserves canonical origin, JSON, path and cookie',async()=>{let {response,seen}=await run(request());assert.equal(response.status,200);assert.deepEqual(seen,{origin:'https://preview.qabs1.store',path:'/studio/api/store-drafts',body:'{"synthetic":true}',cookie:'qabs-test=synthetic'})});
+test('foreign origin is rejected before service call',async()=>{let {response,seen}=await run(request(undefined,'https://foreign.invalid'));assert.equal(response.status,403);assert.equal(seen,undefined)});
+test('unapproved host is rejected before service call',async()=>{let u='https://example.invalid';let {response,seen}=await run(request(u+'/api/store-drafts',u));assert.equal(response.status,403);assert.equal(seen,undefined)});
+test('incorrect rewrite prefix is rejected before service call',async()=>{let {response,seen}=await run(request(),{rewriteFromPrefix:'/other'});assert.equal(response.status,404);assert.equal(seen,undefined)});
+test('missing service binding returns 503',async()=>{let r=await forwardStudioRequest({request:request(),env:{},rewriteFromPrefix:'/api',rewritePrefix:'/studio/api'});assert.equal(r.status,503)});
+test('GET with no Origin preserves rewrite and does not require credentials',async()=>{let seen;let req=new Request(host+'/api/store-content?id=synthetic');let response=await forwardStudioRequest({request:req,env:{STUDIO_API:{fetch:async r=>{seen=new URL(r.url);return new Response('ok')}}},rewriteFromPrefix:'/api',rewritePrefix:'/studio/api'});assert.equal(response.status,200);assert.equal(seen.pathname,'/studio/api/store-content');assert.equal(seen.search,'?id=synthetic')});
