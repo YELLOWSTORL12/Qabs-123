@@ -13,6 +13,9 @@ function fromBase64url(value) {
   return Uint8Array.from(atob(padded), char => char.charCodeAt(0));
 }
 function randomToken(bytes = 32) { return base64url(crypto.getRandomValues(new Uint8Array(bytes))); }
+function randomHexToken(bytes = 32) {
+  return Array.from(crypto.getRandomValues(new Uint8Array(bytes)), byte => byte.toString(16).padStart(2, '0')).join('');
+}
 async function sha256(value) { return base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value)))); }
 export function normalizeEmail(value) {
   if (typeof value !== 'string') return '';
@@ -29,6 +32,15 @@ export function validateRegistration(data) {
   if (data.businessType !== undefined && data.businessType !== 'individual') return { ok: false, error: 'unsupported_business_type' };
   return { ok: true, email, displayName, businessName, businessType: 'individual', password };
 }
+export function validatePasswordResetInput(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: 'invalid_reset_input' };
+  const token = typeof data.token === 'string' ? data.token.trim().toLowerCase() : '';
+  const password = typeof data.password === 'string' ? data.password : '';
+  if (!/^[a-f0-9]{64}$/.test(token)) return { ok: false, error: 'invalid_reset_token' };
+  if (password.length < 12 || password.length > 128) return { ok: false, error: 'invalid_reset_password' };
+  return { ok: true, token, password };
+}
+
 export async function hashPassword(password, salt = crypto.getRandomValues(new Uint8Array(16))) {
   const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PASSWORD_ITERATIONS }, key, 256);
@@ -477,6 +489,10 @@ async function handleStoreOrders(request, env, storeId, orderId = null) {
     for (const item of items) {
       const quantity = Number(item?.quantity), unit = Number(item?.unit_price_minor), lineTotal = Number(item?.total_minor ?? quantity * unit);
       if (!Number.isSafeInteger(quantity) || quantity < 1 || !Number.isSafeInteger(unit) || unit < 0 || !Number.isSafeInteger(lineTotal) || lineTotal < 0) return json({ error: 'invalid_order_item' }, 400);
+      if (item?.product_id) {
+        const product = await env.DB.prepare('SELECT id FROM store_products WHERE id=? AND store_id=?').bind(String(item.product_id), storeId).first();
+        if (!product) return json({ error: 'order_item_product_not_found' }, 400);
+      }
       statements.push(env.DB.prepare(`INSERT INTO store_order_items(id,order_id,product_id,title_snapshot,sku_snapshot,quantity,unit_price_minor,total_minor)
         VALUES(?,?,?,?,?,?,?,?)`).bind(crypto.randomUUID(), orderIdNew, item.product_id || null,
         String(item.title_snapshot || item.title || 'Item').slice(0, 180), item.sku_snapshot || item.sku || null, quantity, unit, lineTotal));
@@ -625,13 +641,11 @@ async function handleRegister(request, env) {
   const existing = await env.DB.prepare('SELECT id FROM users WHERE email=? COLLATE NOCASE').bind(valid.email).first();
   if (existing) return json({ error: 'registration_unavailable' }, 409);
   const id = crypto.randomUUID();
-  const passwordSalt = crypto.getRandomValues(new Uint8Array(16));
-  const passwordSaltHex = Array.from(passwordSalt, byte => byte.toString(16).padStart(2, '0')).join('');
-  const passwordHash = await hashPassword(valid.password, passwordSalt);
+  const passwordHash = await hashPassword(valid.password);
   const now = new Date().toISOString();
   try {
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO users(id,email,password_hash,salt,iterations,display_name,business_name,business_type,status,email_verified_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?, 'active',NULL,?,?)").bind(id, valid.email, passwordHash, passwordSaltHex, PASSWORD_ITERATIONS, valid.displayName, valid.businessName, valid.businessType, now, now),
+      env.DB.prepare("INSERT INTO users(id,email,password_hash,display_name,business_name,business_type,status,email_verified_at,created_at,updated_at) VALUES(?,?,?,?,?,?, 'active',NULL,?,?)").bind(id, valid.email, passwordHash, valid.displayName, valid.businessName, valid.businessType, now, now),
       env.DB.prepare("INSERT INTO user_roles(user_id,role_id) VALUES(?, 'role_customer')").bind(id),
       env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome,metadata_json) VALUES(?,?,'auth.register.preview','user',?,'success',?)").bind(crypto.randomUUID(), id, id, JSON.stringify({ emailVerificationBypassed: true, environment: 'preview' }))
     ]);
@@ -652,7 +666,7 @@ async function handleLogin(request, env) {
   if (!email || !password || password.length > 128) return json({ error: 'invalid_credentials' }, 400);
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   if (!await rateLimit(env.DB, `login:${email}:${ip}`, 10, 900)) return json({ error: 'too_many_attempts' }, 429);
-  const user = await env.DB.prepare("SELECT id,password_hash,salt,iterations,status FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
+  const user = await env.DB.prepare("SELECT id,password_hash,status FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
   if (!user || user.status !== 'active' || !await verifyPassword(password, user)) return json({ error: 'invalid_credentials' }, 401);
   const session = await createSession(env.DB, user.id);
   await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'auth.login','user',?,'success')").bind(crypto.randomUUID(), user.id, user.id).run();
@@ -672,6 +686,52 @@ async function handleLogout(request, env) {
   if (request.headers.get('X-CSRF-Token') !== row.csrf_token) return json({ error: 'csrf_rejected' }, 403);
   await env.DB.prepare('UPDATE sessions SET revoked_at=? WHERE id=? AND revoked_at IS NULL').bind(new Date().toISOString(), row.session_id).run();
   return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', env, 0) });
+}
+
+async function issuePasswordResetToken(db, userId) {
+  const token = randomHexToken();
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + 30 * 60 * 1000).toISOString();
+  await db.batch([
+    db.prepare("UPDATE auth_action_tokens SET invalidated_at=? WHERE user_id=? AND purpose='password_reset' AND consumed_at IS NULL AND invalidated_at IS NULL").bind(now.toISOString(), userId),
+    db.prepare("INSERT INTO auth_action_tokens(id,user_id,purpose,token_hash,expires_at) VALUES(?,?, 'password_reset',?,?)").bind(crypto.randomUUID(), userId, await sha256(token), expiresAt)
+  ]);
+  return token;
+}
+
+async function handlePasswordForgot(request, env) {
+  if (!originAllowed(request, env)) return json({ error: 'origin_not_allowed' }, 403);
+  if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
+  if (env.APP_ENV !== 'preview' || env.PREVIEW_EMAIL_VERIFICATION_BYPASS !== 'true') return json({ error: 'password_recovery_not_configured' }, 503);
+  const data = await readJson(request);
+  const email = normalizeEmail(data?.email);
+  if (!email) return json({ error: 'invalid_email' }, 400);
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  if (!await rateLimit(env.DB, `password-reset:${email}:${ip}`, 5, 900)) return json({ error: 'too_many_attempts' }, 429);
+  const user = await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE AND status='active'").bind(email).first();
+  if (!user) return json({ accepted: true });
+  const previewToken = await issuePasswordResetToken(env.DB, user.id);
+  return json({ accepted: true, previewToken });
+}
+
+async function handlePasswordReset(request, env) {
+  if (!originAllowed(request, env)) return json({ error: 'origin_not_allowed' }, 403);
+  if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
+  const valid = validatePasswordResetInput(await readJson(request));
+  if (!valid.ok) return json({ error: valid.error }, 400);
+  const tokenHash = await sha256(valid.token);
+  const now = new Date().toISOString();
+  const tokenRow = await env.DB.prepare("SELECT id,user_id FROM auth_action_tokens WHERE purpose='password_reset' AND token_hash=? AND consumed_at IS NULL AND invalidated_at IS NULL AND expires_at>?").bind(tokenHash, now).first();
+  if (!tokenRow) return json({ error: 'invalid_reset_token' }, 400);
+  const passwordHash = await hashPassword(valid.password);
+  const consumed = await env.DB.prepare("UPDATE auth_action_tokens SET consumed_at=? WHERE id=? AND consumed_at IS NULL AND invalidated_at IS NULL RETURNING id,user_id").bind(now, tokenRow.id).first();
+  if (!consumed) return json({ error: 'invalid_reset_token' }, 400);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET password_hash=?,updated_at=? WHERE id=?').bind(passwordHash, now, tokenRow.user_id),
+    env.DB.prepare('UPDATE sessions SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL').bind(now, tokenRow.user_id),
+    env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'auth.password.reset','user',?,'success')").bind(crypto.randomUUID(), tokenRow.user_id, tokenRow.user_id)
+  ]);
+  return json({ passwordChanged: true });
 }
 export default {
   async fetch(request, env) {
@@ -723,8 +783,8 @@ export default {
     if (request.method === 'POST' && path === '/auth/login') return handleLogin(request, env);
     if (request.method === 'GET' && path === '/me') return handleMe(request, env);
     if (request.method === 'POST' && path === '/auth/logout') return handleLogout(request, env);
-    if (request.method === 'POST' && path === '/auth/password/forgot') return json({ error: 'password_recovery_not_configured' }, 503);
-    if (request.method === 'POST' && path === '/auth/password/reset') return json({ error: 'password_recovery_not_configured' }, 503);
+    if (request.method === 'POST' && path === '/auth/password/forgot') return handlePasswordForgot(request, env);
+    if (request.method === 'POST' && path === '/auth/password/reset') return handlePasswordReset(request, env);
     return json({ error: 'not_found' }, 404);
   }
 };
