@@ -13,6 +13,7 @@ import { WorkspaceNav } from './components/WorkspaceNav.tsx';
 import { ServerCommerceView } from './components/ServerCommerceView.tsx';
 import { FinancialAccountsView } from './components/FinancialAccountsView.tsx';
 import { StaffPermissionsView } from './components/StaffPermissionsView.tsx';
+import { OperationsView } from './components/OperationsView.tsx';
 import { StoreBuilderView } from './components/StoreBuilderView.tsx';
 import { BillingSubscriptionView } from './components/BillingSubscriptionView.tsx';
 import { AdminView } from './components/AdminView.tsx';
@@ -28,6 +29,7 @@ import { LocalBackupButton } from './components/LocalBackupButton.tsx';
 import { CheckCircle } from 'lucide-react';
 
 const SERVER_COMMERCE_SECTIONS = new Set(['orders', 'inventory', 'discounts', 'shipping', 'domains', 'payments']);
+const SERVER_OPERATION_SECTIONS = new Set(['analytics', 'services', 'formation', 'support', 'notifications', 'wallet']);
 const readWorkspaceRoute = () => window.location.hash.match(/^#\/workspace\/([^?]+)/)?.[1] || 'overview';
 
 const MainLayout: React.FC = () => {
@@ -66,6 +68,7 @@ const MainLayout: React.FC = () => {
   const handleOpenFormationWithState = (stateCode?: string) => { if (stateCode) setSelectedStateCode(stateCode); setFormationModalOpen(true); };
   if (resetToken) return <ResetPasswordView token={resetToken} onBackToLogin={returnToLogin} />;
   const showServerCommerce = mode === 'portal' && SERVER_COMMERCE_SECTIONS.has(workspaceRoute);
+  const showServerOperations = mode === 'portal' && SERVER_OPERATION_SECTIONS.has(workspaceRoute);
 
   return <div className="min-h-screen bg-[#F7FAFA] dark:bg-[#03131D] text-[#003E52] dark:text-slate-100 flex flex-col font-sans transition-colors selection:bg-[#00A896]/25 selection:text-[#003445] dark:selection:text-white">
     {toastMessage && <div className="fixed top-20 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-white dark:bg-[#082030] border-2 border-[#00A896] text-[#003445] dark:text-white text-xs font-bold shadow-2xl animate-fade-in"><CheckCircle className="w-4 h-4 text-[#00A896] shrink-0" /><span>{toastMessage}</span></div>}
@@ -73,7 +76,7 @@ const MainLayout: React.FC = () => {
     {workspaceStorageBlocked && <div role="alert" className="bg-amber-100 text-amber-950 px-4 py-3 text-sm font-bold">{language === 'ar' ? 'تعذّر حفظ البيانات المحلية بأمان أو تغيّرت في تبويب آخر. توقّف الحفظ والاستعادة لحماية النسخة الأصلية. لا تمسح بيانات المتصفح؛ التغييرات الحالية غير محفوظة.' : 'Local data could not be saved safely or changed in another tab. Saving and restore are paused to protect the original. Do not clear browser data; current changes are not saved.'}</div>}
     <main className="flex-1">
       {mode === 'landing' && <LandingView onOpenFormationModal={handleOpenFormationWithState} onOpenStoreModal={() => setStoreModalOpen(true)} onOpenAIModal={() => setAiModalOpen(true)} />}
-      {mode === 'portal' && <div className="qabs-portal-shell"><WorkspaceNav /><div className="qabs-portal-content">{workspaceRoute === 'payments' ? <FinancialAccountsView /> : workspaceRoute === 'settings' ? <StaffPermissionsView /> : showServerCommerce ? <ServerCommerceView section={workspaceRoute as 'orders' | 'inventory' | 'discounts' | 'shipping' | 'domains'} /> : <PortalView onOpenFormationModal={() => handleOpenFormationWithState()} onOpenStoreModal={() => setStoreModalOpen(true)} />}</div></div>}
+      {mode === 'portal' && <div className="qabs-portal-shell"><WorkspaceNav /><div className="qabs-portal-content">{workspaceRoute === 'payments' ? <FinancialAccountsView /> : workspaceRoute === 'settings' ? <StaffPermissionsView /> : showServerOperations ? <OperationsView section={workspaceRoute as 'analytics' | 'services' | 'formation' | 'support' | 'notifications' | 'wallet'} /> : showServerCommerce ? <ServerCommerceView section={workspaceRoute as 'orders' | 'inventory' | 'discounts' | 'shipping' | 'domains'} /> : <PortalView onOpenFormationModal={() => handleOpenFormationWithState()} onOpenStoreModal={() => setStoreModalOpen(true)} />}</div></div>}
       {mode === 'store_builder' && <StoreBuilderView onOpenStoreModal={() => setStoreModalOpen(true)} />}
       {mode === 'billing' && <BillingSubscriptionView />}
       {mode === 'admin' && <AdminView />}
