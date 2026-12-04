@@ -216,10 +216,8 @@ CREATE TABLE IF NOT EXISTS invoices (
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
--- The core schema names this legacy owner column customer_user_id.
--- Keep the additive data plane compatible with that existing table.
-CREATE INDEX IF NOT EXISTS idx_invoices_customer_status
-  ON invoices(customer_user_id,status,created_at DESC);
+-- The legacy invoices table may already exist with a different owner/status shape.
+-- Do not create indexes against optional columns from this additive migration.
 
 CREATE TABLE IF NOT EXISTS subscription_invoices (
   id TEXT PRIMARY KEY,
@@ -295,7 +293,7 @@ CREATE INDEX IF NOT EXISTS idx_wallet_ledger_wallet_created
 CREATE TABLE IF NOT EXISTS formation_cases (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  service_request_id TEXT REFERENCES requests(id) ON DELETE SET NULL,
+  service_request_id TEXT REFERENCES service_requests(id) ON DELETE SET NULL,
   company_name TEXT NOT NULL,
   jurisdiction TEXT NOT NULL,
   entity_type TEXT NOT NULL,
@@ -369,8 +367,8 @@ CREATE TABLE IF NOT EXISTS support_tickets (
   priority TEXT NOT NULL DEFAULT 'medium' CHECK(priority IN ('low','medium','high','urgent')),
   status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','in_progress','waiting_on_client','resolved','closed')),
   assigned_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S.%fZ','now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S.%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS idx_support_tickets_user_status
   ON support_tickets(user_id, status, updated_at DESC);
