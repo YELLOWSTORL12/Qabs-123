@@ -58,15 +58,20 @@ export function createFinancialInstrumentHandler({ json, readJson, mutationSessi
       const valid = validateFinancialInstrumentInput(await readJson(request), instrumentType);
       if (!valid.ok) return json({ error: valid.error }, 400);
       const id = crypto.randomUUID(), now = new Date().toISOString();
-      if (instrumentType === 'bank_account') {
-        const v = valid.values;
-        await env.DB.prepare('INSERT INTO bank_accounts(id,store_id,owner_user_id,provider,institution_name,account_name,account_type,currency,masked_account,external_reference,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,\'pending\',?,?)').bind(id, storeId, auth.row.id, v.provider, v.institutionName, v.accountName, v.accountType, v.currency, v.maskedAccount, v.externalReference, now, now).run();
-      } else if (instrumentType === 'visa_card') {
-        const v = valid.values;
-        await env.DB.prepare('INSERT INTO payment_cards(id,store_id,owner_user_id,provider,brand,last4,exp_month,exp_year,external_payment_method_id,status,created_at,updated_at) VALUES(?,?,?,?,\'visa\',?,?,?,? ,\'pending\',?,?)').bind(id, storeId, auth.row.id, v.provider, v.last4, v.expMonth, v.expYear, v.externalPaymentMethodId, now, now).run();
-      } else {
-        const v = valid.values;
-        await env.DB.prepare('INSERT INTO crypto_wallets(id,store_id,owner_user_id,asset_symbol,network,address,label,custody_provider,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,? ,\'pending\',?,?)').bind(id, storeId, auth.row.id, v.assetSymbol, v.network, v.address, v.label, v.custodyProvider, now, now).run();
+      try {
+        if (instrumentType === 'bank_account') {
+          const v = valid.values;
+          await env.DB.prepare('INSERT INTO bank_accounts(id,store_id,owner_user_id,provider,institution_name,account_name,account_type,currency,masked_account,external_reference,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,\'pending\',?,?)').bind(id, storeId, auth.row.id, v.provider, v.institutionName, v.accountName, v.accountType, v.currency, v.maskedAccount, v.externalReference, now, now).run();
+        } else if (instrumentType === 'visa_card') {
+          const v = valid.values;
+          await env.DB.prepare('INSERT INTO payment_cards(id,store_id,owner_user_id,provider,brand,last4,exp_month,exp_year,external_payment_method_id,status,created_at,updated_at) VALUES(?,?,?,?,\'visa\',?,?,?,? ,\'pending\',?,?)').bind(id, storeId, auth.row.id, v.provider, v.last4, v.expMonth, v.expYear, v.externalPaymentMethodId, now, now).run();
+        } else {
+          const v = valid.values;
+          await env.DB.prepare('INSERT INTO crypto_wallets(id,store_id,owner_user_id,asset_symbol,network,address,label,custody_provider,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,? ,\'pending\',?,?)').bind(id, storeId, auth.row.id, v.assetSymbol, v.network, v.address, v.label, v.custodyProvider, now, now).run();
+        }
+      } catch (error) {
+        if (/unique|constraint/i.test(String(error?.message || error))) return json({ error: 'financial_instrument_exists' }, 409);
+        throw error;
       }
       await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome,metadata_json) VALUES(?,?,'finance.instrument.add','financial_instrument',?,'success',?)").bind(crypto.randomUUID(), auth.row.id, id, JSON.stringify({ storeId, type: instrumentType })).run();
       return json({ id, type: instrumentType, status: 'pending' }, 201);
