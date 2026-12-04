@@ -351,7 +351,7 @@ async function scopedStore(db, session, storeId) {
   }
   return db.prepare(`SELECT s.id,s.owner_user_id,s.name FROM stores s
     WHERE s.id=? AND (s.owner_user_id=? OR EXISTS (
-      SELECT 1 FROM store_members sm WHERE sm.store_id=s.id AND sm.user_id=?
+      SELECT 1 FROM store_member_permissions sm WHERE sm.store_id=s.id AND sm.user_id=?
     ))`).bind(storeId, session.id, session.id).first();
 }
 
