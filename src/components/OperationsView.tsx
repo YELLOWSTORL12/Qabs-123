@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Bell, CheckCircle2, ClipboardList, RefreshCw, Send, Sparkles, Ticket, WalletCards } from 'lucide-react';
-import { useApp } from './context/AppContext.tsx';
-import { createStudioApi } from './services/studioApi.mjs';
+import { useApp } from '../context/AppContext.tsx';
+import { createStudioApi } from '../services/studioApi.mjs';
 
 const api = createStudioApi();
 type Section = 'analytics' | 'services' | 'formation' | 'support' | 'notifications' | 'wallet';
