@@ -1650,8 +1650,6 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
               </h2>
 
               <form onSubmit={handleAddCustomerSubmit} className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                className="grid grid-cols-1 sm:grid-cols-4 gap-3"
-              >
                 <input
                   type="text"
                   required
