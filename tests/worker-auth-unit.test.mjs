@@ -65,6 +65,17 @@ test('password hashes are salted and verify only the correct password', async ()
   assert.equal(await verifyPassword('a-strong-test-password', 'plaintext'), false);
 });
 
+test('legacy D1 PBKDF2 hex password hashes verify with stored salt and iterations', async () => {
+  const password = 'legacy-preview-password';
+  const salt = '11223344556677889900aabbccddeeff';
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: Uint8Array.from(salt.match(/../g), part => parseInt(part, 16)), iterations: 100000 }, key, 256);
+  const digest = Array.from(new Uint8Array(bits), byte => byte.toString(16).padStart(2, '0')).join('');
+  const legacyUser = { password_hash: digest, salt, iterations: 100000 };
+  assert.equal(await verifyPassword(password, legacyUser), true);
+  assert.equal(await verifyPassword('wrong-password', legacyUser), false);
+});
+
 test('session cookie is Secure, HttpOnly and SameSite=Lax', () => {
   const cookie = sessionCookie('opaque-token', { SESSION_COOKIE_NAME: 'qabs_preview_session' });
   assert.match(cookie, /^qabs_preview_session=opaque-token;/);
