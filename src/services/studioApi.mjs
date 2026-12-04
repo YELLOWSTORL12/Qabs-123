@@ -82,6 +82,21 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
       if (!storeId) throw new Error('store_id_required');
       return request(`/admin/store-drafts/${encodeURIComponent(storeId)}/review`, { method: 'POST', body: details });
     },
+    listCustomers: storeId => { if (!storeId) throw new Error('store_id_required'); return request(`/stores/${encodeURIComponent(storeId)}/customers`); },
+    createCustomer: (storeId, details) => { if (!storeId) throw new Error('store_id_required'); return request(`/stores/${encodeURIComponent(storeId)}/customers`, { method: 'POST', body: details }); },
+    listOrders: storeId => { if (!storeId) throw new Error('store_id_required'); return request(`/stores/${encodeURIComponent(storeId)}/orders`); },
+    createOrder: (storeId, details) => { if (!storeId) throw new Error('store_id_required'); return request(`/stores/${encodeURIComponent(storeId)}/orders`, { method: 'POST', body: details }); },
+    updateOrder: (storeId, orderId, details) => { if (!storeId || !orderId) throw new Error('order_identity_required'); return request(`/stores/${encodeURIComponent(storeId)}/orders/${encodeURIComponent(orderId)}`, { method: 'PATCH', body: details }); },
+    listInventoryMovements: storeId => { if (!storeId) throw new Error('store_id_required'); return request(`/stores/${encodeURIComponent(storeId)}/inventory`); },
+    adjustInventory: (storeId, details) => { if (!storeId) throw new Error('store_id_required'); return request(`/stores/${encodeURIComponent(storeId)}/inventory`, { method: 'POST', body: details }); },
+    listDiscounts: storeId => { if (!storeId) throw new Error('store_id_required'); return request(`/stores/${encodeURIComponent(storeId)}/discounts`); },
+    createDiscount: (storeId, details) => { if (!storeId) throw new Error('store_id_required'); return request(`/stores/${encodeURIComponent(storeId)}/discounts`, { method: 'POST', body: details }); },
+    updateDiscount: (storeId, discountId, details) => { if (!storeId || !discountId) throw new Error('discount_identity_required'); return request(`/stores/${encodeURIComponent(storeId)}/discounts/${encodeURIComponent(discountId)}`, { method: 'PATCH', body: details }); },
+    listShippingZones: storeId => { if (!storeId) throw new Error('store_id_required'); return request(`/stores/${encodeURIComponent(storeId)}/shipping-zones`); },
+    createShippingZone: (storeId, details) => { if (!storeId) throw new Error('store_id_required'); return request(`/stores/${encodeURIComponent(storeId)}/shipping-zones`, { method: 'POST', body: details }); },
+    updateShippingZone: (storeId, zoneId, details) => { if (!storeId || !zoneId) throw new Error('shipping_zone_identity_required'); return request(`/stores/${encodeURIComponent(storeId)}/shipping-zones/${encodeURIComponent(zoneId)}`, { method: 'PATCH', body: details }); },
+    listDomains: storeId => { if (!storeId) throw new Error('store_id_required'); return request(`/stores/${encodeURIComponent(storeId)}/domains`); },
+    requestDomainVerification: (storeId, hostname) => { if (!storeId) throw new Error('store_id_required'); return request(`/stores/${encodeURIComponent(storeId)}/domains`, { method: 'POST', body: { hostname } }); },
     listProducts: storeId => {
       if (!storeId) throw new Error('store_id_required');
       return request(`/stores/${encodeURIComponent(storeId)}/products`);
