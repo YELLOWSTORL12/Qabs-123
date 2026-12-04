@@ -62,7 +62,6 @@ async function profile(cookie) {
 const cookieA = await register(emailA, passwordA, 'Synthetic Preview A');
 const profileA = await profile(cookieA);
 assert.equal(profileA.role, 'customer', 'public registration must ignore client-supplied privileged roles');
-assert.equal(profileA.role, 'customer', 'new public signups must receive only the customer role');
 const created = await request('/store-drafts', {
   method: 'POST', cookie: cookieA, csrf: profileA.csrfToken,
   body: { name: `Synthetic Store ${suffix.slice(0, 8)}` }
@@ -132,5 +131,5 @@ const loginLogout = await request('/auth/logout', {
 });
 assert.equal(loginLogout.response.status, 200);
 
-console.log('PASS synthetic signup A/B, session bootstrap, store create/list/submit, cross-tenant read/write denial, customer admin/review denial, login, logout and session revocation.');
+console.log('PASS synthetic signup A/B, privileged-role escalation denial, customer reviewer-queue/approval denial, CSRF enforcement, session bootstrap, store create/list/submit, cross-tenant read/write denial, login, logout and session revocation.');
 console.log('Synthetic records remain in the isolated Preview D1 for audit; no real email or payment was used.');
