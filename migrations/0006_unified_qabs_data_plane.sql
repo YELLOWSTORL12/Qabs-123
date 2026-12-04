@@ -197,6 +197,28 @@ CREATE TABLE IF NOT EXISTS subscriptions (
 CREATE INDEX IF NOT EXISTS idx_subscriptions_user_status
   ON subscriptions(user_id, status, renewal_at);
 
+CREATE TABLE IF NOT EXISTS invoices (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  store_id TEXT REFERENCES stores(id) ON DELETE SET NULL,
+  invoice_number TEXT NOT NULL UNIQUE,
+  description TEXT NOT NULL DEFAULT '',
+  subtotal_minor INTEGER NOT NULL DEFAULT 0 CHECK(subtotal_minor >= 0),
+  tax_minor INTEGER NOT NULL DEFAULT 0 CHECK(tax_minor >= 0),
+  total_minor INTEGER NOT NULL CHECK(total_minor >= 0),
+  currency TEXT NOT NULL DEFAULT 'USD' CHECK(length(currency)=3),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('draft','pending','paid','overdue','cancelled','refunded')),
+  issued_at TEXT,
+  due_at TEXT,
+  paid_at TEXT,
+  provider_invoice_id TEXT,
+  metadata_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_invoices_user_status
+  ON invoices(user_id,status,created_at DESC);
+
 CREATE TABLE IF NOT EXISTS subscription_invoices (
   id TEXT PRIMARY KEY,
   subscription_id TEXT NOT NULL REFERENCES subscriptions(id) ON DELETE CASCADE,
@@ -271,7 +293,7 @@ CREATE INDEX IF NOT EXISTS idx_wallet_ledger_wallet_created
 CREATE TABLE IF NOT EXISTS formation_cases (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  service_request_id TEXT REFERENCES service_requests(id) ON DELETE SET NULL,
+  service_request_id TEXT REFERENCES requests(id) ON DELETE SET NULL,
   company_name TEXT NOT NULL,
   jurisdiction TEXT NOT NULL,
   entity_type TEXT NOT NULL,
