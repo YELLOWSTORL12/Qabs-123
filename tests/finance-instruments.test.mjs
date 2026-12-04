@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { validateFinancialInstrumentInput } from '../infrastructure/cloudflare/worker-template/src/financeInstruments.mjs';
 import { readFile } from 'node:fs/promises';
 
+const workerIndexPath = new URL('../infrastructure/cloudflare/worker-template/src/index.mjs', import.meta.url);
+const financeModulePath = new URL('../infrastructure/cloudflare/worker-template/src/financeInstruments.mjs', import.meta.url);
+
 test('accepts a masked bank account without full account data', () => {
   const result = validateFinancialInstrumentInput({ provider: 'qabs-bank', institution_name: 'Test Bank', account_name: 'QABS Store', account_type: 'business', currency: 'sar', masked_account: '****1234' }, 'bank_account');
   assert.equal(result.ok, true);
@@ -25,9 +28,10 @@ test('accepts a public crypto address and rejects private-key-shaped data', () =
 });
 
 test('worker routes use finance tables and never name prohibited secrets', async () => {
-  const source = await readFile('/data/index-finance.mjs', 'utf8');
+  const source = await readFile(workerIndexPath, 'utf8');
+  const financeSource = await readFile(financeModulePath, 'utf8');
   assert.match(source, /finance/);
   assert.match(source, /instruments/);
-  for (const table of ['bank_accounts', 'payment_cards', 'crypto_wallets']) assert.match(await readFile('/data/financeInstruments.mjs', 'utf8'), new RegExp(table));
-  assert.doesNotMatch(source + await readFile('/data/financeInstruments.mjs', 'utf8'), /card_number|cvv|private_key/i);
+  for (const table of ['bank_accounts', 'payment_cards', 'crypto_wallets']) assert.match(financeSource, new RegExp(table));
+  assert.doesNotMatch(source + financeSource, /card_number|cvv|private_key/i);
 });
