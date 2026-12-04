@@ -69,6 +69,7 @@ export const AdminView: React.FC = () => {
   } = useApp();
 
   const isAr = language === 'ar';
+  const canAccessAdmin = ['super_admin', 'owner', 'admin'].includes(user.role);
   const [activeTab, setActiveTab] = useState<CentralAdminTab>('all_stores');
   const [feedbackNotes, setFeedbackNotes] = useState<Record<string, string>>({});
   const [serverReviewStores, setServerReviewStores] = useState<AdminReviewStore[] | null>(null);
@@ -76,7 +77,7 @@ export const AdminView: React.FC = () => {
   const [reviewBusyId, setReviewBusyId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (user.role !== 'super_admin' || !['approvals', 'creation_requests'].includes(activeTab)) return undefined;
+    if (!canAccessAdmin || !['approvals', 'creation_requests'].includes(activeTab)) return undefined;
     let cancelled = false;
     setReviewQueueError('');
     setServerReviewStores(null);
@@ -91,7 +92,7 @@ export const AdminView: React.FC = () => {
         setServerReviewStores([]);
       });
     return () => { cancelled = true; };
-  }, [activeTab, isAr, user.role]);
+  }, [activeTab, canAccessAdmin, isAr]);
 
   const reviewStores = (serverReviewStores === null ? stores : serverReviewStores.map(remote => {
     const local = stores.find(store => store.id === remote.id);
@@ -164,7 +165,7 @@ export const AdminView: React.FC = () => {
 
   const totalPlatformGMV = stores.reduce((acc, s) => acc + s.totalRevenue, 0);
 
-  if (user.role !== 'super_admin') {
+  if (!canAccessAdmin) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-16 text-center">
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-8 text-amber-900">
