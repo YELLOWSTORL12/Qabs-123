@@ -197,8 +197,8 @@ export const AdminView: React.FC = () => {
           </h1>
           <p className="text-xs text-teal-100">
             {isAr
-              ? 'وضع تجريبي محلي: الموافقات تسجل داخل المتصفح فقط ولا تنشر المتاجر أو تفعّل الدفع.'
-              : 'Local demo mode: approvals are recorded in this browser only; stores are not published and payments are not activated.'}
+              ? 'اعتماد المتاجر متصل بالخدمة الخلفية؛ بعض أدوات الإدارة القديمة ما زالت تحتاج ربطاً قبل التشغيل الإنتاجي.'
+              : 'Store approvals use the backend; some legacy admin tools still need backend wiring before production.'}
           </p>
         </div>
 
