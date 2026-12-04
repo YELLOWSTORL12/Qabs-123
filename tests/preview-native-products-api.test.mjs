@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { validateProductInput } from '../infrastructure/cloudflare/worker-template/src/index.mjs';
+import { validateProductInput, validateCustomerInput } from '../infrastructure/cloudflare/worker-template/src/index.mjs';
 
 test('product creation validates bounded title, integer price and stock', () => {
   assert.equal(validateProductInput({ title: 'Book', price_cents: 1299, stock: 4 }).ok, true);
@@ -32,4 +32,12 @@ test('product API client sends revisions and uses same-origin Studio routes', as
   assert.match(source, /listProducts/);
   assert.match(source, /createProduct/);
   assert.match(source, /'If-Match': String\(revision\)/);
+});
+
+test('customer records validate normalized email and bounded profile fields', () => {
+  const valid = validateCustomerInput({ name: 'QA Contact', email: 'QA@example.invalid', phone: '+1 555 0100', country: 'US', city: 'Austin' });
+  assert.equal(valid.ok, true);
+  assert.equal(valid.values.email, 'qa@example.invalid');
+  assert.equal(validateCustomerInput({ name: 'QA Contact', email: 'bad-email' }).error, 'invalid_customer_email');
+  assert.equal(validateCustomerInput({}, { partial: true }).error, 'empty_customer_update');
 });
