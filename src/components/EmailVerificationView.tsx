@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, MailWarning } from 'lucide-react';
-import { createStudioApi } from './services/studioApi.mjs';
+import { createStudioApi } from '../services/studioApi.mjs';
 
 const api = createStudioApi();
 export const EmailVerificationView: React.FC<{ token: string; onBackToLogin: () => void }> = ({ token, onBackToLogin }) => {
