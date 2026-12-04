@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import { createStudioApi } from '../services/studioApi.mjs';
-import type { StoreInstance, StoreProduct } from '../types/index.ts';
+import type { StoreInstance, StoreProduct, StoreCustomer } from '../types/index.ts';
 
 const studioApi = createStudioApi();
 type ServerStoreDraft = { id: string; name: string; slug: string; status: string; review_note?: string | null; created_at: string; updated_at: string };
