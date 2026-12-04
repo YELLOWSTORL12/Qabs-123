@@ -506,12 +506,12 @@ async function handleStoreOrders(request, env, storeId, orderId = null) {
     const data = await readJson(request);
     const paymentStatus = data?.payment_status;
     const fulfillmentStatus = data?.fulfillment_status;
-    const validPayment = ['pending','authorized','paid','failed','refunded','partially_refunded'];
     const validFulfillment = ['unfulfilled','processing','shipped','delivered','cancelled','returned'];
-    if ((paymentStatus !== undefined && !validPayment.includes(paymentStatus)) || (fulfillmentStatus !== undefined && !validFulfillment.includes(fulfillmentStatus))) return json({ error: 'invalid_order_status' }, 400);
-    const updated = await env.DB.prepare(`UPDATE store_orders SET payment_status=COALESCE(?,payment_status),fulfillment_status=COALESCE(?,fulfillment_status),
+    if (paymentStatus !== undefined) return json({ error: 'payment_processing_disabled' }, 403);
+    if (fulfillmentStatus !== undefined && !validFulfillment.includes(fulfillmentStatus)) return json({ error: 'invalid_order_status' }, 400);
+    const updated = await env.DB.prepare(`UPDATE store_orders SET fulfillment_status=COALESCE(?,fulfillment_status),
       tracking_number=COALESCE(?,tracking_number),shipping_carrier=COALESCE(?,shipping_carrier),updated_at=? WHERE id=? AND store_id=?
-      RETURNING *`).bind(paymentStatus ?? null, fulfillmentStatus ?? null, data?.tracking_number ?? null, data?.shipping_carrier ?? null, new Date().toISOString(), orderId, storeId).first();
+      RETURNING *`).bind(fulfillmentStatus ?? null, data?.tracking_number ?? null, data?.shipping_carrier ?? null, new Date().toISOString(), orderId, storeId).first();
     if (!updated) return json({ error: 'order_not_found' }, 404);
     await env.DB.prepare(`INSERT INTO store_order_status_history(id,order_id,actor_user_id,payment_status,fulfillment_status,note)
       VALUES(?,?,?,?,?,?)`).bind(crypto.randomUUID(), orderId, auth.row.id, updated.payment_status, updated.fulfillment_status, data?.note || null).run();
