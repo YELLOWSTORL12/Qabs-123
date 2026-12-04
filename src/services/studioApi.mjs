@@ -10,7 +10,7 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     if (locationLike?.hostname && !allowedHosts.includes(locationLike.hostname)) throw new Error('Studio API client is restricted to approved same-origin QABS hosts');
     const upperMethod = method.toUpperCase();
     const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(upperMethod);
-    const preSessionAuth = ['/auth/login', '/auth/register', '/auth/password/forgot', '/auth/password/reset'].includes(path);
+    const preSessionAuth = ['/auth/login', '/auth/register', '/auth/password/forgot', '/auth/password/reset', '/auth/email/verify', '/auth/email/resend'].includes(path);
     const requestHeaders = new Headers({ Accept: 'application/json', ...headers });
     if (body !== undefined) requestHeaders.set('Content-Type', 'application/json');
     if (mutating && !preSessionAuth) {
@@ -32,6 +32,8 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     register: details => { csrfToken = null; return request('/auth/register', { method: 'POST', body: details }); },
     requestPasswordReset: email => request('/auth/password/forgot', { method: 'POST', body: { email } }),
     resetPassword: ({ token, password }) => request('/auth/password/reset', { method: 'POST', body: { token, password } }),
+    verifyEmail: token => request('/auth/email/verify', { method: 'POST', body: { token } }),
+    resendVerification: email => request('/auth/email/resend', { method: 'POST', body: { email } }),
     logout: async () => { const result = await request('/auth/logout', { method: 'POST', body: {} }); csrfToken = null; return result; },
     listRequests: () => request('/requests'), projectWorkspaces: () => request('/project-workspaces'), listStoreOptions: () => request('/workspace-store-options'),
     workspaceStores: (workspaceId, filters = {}) => { if (!workspaceId) throw new Error('workspace_id_required'); const params = new URLSearchParams({ workspace_id: workspaceId }); for (const key of ['status', 'lifecycle', 'kind', 'q', 'offset']) if (filters[key] !== undefined && filters[key] !== '') params.set(key, String(filters[key])); return request(`/workspace-stores?${params.toString()}`); },
