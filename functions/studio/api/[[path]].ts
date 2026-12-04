@@ -1,6 +1,6 @@
 const ALLOWED_PREVIEW_HOSTS = new Set([
-  "claude-preview-auth-d1-integ.qabs-portal-preview.pages.dev",
-  "8008ce21.qabs-portal-preview.pages.dev",
+  "fix-preview-pages-auth-proxy-20261204.qabs-portal-preview.pages.dev",
+  "6c34e279.qabs-portal-preview.pages.dev",
 ]);
 
 const UPSTREAM_ORIGIN = "https://preview.qabs1.store";
