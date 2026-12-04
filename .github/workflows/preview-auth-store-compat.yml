@@ -1,0 +1,43 @@
+name: QABS isolated preview auth-store compatibility validation
+
+on:
+  push:
+    branches:
+      - fix/preview-auth-store-schema-compat-20261204
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --ignore-scripts --legacy-peer-deps
+      - name: TypeScript validation
+        run: npm run lint
+      - name: Automated tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Verify preview migration SQL against SQLite constraints
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          db = sqlite3.connect(':memory:')
+          db.execute("CREATE TABLE users(id TEXT PRIMARY KEY)")
+          sql = open('migrations/0003_preview_store_api_compat_20261204.sql', encoding='utf-8').read()
+          db.executescript(sql)
+          names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+          assert 'stores' in names
+          db.execute("INSERT INTO users(id) VALUES ('synthetic-user')")
+          db.execute("INSERT INTO stores(id,owner_user_id,name,slug,status,created_at,updated_at) VALUES ('s','synthetic-user','Synthetic Store','synthetic-store','draft','now','now')")
+          assert db.execute("SELECT COUNT(*) FROM stores").fetchone()[0] == 1
+          print('migration 0003 SQLite schema smoke test passed')
+          PY
