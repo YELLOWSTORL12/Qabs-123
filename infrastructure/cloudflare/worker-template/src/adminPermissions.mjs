@@ -1,4 +1,4 @@
-const STORE_PERMISSION_KEYS=['store.read','store.manage','products.read','products.manage','inventory.read','inventory.manage','orders.read','orders.manage','customers.read','customers.manage','discounts.read','discounts.manage','shipping.read','shipping.manage','domains.read','domains.manage','analytics.read','staff.manage'];
+const STORE_PERMISSION_KEYS=['store.read','store.manage','products.read','products.manage','inventory.read','inventory.manage','orders.read','orders.manage','customers.read','customers.manage','discounts.read','discounts.manage','shipping.read','shipping.manage','domains.read','domains.manage','finance.read','finance.manage','analytics.read','staff.manage'];
 
 export function validateStoreMemberInput(data,{partial=false,normalizeEmail}={}){
   if(!data||typeof data!=='object'||Array.isArray(data))return{ok:false,error:'invalid_json'};
