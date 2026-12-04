@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS store_customers (
   orders_count INTEGER NOT NULL DEFAULT 0 CHECK(orders_count >= 0),
   total_spent_minor INTEGER NOT NULL DEFAULT 0 CHECK(total_spent_minor >= 0),
   last_order_at TEXT,
+  revision INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   UNIQUE(store_id, email)
