@@ -252,6 +252,45 @@ async function billing(request, env, pathParts, deps) {
   return json({ error: 'billing_resource_not_found' }, 404);
 }
 
+
+async function analytics(request, env, deps) {
+  const { json, currentSession } = deps;
+  if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405, { Allow: 'GET' });
+  const auth = await readAuth(request, env, currentSession, json);
+  if (auth.error) return auth.error;
+  const storeId = new URL(request.url).searchParams.get('store_id');
+  if (storeId && !admin(auth.row)) {
+    const owned = await env.DB.prepare('SELECT id FROM stores WHERE id=? AND owner_user_id=?').bind(storeId, auth.row.id).first();
+    if (!owned) return json({ error: 'store_not_found' }, 404);
+  }
+  const scope = storeId ? ' AND s.id=?' : '';
+  const params = storeId ? [storeId] : [];
+  const [stores, products, orders, sales, customers] = await Promise.all([
+    storeId ? env.DB.prepare('SELECT COUNT(*) AS count FROM stores s WHERE s.id=?').bind(...params).first() : env.DB.prepare('SELECT COUNT(*) AS count FROM stores s WHERE s.owner_user_id=?').bind(auth.row.id).first(),
+    storeId ? env.DB.prepare('SELECT COUNT(*) AS count FROM store_products p JOIN stores s ON s.id=p.store_id WHERE s.id=?').bind(...params).first() : env.DB.prepare('SELECT COUNT(*) AS count FROM store_products p JOIN stores s ON s.id=p.store_id WHERE s.owner_user_id=?').bind(auth.row.id).first(),
+    storeId ? env.DB.prepare('SELECT COUNT(*) AS count FROM store_orders o JOIN stores s ON s.id=o.store_id WHERE s.id=?').bind(...params).first() : env.DB.prepare('SELECT COUNT(*) AS count FROM store_orders o JOIN stores s ON s.id=o.store_id WHERE s.owner_user_id=?').bind(auth.row.id).first(),
+    storeId ? env.DB.prepare("SELECT COALESCE(SUM(o.total_minor),0) AS total_minor,currency FROM store_orders o JOIN stores s ON s.id=o.store_id WHERE s.id=? AND o.payment_status IN ('paid','authorized')").bind(...params).first() : env.DB.prepare("SELECT COALESCE(SUM(o.total_minor),0) AS total_minor,MIN(o.currency) AS currency FROM store_orders o JOIN stores s ON s.id=o.store_id WHERE s.owner_user_id=? AND o.payment_status IN ('paid','authorized')").bind(auth.row.id).first(),
+    storeId ? env.DB.prepare('SELECT COUNT(*) AS count FROM store_customers c JOIN stores s ON s.id=c.store_id WHERE s.id=?').bind(...params).first() : env.DB.prepare('SELECT COUNT(*) AS count FROM store_customers c JOIN stores s ON s.id=c.store_id WHERE s.owner_user_id=?').bind(auth.row.id).first()
+  ]);
+  return json({ overview: { stores: Number(stores?.count || 0), products: Number(products?.count || 0), orders: Number(orders?.count || 0), customers: Number(customers?.count || 0), sales: { total_minor: Number(sales?.total_minor || 0), currency: sales?.currency || null } } });
+}
+
+async function wallet(request, env, pathParts, deps) {
+  const { json, currentSession } = deps;
+  if (request.method !== 'GET') return json({ error: 'wallet_mutations_require_payment_provider' }, 503);
+  const auth = await readAuth(request, env, currentSession, json);
+  if (auth.error) return auth.error;
+  const currency = (new URL(request.url).searchParams.get('currency') || 'USD').toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currency)) return json({ error: 'invalid_currency' }, 400);
+  const account = await env.DB.prepare('SELECT id,user_id,balance_minor,currency,status,created_at,updated_at FROM wallet_accounts WHERE user_id=? AND currency=?').bind(auth.row.id, currency).first();
+  if (!account) return json({ wallet: null, ledger: [] });
+  if (pathParts[0] === 'ledger') {
+    const ledger = await env.DB.prepare('SELECT id,direction,amount_minor,reason,reference_type,reference_id,idempotency_key,created_at FROM wallet_ledger_entries WHERE wallet_id=? ORDER BY created_at DESC LIMIT 200').bind(account.id).all();
+    return json({ wallet: account, ledger: ledger.results || [] });
+  }
+  return json({ wallet: account });
+}
+
 async function adminAudit(request, env, deps) {
   const { json, currentSession } = deps;
   const auth = await readAuth(request, env, currentSession, json);
@@ -269,6 +308,8 @@ export function createOperationsHandler(deps) {
     if (parts[0] === 'notifications') return notifications(request, env, parts.slice(1), deps);
     if (parts[0] === 'support' && parts[1] === 'tickets') return support(request, env, parts.slice(2), deps);
     if (parts[0] === 'billing') return billing(request, env, parts.slice(1), deps);
+    if (parts[0] === 'analytics') return analytics(request, env, deps);
+    if (parts[0] === 'wallet') return wallet(request, env, parts.slice(1), deps);
     if (parts[0] === 'admin' && parts[1] === 'audit') return adminAudit(request, env, deps);
     return null;
   };
