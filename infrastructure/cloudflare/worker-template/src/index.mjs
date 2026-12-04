@@ -391,7 +391,7 @@ export function validateCustomerInput(data, { partial = false } = {}) {
 async function handleStoreCustomerUpdate(request, env, storeId, customerId) {
   const auth = await requireScopedStore(request, env, storeId, true);
   if (auth.error) return auth.error;
-  const valid = validateCustomerInput(await readBody(request), { partial: true });
+  const valid = validateCustomerInput(await readJson(request), { partial: true });
   if (!valid.ok) return json({ error: valid.error }, 400);
   const revision = Number(request.headers.get('If-Match'));
   if (!Number.isSafeInteger(revision) || revision < 1) return json({ error: 'customer_revision_required' }, 428);
