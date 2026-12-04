@@ -10,6 +10,8 @@ export async function recoveryAuth(req,env,path,h){
  if(path.endsWith('/forgot')){
   if(typeof b.email!=='string'||b.email.length>254||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(b.email)||/[\r\n]/.test(b.email))fail('invalid_email');
   const email=b.email.toLowerCase();await rate(env,'password-reset-email:'+email,4);
+  // Keep the response uniform while blocking reset mail to non-pilot addresses.
+  if(env.EMAIL_LOGIN_TEST_RECIPIENT&&email!==env.EMAIL_LOGIN_TEST_RECIPIENT.toLowerCase())return json({accepted:true,message:'If the account exists and delivery is available, a reset link will be sent.'});
   await env.DB.prepare('DELETE FROM password_reset_tokens WHERE expires_at<?').bind(clock()-86400).run();
   const account=await env.DB.prepare('SELECT id FROM users WHERE email=?').bind(email).first();
   // Uniform public response; failed mail is never reported as delivered.

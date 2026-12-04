@@ -2,7 +2,8 @@
 import {securityReady,requireReauth} from './security.mjs';
 const fail=(m,status=400)=>{throw Object.assign(Error(m),{status})},now=()=>Math.floor(Date.now()/1000),enc=new TextEncoder();
 const hex=a=>Array.from(new Uint8Array(a),x=>x.toString(16).padStart(2,'0')).join(''),equal=(a,b)=>{if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0};
-export const emailChangeReady=e=>e.EMAIL_CHANGE_ENABLED==='true'&&e.EMAIL_LOGIN_ENABLED==='true'&&!!e.RESEND_API_KEY&&!!e.MAIL_FROM&&securityReady(e);
+// A single pilot address cannot safely receive notifications for both old and new addresses.
+export const emailChangeReady=e=>!e.EMAIL_LOGIN_TEST_RECIPIENT&&e.EMAIL_CHANGE_ENABLED==='true'&&e.EMAIL_LOGIN_ENABLED==='true'&&!!e.RESEND_API_KEY&&!!e.MAIL_FROM&&securityReady(e);
 async function proof(e,id,uid,mail,code){const key=await crypto.subtle.importKey('raw',enc.encode(e.ACCOUNT_SECURITY_KEY),{name:'HMAC',hash:'SHA-256'},false,['sign']);return hex(await crypto.subtle.sign('HMAC',key,enc.encode(JSON.stringify(['qabs-email-change-v1',id,uid,mail,code]))))}
 async function send(e,id,to,subject,text){try{const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+e.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'qabs-email-change-'+id},body:JSON.stringify({from:e.MAIL_FROM,to:[to],subject,text}),signal:AbortSignal.timeout(10000)});const ok=r.ok;await r.body?.cancel();return ok}catch{return false}}
 export async function emailChangeRoute(req,e,path,h){
