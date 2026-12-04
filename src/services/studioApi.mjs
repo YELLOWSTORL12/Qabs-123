@@ -82,6 +82,21 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
       if (!storeId) throw new Error('store_id_required');
       return request(`/admin/store-drafts/${encodeURIComponent(storeId)}/review`, { method: 'POST', body: details });
     },
+    listProducts: storeId => {
+      if (!storeId) throw new Error('store_id_required');
+      return request(`/stores/${encodeURIComponent(storeId)}/products`);
+    },
+    createProduct: (storeId, details) => {
+      if (!storeId) throw new Error('store_id_required');
+      return request(`/stores/${encodeURIComponent(storeId)}/products`, { method: 'POST', body: details });
+    },
+    updateProduct: (storeId, productId, details, revision) => {
+      if (!storeId || !productId) throw new Error('product_identity_required');
+      if (!Number.isSafeInteger(revision) || revision < 1) throw new Error('product_revision_required');
+      return request(`/stores/${encodeURIComponent(storeId)}/products/${encodeURIComponent(productId)}`, {
+        method: 'PATCH', body: details, headers: { 'If-Match': String(revision) },
+      });
+    },
     submitStoreDraft: storeId => {
       if (!storeId) throw new Error('store_id_required');
       return request(`/store-drafts/${encodeURIComponent(storeId)}/submit`, { method: 'POST', body: {} });
