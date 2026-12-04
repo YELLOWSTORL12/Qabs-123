@@ -367,8 +367,8 @@ CREATE TABLE IF NOT EXISTS support_tickets (
   priority TEXT NOT NULL DEFAULT 'medium' CHECK(priority IN ('low','medium','high','urgent')),
   status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','in_progress','waiting_on_client','resolved','closed')),
   assigned_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S.%fZ','now')),
-  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S.%fZ','now'))
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS idx_support_tickets_user_status
   ON support_tickets(user_id, status, updated_at DESC);
