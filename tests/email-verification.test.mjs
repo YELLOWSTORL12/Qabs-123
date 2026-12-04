@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEmailVerificationHandler } from './emailVerification.mjs';
+import { createEmailVerificationHandler } from '../infrastructure/cloudflare/worker-template/src/emailVerification.mjs';
 
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers });
 const readJson = async request => request.json();
