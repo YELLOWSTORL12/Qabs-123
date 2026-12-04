@@ -6,6 +6,14 @@ import type { StoreInstance, StoreProduct } from '../types/index.ts';
 const studioApi = createStudioApi();
 type ServerStoreDraft = { id: string; name: string; slug: string; status: string; review_note?: string | null; created_at: string; updated_at: string };
 type ServerStoreProduct = StoreProduct & { revision: number; serverStatus: 'draft' | 'published' | 'archived' };
+
+type ServerCustomer = { id: string; store_id: string; name: string; email: string; phone?: string | null; country?: string | null; city?: string | null; orders_count: number; total_spent_minor: number; last_order_at?: string | null; revision: number };
+const toStoreCustomer = (row: ServerCustomer): StoreCustomer => ({
+  id: row.id, storeId: row.store_id, name: row.name, email: row.email, phone: row.phone || '',
+  country: row.country || '', city: row.city || '', ordersCount: row.orders_count,
+  totalSpent: row.total_spent_minor / 100, lastOrderDate: row.last_order_at || ''
+});
+
 type ProductApiRow = { id: string; store_id: string; title: string; description: string; sku?: string | null; barcode?: string | null; category?: string | null; product_type: 'physical' | 'digital'; cost_cents?: number | null; warehouse?: string | null; price_cents: number; stock: number; status: 'draft' | 'published' | 'archived'; revision: number };
 const toStoreProduct = (row: ProductApiRow): ServerStoreProduct => ({
   id: row.id, storeId: row.store_id, titleAr: row.title, titleEn: row.title, nameAr: row.title, nameEn: row.title,
@@ -121,6 +129,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   const isAr = language === 'ar';
   const [serverStores, setServerStores] = useState<StoreInstance[]>([]);
   const [serverProducts, setServerProducts] = useState<ServerStoreProduct[]>([]);
+  const [serverCustomers, setServerCustomers] = useState<ServerCustomer[]>([]);
+  const [customerMutationBusy, setCustomerMutationBusy] = useState(false);
   const [productMutationBusy, setProductMutationBusy] = useState(false);
   const [serverStoresLoaded, setServerStoresLoaded] = useState(false);
   const [serverStoresError, setServerStoresError] = useState<string | null>(null);
@@ -201,6 +211,26 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     });
     return () => { active = false; };
   }, [currentStore?.id, user.id]);
+  useEffect(() => {
+    let active = true;
+    if (!currentStore?.id || !user.id || user.id === 'guest') {
+      setServerCustomers([]);
+      return () => { active = false; };
+    }
+    studioApi.listCustomers(currentStore.id).then(payload => {
+      if (!active) return;
+      const rows = Array.isArray(payload?.customers) ? payload.customers as ServerCustomer[] : [];
+      setServerCustomers(prev => [...prev.filter(customer => customer.store_id !== currentStore.id), ...rows]);
+    }).catch(error => {
+      if (active) window.console.error('QABS customer list failed', error);
+    });
+    return () => { active = false; };
+  }, [currentStore?.id, user.id]);
+  const refreshServerCustomers = async (storeId: string) => {
+    const payload = await studioApi.listCustomers(storeId);
+    const rows = Array.isArray(payload?.customers) ? payload.customers as ServerCustomer[] : [];
+    setServerCustomers(prev => [...prev.filter(customer => customer.store_id !== storeId), ...rows]);
+  };
   const refreshServerProducts = async (storeId: string) => {
     const payload = await studioApi.listProducts(storeId);
     const rows = Array.isArray(payload?.products) ? payload.products as ProductApiRow[] : [];
@@ -220,7 +250,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   };
 
   const storeOrders = orders.filter(o => o.storeId === currentStore?.id);
-  const storeCustomers = customers.filter(c => c.storeId === currentStore?.id);
+  const storeCustomers = serverCustomers.filter(c => c.store_id === currentStore?.id).map(toStoreCustomer);
   const storeDiscounts = discounts.filter(d => d.storeId === currentStore?.id);
   const storeShipping = shippingZones.filter(z => z.storeId === currentStore?.id);
   const currentStorePages = storePages.filter(p => p.storeId === currentStore?.id);
@@ -371,6 +401,20 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     }
   };
 
+  const handleAddCustomerSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentStore || customerMutationBusy || !custName.trim() || !custEmail.trim()) return;
+    setCustomerMutationBusy(true);
+    try {
+      await studioApi.createCustomer(currentStore.id, { name: custName.trim(), email: custEmail.trim(), phone: custPhone.trim(), city: custCity.trim() });
+      await refreshServerCustomers(currentStore.id);
+      setCustName(''); setCustEmail('');
+    } catch (error) {
+      window.alert((isAr ? 'تعذر حفظ العميل على الخادم: ' : 'Could not save customer: ') + (error instanceof Error ? error.message : 'customer_create_failed'));
+    } finally {
+      setCustomerMutationBusy(false);
+    }
+  };
   const handleAddProductSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!prodNameAr.trim() || !currentStore || productMutationBusy) return;
@@ -1605,23 +1649,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                 {isAr ? 'عملاء المتجر وسجل مشترياتهم' : 'Store Customers & Purchase History'}
               </h2>
 
-              <form
-                onSubmit={e => {
-                  e.preventDefault();
-                  if (!custName.trim() || !custEmail.trim()) {
-                    window.alert(isAr ? 'أدخل اسم العميل وبريده الإلكتروني.' : 'Enter the customer name and email address.');
-                    return;
-                  }
-                  addCustomer({
-                    storeId: currentStore.id,
-                    name: custName,
-                    email: custEmail,
-                    phone: custPhone,
-                    city: custCity
-                  });
-                  setCustName('');
-                  setCustEmail('');
-                }}
+              <form onSubmit={handleAddCustomerSubmit} className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 className="grid grid-cols-1 sm:grid-cols-4 gap-3"
               >
                 <input
@@ -1648,9 +1676,10 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                 />
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#004457] text-white text-xs font-black py-2 px-4 cursor-pointer"
+                  disabled={customerMutationBusy}
+                  className="rounded-xl bg-[#004457] text-white text-xs font-black py-2 px-4 cursor-pointer disabled:opacity-50"
                 >
-                  {isAr ? '+ إضافة عميل للمتجر' : '+ Add Customer'}
+                  {customerMutationBusy ? (isAr ? 'جارٍ الحفظ...' : 'Saving...') : (isAr ? '+ إضافة عميل للمتجر' : '+ Add Customer')}
                 </button>
               </form>
 
