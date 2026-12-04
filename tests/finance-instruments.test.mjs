@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateFinancialInstrumentInput } from './financeInstruments.mjs';
+import { validateFinancialInstrumentInput } from '../infrastructure/cloudflare/worker-template/src/financeInstruments.mjs';
 import { readFile } from 'node:fs/promises';
 
 test('accepts a masked bank account without full account data', () => {
