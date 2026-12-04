@@ -4,7 +4,7 @@ const API_PREFIX = '/studio/api';
 export class StudioApiError extends Error {
   constructor(message, status, payload) { super(message); this.name = 'StudioApiError'; this.status = status; this.payload = payload; }
 }
-export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, locationLike = typeof window !== 'undefined' ? window.location : null, allowedHosts = ['portal.qabs1.store', 'localhost', '127.0.0.1'] } = {}) {
+export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, locationLike = typeof window !== 'undefined' ? window.location : null, allowedHosts = ['portal.qabs1.store', 'qabs-portal-ui-preview-20261204.httpsstagingqabs1store.workers.dev', 'localhost', '127.0.0.1'] } = {}) {
   let csrfToken = null;
   async function request(path, { method = 'GET', body, headers = {} } = {}) {
     if (locationLike?.hostname && !allowedHosts.includes(locationLike.hostname)) { throw new Error('Studio API client is restricted to approved same-origin QABS hosts'); }
