@@ -1,5 +1,6 @@
 import { createStoreMemberHandler, validateStoreMemberInput as validateStoreMemberInputImpl } from './adminPermissions.mjs';
 import { createFinancialInstrumentHandler, validateFinancialInstrumentInput as validateFinancialInstrumentInputImpl } from './financeInstruments.mjs';
+import { createOperationsHandler } from './operations.mjs';
 const encoder = new TextEncoder();
 const PASSWORD_ITERATIONS = 100000;
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
@@ -746,6 +747,7 @@ export function validateFinancialInstrumentInput(data, type) {
   return validateFinancialInstrumentInputImpl(data, type);
 }
 const handleFinancialInstruments = createFinancialInstrumentHandler({ json, readJson, mutationSession, currentSession });
+const handleOperations = createOperationsHandler({ json, readJson, mutationSession, currentSession });
 
 export default {
   async fetch(request, env) {
@@ -761,7 +763,8 @@ export default {
       return json({ error: 'preview_assets_not_configured' }, 503);
     }
     const path = url.pathname.slice('/studio/api'.length);
-
+    const operationsResponse = await handleOperations(request, env, path);
+    if (operationsResponse) return operationsResponse;
 
     const storeCustomerMatch = path.match(/^\/stores\/([A-Za-z0-9-]+)\/customers\/([A-Za-z0-9-]+)$/);
     if (storeCustomerMatch && request.method === 'PATCH') return handleStoreCustomerUpdate(request, env, storeCustomerMatch[1], storeCustomerMatch[2]);
