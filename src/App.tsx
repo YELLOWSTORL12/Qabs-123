@@ -9,6 +9,7 @@ import { CustomizerProvider } from './context/CustomizerContext.tsx';
 import { Header } from './components/Header.tsx';
 import { LandingView } from './components/LandingView.tsx';
 import { PortalView } from './components/PortalView.tsx';
+import { WorkspaceNav } from './components/WorkspaceNav.tsx';
 import { StoreBuilderView } from './components/StoreBuilderView.tsx';
 import { BillingSubscriptionView } from './components/BillingSubscriptionView.tsx';
 import { AdminView } from './components/AdminView.tsx';
@@ -97,7 +98,14 @@ const MainLayout: React.FC = () => {
       )}
       <main className="flex-1">
         {mode === 'landing' && <LandingView onOpenFormationModal={handleOpenFormationWithState} onOpenStoreModal={() => setStoreModalOpen(true)} onOpenAIModal={() => setAiModalOpen(true)} />}
-        {mode === 'portal' && <PortalView onOpenFormationModal={() => handleOpenFormationWithState()} onOpenStoreModal={() => setStoreModalOpen(true)} />}
+        {mode === 'portal' && (
+          <div className="qabs-portal-shell">
+            <WorkspaceNav />
+            <div className="qabs-portal-content">
+              <PortalView onOpenFormationModal={() => handleOpenFormationWithState()} onOpenStoreModal={() => setStoreModalOpen(true)} />
+            </div>
+          </div>
+        )}
         {mode === 'store_builder' && <StoreBuilderView onOpenStoreModal={() => setStoreModalOpen(true)} />}
         {mode === 'billing' && <BillingSubscriptionView />}
         {mode === 'admin' && <AdminView />}
