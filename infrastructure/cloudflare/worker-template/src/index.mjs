@@ -1,6 +1,7 @@
 import { createStoreMemberHandler, validateStoreMemberInput as validateStoreMemberInputImpl } from './adminPermissions.mjs';
 import { createFinancialInstrumentHandler, validateFinancialInstrumentInput as validateFinancialInstrumentInputImpl } from './financeInstruments.mjs';
 import { createOperationsHandler } from './operations.mjs';
+import { createPaymentHandler } from './paymentGateway.mjs';
 const encoder = new TextEncoder();
 const PASSWORD_ITERATIONS = 100000;
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
@@ -748,6 +749,7 @@ export function validateFinancialInstrumentInput(data, type) {
 }
 const handleFinancialInstruments = createFinancialInstrumentHandler({ json, readJson, mutationSession, currentSession });
 const handleOperations = createOperationsHandler({ json, readJson, mutationSession, currentSession });
+const handlePayments = createPaymentHandler({ json, readJson, mutationSession, currentSession });
 
 export default {
   async fetch(request, env) {
@@ -768,6 +770,10 @@ export default {
 
     const storeCustomerMatch = path.match(/^\/stores\/([A-Za-z0-9-]+)\/customers\/([A-Za-z0-9-]+)$/);
     if (storeCustomerMatch && request.method === 'PATCH') return handleStoreCustomerUpdate(request, env, storeCustomerMatch[1], storeCustomerMatch[2]);
+    const paymentWebhookMatch = path.match(/^\/payments\/webhooks\/(stripe|tap|moyasar|paypal)$/);
+    if (paymentWebhookMatch && request.method === 'POST') return handlePayments(request, env, null, paymentWebhookMatch[1]);
+    const paymentTransactionsMatch = path.match(/^\/stores\/([A-Za-z0-9-]+)\/payments\/transactions$/);
+    if (paymentTransactionsMatch && ['GET','POST'].includes(request.method)) return handlePayments(request, env, paymentTransactionsMatch[1]);
     const financeMatch = path.match(/^\/stores\/([A-Za-z0-9-]+)\/finance\/instruments(?:\/(bank_account|visa_card|crypto_wallet))?(?:\/([A-Za-z0-9-]+))?$/);
     if (financeMatch && ['GET','POST','DELETE'].includes(request.method)) return handleFinancialInstruments(request, env, financeMatch[1], financeMatch[2] || null, financeMatch[3] || null);
     const adminStoreMembersMatch = path.match(/^\/admin\/stores\/([A-Za-z0-9-]+)\/members(?:\/([A-Za-z0-9-]+))?$/);
