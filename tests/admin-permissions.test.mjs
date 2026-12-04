@@ -39,6 +39,12 @@ test('worker exposes scoped member management and audit paths', async () => {
   const module = await readFile(permissionModulePath, 'utf8');
   assert.match(worker, /adminStoreMembersMatch/);
   assert.match(worker, /handleStoreMembers/);
+  assert.match(worker, /products\.read/);
+  assert.match(worker, /orders\.manage/);
+  assert.match(worker, /inventory\.manage/);
+  assert.match(worker, /store_member_permissions/);
+  assert.match(module, /products\.read/);
+  assert.match(module, /inventory\.manage/);
   assert.match(module, /store\.member\.add/);
   assert.match(module, /store\.member\.permissions\.update/);
   assert.match(module, /store\.member\.remove/);
