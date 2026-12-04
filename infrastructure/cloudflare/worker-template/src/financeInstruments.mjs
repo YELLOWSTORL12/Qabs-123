@@ -1,8 +1,9 @@
+const FINANCE_PERMISSION_KEYS = ['finance.read', 'finance.manage'];
 const ALLOWED_TYPES = new Set(['bank_account', 'visa_card', 'crypto_wallet']);
 const CURRENCY_RE = /^[A-Z]{3}$/;
 const ADDRESS_RE = /^[A-Za-z0-9:_\-\.]{8,160}$/;
 
-export function validateFinancialInstrumentInput(data, type) {
+export function validateFinancialInstrumentInput(data, type, { partial = false } = {}) {
   if (!ALLOWED_TYPES.has(type) || !data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: 'invalid_financial_instrument' };
   if (type === 'bank_account') {
     const provider = typeof data.provider === 'string' ? data.provider.trim() : '';
@@ -11,7 +12,7 @@ export function validateFinancialInstrumentInput(data, type) {
     const accountType = data.account_type;
     const currency = typeof data.currency === 'string' ? data.currency.trim().toUpperCase() : '';
     const maskedAccount = typeof data.masked_account === 'string' ? data.masked_account.trim() : '';
-    if (!provider || !institutionName || !accountName || !['checking', 'savings', 'business', 'other'].includes(accountType) || !CURRENCY_RE.test(currency) || !/^[*Xx0-9 -]{4,34}$/.test(maskedAccount)) return { ok: false, error: 'invalid_bank_account' };
+    if (!provider || !institutionName || !accountName || !['checking', 'savings', 'business', 'other'].includes(accountType) || !CURRENCY_RE.test(currency) || !/^[*Xx•·#0-9 -]{4,34}$/.test(maskedAccount) || (!/[*Xx•·#]/.test(maskedAccount) && maskedAccount.replaceAll(/\D/g, '').length > 4)) return { ok: false, error: 'invalid_bank_account' };
     return { ok: true, values: { provider, institutionName, accountName, accountType, currency, maskedAccount, externalReference: typeof data.external_reference === 'string' ? data.external_reference.trim().slice(0, 180) : null } };
   }
   if (type === 'visa_card') {
@@ -24,7 +25,7 @@ export function validateFinancialInstrumentInput(data, type) {
   const assetSymbol = typeof data.asset_symbol === 'string' ? data.asset_symbol.trim().toUpperCase() : '';
   const network = typeof data.network === 'string' ? data.network.trim() : '';
   const address = typeof data.address === 'string' ? data.address.trim() : '';
-  if (!/^[A-Z0-9]{2,16}$/.test(assetSymbol) || !/^[A-Za-z0-9 _.-]{2,40}$/.test(network) || !ADDRESS_RE.test(address)) return { ok: false, error: 'invalid_crypto_wallet' };
+  if (!/^[A-Z0-9]{2,16}$/.test(assetSymbol) || !/^[A-Za-z0-9 _.-]{2,40}$/.test(network) || !ADDRESS_RE.test(address) || /^(0x)?[a-f0-9]{64}$/i.test(address)) return { ok: false, error: 'invalid_crypto_wallet' };
   return { ok: true, values: { assetSymbol, network, address, label: typeof data.label === 'string' ? data.label.trim().slice(0, 120) : null, custodyProvider: typeof data.custody_provider === 'string' ? data.custody_provider.trim().slice(0, 120) : null } };
 }
 
@@ -33,13 +34,17 @@ export function createFinancialInstrumentHandler({ json, readJson, mutationSessi
     const auth = mutate ? await mutationSession(request, env) : { row: await currentSession(request, env) };
     if (auth.error) return auth;
     if (!auth.row) return { error: json({ error: 'authentication_required' }, 401) };
-    let store = await env.DB.prepare(`SELECT id,owner_user_id,name FROM stores WHERE id=? AND (owner_user_id=? OR EXISTS (SELECT 1 FROM store_member_permissions sm WHERE sm.store_id=stores.id AND sm.user_id=? AND sm.permission_key=?))`).bind(storeId, auth.row.id, auth.row.id, mutate ? 'finance.manage' : 'finance.read').first();
-    if (!store && ['owner', 'admin'].includes(auth.row.role)) store = await env.DB.prepare('SELECT id,owner_user_id,name FROM stores WHERE id=?').bind(storeId).first();
+    const store = await env.DB.prepare(`SELECT id,owner_user_id,name FROM stores WHERE id=? AND (owner_user_id=? OR EXISTS (SELECT 1 FROM store_member_permissions sm WHERE sm.store_id=stores.id AND sm.user_id=? AND sm.permission_key=?))`).bind(storeId, auth.row.id, auth.row.id, mutate ? 'finance.manage' : 'finance.read').first();
+    if (!store && ['owner', 'admin'].includes(auth.row.role)) {
+      const adminStore = await env.DB.prepare('SELECT id,owner_user_id,name FROM stores WHERE id=?').bind(storeId).first();
+      if (adminStore) return { row: auth.row, store: adminStore };
+    }
     if (!store) return { error: json({ error: 'store_not_found' }, 404) };
     return { row: auth.row, store };
   }
   return async function handle(request, env, storeId, instrumentType = null, instrumentId = null) {
-    const auth = await access(request, env, storeId, request.method !== 'GET');
+    const mutate = request.method !== 'GET';
+    const auth = await access(request, env, storeId, mutate);
     if (auth.error) return auth.error;
     if (request.method === 'GET') {
       const [banks, cards, wallets] = await Promise.all([
