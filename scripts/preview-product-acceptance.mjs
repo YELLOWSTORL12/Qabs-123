@@ -71,5 +71,23 @@ const foreignRead = await request(`/stores/${storeId}/products`, { cookie: b.coo
 assert.equal(foreignRead.response.status, 404, 'foreign tenant must not read another store catalog');
 const foreignWrite = await request(`/stores/${storeId}/products/${product.id}`, { method: 'PATCH', cookie: b.cookie, csrf: b.csrf, revision: 2, body: { stock: 0 } });
 assert.equal(foreignWrite.response.status, 404, 'foreign tenant must not mutate another store product');
-console.log('PASS synthetic product create/list/update, SKU/catalog fields, CSRF enforcement, optimistic revision conflict, and cross-tenant read/write denial.');
+
+const customerCreated = await request(`/stores/${storeId}/customers`, {
+  method: 'POST', cookie: a.cookie, csrf: a.csrf,
+  body: { name: 'Synthetic Customer', email: `customer-${suffix}@example.invalid`, phone: '+1 555 0100', country: 'US', city: 'Austin' }
+});
+assert.equal(customerCreated.response.status, 201, `customer creation failed: HTTP ${customerCreated.response.status} ${JSON.stringify(customerCreated.payload)}`);
+const customer = customerCreated.payload.customer;
+assert.equal(customer.revision, 1);
+const customerList = await request(`/stores/${storeId}/customers`, { cookie: a.cookie });
+assert.ok(customerList.payload.customers.some(item => item.id === customer.id));
+const customerUpdate = await request(`/stores/${storeId}/customers/${customer.id}`, { method: 'PATCH', cookie: a.cookie, csrf: a.csrf, revision: 1, body: { city: 'San Francisco' } });
+assert.equal(customerUpdate.response.status, 200);
+assert.equal(customerUpdate.payload.customer.revision, 2);
+assert.equal(customerUpdate.payload.customer.city, 'San Francisco');
+const customerStale = await request(`/stores/${storeId}/customers/${customer.id}`, { method: 'PATCH', cookie: a.cookie, csrf: a.csrf, revision: 1, body: { city: 'Denver' } });
+assert.equal(customerStale.response.status, 409);
+const foreignCustomers = await request(`/stores/${storeId}/customers`, { cookie: b.cookie });
+assert.equal(foreignCustomers.response.status, 404, 'foreign tenant must not read another store customer list');
+console.log('PASS synthetic product and customer create/list/update, CSRF enforcement, optimistic revision conflicts, and cross-tenant read/write denial.');
 console.log(`Synthetic Preview records: 2 users, 1 store, 1 product. Store ID: ${storeId}; Product ID: ${product.id}. No real customer data, email delivery, or payment used.`);
