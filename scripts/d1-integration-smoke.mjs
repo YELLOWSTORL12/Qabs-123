@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Safe preview-only D1 smoke runner. It never writes data.
-const DEFAULT_ORIGIN = 'https://preview.qabs1.store';
-const allowedHosts = new Set(['preview.qabs1.store', 'localhost', '127.0.0.1']);
+const DEFAULT_ORIGIN = 'https://qabs-portal-ui-preview-20261204.httpsstagingqabs1store.workers.dev';
+const allowedHosts = new Set(['qabs-portal-ui-preview-20261204.httpsstagingqabs1store.workers.dev', 'preview.qabs1.store', 'localhost', '127.0.0.1']);
 
 export function validatePreviewOrigin(value) {
   const url = new URL(value || DEFAULT_ORIGIN);
