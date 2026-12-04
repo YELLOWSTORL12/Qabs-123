@@ -245,7 +245,7 @@ async function handleStoreReview(request, env, storeId) {
 export function validateProductInput(data, { partial = false } = {}) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: 'invalid_json' };
   const title = data.title === undefined && partial ? undefined : typeof data.title === 'string' ? data.title.trim() : '';
-  const description = data.description === undefined && partial ? undefined : typeof data.description === 'string' ? data.description.trim() : null;
+  const description = data.description === undefined ? (partial ? undefined : '') : typeof data.description === 'string' ? data.description.trim() : null;
   const priceCents = data.price_cents === undefined && partial ? undefined : Number(data.price_cents);
   const stock = data.stock === undefined && partial ? undefined : Number(data.stock);
   const status = data.status === undefined && partial ? undefined : data.status;
