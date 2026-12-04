@@ -26,7 +26,7 @@ async function sendEmail(env, to, verificationToken, request) {
   const apiKey = typeof env.RESEND_API_KEY === 'string' ? env.RESEND_API_KEY.trim() : '';
   if (!apiKey) return { configured: false, ok: false, providerMessageId: null };
   const endpoint = typeof env.EMAIL_API_URL === 'string' && /^https:\/\//.test(env.EMAIL_API_URL) ? env.EMAIL_API_URL : 'https://api.resend.com/emails';
-  const from = typeof env.EMAIL_FROM === 'string' && env.EMAIL_FROM.trim() ? env.EMAIL_FROM.trim() : 'QABS <no-reply@qabs1.store>';
+  const from = typeof (env.EMAIL_FROM || env.MAIL_FROM) === 'string' && (env.EMAIL_FROM || env.MAIL_FROM).trim() ? (env.EMAIL_FROM || env.MAIL_FROM).trim() : 'QABS <no-reply@qabs1.store>';
   const verifyUrl = `${env.APP_ORIGIN || new URL(request.url).origin}/#/verify-email/${verificationToken}`;
   try {
     const response = await fetch(endpoint, { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from, to: [to], subject: 'تأكيد بريدك في قبس', text: `رابط تأكيد البريد: ${verifyUrl}`, html: `<p><a href="${verifyUrl}">تأكيد البريد الإلكتروني</a></p>` }) });
