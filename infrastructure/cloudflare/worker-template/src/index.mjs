@@ -344,6 +344,235 @@ async function handleProductUpdate(request, env, storeId, productId) {
   return json({ product: updated });
 }
 
+async function scopedStore(db, session, storeId) {
+  if (!storeId || !session) return null;
+  if (['owner', 'admin'].includes(session.role)) {
+    return db.prepare('SELECT id,owner_user_id,name FROM stores WHERE id=?').bind(storeId).first();
+  }
+  return db.prepare(`SELECT s.id,s.owner_user_id,s.name FROM stores s
+    WHERE s.id=? AND (s.owner_user_id=? OR EXISTS (
+      SELECT 1 FROM store_members sm WHERE sm.store_id=s.id AND sm.user_id=?
+    ))`).bind(storeId, session.id, session.id).first();
+}
+
+async function requireScopedStore(request, env, storeId, mutate = false) {
+  if (mutate) {
+    const auth = await mutationSession(request, env);
+    if (auth.error) return auth;
+    const store = await scopedStore(env.DB, auth.row, storeId);
+    if (!store) return { error: json({ error: 'store_not_found' }, 404) };
+    return { row: auth.row, store };
+  }
+  if (!env.DB) return { error: json({ error: 'database_unavailable' }, 503) };
+  const row = await currentSession(request, env);
+  if (!row) return { error: json({ error: 'authentication_required' }, 401) };
+  const store = await scopedStore(env.DB, row, storeId);
+  if (!store) return { error: json({ error: 'store_not_found' }, 404) };
+  return { row, store };
+}
+
+async function handleStoreCustomers(request, env, storeId) {
+  const auth = await requireScopedStore(request, env, storeId, request.method !== 'GET');
+  if (auth.error) return auth.error;
+  if (request.method === 'GET') {
+    const result = await env.DB.prepare(`SELECT id,store_id,user_id,name,email,phone,country,city,orders_count,total_spent_minor,last_order_at,created_at,updated_at
+      FROM store_customers WHERE store_id=? ORDER BY updated_at DESC LIMIT 200`).bind(storeId).all();
+    return json({ customers: result.results || [] });
+  }
+  const data = await readJson(request);
+  const name = typeof data?.name === 'string' ? data.name.trim() : '';
+  const email = normalizeEmail(data?.email);
+  if (!name || !email || name.length > 160) return json({ error: 'invalid_customer' }, 400);
+  const existing = await env.DB.prepare('SELECT id FROM store_customers WHERE store_id=? AND email=? COLLATE NOCASE').bind(storeId, email).first();
+  if (existing) return json({ error: 'customer_exists' }, 409);
+  const id = crypto.randomUUID();
+  await env.DB.prepare(`INSERT INTO store_customers(id,store_id,name,email,phone,country,city)
+    VALUES(?,?,?,?,?,?,?)`).bind(id, storeId, name, email,
+      typeof data.phone === 'string' ? data.phone.trim() : null,
+      typeof data.country === 'string' ? data.country.trim() : null,
+      typeof data.city === 'string' ? data.city.trim() : null).run();
+  await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'customer.create','customer',?,'success')").bind(crypto.randomUUID(), auth.row.id, id).run();
+  const customer = await env.DB.prepare('SELECT * FROM store_customers WHERE id=?').bind(id).first();
+  return json({ customer }, 201);
+}
+
+async function handleStoreOrders(request, env, storeId, orderId = null) {
+  const auth = await requireScopedStore(request, env, storeId, request.method !== 'GET');
+  if (auth.error) return auth.error;
+  if (request.method === 'GET') {
+    const result = await env.DB.prepare(`SELECT id,store_id,customer_id,order_number,customer_name,customer_email,customer_country,currency,
+      subtotal_minor,discount_minor,shipping_minor,tax_minor,total_minor,payment_gateway,payment_status,fulfillment_status,
+      tracking_number,shipping_carrier,created_at,updated_at FROM store_orders WHERE store_id=? ORDER BY created_at DESC LIMIT 200`).bind(storeId).all();
+    return json({ orders: result.results || [] });
+  }
+  if (request.method === 'POST' && !orderId) {
+    const data = await readJson(request);
+    const items = Array.isArray(data?.items) ? data.items : [];
+    const email = normalizeEmail(data?.customer_email || data?.customerEmail);
+    const customerName = typeof data?.customer_name === 'string' ? data.customer_name.trim() : '';
+    const totalMinor = Number(data?.total_minor);
+    if (!email || !customerName || !Number.isSafeInteger(totalMinor) || totalMinor < 0 || items.length > 100) return json({ error: 'invalid_order' }, 400);
+    const idempotencyKey = String(data?.idempotency_key || request.headers.get('Idempotency-Key') || '').trim() || null;
+    if (idempotencyKey) {
+      const prior = await env.DB.prepare('SELECT id FROM store_orders WHERE store_id=? AND idempotency_key=?').bind(storeId, idempotencyKey).first();
+      if (prior) return json({ order: await env.DB.prepare('SELECT * FROM store_orders WHERE id=?').bind(prior.id).first(), replayed: true });
+    }
+    let customer = data.customer_id ? await env.DB.prepare('SELECT id FROM store_customers WHERE id=? AND store_id=?').bind(String(data.customer_id), storeId).first() : null;
+    const now = new Date().toISOString();
+    const customerId = customer?.id || crypto.randomUUID();
+    const orderIdNew = crypto.randomUUID();
+    const orderNumber = `QBS-${Date.now().toString(36).toUpperCase()}-${randomToken(3).toUpperCase()}`;
+    const statements = [];
+    if (!customer) statements.push(env.DB.prepare(`INSERT INTO store_customers(id,store_id,name,email,orders_count,total_spent_minor,last_order_at)
+      VALUES(?,?,?,?,0,0,?)`).bind(customerId, storeId, customerName, email, now));
+    statements.push(env.DB.prepare(`INSERT INTO store_orders(id,store_id,customer_id,order_number,customer_name,customer_email,customer_country,currency,
+      subtotal_minor,discount_minor,shipping_minor,tax_minor,total_minor,payment_gateway,payment_status,fulfillment_status,idempotency_key,created_at,updated_at)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'pending','unfulfilled',?,?,?)`).bind(
+      orderIdNew, storeId, customerId, orderNumber, customerName, email,
+      typeof data.customer_country === 'string' ? data.customer_country.trim() : null,
+      typeof data.currency === 'string' ? data.currency.toUpperCase() : 'USD',
+      Number.isSafeInteger(Number(data.subtotal_minor)) ? Number(data.subtotal_minor) : totalMinor,
+      Number.isSafeInteger(Number(data.discount_minor)) ? Number(data.discount_minor) : 0,
+      Number.isSafeInteger(Number(data.shipping_minor)) ? Number(data.shipping_minor) : 0,
+      Number.isSafeInteger(Number(data.tax_minor)) ? Number(data.tax_minor) : 0,
+      totalMinor,
+      typeof data.payment_gateway === 'string' ? data.payment_gateway : null,
+      idempotencyKey, now, now));
+    for (const item of items) {
+      const quantity = Number(item?.quantity), unit = Number(item?.unit_price_minor), lineTotal = Number(item?.total_minor ?? quantity * unit);
+      if (!Number.isSafeInteger(quantity) || quantity < 1 || !Number.isSafeInteger(unit) || unit < 0 || !Number.isSafeInteger(lineTotal) || lineTotal < 0) return json({ error: 'invalid_order_item' }, 400);
+      statements.push(env.DB.prepare(`INSERT INTO store_order_items(id,order_id,product_id,title_snapshot,sku_snapshot,quantity,unit_price_minor,total_minor)
+        VALUES(?,?,?,?,?,?,?,?)`).bind(crypto.randomUUID(), orderIdNew, item.product_id || null,
+        String(item.title_snapshot || item.title || 'Item').slice(0, 180), item.sku_snapshot || item.sku || null, quantity, unit, lineTotal));
+    }
+    statements.push(env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'order.create','order',?,'success')").bind(crypto.randomUUID(), auth.row.id, orderIdNew));
+    await env.DB.batch(statements);
+    await env.DB.prepare('UPDATE store_customers SET orders_count=orders_count+1,total_spent_minor=total_spent_minor+?,last_order_at=?,updated_at=? WHERE id=?').bind(totalMinor, now, now, customerId).run();
+    return json({ order: await env.DB.prepare('SELECT * FROM store_orders WHERE id=?').bind(orderIdNew).first() }, 201);
+  }
+  if (request.method === 'PATCH' && orderId) {
+    const data = await readJson(request);
+    const paymentStatus = data?.payment_status;
+    const fulfillmentStatus = data?.fulfillment_status;
+    const validPayment = ['pending','authorized','paid','failed','refunded','partially_refunded'];
+    const validFulfillment = ['unfulfilled','processing','shipped','delivered','cancelled','returned'];
+    if ((paymentStatus !== undefined && !validPayment.includes(paymentStatus)) || (fulfillmentStatus !== undefined && !validFulfillment.includes(fulfillmentStatus))) return json({ error: 'invalid_order_status' }, 400);
+    const updated = await env.DB.prepare(`UPDATE store_orders SET payment_status=COALESCE(?,payment_status),fulfillment_status=COALESCE(?,fulfillment_status),
+      tracking_number=COALESCE(?,tracking_number),shipping_carrier=COALESCE(?,shipping_carrier),updated_at=? WHERE id=? AND store_id=?
+      RETURNING *`).bind(paymentStatus ?? null, fulfillmentStatus ?? null, data?.tracking_number ?? null, data?.shipping_carrier ?? null, new Date().toISOString(), orderId, storeId).first();
+    if (!updated) return json({ error: 'order_not_found' }, 404);
+    await env.DB.prepare(`INSERT INTO store_order_status_history(id,order_id,actor_user_id,payment_status,fulfillment_status,note)
+      VALUES(?,?,?,?,?,?)`).bind(crypto.randomUUID(), orderId, auth.row.id, updated.payment_status, updated.fulfillment_status, data?.note || null).run();
+    await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'order.status.update','order',?,'success')").bind(crypto.randomUUID(), auth.row.id, orderId).run();
+    return json({ order: updated });
+  }
+  return json({ error: 'method_not_allowed' }, 405, { Allow: 'GET, POST, PATCH' });
+}
+
+async function handleInventory(request, env, storeId) {
+  const auth = await requireScopedStore(request, env, storeId, request.method !== 'GET');
+  if (auth.error) return auth.error;
+  if (request.method === 'GET') {
+    const result = await env.DB.prepare(`SELECT id,product_id,actor_user_id,quantity_delta,reason,reference_type,reference_id,note,created_at
+      FROM store_inventory_movements WHERE store_id=? ORDER BY created_at DESC LIMIT 300`).bind(storeId).all();
+    return json({ movements: result.results || [] });
+  }
+  const data = await readJson(request);
+  const productId = String(data?.product_id || ''), delta = Number(data?.quantity_delta);
+  const allowedReasons = ['sale','return','restock','adjustment','reservation','release'];
+  if (!productId || !Number.isSafeInteger(delta) || delta === 0 || !allowedReasons.includes(data?.reason)) return json({ error: 'invalid_inventory_movement' }, 400);
+  const product = await env.DB.prepare('SELECT id,stock FROM store_products WHERE id=? AND store_id=?').bind(productId, storeId).first();
+  if (!product) return json({ error: 'product_not_found' }, 404);
+  const now = new Date().toISOString();
+  const updated = await env.DB.prepare('UPDATE store_products SET stock=stock+?,revision=revision+1,updated_at=? WHERE id=? AND store_id=? AND stock+? >= 0 RETURNING id,stock,revision,updated_at').bind(delta, now, productId, storeId, delta).first();
+  if (!updated) return json({ error: 'insufficient_stock' }, 409);
+  const movementId = crypto.randomUUID();
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO store_inventory_movements(id,store_id,product_id,actor_user_id,quantity_delta,reason,reference_type,reference_id,note)
+      VALUES(?,?,?,?,?,?,?,?,?)`).bind(movementId, storeId, productId, auth.row.id, delta, data.reason, data.reference_type || null, data.reference_id || null, data.note || null),
+    env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'inventory.adjust','product',?,'success')").bind(crypto.randomUUID(), auth.row.id, productId)
+  ]);
+  return json({ movement: await env.DB.prepare('SELECT * FROM store_inventory_movements WHERE id=?').bind(movementId).first(), product: updated }, 201);
+}
+
+async function handleDiscounts(request, env, storeId, discountId = null) {
+  const auth = await requireScopedStore(request, env, storeId, request.method !== 'GET');
+  if (auth.error) return auth.error;
+  if (request.method === 'GET') {
+    const result = await env.DB.prepare('SELECT * FROM store_discounts WHERE store_id=? ORDER BY updated_at DESC LIMIT 200').bind(storeId).all();
+    return json({ discounts: result.results || [] });
+  }
+  const data = await readJson(request);
+  if (request.method === 'POST') {
+    const code = typeof data?.code === 'string' ? data.code.trim().toUpperCase() : '';
+    const type = data?.discount_type;
+    const value = Number(data?.value_minor_or_percent);
+    if (!/^[A-Z0-9_-]{3,32}$/.test(code) || !['percentage','fixed'].includes(type) || !Number.isSafeInteger(value) || value <= 0 || (type === 'percentage' && value > 100)) return json({ error: 'invalid_discount' }, 400);
+    const id = crypto.randomUUID();
+    try {
+      await env.DB.prepare(`INSERT INTO store_discounts(id,store_id,code,discount_type,value_minor_or_percent,min_order_minor,max_uses,expires_at,status)
+        VALUES(?,?,?,?,?,?,?,?,?)`).bind(id, storeId, code, type, value, Number(data.min_order_minor) || 0, data.max_uses ?? null, data.expires_at || null, 'active').run();
+    } catch { return json({ error: 'discount_exists_or_invalid' }, 409); }
+    await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'discount.create','discount',?,'success')").bind(crypto.randomUUID(), auth.row.id, id).run();
+    return json({ discount: await env.DB.prepare('SELECT * FROM store_discounts WHERE id=?').bind(id).first() }, 201);
+  }
+  if (request.method === 'PATCH' && discountId) {
+    const status = data?.status;
+    if (!['active','expired','paused'].includes(status)) return json({ error: 'invalid_discount_status' }, 400);
+    const updated = await env.DB.prepare('UPDATE store_discounts SET status=?,updated_at=? WHERE id=? AND store_id=? RETURNING *').bind(status, new Date().toISOString(), discountId, storeId).first();
+    if (!updated) return json({ error: 'discount_not_found' }, 404);
+    await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'discount.update','discount',?,'success')").bind(crypto.randomUUID(), auth.row.id, discountId).run();
+    return json({ discount: updated });
+  }
+  return json({ error: 'method_not_allowed' }, 405, { Allow: 'GET, POST, PATCH' });
+}
+
+async function handleShippingZones(request, env, storeId, zoneId = null) {
+  const auth = await requireScopedStore(request, env, storeId, request.method !== 'GET');
+  if (auth.error) return auth.error;
+  if (request.method === 'GET') {
+    const result = await env.DB.prepare('SELECT * FROM store_shipping_zones WHERE store_id=? ORDER BY updated_at DESC').bind(storeId).all();
+    return json({ zones: result.results || [] });
+  }
+  const data = await readJson(request);
+  if (request.method === 'POST') {
+    const name = typeof data?.name === 'string' ? data.name.trim() : '';
+    const carrier = typeof data?.carrier === 'string' ? data.carrier.trim() : '';
+    const rate = Number(data?.rate_minor);
+    if (!name || !carrier || !Number.isSafeInteger(rate) || rate < 0) return json({ error: 'invalid_shipping_zone' }, 400);
+    const id = crypto.randomUUID();
+    await env.DB.prepare(`INSERT INTO store_shipping_zones(id,store_id,name,countries_json,carrier,rate_minor,free_above_minor,estimated_days,status)
+      VALUES(?,?,?,?,?,?,?,?,?)`).bind(id, storeId, name, typeof data.countries_json === 'string' ? data.countries_json : '[]', carrier, rate, data.free_above_minor ?? null, data.estimated_days || null, 'active').run();
+    return json({ zone: await env.DB.prepare('SELECT * FROM store_shipping_zones WHERE id=?').bind(id).first() }, 201);
+  }
+  if (request.method === 'PATCH' && zoneId) {
+    const updated = await env.DB.prepare(`UPDATE store_shipping_zones SET name=COALESCE(?,name),carrier=COALESCE(?,carrier),rate_minor=COALESCE(?,rate_minor),
+      free_above_minor=COALESCE(?,free_above_minor),estimated_days=COALESCE(?,estimated_days),status=COALESCE(?,status),updated_at=? WHERE id=? AND store_id=? RETURNING *`).bind(
+      data?.name ?? null, data?.carrier ?? null, data?.rate_minor ?? null, data?.free_above_minor ?? null, data?.estimated_days ?? null, data?.status ?? null, new Date().toISOString(), zoneId, storeId).first();
+    if (!updated) return json({ error: 'shipping_zone_not_found' }, 404);
+    return json({ zone: updated });
+  }
+  return json({ error: 'method_not_allowed' }, 405, { Allow: 'GET, POST, PATCH' });
+}
+
+async function handleStoreDomains(request, env, storeId) {
+  const auth = await requireScopedStore(request, env, storeId, request.method !== 'GET');
+  if (auth.error) return auth.error;
+  if (request.method === 'GET') {
+    const result = await env.DB.prepare('SELECT id,store_id,hostname,kind,status,verified_at,created_at,updated_at FROM store_domains WHERE store_id=? ORDER BY created_at DESC').bind(storeId).all();
+    return json({ domains: result.results || [] });
+  }
+  const data = await readJson(request);
+  const hostname = typeof data?.hostname === 'string' ? data.hostname.trim().toLowerCase() : '';
+  if (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(hostname)) return json({ error: 'invalid_domain' }, 400);
+  const id = crypto.randomUUID();
+  try {
+    await env.DB.prepare(`INSERT INTO store_domains(id,store_id,hostname,kind,verification_token,status)
+      VALUES(?,?,?,?,?,'pending')`).bind(id, storeId, hostname, 'custom', randomToken(24)).run();
+  } catch { return json({ error: 'domain_already_registered' }, 409); }
+  return json({ domain: await env.DB.prepare('SELECT id,store_id,hostname,kind,status,verified_at,created_at,updated_at FROM store_domains WHERE id=?').bind(id).first(), dnsVerification: 'pending' }, 201);
+}
+
 function profile(row) {
   return { id: row.id, email: row.email, displayName: row.display_name, businessName: row.business_name, businessType: row.business_type, role: row.role, csrfToken: row.csrf_token };
 }
@@ -423,6 +652,19 @@ export default {
     }
     const path = url.pathname.slice('/studio/api'.length);
 
+
+    const storeCustomersMatch = path.match(/^\/stores\/([A-Za-z0-9-]+)\/customers$/);
+    if (storeCustomersMatch && ['GET','POST'].includes(request.method)) return handleStoreCustomers(request, env, storeCustomersMatch[1]);
+    const storeOrdersMatch = path.match(/^\/stores\/([A-Za-z0-9-]+)\/orders(?:\/([A-Za-z0-9-]+))?$/);
+    if (storeOrdersMatch && ['GET','POST','PATCH'].includes(request.method)) return handleStoreOrders(request, env, storeOrdersMatch[1], storeOrdersMatch[2] || null);
+    const inventoryMatch = path.match(/^\/stores\/([A-Za-z0-9-]+)\/inventory$/);
+    if (inventoryMatch && ['GET','POST'].includes(request.method)) return handleInventory(request, env, inventoryMatch[1]);
+    const discountsMatch = path.match(/^\/stores\/([A-Za-z0-9-]+)\/discounts(?:\/([A-Za-z0-9-]+))?$/);
+    if (discountsMatch && ['GET','POST','PATCH'].includes(request.method)) return handleDiscounts(request, env, discountsMatch[1], discountsMatch[2] || null);
+    const shippingZonesMatch = path.match(/^\/stores\/([A-Za-z0-9-]+)\/shipping-zones(?:\/([A-Za-z0-9-]+))?$/);
+    if (shippingZonesMatch && ['GET','POST','PATCH'].includes(request.method)) return handleShippingZones(request, env, shippingZonesMatch[1], shippingZonesMatch[2] || null);
+    const domainsMatch = path.match(/^\/stores\/([A-Za-z0-9-]+)\/domains$/);
+    if (domainsMatch && ['GET','POST'].includes(request.method)) return handleStoreDomains(request, env, domainsMatch[1]);
 
     const productsMatch = path.match(/^\/stores\/([A-Za-z0-9-]+)\/products$/);
     if (productsMatch && ['GET','POST'].includes(request.method)) return handleProducts(request, env, productsMatch[1]);
