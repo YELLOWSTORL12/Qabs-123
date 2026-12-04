@@ -49,7 +49,7 @@ export function createFinancialInstrumentHandler({ json, readJson, mutationSessi
     if (request.method === 'GET') {
       const [banks, cards, wallets] = await Promise.all([
         env.DB.prepare('SELECT id,store_id,provider,institution_name,account_name,account_type,currency,masked_account,external_reference,status,created_at,updated_at FROM bank_accounts WHERE store_id=? ORDER BY created_at DESC').bind(storeId).all(),
-        env.DB.prepare('SELECT id,store_id,provider,brand,last4,exp_month,exp_year,external_payment_method_id,status,created_at,updated_at FROM payment_cards WHERE store_id=? ORDER BY created_at DESC').bind(storeId).all(),
+        env.DB.prepare('SELECT id,store_id,provider,brand,last4,exp_month,exp_year,status,created_at,updated_at FROM payment_cards WHERE store_id=? ORDER BY created_at DESC').bind(storeId).all(),
         env.DB.prepare('SELECT id,store_id,asset_symbol,network,address,label,custody_provider,status,created_at,updated_at FROM crypto_wallets WHERE store_id=? ORDER BY created_at DESC').bind(storeId).all()
       ]);
       return json({ bankAccounts: banks.results || [], visaCards: cards.results || [], cryptoWallets: wallets.results || [] });
