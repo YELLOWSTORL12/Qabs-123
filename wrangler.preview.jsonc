@@ -22,5 +22,6 @@
     "APP_ORIGIN": "https://qabs-portal-ui-preview-20261204.httpsstagingqabs1store.workers.dev",
     "MAIL_FROM": "no-reply@mail.qabs1.store",
     "PREVIEW_EMAIL_VERIFICATION_BYPASS": "true"
-  }
+  },
+  "account_id": "d1c24135f8b8eb634e49ae26346090ea"
 }
