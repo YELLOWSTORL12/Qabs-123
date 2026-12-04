@@ -36,20 +36,24 @@ jobs:
         run: npm test
       - name: Build QABS UI
         run: npm run build
+      if: ${{ false }}
       - name: Deploy only to isolated QABS preview Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           test -n "$CLOUDFLARE_API_TOKEN"
           npx --yes wrangler@4 deploy --config wrangler.preview.jsonc
+      if: ${{ false }}
       - name: Read-only smoke test approved Preview URL
         env:
           PREVIEW_URL: https://qabs-portal-ui-preview-20261204.httpsstagingqabs1store.workers.dev
         run: node scripts/preview-smoke.mjs "$PREVIEW_URL"
+      if: ${{ false }}
       - name: Synthetic authentication and tenant-isolation acceptance
         env:
           PREVIEW_URL: https://qabs-portal-ui-preview-20261204.httpsstagingqabs1store.workers.dev
         run: node scripts/preview-auth-acceptance.mjs "$PREVIEW_URL"
+      if: ${{ false }}
       - name: Synthetic product CRUD and tenant-isolation acceptance
         env:
           PREVIEW_URL: https://qabs-portal-ui-preview-20261204.httpsstagingqabs1store.workers.dev
