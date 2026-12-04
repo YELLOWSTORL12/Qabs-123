@@ -1,3 +1,4 @@
+import { createStoreMemberHandler, validateStoreMemberInput as validateStoreMemberInputImpl } from './adminPermissions.mjs';
 const encoder = new TextEncoder();
 const PASSWORD_ITERATIONS = 100000;
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
@@ -733,6 +734,11 @@ async function handlePasswordReset(request, env) {
   ]);
   return json({ passwordChanged: true });
 }
+export function validateStoreMemberInput(data, options = {}) {
+  return validateStoreMemberInputImpl(data, { ...options, normalizeEmail });
+}
+const handleStoreMembers = createStoreMemberHandler({ json, readJson, mutationSession, normalizeEmail });
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -751,6 +757,8 @@ export default {
 
     const storeCustomerMatch = path.match(/^\/stores\/([A-Za-z0-9-]+)\/customers\/([A-Za-z0-9-]+)$/);
     if (storeCustomerMatch && request.method === 'PATCH') return handleStoreCustomerUpdate(request, env, storeCustomerMatch[1], storeCustomerMatch[2]);
+    const adminStoreMembersMatch = path.match(/^\/admin\/stores\/([A-Za-z0-9-]+)\/members(?:\/([A-Za-z0-9-]+))?$/);
+    if (adminStoreMembersMatch && ['GET','POST','PATCH','DELETE'].includes(request.method)) return handleStoreMembers(request, env, adminStoreMembersMatch[1], adminStoreMembersMatch[2] || null);
     const storeCustomersMatch = path.match(/^\/stores\/([A-Za-z0-9-]+)\/customers$/);
     if (storeCustomersMatch && ['GET','POST'].includes(request.method)) return handleStoreCustomers(request, env, storeCustomersMatch[1]);
     const storeOrdersMatch = path.match(/^\/stores\/([A-Za-z0-9-]+)\/orders(?:\/([A-Za-z0-9-]+))?$/);
