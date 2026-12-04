@@ -77,12 +77,9 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   const {
     language,
     setMode,
-    stores,
     activeStoreId,
     setActiveStoreId,
-    addStore,
     updateStoreDetails,
-    submitStoreForApproval,
     requestPaymentActivation,
     requestDomainVerification,
     products,
