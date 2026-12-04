@@ -371,11 +371,47 @@ async function requireScopedStore(request, env, storeId, mutate = false) {
   return { row, store };
 }
 
+export function validateCustomerInput(data, { partial = false } = {}) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: 'invalid_json' };
+  const name = data.name === undefined && partial ? undefined : typeof data.name === 'string' ? data.name.trim() : '';
+  const email = data.email === undefined && partial ? undefined : normalizeEmail(data.email);
+  const phone = data.phone === undefined && partial ? undefined : typeof data.phone === 'string' ? data.phone.trim() : '';
+  const country = data.country === undefined && partial ? undefined : typeof data.country === 'string' ? data.country.trim() : '';
+  const city = data.city === undefined && partial ? undefined : typeof data.city === 'string' ? data.city.trim() : '';
+  if (name !== undefined && (!name || name.length > 160)) return { ok: false, error: 'invalid_customer_name' };
+  if (email !== undefined && !email) return { ok: false, error: 'invalid_customer_email' };
+  if (phone !== undefined && phone.length > 40) return { ok: false, error: 'invalid_customer_phone' };
+  if (country !== undefined && country.length > 80) return { ok: false, error: 'invalid_customer_country' };
+  if (city !== undefined && city.length > 120) return { ok: false, error: 'invalid_customer_city' };
+  if (!partial && (name === undefined || email === undefined)) return { ok: false, error: 'missing_customer_fields' };
+  if (partial && [name,email,phone,country,city].every(v => v === undefined)) return { ok: false, error: 'empty_customer_update' };
+  return { ok: true, values: { name, email, phone, country, city } };
+}
+
+async function handleStoreCustomerUpdate(request, env, storeId, customerId) {
+  const auth = await requireScopedStore(request, env, storeId, true);
+  if (auth.error) return auth.error;
+  const valid = validateCustomerInput(await readBody(request), { partial: true });
+  if (!valid.ok) return json({ error: valid.error }, 400);
+  const revision = Number(request.headers.get('If-Match'));
+  if (!Number.isSafeInteger(revision) || revision < 1) return json({ error: 'customer_revision_required' }, 428);
+  const v = valid.values;
+  const updated = await env.DB.prepare(`UPDATE store_customers SET
+    name=COALESCE(?,name),email=COALESCE(?,email),phone=COALESCE(?,phone),country=COALESCE(?,country),city=COALESCE(?,city),
+    revision=revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE id=? AND store_id=? AND revision=?
+    RETURNING id,store_id,user_id,name,email,phone,country,city,orders_count,total_spent_minor,last_order_at,revision,created_at,updated_at`
+  ).bind(v.name ?? null,v.email ?? null,v.phone ?? null,v.country ?? null,v.city ?? null,customerId,storeId,revision).first();
+  if (!updated) return json({ error: 'customer_not_found_or_revision_conflict' }, 409);
+  await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'customer.update','customer',?,'success')").bind(crypto.randomUUID(),auth.row.id,customerId).run();
+  return json({ customer: updated });
+}
+
 async function handleStoreCustomers(request, env, storeId) {
   const auth = await requireScopedStore(request, env, storeId, request.method !== 'GET');
   if (auth.error) return auth.error;
   if (request.method === 'GET') {
-    const result = await env.DB.prepare(`SELECT id,store_id,user_id,name,email,phone,country,city,orders_count,total_spent_minor,last_order_at,created_at,updated_at
+    const result = await env.DB.prepare(`SELECT id,store_id,user_id,name,email,phone,country,city,orders_count,total_spent_minor,last_order_at,revision,created_at,updated_at
       FROM store_customers WHERE store_id=? ORDER BY updated_at DESC LIMIT 200`).bind(storeId).all();
     return json({ customers: result.results || [] });
   }
@@ -653,6 +689,8 @@ export default {
     const path = url.pathname.slice('/studio/api'.length);
 
 
+    const storeCustomerMatch = path.match(/^\/stores\/([A-Za-z0-9-]+)\/customers\/([A-Za-z0-9-]+)$/);
+    if (storeCustomerMatch && request.method === 'PATCH') return handleStoreCustomerUpdate(request, env, storeCustomerMatch[1], storeCustomerMatch[2]);
     const storeCustomersMatch = path.match(/^\/stores\/([A-Za-z0-9-]+)\/customers$/);
     if (storeCustomersMatch && ['GET','POST'].includes(request.method)) return handleStoreCustomers(request, env, storeCustomersMatch[1]);
     const storeOrdersMatch = path.match(/^\/stores\/([A-Za-z0-9-]+)\/orders(?:\/([A-Za-z0-9-]+))?$/);
