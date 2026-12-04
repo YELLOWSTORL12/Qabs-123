@@ -485,7 +485,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
             </div>
           </div>
           <button
-            onClick={() => submitStoreForApproval(currentStore.id)}
+            onClick={() => handleSubmitServerStore(currentStore.id)}
             className="px-3 py-1.5 rounded-xl bg-amber-700 text-white text-xs font-bold hover:bg-amber-800 cursor-pointer shrink-0"
           >
             {isAr ? 'إعادة الإرسال بعد التعديل' : 'Resubmit Store'}
@@ -624,7 +624,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   </div>
                   {currentStore.approvalStatus !== 'approved_published' && (
                     <button
-                      onClick={() => submitStoreForApproval(currentStore.id)}
+                      onClick={() => handleSubmitServerStore(currentStore.id)}
                       className="px-4 py-2 rounded-xl bg-[#004457] text-white text-xs font-black hover:bg-[#003342] cursor-pointer"
                     >
                       {isAr ? 'طلب اعتماد ونشر المتجر الآن' : 'Request Publication Approval'}
