@@ -84,6 +84,13 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     },
     listCustomers: storeId => { if (!storeId) throw new Error('store_id_required'); return request(`/stores/${encodeURIComponent(storeId)}/customers`); },
     createCustomer: (storeId, details) => { if (!storeId) throw new Error('store_id_required'); return request(`/stores/${encodeURIComponent(storeId)}/customers`, { method: 'POST', body: details }); },
+    updateCustomer: (storeId, customerId, details, revision) => {
+      if (!storeId || !customerId) throw new Error('customer_identity_required');
+      if (!Number.isSafeInteger(revision) || revision < 1) throw new Error('customer_revision_required');
+      return request(`/stores/${encodeURIComponent(storeId)}/customers/${encodeURIComponent(customerId)}`, {
+        method: 'PATCH', body: details, headers: { 'If-Match': String(revision) },
+      });
+    },
     listOrders: storeId => { if (!storeId) throw new Error('store_id_required'); return request(`/stores/${encodeURIComponent(storeId)}/orders`); },
     createOrder: (storeId, details) => { if (!storeId) throw new Error('store_id_required'); return request(`/stores/${encodeURIComponent(storeId)}/orders`, { method: 'POST', body: details }); },
     updateOrder: (storeId, orderId, details) => { if (!storeId || !orderId) throw new Error('order_identity_required'); return request(`/stores/${encodeURIComponent(storeId)}/orders/${encodeURIComponent(orderId)}`, { method: 'PATCH', body: details }); },
