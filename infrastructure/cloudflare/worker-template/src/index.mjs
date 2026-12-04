@@ -46,17 +46,19 @@ function constantTimeEqual(a, b) {
 }
 export async function verifyPassword(password, user) {
   if (typeof password !== 'string' || !user) return false;
-  const stored = String(user.password_hash || '');
+  const legacyUser = typeof user === 'object' ? user : null;
+  const stored = typeof user === 'string' ? user : String(user.password_hash || '');
   try {
     if (stored.startsWith('pbkdf2-sha256$')) {
       const [scheme, iterations, salt, expected] = stored.split('$');
       if (scheme !== 'pbkdf2-sha256' || Number(iterations) !== PASSWORD_ITERATIONS || !salt || !expected) return false;
       return constantTimeEqual(await hashPassword(password, fromBase64url(salt)), stored);
     }
-    const iterations = Number(user.iterations);
-    if (!/^[a-f0-9]{64}$/i.test(stored) || !Number.isInteger(iterations) || iterations < 100000 || iterations > 600000 || !user.salt) return false;
+    if (!legacyUser) return false;
+    const iterations = Number(legacyUser.iterations);
+    if (!/^[a-f0-9]{64}$/i.test(stored) || !Number.isInteger(iterations) || iterations < 100000 || iterations > 600000 || !legacyUser.salt) return false;
     const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
-    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: fromHex(user.salt), iterations }, key, 256);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: fromHex(legacyUser.salt), iterations }, key, 256);
     const candidate = Array.from(new Uint8Array(bits), byte => byte.toString(16).padStart(2, '0')).join('');
     return constantTimeEqual(candidate, stored.toLowerCase());
   } catch { return false; }
