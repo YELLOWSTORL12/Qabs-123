@@ -1,4 +1,5 @@
 import { createPasswordRecoveryHandler } from './passwordRecovery.mjs';
+import { createEmailVerificationHandler } from './emailVerification.mjs';
 const SERVICE_STATUSES = new Set(['draft', 'submitted', 'in_review', 'needs_information', 'accepted', 'rejected', 'completed', 'cancelled']);
 const FORMATION_STATUSES = new Set(['draft', 'under_review', 'needs_information', 'submitted', 'approved', 'rejected', 'completed', 'cancelled']);
 const TICKET_STATUSES = new Set(['open', 'in_progress', 'waiting_on_client', 'resolved', 'closed']);
@@ -303,10 +304,14 @@ async function adminAudit(request, env, deps) {
 
 export function createOperationsHandler(deps) {
   const handlePasswordRecovery = createPasswordRecoveryHandler(deps);
+  const handleEmailVerification = createEmailVerificationHandler(deps);
   return async function handle(request, env, pathname) {
     const parts = pathname.split('/').filter(Boolean);
     if (parts[0] === 'auth' && parts[1] === 'password') {
       return handlePasswordRecovery(request, env, '/' + parts.join('/'));
+    }
+    if (parts[0] === 'auth' && (parts[1] === 'register' || (parts[1] === 'email' && ['verify', 'resend'].includes(parts[2])))) {
+      return handleEmailVerification(request, env, '/' + parts.join('/'));
     }
     if (parts[0] === 'services' && parts[1] === 'requests') return services(request, env, parts.slice(2), deps);
     if (parts[0] === 'formation' && parts[1] === 'cases') return formation(request, env, parts.slice(2), deps);
