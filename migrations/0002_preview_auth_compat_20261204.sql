@@ -7,12 +7,14 @@ ALTER TABLE users ADD COLUMN business_name TEXT;
 ALTER TABLE users ADD COLUMN business_type TEXT NOT NULL DEFAULT 'individual';
 ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'active';
 ALTER TABLE users ADD COLUMN email_verified_at TEXT;
+ALTER TABLE users ADD COLUMN updated_at TEXT;
 UPDATE users
 SET display_name = CASE
   WHEN display_name = '' THEN COALESCE(NULLIF(substr(email, 1, instr(email, '@') - 1), ''), 'QABS Preview User')
   ELSE display_name
 END,
 email_verified_at = CASE WHEN email_verified = 1 THEN created_at ELSE NULL END,
+  updated_at = created_at,
 status = CASE WHEN role = 'disabled' THEN 'suspended' ELSE 'active' END;
 
 CREATE TABLE IF NOT EXISTS roles (
