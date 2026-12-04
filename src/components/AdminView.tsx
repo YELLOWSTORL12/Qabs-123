@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import { SUBSCRIPTION_PLANS } from '../data/mockData.ts';
+import { createStudioApi } from '../services/studioApi.mjs';
 import {
   ShieldCheck,
   Store,
@@ -19,6 +20,19 @@ import {
   Plus,
   Eye
 } from 'lucide-react';
+
+type AdminReviewStore = {
+  id: string;
+  owner_user_id?: string;
+  name?: string;
+  slug?: string;
+  status?: string;
+  review_note?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+type ServerReviewAction = 'approve' | 'request_changes' | 'reject';
 
 type CentralAdminTab =
   | 'all_stores'
@@ -57,6 +71,64 @@ export const AdminView: React.FC = () => {
   const isAr = language === 'ar';
   const [activeTab, setActiveTab] = useState<CentralAdminTab>('all_stores');
   const [feedbackNotes, setFeedbackNotes] = useState<Record<string, string>>({});
+  const [serverReviewStores, setServerReviewStores] = useState<AdminReviewStore[] | null>(null);
+  const [reviewQueueError, setReviewQueueError] = useState('');
+  const [reviewBusyId, setReviewBusyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user.role !== 'super_admin' || !['approvals', 'creation_requests'].includes(activeTab)) return undefined;
+    let cancelled = false;
+    setReviewQueueError('');
+    setServerReviewStores(null);
+    createStudioApi()
+      .listAdminStoreReviews()
+      .then(payload => {
+        if (!cancelled) setServerReviewStores(Array.isArray(payload?.stores) ? payload.stores : []);
+      })
+      .catch(error => {
+        if (cancelled) return;
+        setReviewQueueError(error?.message || (isAr ? 'تعذر تحميل قائمة المراجعة' : 'Review queue unavailable'));
+        setServerReviewStores([]);
+      });
+    return () => { cancelled = true; };
+  }, [activeTab, isAr, user.role]);
+
+  const reviewStores = (serverReviewStores === null ? stores : serverReviewStores.map(remote => {
+    const local = stores.find(store => store.id === remote.id);
+    const approvalStatus = remote.status === 'submitted'
+      ? 'pending_review'
+      : remote.status === 'approved' || remote.status === 'published'
+      ? 'approved_published'
+      : remote.status || local?.approvalStatus || 'pending_review';
+    return {
+      ...local,
+      id: remote.id,
+      name: remote.name || local?.name || remote.slug || remote.id,
+      subdomain: remote.slug || local?.subdomain || '',
+      ownerName: local?.ownerName || remote.owner_user_id || '-',
+      activityAr: local?.activityAr || 'متجر مرتبط بالخدمة الخلفية',
+      activityEn: local?.activityEn || 'Backend-backed store review',
+      approvalStatus
+    };
+  })) as typeof stores;
+
+  const submitServerReview = async (storeId: string, action: ServerReviewAction, note = '') => {
+    if (serverReviewStores === null) {
+      reviewStoreApproval(storeId, action === 'approve' ? 'approved_published' : action === 'request_changes' ? 'changes_requested' : 'rejected', note);
+      return;
+    }
+    setReviewBusyId(storeId);
+    setReviewQueueError('');
+    try {
+      const payload = await createStudioApi().reviewStoreDraft(storeId, { action, note });
+      const updated = payload?.store;
+      if (updated) setServerReviewStores(current => (current || []).map(store => store.id === storeId ? updated : store));
+    } catch (error) {
+      setReviewQueueError(error?.message || (isAr ? 'تعذر حفظ قرار المراجعة' : 'Could not save review decision'));
+    } finally {
+      setReviewBusyId(null);
+    }
+  };
 
   // Add Template state
   const [tplNameAr, setTplNameAr] = useState('');
@@ -79,7 +151,7 @@ export const AdminView: React.FC = () => {
   }[] = [
     { id: 'all_stores', labelAr: 'جميع المتاجر', labelEn: 'All Stores', descAr: 'عرض المتاجر وحالتها', icon: Store, badge: stores.length },
     { id: 'creation_requests', labelAr: 'طلبات الإنشاء', labelEn: 'Creation Requests', descAr: 'مراجعة المتاجر الجديدة', icon: FilePlus2, badge: pendingCreationStores.length },
-    { id: 'approvals', labelAr: 'الموافقات', labelEn: 'Approvals', descAr: 'قبول أو رفض أو طلب تعديلات', icon: ShieldCheck, badge: stores.filter(s => s.approvalStatus === 'pending_review').length },
+    { id: 'approvals', labelAr: 'الموافقات', labelEn: 'Approvals', descAr: 'قبول أو رفض أو طلب تعديلات', icon: ShieldCheck, badge: reviewStores.filter(s => s.approvalStatus === 'pending_review').length },
     { id: 'templates', labelAr: 'القوالب', labelEn: 'Templates', descAr: 'إضافة وتعديل قوالب المتاجر', icon: Palette, badge: storeTemplates.length },
     { id: 'clients', labelAr: 'العملاء', labelEn: 'Clients', descAr: 'إدارة حسابات العملاء', icon: Users, badge: stores.length },
     { id: 'subscriptions', labelAr: 'الاشتراكات', labelEn: 'Subscriptions', descAr: 'الباقات والتجديدات', icon: CreditCard },
@@ -337,14 +409,15 @@ export const AdminView: React.FC = () => {
                     : 'Store Publication Approvals (Approve / Request Changes / Reject)'}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  {isAr
-                    ? 'حالة مراجعة تجريبية فقط؛ لا يتم نشر المتجر فعلياً من هذا المتصفح'
-                    : 'Demo review state only; no storefront is published from this browser'}
+                  {serverReviewStores !== null
+                    ? (isAr ? 'متصل بالخدمة الخلفية؛ القرار يسجل في قاعدة D1 بعد التحقق من صلاحية المراجع' : 'Connected to the backend; decisions are persisted to D1 after reviewer authorization')
+                    : (isAr ? 'جاري تحميل قائمة المراجعة من الخدمة الخلفية' : 'Loading the review queue from the backend')}
                 </p>
               </div>
 
+              {reviewQueueError && <p className="rounded-xl bg-rose-50 text-rose-700 px-4 py-3 text-xs font-bold">{reviewQueueError}</p>}
               <div className="space-y-4">
-                {stores.map(st => (
+                {reviewStores.map(st => (
                   <div
                     key={st.id}
                     className="p-5 rounded-2xl border-2 border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 space-y-4"
@@ -387,7 +460,8 @@ export const AdminView: React.FC = () => {
 
                       <div className="flex flex-wrap items-center gap-2">
                         <button
-                          onClick={() => reviewStoreApproval(st.id, 'approved_published')}
+                          onClick={() => submitServerReview(st.id, 'approve')}
+                          disabled={reviewBusyId === st.id}
                           className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
@@ -396,9 +470,9 @@ export const AdminView: React.FC = () => {
 
                         <button
                           onClick={() =>
-                            reviewStoreApproval(
+                            submitServerReview(
                               st.id,
-                              'changes_requested',
+                              'request_changes',
                               feedbackNotes[st.id] || 'يرجى استكمال صفحة سياسة الاسترجاع وصور المنتجات قبل النشر'
                             )
                           }
@@ -410,7 +484,7 @@ export const AdminView: React.FC = () => {
 
                         <button
                           onClick={() =>
-                            reviewStoreApproval(st.id, 'rejected', feedbackNotes[st.id] || 'مخالفة شروط المتاجر')
+                            submitServerReview(st.id, 'reject', feedbackNotes[st.id] || 'مخالفة شروط المتاجر')
                           }
                           className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
                         >
