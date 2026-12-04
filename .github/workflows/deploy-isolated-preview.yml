@@ -5,6 +5,7 @@ on:
     branches:
       - fix/preview-auth-schema-compat-20261204
       - fix/preview-auth-store-schema-compat-20261204
+      - feat/preview-native-products-api-20261204
   pull_request:
     branches:
       - main
@@ -19,7 +20,7 @@ concurrency:
 
 jobs:
   validate-and-deploy:
-    if: github.event_name != 'pull_request' || github.head_ref == 'fix/preview-auth-store-schema-compat-20261204'
+    if: github.event_name != 'pull_request' || github.head_ref == 'fix/preview-auth-store-schema-compat-20261204' || github.head_ref == 'feat/preview-native-products-api-20261204'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
