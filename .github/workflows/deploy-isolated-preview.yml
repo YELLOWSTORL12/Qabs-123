@@ -42,3 +42,7 @@ jobs:
         run: |
           test -n "$CLOUDFLARE_API_TOKEN"
           npx --yes wrangler@4 deploy --config wrangler.preview.jsonc
+      - name: Read-only smoke test approved Preview URL
+        env:
+          PREVIEW_URL: https://qabs-portal-ui-preview-20261204.httpsstagingqabs1store.workers.dev
+        run: node scripts/preview-smoke.mjs "$PREVIEW_URL"
