@@ -316,7 +316,7 @@ async function handleProducts(request, env, storeId) {
     const id = crypto.randomUUID(), now = new Date().toISOString();
     await env.DB.prepare('INSERT INTO store_products(id,store_id,owner_user_id,title,description,sku,barcode,category,product_type,cost_cents,warehouse,price_cents,stock,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(id, storeId, auth.row.id, title, description || '', sku || null, barcode || null, category || null, productType || 'physical', costCents ?? null, warehouse || null, priceCents, stock, status || 'draft', now, now).run();
     await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'product.create','product',?,'success')").bind(crypto.randomUUID(), auth.row.id, id).run();
-    const product = await env.DB.prepare('SELECT id,store_id,title,description,price_cents,stock,currency,status,revision,created_at,updated_at FROM store_products WHERE id=? AND owner_user_id=?').bind(id, auth.row.id).first();
+    const product = await env.DB.prepare('SELECT id,store_id,title,description,sku,barcode,category,product_type,cost_cents,warehouse,price_cents,stock,currency,status,revision,created_at,updated_at FROM store_products WHERE id=? AND owner_user_id=?').bind(id, auth.row.id).first();
     return json({ product }, 201);
   }
   return json({ error: 'method_not_allowed' }, 405, { Allow: 'GET, POST' });
@@ -337,7 +337,7 @@ async function handleProductUpdate(request, env, storeId, productId) {
     title=COALESCE(?,title), description=COALESCE(?,description), sku=COALESCE(?,sku), barcode=COALESCE(?,barcode), category=COALESCE(?,category), product_type=COALESCE(?,product_type), cost_cents=COALESCE(?,cost_cents), warehouse=COALESCE(?,warehouse), price_cents=COALESCE(?,price_cents),
     stock=COALESCE(?,stock), status=COALESCE(?,status), revision=revision+1, updated_at=?
     WHERE id=? AND store_id=? AND owner_user_id=? AND revision=?
-    RETURNING id,store_id,title,description,price_cents,stock,currency,status,revision,created_at,updated_at`
+    RETURNING id,store_id,title,description,sku,barcode,category,product_type,cost_cents,warehouse,price_cents,stock,currency,status,revision,created_at,updated_at`
   ).bind(data.title ?? null, data.description ?? null, data.sku ?? null, data.barcode ?? null, data.category ?? null, data.productType ?? null, data.costCents ?? null, data.warehouse ?? null, data.priceCents ?? null, data.stock ?? null, data.status ?? null, now, productId, storeId, auth.row.id, revision).first();
   if (!updated) return json({ error: 'product_revision_conflict' }, 409);
   await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'product.update','product',?,'success')").bind(crypto.randomUUID(), auth.row.id, productId).run();
