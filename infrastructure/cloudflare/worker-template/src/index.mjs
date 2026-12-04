@@ -257,11 +257,13 @@ async function handleRegister(request, env) {
   const existing = await env.DB.prepare('SELECT id FROM users WHERE email=? COLLATE NOCASE').bind(valid.email).first();
   if (existing) return json({ error: 'registration_unavailable' }, 409);
   const id = crypto.randomUUID();
-  const passwordHash = await hashPassword(valid.password);
+  const passwordSalt = crypto.getRandomValues(new Uint8Array(16));
+  const passwordSaltHex = Array.from(passwordSalt, byte => byte.toString(16).padStart(2, '0')).join('');
+  const passwordHash = await hashPassword(valid.password, passwordSalt);
   const now = new Date().toISOString();
   try {
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO users(id,email,password_hash,display_name,business_name,business_type,status,email_verified_at,created_at,updated_at) VALUES(?,?,?,?,?,?,'active',NULL,?,?)").bind(id, valid.email, passwordHash, valid.displayName, valid.businessName, valid.businessType, now, now),
+      env.DB.prepare("INSERT INTO users(id,email,password_hash,salt,iterations,display_name,business_name,business_type,status,email_verified_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?, 'active',NULL,?,?)").bind(id, valid.email, passwordHash, passwordSaltHex, PASSWORD_ITERATIONS, valid.displayName, valid.businessName, valid.businessType, now, now),
       env.DB.prepare("INSERT INTO user_roles(user_id,role_id) VALUES(?, 'role_customer')").bind(id),
       env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome,metadata_json) VALUES(?,?,'auth.register.preview','user',?,'success',?)").bind(crypto.randomUUID(), id, id, JSON.stringify({ emailVerificationBypassed: true, environment: 'preview' }))
     ]);
