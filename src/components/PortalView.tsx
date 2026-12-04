@@ -114,6 +114,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   const [serverStoresLoaded, setServerStoresLoaded] = useState(false);
   const [serverStoresError, setServerStoresError] = useState<string | null>(null);
   const [storeMutationBusy, setStoreMutationBusy] = useState(false);
+  const [storeNameDraft, setStoreNameDraft] = useState('');
   const refreshServerStores = async () => {
     const payload = await studioApi.listStoreDrafts();
     const rows = Array.isArray(payload?.stores) ? payload.stores as ServerStoreDraft[] : [];
@@ -290,6 +291,25 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     }
   };
 
+  const handleRenameServerStore = async (storeId: string) => {
+    const name = storeNameDraft.trim();
+    if (name.length < 2 || name.length > 100 || storeMutationBusy) return;
+    setStoreMutationBusy(true);
+    try {
+      const result = await studioApi.updateStoreDraft(storeId, { name });
+      const row = result?.store as ServerStoreDraft | undefined;
+      if (!row?.id) throw new Error('store_update_response_invalid');
+      const mapped = toStoreInstance(row, user.id);
+      setServerStores(prev => prev.map(store => store.id === mapped.id ? mapped : store));
+      setStoreNameDraft('');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'store_update_failed';
+      window.alert(isAr ? 'تعذر حفظ اسم المتجر: ' + message : 'Could not save store name: ' + message);
+    } finally {
+      setStoreMutationBusy(false);
+    }
+  };
+
   const handleSubmitServerStore = async (storeId: string) => {
     if (storeMutationBusy) return;
     setStoreMutationBusy(true);
@@ -451,6 +471,11 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
             ))}
           </select>
 
+          <form onSubmit={event => { event.preventDefault(); void handleRenameServerStore(currentStore.id); }} className="flex items-center gap-2">
+            <input aria-label={isAr ? 'اسم المتجر' : 'Store name'} value={storeNameDraft || currentStore.name} onChange={event => setStoreNameDraft(event.target.value)} maxLength={100} className="w-36 sm:w-44 rounded-lg border border-white/25 bg-white/10 px-2 py-2 text-xs font-bold text-white placeholder:text-white/60" />
+            <button type="submit" disabled={storeMutationBusy || !storeNameDraft.trim() || storeNameDraft.trim() === currentStore.name} className="rounded-lg bg-white/15 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{isAr ? 'حفظ الاسم' : 'Save name'}</button>
+          </form>
+
           <button
             onClick={() => setMode('store_builder')}
             className="px-4 py-2 rounded-xl bg-[#E5C158] text-slate-950 font-black text-xs hover:bg-[#d8b44c] transition-all flex items-center gap-1.5 cursor-pointer"
@@ -466,7 +491,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                 className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>{isAr ? 'تسجيل طلب مراجعة تجريبي' : 'Record Demo Review Request'}</span>
+                <span>{isAr ? 'إرسال للمراجعة' : 'Submit for review'}</span>
               </button>
             )}
         </div>
