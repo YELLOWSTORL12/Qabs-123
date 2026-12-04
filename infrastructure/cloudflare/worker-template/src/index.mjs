@@ -437,11 +437,12 @@ async function handleStoreCustomers(request, env, storeId) {
   const existing = await env.DB.prepare('SELECT id FROM store_customers WHERE store_id=? AND email=? COLLATE NOCASE').bind(storeId, email).first();
   if (existing) return json({ error: 'customer_exists' }, 409);
   const id = crypto.randomUUID();
-  await env.DB.prepare(`INSERT INTO store_customers(id,store_id,name,email,phone,country,city)
-    VALUES(?,?,?,?,?,?,?)`).bind(id, storeId, name, email,
+  const now = new Date().toISOString();
+  await env.DB.prepare(`INSERT INTO store_customers(id,store_id,name,email,phone,country,city,created_at,updated_at)
+    VALUES(?,?,?,?,?,?,?,?,?)`).bind(id, storeId, name, email,
       typeof data.phone === 'string' ? data.phone.trim() : null,
       typeof data.country === 'string' ? data.country.trim() : null,
-      typeof data.city === 'string' ? data.city.trim() : null).run();
+      typeof data.city === 'string' ? data.city.trim() : null, now, now).run();
   await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'customer.create','customer',?,'success')").bind(crypto.randomUUID(), auth.row.id, id).run();
   const customer = await env.DB.prepare('SELECT * FROM store_customers WHERE id=?').bind(id).first();
   return json({ customer }, 201);
