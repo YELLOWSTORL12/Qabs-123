@@ -5,14 +5,14 @@ import type { StoreInstance, StoreProduct } from '../types/index.ts';
 
 const studioApi = createStudioApi();
 type ServerStoreDraft = { id: string; name: string; slug: string; status: string; review_note?: string | null; created_at: string; updated_at: string };
-type ServerStoreProduct = StoreProduct & { revision: number };
+type ServerStoreProduct = StoreProduct & { revision: number; serverStatus: 'draft' | 'published' | 'archived' };
 type ProductApiRow = { id: string; store_id: string; title: string; description: string; sku?: string | null; barcode?: string | null; category?: string | null; product_type: 'physical' | 'digital'; cost_cents?: number | null; warehouse?: string | null; price_cents: number; stock: number; status: 'draft' | 'published' | 'archived'; revision: number };
 const toStoreProduct = (row: ProductApiRow): ServerStoreProduct => ({
   id: row.id, storeId: row.store_id, titleAr: row.title, titleEn: row.title, nameAr: row.title, nameEn: row.title,
   descriptionAr: row.description, descriptionEn: row.description, sku: row.sku || '', barcode: row.barcode || '',
   productType: row.product_type, price: row.price_cents / 100, costPrice: row.cost_cents == null ? undefined : row.cost_cents / 100,
   stock: row.stock, warehouse: row.warehouse || '', category: row.category || '', status: row.status === 'published' ? 'active' : 'draft',
-  salesCount: 0, revision: row.revision
+  salesCount: 0, revision: row.revision, serverStatus: row.status
 });
 const toStoreInstance = (row: ServerStoreDraft, ownerId: string): StoreInstance => ({
   id: row.id, ownerId, name: row.name, subdomain: row.slug, currency: 'USD', theme: 'gold_executive',
@@ -185,7 +185,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   const visibleStores = serverStores;
   const visibleCompanies = user.role === 'super_admin' ? companies : companies.filter(company => company.ownerId === user.id);
   const currentStore = visibleStores.find(s => s.id === activeStoreId) || visibleStores[0];
-  const storeProducts = serverProducts.filter(p => p.storeId === currentStore?.id);
+  const storeProducts = serverProducts.filter(p => p.storeId === currentStore?.id && p.serverStatus !== 'archived');
   useEffect(() => {
     let active = true;
     if (!currentStore?.id || !user.id || user.id === 'guest') {
@@ -833,7 +833,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {visibleStores.map(st => {
-                  const stProds = serverProducts.filter(p => p.storeId === st.id).length;
+                  const stProds = serverProducts.filter(p => p.storeId === st.id && p.serverStatus !== 'archived').length;
                   const stOrders = orders.filter(o => o.storeId === st.id).length;
                   const isCurrent = st.id === activeStoreId;
                   return (
