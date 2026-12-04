@@ -5,6 +5,8 @@ import { validateProductInput } from '../infrastructure/cloudflare/worker-templa
 
 test('product creation validates bounded title, integer price and stock', () => {
   assert.equal(validateProductInput({ title: 'Book', price_cents: 1299, stock: 4 }).ok, true);
+  assert.equal(validateProductInput({ title: 'Book', price_cents: 1299, stock: 4, sku: 'QBS-01', product_type: 'physical', cost_cents: 500 }).ok, true);
+  assert.equal(validateProductInput({ title: 'Book', price_cents: 1299, stock: 4, product_type: 'service' }).error, 'invalid_product_type');
   assert.equal(validateProductInput({ title: '', price_cents: 1299, stock: 4 }).error, 'invalid_product_title');
   assert.equal(validateProductInput({ title: 'Book', price_cents: -1, stock: 4 }).error, 'invalid_product_price');
   assert.equal(validateProductInput({ title: 'Book', price_cents: 1299, stock: 1.5 }).error, 'invalid_product_stock');
