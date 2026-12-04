@@ -34,12 +34,15 @@ const MainLayout: React.FC = () => {
 
   // Deep links must open the matching authentication screen; otherwise /login
   // renders the public showcase with a closed modal and appears non-functional.
+  // /studio is the canonical workspace entry and must never expose the public
+  // landing page as if it were the authenticated Studio application.
   useEffect(() => {
-    const path = window.location.pathname.replace(/\/+$/, '') || '/';
+    const path = window.location.pathname.replace(/\\/+$/, '') || '/';
     const authRoutes: Record<string, 'login' | 'register' | 'recover'> = {
       '/login': 'login',
       '/signup': 'register',
       '/forgot-password': 'recover',
+      '/studio': 'login',
       '/studio/login': 'login',
       '/studio/signup': 'register',
       '/studio/forgot-password': 'recover'
@@ -70,9 +73,7 @@ const MainLayout: React.FC = () => {
   const [aiModalOpen, setAiModalOpen] = useState(false);
 
   const handleOpenFormationWithState = (stateCode?: string) => {
-    if (stateCode) {
-      setSelectedStateCode(stateCode);
-    }
+    if (stateCode) setSelectedStateCode(stateCode);
     setFormationModalOpen(true);
   };
 
@@ -80,19 +81,13 @@ const MainLayout: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F7FAFA] dark:bg-[#03131D] text-[#003E52] dark:text-slate-100 flex flex-col font-sans transition-colors selection:bg-[#00A896]/25 selection:text-[#003445] dark:selection:text-white">
-      {/* Toast Notification Banner */}
       {toastMessage && (
         <div className="fixed top-20 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-white dark:bg-[#082030] border-2 border-[#00A896] text-[#003445] dark:text-white text-xs font-bold shadow-2xl animate-fade-in">
           <CheckCircle className="w-4 h-4 text-[#00A896] shrink-0" />
           <span>{toastMessage}</span>
         </div>
       )}
-
-      <Header
-        onOpenFormationModal={() => handleOpenFormationWithState()}
-        onOpenStoreModal={() => setStoreModalOpen(true)}
-      />
-
+      <Header onOpenFormationModal={() => handleOpenFormationWithState()} onOpenStoreModal={() => setStoreModalOpen(true)} />
       {workspaceStorageBlocked && (
         <div role="alert" className="bg-amber-100 text-amber-950 px-4 py-3 text-sm font-bold">
           {language === 'ar'
@@ -100,75 +95,25 @@ const MainLayout: React.FC = () => {
             : 'Local data could not be saved safely or changed in another tab. Saving and restore are paused to protect the original. Do not clear browser data; current changes are not saved.'}
         </div>
       )}
-
       <main className="flex-1">
-        {mode === 'landing' && (
-          <LandingView
-            onOpenFormationModal={handleOpenFormationWithState}
-            onOpenStoreModal={() => setStoreModalOpen(true)}
-            onOpenAIModal={() => setAiModalOpen(true)}
-          />
-        )}
-
-        {mode === 'portal' && (
-          <PortalView
-            onOpenFormationModal={() => handleOpenFormationWithState()}
-            onOpenStoreModal={() => setStoreModalOpen(true)}
-          />
-        )}
-
-        {mode === 'store_builder' && (
-          <StoreBuilderView
-            onOpenStoreModal={() => setStoreModalOpen(true)}
-          />
-        )}
-
-        {mode === 'billing' && (
-          <BillingSubscriptionView />
-        )}
-
-        {mode === 'admin' && (
-          <AdminView />
-        )}
-
-        {mode === 'template_hub' && (
-          <TemplateHubView />
-        )}
+        {mode === 'landing' && <LandingView onOpenFormationModal={handleOpenFormationWithState} onOpenStoreModal={() => setStoreModalOpen(true)} onOpenAIModal={() => setAiModalOpen(true)} />}
+        {mode === 'portal' && <PortalView onOpenFormationModal={() => handleOpenFormationWithState()} onOpenStoreModal={() => setStoreModalOpen(true)} />}
+        {mode === 'store_builder' && <StoreBuilderView onOpenStoreModal={() => setStoreModalOpen(true)} />}
+        {mode === 'billing' && <BillingSubscriptionView />}
+        {mode === 'admin' && <AdminView />}
+        {mode === 'template_hub' && <TemplateHubView />}
       </main>
-
       <Footer />
-
-      <FormationWizardModal
-        isOpen={formationModalOpen}
-        onClose={() => setFormationModalOpen(false)}
-        initialStateCode={selectedStateCode}
-      />
-
-      <NewStoreModal
-        isOpen={storeModalOpen}
-        onClose={() => setStoreModalOpen(false)}
-      />
-
-      <AIChatModal
-        isOpen={aiModalOpen}
-        onClose={() => setAiModalOpen(false)}
-      />
-
+      <FormationWizardModal isOpen={formationModalOpen} onClose={() => setFormationModalOpen(false)} initialStateCode={selectedStateCode} />
+      <NewStoreModal isOpen={storeModalOpen} onClose={() => setStoreModalOpen(false)} />
+      <AIChatModal isOpen={aiModalOpen} onClose={() => setAiModalOpen(false)} />
       <AuthModal />
       <ContentEditorModal />
-
-      {/* Offline-first data portability: exports locally without external services. */}
       <LocalBackupButton />
     </div>
   );
 };
 
 export default function App() {
-  return (
-    <AppProvider>
-      <CustomizerProvider>
-        <MainLayout />
-      </CustomizerProvider>
-    </AppProvider>
-  );
+  return <AppProvider><CustomizerProvider><MainLayout /></CustomizerProvider></AppProvider>;
 }
