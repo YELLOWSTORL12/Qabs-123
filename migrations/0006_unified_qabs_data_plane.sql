@@ -311,7 +311,7 @@ CREATE TABLE IF NOT EXISTS formation_cases (
 CREATE INDEX IF NOT EXISTS idx_formation_cases_user_updated
   ON formation_cases(user_id, updated_at DESC);
 
-CREATE TABLE IF NOT EXISTS formation_documents (
+CREATE TABLE IF NOT EXISTS formation_case_documents (
   id TEXT PRIMARY KEY,
   formation_case_id TEXT NOT NULL REFERENCES formation_cases(id) ON DELETE CASCADE,
   document_type TEXT NOT NULL,
@@ -323,8 +323,8 @@ CREATE TABLE IF NOT EXISTS formation_documents (
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
-CREATE INDEX IF NOT EXISTS idx_formation_documents_case
-  ON formation_documents(formation_case_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_formation_case_documents_case
+  ON formation_case_documents(formation_case_id, updated_at DESC);
 
 CREATE TABLE IF NOT EXISTS notifications (
   id TEXT PRIMARY KEY,
