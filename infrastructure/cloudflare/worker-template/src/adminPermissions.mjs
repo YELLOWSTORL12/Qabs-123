@@ -1,11 +1,11 @@
-const STORE_PERMISSION_KEYS=['store.read','store.manage','products.manage','orders.manage','customers.manage','discounts.manage','shipping.manage','domains.manage','analytics.read','staff.manage'];
+const STORE_PERMISSION_KEYS=['store.read','store.manage','products.read','products.manage','inventory.read','inventory.manage','orders.read','orders.manage','customers.read','customers.manage','discounts.read','discounts.manage','shipping.read','shipping.manage','domains.read','domains.manage','analytics.read','staff.manage'];
 
 export function validateStoreMemberInput(data,{partial=false,normalizeEmail}={}){
   if(!data||typeof data!=='object'||Array.isArray(data))return{ok:false,error:'invalid_json'};
   const email=data.email===undefined&&partial?undefined:normalizeEmail(data.email),role=data.role===undefined&&partial?undefined:data.role,permissions=data.permissions===undefined&&partial?undefined:Array.isArray(data.permissions)?[...new Set(data.permissions)]:null;
   if(email!==undefined&&!email)return{ok:false,error:'invalid_member_email'};
   if(role!==undefined&&role!=='store_staff')return{ok:false,error:'invalid_member_role'};
-  if(permissions!==undefined&&(!permissions.length||permissions.some(permission=>!STORE_PERMISSION_KEYS.includes(permission))))return{ok:false,error:'invalid_member_permissions'};
+  if(permissions!==undefined&&((!partial&&!permissions.length)||permissions.some(permission=>!STORE_PERMISSION_KEYS.includes(permission))))return{ok:false,error:'invalid_member_permissions'};
   if(!partial&&(email===undefined||role===undefined||permissions===undefined))return{ok:false,error:'missing_member_fields'};
   if(partial&&email===undefined&&role===undefined&&permissions===undefined)return{ok:false,error:'empty_member_update'};
   return{ok:true,email,role,permissions};
