@@ -310,7 +310,7 @@ export default {
     const path = url.pathname.slice('/studio/api'.length);
 
     if (request.method === 'GET' && path === '/admin/store-reviews') return handleStoreReviewQueue(request, env);
-    const storeReviewMatch = path.match(/^\\/admin\\/store-drafts\\/([A-Za-z0-9-]+)\\/review$/);
+    const storeReviewMatch = path.match(/^\/admin\/store-drafts\/([A-Za-z0-9-]+)\/review$/);
     if (storeReviewMatch && request.method === 'POST') return handleStoreReview(request, env, storeReviewMatch[1]);
     if (request.method === 'GET' && path === '/store-drafts') return handleListStoreDrafts(request, env);
     if (request.method === 'POST' && path === '/store-drafts') return handleCreateStoreDraft(request, env);
