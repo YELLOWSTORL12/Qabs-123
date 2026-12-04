@@ -249,14 +249,26 @@ export function validateProductInput(data, { partial = false } = {}) {
   const priceCents = data.price_cents === undefined && partial ? undefined : Number(data.price_cents);
   const stock = data.stock === undefined && partial ? undefined : Number(data.stock);
   const status = data.status === undefined && partial ? undefined : data.status;
+  const sku = data.sku === undefined && partial ? undefined : typeof data.sku === 'string' ? data.sku.trim() : '';
+  const barcode = data.barcode === undefined && partial ? undefined : typeof data.barcode === 'string' ? data.barcode.trim() : '';
+  const category = data.category === undefined && partial ? undefined : typeof data.category === 'string' ? data.category.trim() : '';
+  const productType = data.product_type === undefined && partial ? undefined : data.product_type;
+  const costCents = data.cost_cents === undefined && partial ? undefined : data.cost_cents == null ? null : Number(data.cost_cents);
+  const warehouse = data.warehouse === undefined && partial ? undefined : typeof data.warehouse === 'string' ? data.warehouse.trim() : '';
   if (title !== undefined && (!title || title.length > 180)) return { ok: false, error: 'invalid_product_title' };
   if (description !== undefined && (description === null || description.length > 5000)) return { ok: false, error: 'invalid_product_description' };
   if (priceCents !== undefined && (!Number.isSafeInteger(priceCents) || priceCents < 0 || priceCents > 100000000)) return { ok: false, error: 'invalid_product_price' };
   if (stock !== undefined && (!Number.isSafeInteger(stock) || stock < 0 || stock > 1000000)) return { ok: false, error: 'invalid_product_stock' };
   if (status !== undefined && !['draft', 'published', 'archived'].includes(status)) return { ok: false, error: 'invalid_product_status' };
+  if (sku !== undefined && sku.length > 64) return { ok: false, error: 'invalid_product_sku' };
+  if (barcode !== undefined && barcode.length > 64) return { ok: false, error: 'invalid_product_barcode' };
+  if (category !== undefined && category.length > 100) return { ok: false, error: 'invalid_product_category' };
+  if (productType !== undefined && !['physical','digital'].includes(productType)) return { ok: false, error: 'invalid_product_type' };
+  if (costCents !== undefined && costCents !== null && (!Number.isSafeInteger(costCents) || costCents < 0 || costCents > 100000000)) return { ok: false, error: 'invalid_product_cost' };
+  if (warehouse !== undefined && warehouse.length > 120) return { ok: false, error: 'invalid_product_warehouse' };
   if (!partial && (title === undefined || priceCents === undefined || stock === undefined)) return { ok: false, error: 'missing_product_fields' };
-  if (partial && [title, description, priceCents, stock, status].every(v => v === undefined)) return { ok: false, error: 'empty_product_update' };
-  return { ok: true, values: { title, description, priceCents, stock, status } };
+  if (partial && [title, description, priceCents, stock, status, sku, barcode, category, productType, costCents, warehouse].every(v => v === undefined)) return { ok: false, error: 'empty_product_update' };
+  return { ok: true, values: { title, description, priceCents, stock, status, sku, barcode, category, productType, costCents, warehouse } };
 }
 async function ensureProductSchema(db) {
   await db.prepare(`CREATE TABLE IF NOT EXISTS store_products (
@@ -265,7 +277,13 @@ async function ensureProductSchema(db) {
     owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 180),
     description TEXT NOT NULL DEFAULT '',
-    price_cents INTEGER NOT NULL CHECK(price_cents BETWEEN 0 AND 100000000),
+    sku TEXT,
+    barcode TEXT,
+    category TEXT,
+    product_type TEXT NOT NULL DEFAULT 'physical' CHECK(product_type IN ('physical','digital')),
+    cost_cents INTEGER,
+    warehouse TEXT,
+    price_cents NOT NULL CHECK(price_cents BETWEEN 0 AND 100000000),
     stock INTEGER NOT NULL DEFAULT 0 CHECK(stock BETWEEN 0 AND 1000000),
     currency TEXT NOT NULL DEFAULT 'USD' CHECK(length(currency)=3),
     status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','published','archived')),
@@ -274,6 +292,7 @@ async function ensureProductSchema(db) {
     updated_at TEXT NOT NULL
   )`).run();
   await db.prepare('CREATE INDEX IF NOT EXISTS idx_store_products_owner_store_updated ON store_products(owner_user_id,store_id,updated_at DESC)').run();
+  await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_store_products_store_sku ON store_products(store_id,sku) WHERE sku IS NOT NULL AND sku <> \'\'').run();
 }
 async function productStoreAccess(db, userId, storeId) {
   return db.prepare('SELECT id FROM stores WHERE id=? AND owner_user_id=?').bind(storeId, userId).first();
@@ -285,7 +304,7 @@ async function handleProducts(request, env, storeId) {
   await ensureProductSchema(env.DB);
   if (!await productStoreAccess(env.DB, user.id, storeId)) return json({ error: 'store_not_found' }, 404);
   if (request.method === 'GET') {
-    const result = await env.DB.prepare('SELECT id,store_id,title,description,price_cents,stock,currency,status,revision,created_at,updated_at FROM store_products WHERE store_id=? AND owner_user_id=? ORDER BY updated_at DESC LIMIT 100').bind(storeId, user.id).all();
+    const result = await env.DB.prepare('SELECT id,store_id,title,description,sku,barcode,category,product_type,cost_cents,warehouse,price_cents,stock,currency,status,revision,created_at,updated_at FROM store_products WHERE store_id=? AND owner_user_id=? ORDER BY updated_at DESC LIMIT 100').bind(storeId, user.id).all();
     return json({ products: result.results || [] });
   }
   if (request.method === 'POST') {
@@ -293,9 +312,9 @@ async function handleProducts(request, env, storeId) {
     if (auth.error) return auth.error;
     const valid = validateProductInput(await readJson(request));
     if (!valid.ok) return json({ error: valid.error }, 400);
-    const { title, description, priceCents, stock, status } = valid.values;
+    const { title, description, sku, barcode, category, productType, costCents, warehouse, priceCents, stock, status } = valid.values;
     const id = crypto.randomUUID(), now = new Date().toISOString();
-    await env.DB.prepare('INSERT INTO store_products(id,store_id,owner_user_id,title,description,price_cents,stock,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(id, storeId, auth.row.id, title, description || '', priceCents, stock, status || 'draft', now, now).run();
+    await env.DB.prepare('INSERT INTO store_products(id,store_id,owner_user_id,title,description,sku,barcode,category,product_type,cost_cents,warehouse,price_cents,stock,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(id, storeId, auth.row.id, title, description || '', sku || null, barcode || null, category || null, productType || 'physical', costCents ?? null, warehouse || null, priceCents, stock, status || 'draft', now, now).run();
     await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'product.create','product',?,'success')").bind(crypto.randomUUID(), auth.row.id, id).run();
     const product = await env.DB.prepare('SELECT id,store_id,title,description,price_cents,stock,currency,status,revision,created_at,updated_at FROM store_products WHERE id=? AND owner_user_id=?').bind(id, auth.row.id).first();
     return json({ product }, 201);
@@ -315,11 +334,11 @@ async function handleProductUpdate(request, env, storeId, productId) {
   if (!existing) return json({ error: 'product_not_found' }, 404);
   const now = new Date().toISOString();
   const updated = await env.DB.prepare(`UPDATE store_products SET
-    title=COALESCE(?,title), description=COALESCE(?,description), price_cents=COALESCE(?,price_cents),
+    title=COALESCE(?,title), description=COALESCE(?,description), sku=COALESCE(?,sku), barcode=COALESCE(?,barcode), category=COALESCE(?,category), product_type=COALESCE(?,product_type), cost_cents=COALESCE(?,cost_cents), warehouse=COALESCE(?,warehouse), price_cents=COALESCE(?,price_cents),
     stock=COALESCE(?,stock), status=COALESCE(?,status), revision=revision+1, updated_at=?
     WHERE id=? AND store_id=? AND owner_user_id=? AND revision=?
     RETURNING id,store_id,title,description,price_cents,stock,currency,status,revision,created_at,updated_at`
-  ).bind(data.title ?? null, data.description ?? null, data.priceCents ?? null, data.stock ?? null, data.status ?? null, now, productId, storeId, auth.row.id, revision).first();
+  ).bind(data.title ?? null, data.description ?? null, data.sku ?? null, data.barcode ?? null, data.category ?? null, data.productType ?? null, data.costCents ?? null, data.warehouse ?? null, data.priceCents ?? null, data.stock ?? null, data.status ?? null, now, productId, storeId, auth.row.id, revision).first();
   if (!updated) return json({ error: 'product_revision_conflict' }, 409);
   await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'product.update','product',?,'success')").bind(crypto.randomUUID(), auth.row.id, productId).run();
   return json({ product: updated });
