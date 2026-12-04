@@ -58,6 +58,7 @@ export function createPaymentHandler(deps) {
     if (provider) {
       if (request.method !== 'POST') return deps.json({ error: 'method_not_allowed' }, 405, { Allow: 'POST' });
       const secret = env[`PAYMENT_WEBHOOK_SECRET_${provider.toUpperCase()}`] || env.PAYMENT_WEBHOOK_SECRET;
+      if (!secret) return deps.json({ error: 'payment_webhook_not_configured' }, 503);
       const body = await request.text();
       if (body.length > 262144) return deps.json({ error: 'webhook_too_large' }, 413);
       if (!await verifyWebhookSignature(secret, body, request.headers.get('X-QABS-Signature'))) return deps.json({ error: 'webhook_signature_invalid' }, 401);
@@ -97,6 +98,10 @@ export function createPaymentHandler(deps) {
     if (v.orderId) {
       const order = await env.DB.prepare('SELECT id FROM store_orders WHERE id=? AND store_id=?').bind(v.orderId, storeId).first();
       if (!order) return deps.json({ error: 'order_not_found' }, 404);
+    }
+    if (v.invoiceId) {
+      const invoice = await env.DB.prepare('SELECT id FROM invoices WHERE id=? AND customer_user_id=?').bind(v.invoiceId, auth.row.id).first();
+      if (!invoice) return deps.json({ error: 'invoice_not_found' }, 404);
     }
     if (v.provider !== 'cod') return deps.json({ error: 'payment_provider_not_configured', provider: v.provider, integrationRequired: true }, 503);
     const existing = await env.DB.prepare('SELECT id,status FROM payment_transactions WHERE user_id=? AND idempotency_key=?').bind(auth.row.id, v.idempotencyKey).first();
