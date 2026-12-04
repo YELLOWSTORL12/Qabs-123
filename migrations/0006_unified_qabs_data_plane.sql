@@ -216,8 +216,10 @@ CREATE TABLE IF NOT EXISTS invoices (
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
-CREATE INDEX IF NOT EXISTS idx_invoices_user_status
-  ON invoices(user_id,status,created_at DESC);
+-- The core schema names this legacy owner column customer_user_id.
+-- Keep the additive data plane compatible with that existing table.
+CREATE INDEX IF NOT EXISTS idx_invoices_customer_status
+  ON invoices(customer_user_id,status,created_at DESC);
 
 CREATE TABLE IF NOT EXISTS subscription_invoices (
   id TEXT PRIMARY KEY,
