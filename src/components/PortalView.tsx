@@ -347,14 +347,15 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
           <p className="text-sm text-slate-500">
             {serverStoresError ? (isAr ? 'تعذر تحميل المتاجر من الخادم: ' + serverStoresError : 'Could not load stores from the server: ' + serverStoresError) : (isAr ? 'تُحمّل المتاجر من حسابك المحمي على الخادم.' : 'Stores are loaded from your authenticated server account.')}
           </p>
-          <div className="flex flex-wrap justify-center gap-3">
-            <button type="button" disabled={!serverStoresLoaded || !!serverStoresError} onClick={() => navigateToTab('create_store')} className="rounded-xl bg-[#004457] px-5 py-3 text-sm font-bold text-white disabled:opacity-50">
-              {isAr ? 'إنشاء متجر' : 'Create Store'}
+          <form onSubmit={handleInlineCreateStore} className="mx-auto flex max-w-xl flex-col sm:flex-row gap-2">
+            <input value={newStoreName} onChange={event => setNewStoreName(event.target.value)} minLength={2} maxLength={100} required placeholder={isAr ? 'اسم المتجر' : 'Store name'} className="min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-3 text-sm dark:bg-slate-900" />
+            <button type="submit" disabled={!serverStoresLoaded || !!serverStoresError || storeMutationBusy} className="rounded-xl bg-[#004457] px-5 py-3 text-sm font-bold text-white disabled:opacity-50">
+              {storeMutationBusy ? (isAr ? 'جارٍ الحفظ...' : 'Saving...') : (isAr ? 'إنشاء متجر محفوظ' : 'Create saved store')}
             </button>
-            <button type="button" onClick={() => refreshServerStores().catch(error => setServerStoresError(error instanceof Error ? error.message : 'store_list_failed'))} className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold">
-              {isAr ? 'إعادة التحميل' : 'Refresh'}
-            </button>
-          </div>
+          </form>
+          <button type="button" onClick={() => refreshServerStores().catch(error => setServerStoresError(error instanceof Error ? error.message : 'store_list_failed'))} className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold">
+            {isAr ? 'إعادة التحميل' : 'Refresh'}
+          </button>
         </div>
       </div>
     );
