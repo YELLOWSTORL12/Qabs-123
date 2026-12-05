@@ -91,3 +91,29 @@ body { background: var(--qabs-ivory); }
 .qabs-workspace-nav__item.is-active small { color: #CFE5E2; }
 .qabs-workspace-nav__item em { min-width: 22px; padding: 3px 6px; border-radius: 999px; background: #F0EFED; color: #64748B; font-size: 10px; font-style: normal; text-align: center; }
 @media (max-width: 1023px) { .qabs-portal-shell { display: block; padding: 16px; } .qabs-workspace-nav { position: relative; top: auto; margin-bottom: 16px; } .qabs-workspace-nav__body { max-height: none; } }
+
+/* Admin control center visual system: compact KPI rhythm, RTL reading order, and mobile-safe cards. */
+.qabs-admin-shell { direction: rtl; }
+.qabs-admin-hero { min-height: 190px; border-radius: 20px !important; box-shadow: 0 18px 42px rgb(20 36 62 / 12%) !important; }
+.qabs-admin-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.qabs-admin-kpi { min-height: 108px; padding: 18px 20px; border: 1px solid var(--qabs-border); border-radius: 16px; background: #fff; box-shadow: 0 1px 2px rgb(20 36 62 / 4%), 0 8px 24px rgb(20 36 62 / 4%); }
+.qabs-admin-kpi__label { display: block; color: #7D7A75; font-size: 11px; font-weight: 800; }
+.qabs-admin-kpi__value { display: block; margin-top: 8px; color: var(--qabs-navy); font-size: 25px; line-height: 1; font-variant-numeric: tabular-nums; }
+.qabs-admin-kpi__trend { display: block; margin-top: 8px; color: #2F8061; font-size: 10px; font-weight: 800; }
+.qabs-admin-kpi__trend--attention { color: #A87520; }
+.qabs-admin-kpi__trend--positive { color: #2F8061; }
+.qabs-admin-layout > aside > div, .qabs-admin-layout > main > div { border-color: var(--qabs-border) !important; box-shadow: 0 1px 2px rgb(20 36 62 / 4%), 0 8px 24px rgb(20 36 62 / 4%); }
+.qabs-admin-layout table { min-width: 680px; }
+@media (max-width: 1023px) {
+  .qabs-admin-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .qabs-admin-kpi { min-height: 100px; padding: 15px; }
+  .qabs-admin-kpi__value { font-size: 22px; }
+  .qabs-admin-hero { min-height: 0; }
+}
+@media (max-width: 480px) {
+  .qabs-admin-shell { padding-inline: 16px; }
+  .qabs-admin-kpis { gap: 10px; }
+  .qabs-admin-kpi { padding: 13px; }
+  .qabs-admin-kpi__label { font-size: 10px; }
+  .qabs-admin-kpi__value { font-size: 20px; }
+}

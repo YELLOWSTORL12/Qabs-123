@@ -178,9 +178,9 @@ export const AdminView: React.FC = () => {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <div className="qabs-admin-shell max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       {/* Central Control Header */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#03131D] via-[#004457] to-[#03131D] text-white p-6 border border-cyan-900 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="qabs-admin-hero rounded-2xl bg-gradient-to-r from-[#03131D] via-[#004457] to-[#03131D] text-white p-6 border border-cyan-900 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#C8A24A]/20 border border-[#C8A24A]/40 text-[#E5C158] text-xs font-black">
             <ShieldCheck className="w-4 h-4" />
@@ -211,10 +211,33 @@ export const AdminView: React.FC = () => {
         </button>
       </div>
 
+      <section className="qabs-admin-kpis" aria-label={isAr ? 'ملخص مؤشرات الإدارة' : 'Admin KPI summary'}>
+        <div className="qabs-admin-kpi">
+          <span className="qabs-admin-kpi__label">{isAr ? 'إجمالي المتاجر' : 'Total stores'}</span>
+          <strong className="qabs-admin-kpi__value">{stores.length.toLocaleString(isAr ? 'ar-SA' : 'en-US')}</strong>
+          <span className="qabs-admin-kpi__trend">{isAr ? 'متاجر معزولة لكل عميل' : 'Isolated tenant stores'}</span>
+        </div>
+        <div className="qabs-admin-kpi">
+          <span className="qabs-admin-kpi__label">{isAr ? 'بانتظار المراجعة' : 'Pending review'}</span>
+          <strong className="qabs-admin-kpi__value">{reviewStores.filter(s => s.approvalStatus === 'pending_review').length.toLocaleString(isAr ? 'ar-SA' : 'en-US')}</strong>
+          <span className="qabs-admin-kpi__trend qabs-admin-kpi__trend--attention">{isAr ? 'تحتاج قرار مراجع' : 'Needs reviewer decision'}</span>
+        </div>
+        <div className="qabs-admin-kpi">
+          <span className="qabs-admin-kpi__label">{isAr ? 'عمليات المنصة' : 'Platform operations'}</span>
+          <strong className="qabs-admin-kpi__value">{orders.length.toLocaleString(isAr ? 'ar-SA' : 'en-US')}</strong>
+          <span className="qabs-admin-kpi__trend">{isAr ? 'طلبات معزولة عن المتاجر' : 'Tenant-isolated orders'}</span>
+        </div>
+        <div className="qabs-admin-kpi">
+          <span className="qabs-admin-kpi__label">{isAr ? 'إيرادات المنصة المسجلة' : 'Recorded platform revenue'}</span>
+          <strong className="qabs-admin-kpi__value">${totalPlatformGMV.toLocaleString(isAr ? 'ar-SA' : 'en-US')}</strong>
+          <span className="qabs-admin-kpi__trend qabs-admin-kpi__trend--positive">{isAr ? 'من بيانات المتاجر الحالية' : 'From current store data'}</span>
+        </div>
+      </section>
+
       {/* Main Layout: 11-Section Sidebar + Active Admin Panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="qabs-admin-layout grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Sidebar: 11 Required Admin Sections */}
-        <aside className="lg:col-span-3">
+        <aside className="lg:order-2 lg:col-span-3">
           <div className="bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 rounded-2xl p-3 space-y-1 shadow-sm">
             <div className="px-3 py-2 text-[11px] font-black text-slate-400 uppercase border-b border-slate-100 dark:border-slate-800 mb-1">
               {isAr ? 'أقسام لوحة قبس (11 قسماً)' : 'QABS Central Admin (11)'}
@@ -257,7 +280,7 @@ export const AdminView: React.FC = () => {
         </aside>
 
         {/* Main Workspace (9 cols) */}
-        <main className="lg:col-span-9 space-y-6">
+        <main className="lg:order-1 lg:col-span-9 space-y-6">
           {/* 1. ALL STORES (جميع المتاجر — عرض المتاجر وحالتها) */}
           {activeTab === 'all_stores' && (
             <div className="bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-5">
