@@ -47,7 +47,7 @@ async function register(email, password, displayName) {
     method: 'POST',
     body: { email, password, displayName, businessType: 'individual', role: 'admin', roles: ['owner', 'admin'] }
   });
-  assert.equal(result.response.status, 201, `synthetic registration failed: HTTP ${result.response.status}`);
+  assert.equal(result.response.status, 201, `synthetic registration failed: HTTP ${result.response.status}; payload=${JSON.stringify(result.payload)}`);
   assert.equal(result.payload?.previewEmailVerificationBypassed, true);
   return sessionCookie(result.response);
 }
