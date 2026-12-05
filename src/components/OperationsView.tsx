@@ -13,7 +13,7 @@ const labels: Record<Section, { ar: string; en: string; icon: React.ElementType 
 };
 
 export const OperationsView: React.FC<{ section: Section }> = ({ section }) => {
-  const { language } = useApp();
+  const { language, activeStoreId } = useApp();
   const isAr = language === 'ar';
   const [overview, setOverview] = useState<Overview | null>(null);
   const [rows, setRows] = useState<any[]>([]);
@@ -27,7 +27,7 @@ export const OperationsView: React.FC<{ section: Section }> = ({ section }) => {
   const load = async () => {
     setBusy(true); setError('');
     try {
-      if (section === 'analytics') setOverview((await api.getAnalyticsOverview()).overview || null);
+      if (section === 'analytics') setOverview((await api.getAnalyticsOverview(activeStoreId || undefined)).overview || null);
       else if (section === 'wallet') setWallet((await api.getWallet('USD', true)) || null);
       else if (section === 'services') setRows((await api.listServiceRequests()).requests || []);
       else if (section === 'formation') setRows((await api.listFormationCases()).cases || []);
