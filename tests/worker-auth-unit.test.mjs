@@ -239,9 +239,12 @@ test('preview registration persists the current PBKDF2 password hash schema', as
   assert.ok(insert, 'registration must insert a user row');
   assert.match(insert.sql, /password_hash,salt,iterations,display_name,business_name,business_type,status,email_verified_at/);
   assert.equal(insert.values.length, 10);
-  assert.equal(insert.values[2].startsWith('pbkdf2-sha256$100000
+  assert.equal(insert.values[2].startsWith('pbkdf2-sha256$100000$'), true);
+  assert.equal(insert.values[3], '');
+  assert.equal(insert.values[4], 100000);
+  assert.equal(insert.values[5], 'Preview User');
+  assert.equal(insert.values[6], null);
 });
-
 
 test('store review authorization and transitions stay enforced server-side', async () => {
   const source = await readFile(new URL('../infrastructure/cloudflare/worker-template/src/index.mjs', import.meta.url), 'utf8');
