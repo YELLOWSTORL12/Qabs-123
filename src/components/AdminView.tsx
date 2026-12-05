@@ -125,7 +125,7 @@ export const AdminView: React.FC = () => {
       const updated = payload?.store;
       if (updated) setServerReviewStores(current => (current || []).map(store => store.id === storeId ? updated : store));
     } catch (error) {
-      setReviewQueueError(error?.message || (isAr ? 'تعذر حفظ قرار المراجعة' : 'Could not save review decision'));
+      setReviewQueueError(error instanceof Error ? error.message : (isAr ? 'تعذر حفظ قرار المراجعة' : 'Could not save review decision'));
     } finally {
       setReviewBusyId(null);
     }
