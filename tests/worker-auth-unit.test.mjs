@@ -165,7 +165,7 @@ test('public registration fails closed until email verification is implemented',
     })
   }), env);
   assert.equal(response.status, 503);
-  assert.equal((await response.json()).error, 'registration_disabled_until_email_verification');
+  assert.equal((await response.json()).error, 'email_verification_not_configured');
 });
 
 test('store draft validation accepts a trimmed name and rejects invalid payloads', async () => {
@@ -195,7 +195,7 @@ test('store review actions enforce valid actions and mandatory review notes', ()
 });
 
 
-test('preview registration supplies legacy NOT NULL password salt and iteration columns', async () => {
+test('preview registration persists the current PBKDF2 password hash schema', async () => {
   const statements = [];
   const db = {
     prepare(sql) {
@@ -237,11 +237,27 @@ test('preview registration supplies legacy NOT NULL password salt and iteration 
   assert.equal(response.status, 201);
   const insert = statements.find(statement => statement.sql.includes('INSERT INTO users'));
   assert.ok(insert, 'registration must insert a user row');
-  assert.match(insert.sql, /password_hash,salt,iterations,display_name/);
+  assert.match(insert.sql, /password_hash,display_name,business_name,business_type,status,email_verified_at/);
+  assert.doesNotMatch(insert.sql, /salt|iterations/);
   assert.equal(insert.values.length, 10);
-  assert.match(insert.values[3], /^[a-f0-9]{32}$/);
-  assert.equal(insert.values[4], 100000);
-  assert.equal(insert.values[2].startsWith('pbkdf2-sha256$100000$'), true);
+  assert.equal(insert.values[3], 'Preview User');
+  assert.equal(insert.values[4], null);
+  assert.equal(insert.values[2].startsWith('pbkdf2-sha256$100000
+});
+
+
+test('store review authorization and transitions stay enforced server-side', async () => {
+  const source = await readFile(new URL('../infrastructure/cloudflare/worker-template/src/index.mjs', import.meta.url), 'utf8');
+  assert.match(source, /if \(!\['owner', 'admin'\]\.includes\(auth\.row\.role\)\)/);
+  assert.match(source, /store_review_forbidden/);
+  assert.ok(source.includes("path === '/admin/store-reviews'"));
+  assert.ok(source.includes(String.raw`const storeReviewMatch = path.match(/^\/admin\/store-drafts\/([A-Za-z0-9-]+)\/review$/);`));
+  assert.match(source, /approve: \{ from: \['submitted'\], to: 'approved'/);
+  assert.match(source, /request_changes: \{ from: \['submitted'\], to: 'changes_requested'/);
+  assert.match(source, /reject: \{ from: \['submitted'\], to: 'rejected'/);
+});
+), true);
+  assert.match(insert.values[2], /^pbkdf2-sha256\$100000\$[A-Za-z0-9_-]+\$[A-Za-z0-9_-]+$/);
 });
 
 
