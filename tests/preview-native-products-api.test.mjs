@@ -18,10 +18,11 @@ test('partial product updates reject empty payloads and invalid states', () => {
   assert.equal(validateProductInput({ description: 'Updated' }, { partial: true }).ok, true);
 });
 
-test('product endpoints enforce owner scoping and optimistic revision checks', async () => {
+test('product endpoints enforce scoped store access and optimistic revision checks', async () => {
   const source = await readFile(new URL('../infrastructure/cloudflare/worker-template/src/index.mjs', import.meta.url), 'utf8');
-  assert.match(source, /productStoreAccess\(env\.DB, user\.id, storeId\)/);
-  assert.match(source, /WHERE id=\? AND store_id=\? AND owner_user_id=\?/);
+  assert.match(source, /requireScopedStore\(request, env, storeId/);
+  assert.match(source, /WHERE s\.id=\? AND \(s\.owner_user_id=\? OR EXISTS/);
+  assert.match(source, /WHERE id=\? AND store_id=\? AND revision=\?/);
   assert.match(source, /product_revision_required/);
   assert.match(source, /product_revision_conflict/);
   assert.match(source, /mutationSession\(request, env\)/);
