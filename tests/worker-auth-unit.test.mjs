@@ -242,7 +242,7 @@ test('preview registration persists the current PBKDF2 password hash schema', as
   assert.equal(insert.values.length, 10);
   assert.equal(insert.values[3], 'Preview User');
   assert.equal(insert.values[4], null);
-  assert.equal(insert.values[2].startsWith('pbkdf2-sha256$100000
+  assert.equal(insert.values[2].startsWith('pbkdf2-sha256$100000$'), true);
 });
 
 
