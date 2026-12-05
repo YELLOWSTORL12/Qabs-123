@@ -1,9 +1,6 @@
--- Extend isolated preview product records with merchant catalog fields.
-ALTER TABLE store_products ADD COLUMN sku TEXT;
-ALTER TABLE store_products ADD COLUMN barcode TEXT;
-ALTER TABLE store_products ADD COLUMN category TEXT;
-ALTER TABLE store_products ADD COLUMN product_type TEXT NOT NULL DEFAULT 'physical' CHECK(product_type IN ('physical','digital'));
-ALTER TABLE store_products ADD COLUMN cost_cents INTEGER;
-ALTER TABLE store_products ADD COLUMN warehouse TEXT;
-CREATE UNIQUE INDEX IF NOT EXISTS idx_store_products_store_sku
-  ON store_products(store_id,sku) WHERE sku IS NOT NULL AND sku <> '';
+-- Catalog fields are defined atomically in 0004_preview_native_products_20261204.sql.
+-- This compatibility migration is intentionally a no-op because SQLite D1 does
+-- not support ALTER TABLE ADD COLUMN IF NOT EXISTS, and some isolated preview
+-- databases already contained these columns before this migration was tracked.
+-- Do not add schema changes here; add a new forward migration with a verified
+-- schema precondition instead.
