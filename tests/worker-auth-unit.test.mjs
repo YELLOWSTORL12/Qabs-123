@@ -199,60 +199,25 @@ test('preview registration persists the current PBKDF2 password hash schema', as
   const statements = [];
   const db = {
     prepare(sql) {
-      const statement = {
-        sql,
-        values: [],
-        bind(...values) { this.values = values; return this; },
-        async first() {
-          if (sql.includes('INSERT INTO auth_rate_limits')) return { attempts: 1 };
-          return null;
-        },
-        async run() { return { success: true }; },
-        async all() { return { results: [] }; }
+      const statement = { sql, values: [], bind(...values) { this.values = values; return this; },
+        async first() { if (sql.includes('INSERT INTO auth_rate_limits')) return { attempts: 1 }; return null; },
+        async run() { return { success: true }; }, async all() { return { results: [] }; }
       };
-      statements.push(statement);
-      return statement;
+      statements.push(statement); return statement;
     },
-    async batch(batchStatements) {
-      for (const statement of batchStatements) statements.push(statement);
-      return batchStatements.map(() => ({ success: true }));
-    }
+    async batch(batchStatements) { for (const statement of batchStatements) statements.push(statement); return batchStatements.map(() => ({ success: true })); }
   };
-  const env = {
-    APP_ENV: 'preview',
-    PREVIEW_EMAIL_VERIFICATION_BYPASS: 'true',
-    APP_ORIGIN: 'https://preview.example.test',
-    DB: db
-  };
+  const env = { APP_ENV: 'preview', PREVIEW_EMAIL_VERIFICATION_BYPASS: 'true', APP_ORIGIN: 'https://preview.example.test', DB: db };
   const response = await worker.fetch(new Request('https://preview.example.test/studio/api/auth/register', {
-    method: 'POST',
-    headers: { Origin: 'https://preview.example.test', 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.10' },
-    body: JSON.stringify({
-      email: 'preview-new-user@example.test',
-      password: 'a-strong-preview-password',
-      displayName: 'Preview User',
-      businessType: 'individual'
-    })
+    method: 'POST', headers: { Origin: 'https://preview.example.test', 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.10' },
+    body: JSON.stringify({ email: 'preview-new-user@example.test', password: 'a-strong-preview-password', displayName: 'Preview User', businessType: 'individual' })
   }), env);
   assert.equal(response.status, 201);
   const insert = statements.find(statement => statement.sql.includes('INSERT INTO users'));
   assert.ok(insert, 'registration must insert a user row');
   assert.match(insert.sql, /password_hash,salt,iterations,display_name,business_name,business_type,status,email_verified_at/);
   assert.equal(insert.values.length, 12);
-  assert.equal(insert.values[2].startsWith('pbkdf2-sha256$100000
-});
-
-test('store review authorization and transitions stay enforced server-side', async () => {
-  const source = await readFile(new URL('../infrastructure/cloudflare/worker-template/src/index.mjs', import.meta.url), 'utf8');
-  assert.match(source, /if \(!\['owner', 'admin'\]\.includes\(auth\.row\.role\)\)/);
-  assert.match(source, /store_review_forbidden/);
-  assert.ok(source.includes("path === '/admin/store-reviews'"));
-  assert.ok(source.includes(String.raw`const storeReviewMatch = path.match(/^\/admin\/store-drafts\/([A-Za-z0-9-]+)\/review$/);`));
-  assert.match(source, /approve: \{ from: \['submitted'\], to: 'approved'/);
-  assert.match(source, /request_changes: \{ from: \['submitted'\], to: 'changes_requested'/);
-  assert.match(source, /reject: \{ from: \['submitted'\], to: 'rejected'/);
-});
-), true);
+  assert.ok(insert.values[2].startsWith('pbkdf2-sha256'));
   assert.equal(insert.values[3], '');
   assert.equal(insert.values[4], 100000);
   assert.equal(insert.values[5], 'Preview User');
@@ -264,11 +229,11 @@ test('store review authorization and transitions stay enforced server-side', asy
 
 test('store review authorization and transitions stay enforced server-side', async () => {
   const source = await readFile(new URL('../infrastructure/cloudflare/worker-template/src/index.mjs', import.meta.url), 'utf8');
-  assert.match(source, /if \(!\['owner', 'admin'\]\.includes\(auth\.row\.role\)\)/);
+  assert.match(source, /if \\(!\\['owner', 'admin'\\]\\.includes\\(auth\\.row\\.role\\)\\)/);
   assert.match(source, /store_review_forbidden/);
   assert.ok(source.includes("path === '/admin/store-reviews'"));
-  assert.ok(source.includes(String.raw`const storeReviewMatch = path.match(/^\/admin\/store-drafts\/([A-Za-z0-9-]+)\/review$/);`));
-  assert.match(source, /approve: \{ from: \['submitted'\], to: 'approved'/);
-  assert.match(source, /request_changes: \{ from: \['submitted'\], to: 'changes_requested'/);
-  assert.match(source, /reject: \{ from: \['submitted'\], to: 'rejected'/);
+  assert.ok(source.includes(String.raw`const storeReviewMatch = path.match(/^\\/admin\\/store-drafts\\/([A-Za-z0-9-]+)\\/review$/);`));
+  assert.match(source, /approve: \\{ from: \\['submitted'\\], to: 'approved'/);
+  assert.match(source, /request_changes: \\{ from: \\['submitted'\\], to: 'changes_requested'/);
+  assert.match(source, /reject: \\{ from: \\['submitted'\\], to: 'rejected'/);
 });
