@@ -19,6 +19,9 @@ export function normalizeEmail(value) {
   const email = value.trim().toLowerCase();
   return email.length <= 254 && EMAIL_RE.test(email) ? email : '';
 }
+export function canCreateAuthenticatedSession(user, passwordValid) {
+  return Boolean(user && user.status === 'active' && user.email_verified_at && passwordValid === true);
+}
 export function validateRegistration(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: 'invalid_json' };
   const email = normalizeEmail(data.email);
@@ -241,8 +244,9 @@ async function handleLogin(request, env) {
   if (!email || !password || password.length > 128) return json({ error: 'invalid_credentials' }, 400);
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   if (!await rateLimit(env.DB, `login:${email}:${ip}`, 10, 900)) return json({ error: 'too_many_attempts' }, 429);
-  const user = await env.DB.prepare("SELECT id,password_hash,status FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
-  if (!user || user.status !== 'active' || !await verifyPassword(password, user.password_hash)) return json({ error: 'invalid_credentials' }, 401);
+  const user = await env.DB.prepare("SELECT id,password_hash,status,email_verified_at FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
+  const passwordValid = user ? await verifyPassword(password, user.password_hash) : false;
+  if (!canCreateAuthenticatedSession(user, passwordValid)) return json({ error: 'invalid_credentials' }, 401);
   const session = await createSession(env.DB, user.id);
   await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'auth.login','user',?,'success')").bind(crypto.randomUUID(), user.id, user.id).run();
   return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(session.token, env) });
@@ -271,7 +275,7 @@ export default {
     const path = url.pathname.slice('/studio/api'.length);
 
     if (request.method === 'GET' && path === '/admin/store-reviews') return handleStoreReviewQueue(request, env);
-    const storeReviewMatch = path.match(/^\\/admin\\/store-drafts\\/([A-Za-z0-9-]+)\\/review$/);
+    const storeReviewMatch = path.match(/^\/admin\/store-drafts\/([A-Za-z0-9-]+)\/review$/);
     if (storeReviewMatch && request.method === 'POST') return handleStoreReview(request, env, storeReviewMatch[1]);
     if (request.method === 'GET' && path === '/store-drafts') return handleListStoreDrafts(request, env);
     if (request.method === 'POST' && path === '/store-drafts') return handleCreateStoreDraft(request, env);
