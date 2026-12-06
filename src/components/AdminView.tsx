@@ -76,7 +76,6 @@ export const AdminView: React.FC = () => {
     setMode,
     stores,
     setActiveStoreId,
-    reviewStoreApproval,
     approveStorePayment,
     verifyStoreDomain,
     storeTemplates,
@@ -185,7 +184,7 @@ export const AdminView: React.FC = () => {
 
   const submitServerReview = async (storeId: string, action: ServerReviewAction, note = '') => {
     if (serverReviewStores === null) {
-      reviewStoreApproval(storeId, action === 'approve' ? 'approved_published' : action === 'request_changes' ? 'changes_requested' : 'rejected', note);
+      setReviewQueueError(isAr ? 'انتظر تحميل قائمة المراجعة من الخدمة الخلفية قبل تسجيل القرار' : 'Wait for the backend review queue before recording a decision');
       return;
     }
     setReviewBusyId(storeId);
@@ -513,6 +512,16 @@ export const AdminView: React.FC = () => {
 
               {reviewQueueError && <p className="rounded-xl bg-rose-50 text-rose-700 px-4 py-3 text-xs font-bold">{reviewQueueError}</p>}
               <div className="space-y-4">
+                {serverReviewStores === null && (
+                  <p className="rounded-xl bg-slate-100 px-4 py-3 text-xs font-bold text-slate-600">
+                    {isAr ? 'جارٍ تحميل الطلبات من الخدمة الخلفية...' : 'Loading review requests from the backend...'}
+                  </p>
+                )}
+                {serverReviewStores !== null && reviewStores.length === 0 && (
+                  <p className="rounded-xl bg-slate-100 px-4 py-3 text-xs font-bold text-slate-600">
+                    {isAr ? 'لا توجد طلبات مراجعة حالياً.' : 'No review requests are currently available.'}
+                  </p>
+                )}
                 {reviewStores.map(st => (
                   <div
                     key={st.id}
@@ -557,11 +566,11 @@ export const AdminView: React.FC = () => {
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           onClick={() => submitServerReview(st.id, 'approve')}
-                          disabled={reviewBusyId === st.id}
+                          disabled={serverReviewStores === null || reviewBusyId === st.id}
                           className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>{isAr ? 'تسجيل موافقة تجريبية' : 'Record Demo Approval'}</span>
+                          <span>{isAr ? 'اعتماد المتجر' : 'Approve Store'}</span>
                         </button>
 
                         <button
@@ -572,6 +581,7 @@ export const AdminView: React.FC = () => {
                               feedbackNotes[st.id] || 'يرجى استكمال صفحة سياسة الاسترجاع وصور المنتجات قبل النشر'
                             )
                           }
+                          disabled={serverReviewStores === null || reviewBusyId === st.id}
                           className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
                         >
                           <AlertTriangle className="w-3.5 h-3.5" />
@@ -582,6 +592,7 @@ export const AdminView: React.FC = () => {
                           onClick={() =>
                             submitServerReview(st.id, 'reject', feedbackNotes[st.id] || 'مخالفة شروط المتاجر')
                           }
+                          disabled={serverReviewStores === null || reviewBusyId === st.id}
                           className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
                         >
                           <XCircle className="w-3.5 h-3.5" />
