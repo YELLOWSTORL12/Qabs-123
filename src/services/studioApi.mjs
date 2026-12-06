@@ -37,7 +37,30 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     logout: async () => { const result = await request('/auth/logout', { method: 'POST', body: {} }); csrfToken = null; return result; },
     listRequests: () => request('/requests'), projectWorkspaces: () => request('/project-workspaces'), listStoreOptions: () => request('/workspace-store-options'),
     workspaceStores: (workspaceId, filters = {}) => { if (!workspaceId) throw new Error('workspace_id_required'); const params = new URLSearchParams({ workspace_id: workspaceId }); for (const key of ['status', 'lifecycle', 'kind', 'q', 'offset']) if (filters[key] !== undefined && filters[key] !== '') params.set(key, String(filters[key])); return request(`/workspace-stores?${params.toString()}`); },
-    listStoreDrafts: () => request('/store-drafts'), createRequest: details => request('/requests', { method: 'POST', body: details }),
+    listStoreDrafts: () => request('/store-drafts'),
+    loadStoreWorkspace: async storeId => {
+      if (!storeId) throw new Error('store_id_required');
+      const [products, orders, customers, discounts, shippingZones, inventory, domains] = await Promise.all([
+        request(`/stores/${encodeURIComponent(storeId)}/products`),
+        request(`/stores/${encodeURIComponent(storeId)}/orders`),
+        request(`/stores/${encodeURIComponent(storeId)}/customers`),
+        request(`/stores/${encodeURIComponent(storeId)}/discounts`),
+        request(`/stores/${encodeURIComponent(storeId)}/shipping-zones`),
+        request(`/stores/${encodeURIComponent(storeId)}/inventory`),
+        request(`/stores/${encodeURIComponent(storeId)}/domains`)
+      ]);
+      return {
+        storeId,
+        products: Array.isArray(products?.products) ? products.products : [],
+        orders: Array.isArray(orders?.orders) ? orders.orders : [],
+        customers: Array.isArray(customers?.customers) ? customers.customers : [],
+        discounts: Array.isArray(discounts?.discounts) ? discounts.discounts : [],
+        shippingZones: Array.isArray(shippingZones?.shipping_zones) ? shippingZones.shipping_zones : [],
+        inventory: Array.isArray(inventory?.movements) ? inventory.movements : [],
+        domains: Array.isArray(domains?.domains) ? domains.domains : []
+      };
+    },
+    createRequest: details => request('/requests', { method: 'POST', body: details }),
     listFormationDocuments: formationId => { const params = new URLSearchParams(); if (formationId) params.set('request', formationId); return request(`/formation-documents${params.size ? `?${params.toString()}` : ''}`); },
     submitFormationSelection: details => request('/formation-selections', { method: 'POST', body: details }), listServiceCatalog: () => request('/services/catalog'), listAdminRequests: () => request('/admin/requests'),
     updateRequestStatus: (requestId, details) => { if (!requestId) throw new Error('request_id_required'); return request(`/requests/${encodeURIComponent(requestId)}/status`, { method: 'POST', body: details }); },
