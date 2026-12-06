@@ -46,7 +46,7 @@ const DEFAULT_SITE_CONTENT: SiteContent = {
   heroCtaLink: 'https://qabs1.store',
   heroImageUrl: '/src/assets/images/qabs_global_hero_1794351468325.jpg',
   cardImageUrl: '/src/assets/images/qabs_banking_card_1794351469053.jpg',
-  whatsappNumber: '+159 710 784 967',
+  whatsappNumber: '',
   storeDomain: 'qabs1.store',
   showcasePackageTitleAr: 'باقة انطلاقة الدفع العالمي المتكاملة',
   showcasePackageTitleEn: 'Global Formation & Payment Application Assistance',
@@ -69,8 +69,8 @@ const DEFAULT_SITE_CONTENT: SiteContent = {
       slug: 'about-us',
       titleAr: 'عن قبس الرقمية',
       titleEn: 'About QABS',
-      contentAr: 'قبس الرقمية هي المنصة الرائدة في تمكين رواد الأعمال والتجار العرب من التوسع العالمي عبر تأسيس الكيانات القانونية وربط بوابات الدفع الدولية.',
-      contentEn: 'QABS is the premier sovereign digital operating platform enabling Arab entrepreneurs to establish global presence and process payments worldwide.',
+      contentAr: 'قبس الرقمية منصة خدمات تساعد رواد الأعمال والتجار العرب على مراجعة خيارات تأسيس الأعمال وتجهيز طلبات الدفع وإدارة المتاجر، وفق الأهلية ومتطلبات الجهات ومزودي الخدمة.',
+      contentEn: 'QABS is a digital-services platform helping entrepreneurs review business-formation options, prepare payment-provider applications, and manage stores subject to eligibility and provider requirements.',
       active: true
     },
     {
@@ -78,8 +78,8 @@ const DEFAULT_SITE_CONTENT: SiteContent = {
       slug: 'privacy-policy',
       titleAr: 'سياسة الخصوصية والأمان',
       titleEn: 'Privacy & Security Policy',
-      contentAr: 'نلتزم بأعلى معايير تشفير البيانات وعزل بيئات المستأجرين وفق أفضل ممارسات الامتثال الدولية.',
-      contentEn: 'We adhere to the highest standard of data encryption and strict multi-tenant isolation.',
+      contentAr: 'نوضح في سياسة الخصوصية البيانات التي تُجمع وكيفية استخدامها وحقوق المستخدم. لا ترفع بيانات حقيقية إلى بيئة المعاينة، وتخضع الخدمات الخارجية لسياساتها الخاصة.',
+      contentEn: 'Our privacy notice explains data use and user rights. Do not submit real customer data to the preview environment; third-party services remain subject to their own policies.',
       active: true
     }
   ]
@@ -102,7 +102,17 @@ export const CustomizerProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [siteContent, setSiteContent] = useState<SiteContent>(() => {
     try {
       const saved = localStorage.getItem('qabs_site_content');
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<SiteContent>;
+        const savedNumber = typeof parsed.whatsappNumber === 'string' ? parsed.whatsappNumber : '';
+        const digits = savedNumber.replace(/\D/g, '');
+        return {
+          ...DEFAULT_SITE_CONTENT,
+          ...parsed,
+          // This was an unverified placeholder contact; keep it hidden until the owner confirms a real number.
+          whatsappNumber: digits === '159710784967' ? '' : savedNumber
+        };
+      }
     } catch {}
     return DEFAULT_SITE_CONTENT;
   });

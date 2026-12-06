@@ -19,13 +19,13 @@ CREATE TABLE IF NOT EXISTS tenants (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- 2. Corporate Formations (US Delaware, Wyoming, UK LTD)
+-- 2. Corporate Formations (US Delaware, Wyoming, New Mexico)
 CREATE TABLE IF NOT EXISTS company_formations (
     id VARCHAR(64) PRIMARY KEY,
     tenant_id VARCHAR(64) REFERENCES tenants(id) ON DELETE CASCADE,
     company_name VARCHAR(255) NOT NULL,
-    jurisdiction VARCHAR(64) NOT NULL, -- 'US_WYOMING', 'US_DELAWARE', 'US_NEW_MEXICO', 'UK_LTD'
-    entity_type VARCHAR(32) NOT NULL, -- 'LLC', 'LTD', 'C-CORP'
+    jurisdiction VARCHAR(64) NOT NULL, -- 'US_WYOMING', 'US_DELAWARE', 'US_NEW_MEXICO'
+    entity_type VARCHAR(32) NOT NULL, -- 'LLC', 'C-CORP'
     state_file_number VARCHAR(128),
     ein VARCHAR(64),
     crn VARCHAR(64),

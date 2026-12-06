@@ -1,0 +1,59 @@
+name: Deploy QABS Studio Preview Worker
+
+on:
+  push:
+    branches:
+      - fix/store-draft-contract-20261130
+    paths:
+      - "infrastructure/cloudflare/workers/qabs-digital-portal-staging/**"
+      - ".github/workflows/deploy-qabs-preview-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qabs-studio-preview-worker
+  cancel-in-progress: false
+
+jobs:
+  deploy-preview:
+    if: github.ref == 'refs/heads/fix/store-draft-contract-20261130'
+    runs-on: ubuntu-latest
+    environment: qabs-preview
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Apply isolated preview D1 migrations
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: d1c24135f8b8eb634e49ae26346090ea
+          command: d1 migrations apply qabs-digital-portal-staging-db --remote
+          workingDirectory: infrastructure/cloudflare/workers/qabs-digital-portal-staging
+      - name: Deploy preview Worker only
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: d1c24135f8b8eb634e49ae26346090ea
+          command: deploy
+          workingDirectory: infrastructure/cloudflare/workers/qabs-digital-portal-staging
+      - name: Verify preview API routing
+        shell: bash
+        run: |
+          set -euo pipefail
+          check_status() {
+            local path="$1" expected="$2" actual
+            actual="$(curl --silent --show-error --output /tmp/qabs-response --write-out '%{http_code}' "https://preview.qabs1.store${path}")"
+            echo "${path}: HTTP ${actual}"
+            if [ "$actual" != "$expected" ]; then cat /tmp/qabs-response; exit 1; fi
+          }
+          check_status "/studio/api/config" "200"
+          check_status "/studio/api/me" "401"
+          check_status "/studio/api/workspace-stores" "401"
+          check_status "/studio/api/store-drafts" "401"
+          check_status "/studio/api/admin/store-reviews" "401"
+          check_status "/studio/api/store-drafts/123e4567-e89b-12d3-a456-426614174000/submit" "401"
+          check_status "/studio/api/admin/store-drafts/123e4567-e89b-12d3-a456-426614174000/review" "401"
+
+# Preview route ownership was transferred to the isolated Studio Worker after confirming the previous route owner.

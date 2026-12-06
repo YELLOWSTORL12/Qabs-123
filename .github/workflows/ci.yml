@@ -3,8 +3,11 @@ name: QABS Platform CI & Quality Check
 on:
   push:
     branches: [ main, master ]
+  # Run CI for stacked feature PRs too, not only PRs targeting main/master.
   pull_request:
-    branches: [ main, master ]
+
+permissions:
+  contents: read
 
 jobs:
   validate:

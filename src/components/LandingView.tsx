@@ -38,7 +38,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
   onOpenStoreModal,
   onOpenAIModal
 }) => {
-  const { language, setMode } = useApp();
+  const { language, setMode, user } = useApp();
   const { siteContent, setEditorOpen } = useCustomizer();
   const isAr = language === 'ar';
 
@@ -76,8 +76,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
     {
       qAr: 'ما هو الفرق بين التأسيس في وايومنغ (Wyoming) وديلاوير (Delaware)؟',
       qEn: 'What is the difference between Wyoming and Delaware formation?',
-      aAr: 'ولاية وايومنغ هي الخيار الأول للتجارة الإلكترونية والأنشطة الرقمية بفضل خصوصية الملاك العالية وانعدام ضريبة الدخل والرسوم السنوية المنخفضة ($60). بينما ولاية ديلاوير هي المعيار الذهبي للشركات التقنية الناشئة التي تخطط لجذب استثمارات ورؤوس أموال مغامرة (VC).',
-      aEn: 'Wyoming is ideal for e-commerce and digital founders due to complete privacy, zero state income tax, and low annual fees ($60). Delaware is the premier standard for tech startups seeking venture capital and institutional funding.'
+      aAr: 'لا توجد ولاية أفضل للجميع. قد تناسب وايومنغ بعض الأنشطة الصغيرة، بينما تُستخدم ديلاوير كثيراً من الشركات التي تستهدف مستثمرين. يعتمد القرار على مكان النشاط والإقامة والضرائب والالتزامات والرسوم الحالية؛ نراجع المتطلبات الرسمية قبل تقديم توصية، ولا نضمن إعفاءً ضريبياً أو خصوصية مطلقة.',
+      aEn: 'No state is best for every business. Wyoming may suit some small operations, while Delaware is commonly considered by companies seeking investors. The right choice depends on operations, residence, taxes, compliance duties and current fees; verify official requirements before deciding.'
     },
     {
       qAr: 'كم يستغرق إصدار الرقم الضريبي الفيدرالي EIN للشركات لغير المقيمين؟',
@@ -86,16 +86,16 @@ export const LandingView: React.FC<LandingViewProps> = ({
       aEn: 'Official IRS CP575 EIN issuance for non-SSN holders typically takes 4 to 10 business days via direct authorized agent channels.'
     },
     {
-      qAr: 'كيف يساعدني الكيان في ربط بوابات الدفع Stripe والحساب البنكي؟',
-      qEn: 'How does the entity facilitate Stripe and US banking approval?',
-      aAr: 'بمجرد صدور وثائق التأسيس والرقم الضريبي EIN وعنوان الوكيل المسجل، يصبح لديك ملف تجاري أمريكي متكامل يؤهلك لفتح حسابات بنكية أعمال (مثل Mercury و Wise Business) والتقديم على بوابات الدفع العالمية مثل Stripe و PayPal.',
-      aEn: 'With state formation papers, IRS EIN, and registered address, you possess a compliant US business profile to open business fintech accounts (Mercury, Wise) and apply for Stripe and PayPal.'
+      qAr: 'هل تضمن وثائق التأسيس قبول بوابات الدفع والحسابات البنكية؟',
+      qEn: 'Do formation documents guarantee bank or payment-provider approval?',
+      aAr: 'صدور وثائق التأسيس أو طلب EIN لا يضمن فتح حساب بنكي أو قبول بوابة دفع. يمكن استخدام المستندات للتقديم لدى مزودي الخدمات، لكن الأهلية والمتطلبات والقرار النهائي تختلف حسب بلد الإقامة والنشاط وسياسات كل مزود.',
+      aEn: 'Formation documents or an EIN do not guarantee a bank account or payment-provider approval. They may support an application, but eligibility, requirements and final decisions depend on residence, business activity and each provider’s policies.'
     },
     {
-      qAr: 'هل يمكنني إدارة متاجري الإلكترونية وتأسيس الشركات من نفس لوحة التحكم؟',
-      qEn: 'Can I manage my online stores and corporate entities from one unified portal?',
-      aAr: 'نعم تماماً! تقدم منصة قبس الموحدة لوحة تحكم واحدة تجمع إدارة ملفات تأسيس الشركات ووثائقها القانونية، إلى جانب إدارة متاجرك الإلكترونية المستقلة ومنتجاتها وطلباتها واستوديو التصميم.',
-      aEn: 'Yes! QABS provides a unified dashboard merging corporate entity filings and legal compliance with independent online stores, product catalogs, and QABS Studio design.'
+      qAr: 'ما الخدمات التي يمكنني متابعتها عبر بوابة قبس؟',
+      qEn: 'Which services can I follow through the QABS portal?',
+      aAr: 'تتيح قبس متابعة طلبات خدمات الأعمال واستخدام أدوات إدارة المتاجر واستوديو التصميم. تختلف الوظائف المتاحة حسب الخدمة، وبعض عمليات الربط والحفظ والنشر لا تزال قيد الاستكمال في بيئة المعاينة.',
+      aEn: 'QABS provides service-request, store-management and Studio tools. Available functionality depends on the service; some integrations, persistence and publishing workflows are still being completed in preview.'
     }
   ];
 
@@ -148,6 +148,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                   </button>
                 )}
 
+                {user.role === 'super_admin' && (
                 <button
                   onClick={() => setEditorOpen(true)}
                   className="px-3.5 py-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-[#004457] dark:text-slate-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
@@ -156,6 +157,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                   <Edit3 className="w-3.5 h-3.5 text-[#00A896]" />
                   <span>{isAr ? 'تخصيص الواجهة' : 'Customize'}</span>
                 </button>
+                )}
               </div>
 
               {/* Official Quick Links Strip */}
@@ -176,16 +178,20 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 >
                   portal.qabs1.store
                 </button>
-                <span>•</span>
-                <a
-                  href={`https://wa.me/${siteContent.whatsappNumber.replace(/[^0-9]/g, '')}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hover:text-[#00A896] font-mono font-bold flex items-center gap-1"
-                >
-                  <Phone className="w-3.5 h-3.5 text-[#C8A24A]" />
-                  <span dir="ltr">{siteContent.whatsappNumber}</span>
-                </a>
+                {siteContent.whatsappNumber.trim() && (
+                  <>
+                    <span>•</span>
+                    <a
+                      href={`https://wa.me/${siteContent.whatsappNumber.replace(/[^0-9]/g, '')}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hover:text-[#00A896] font-mono font-bold flex items-center gap-1"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-[#C8A24A]" />
+                      <span dir="ltr">{siteContent.whatsappNumber}</span>
+                    </a>
+                  </>
+                )}
               </div>
             </div>
 
@@ -289,7 +295,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <span className="text-xs font-black text-[#00A896] uppercase">
-              {isAr ? 'منظومة قبس الرقمية المتكاملة' : 'QABS Unified Digital Ecosystem'}
+              {isAr ? 'منظومة قبس الرقمية' : 'QABS Digital Services'}
             </span>
             <h2 className="text-2xl font-black text-[#003445] dark:text-white mt-1">
               {isAr
@@ -314,8 +320,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
                 {isAr
-                  ? 'مساعدة في طلبات تأسيس LLC أو C-Corp في الولايات المتحدة وفق الولاية والأهلية وتوفر الخدمة.'
-                  : 'Assistance with US LLC or C-Corp formation requests subject to state eligibility and service availability.'}
+                  ? 'مساعدة في طلبات تأسيس LLC في الولايات المتحدة؛ طلبات C-Corp تتطلب مراجعة يدوية ولا تتوفر حالياً كخيار عبر API المعاينة.'
+                  : 'Assistance with US LLC applications; C-Corp requests require manual review and are not currently enabled in the preview API.'}
               </p>
             </div>
             <span className="text-xs font-black text-[#00A896] flex items-center gap-1">
@@ -358,12 +364,12 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 <Store className="w-5 h-5 text-[#00A896]" />
               </div>
               <h3 className="text-base font-black text-[#003445] dark:text-white">
-                {isAr ? 'منصة متاجر قبس (QABS Stores & Studio)' : 'QABS Multi-Tenant Stores & Studio'}
+                {isAr ? 'منصة متاجر قبس (QABS Stores & Studio)' : 'QABS Stores & Studio'}
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
                 {isAr
-                  ? 'متجر إلكتروني مستقل لكل عميل مع لوحة تحكم متكاملة واستوديو تصميم مرئي وعزل كامل للبيانات.'
-                  : 'Independent online store per client with 16-section dashboard, visual QABS Studio, and full isolation.'}
+                  ? 'تجربة لإدارة المتاجر عبر لوحة قبس واستوديو التصميم؛ بعض وظائف الربط والنشر وحفظ البيانات لا تزال قيد التحقق في المعاينة.'
+                  : 'Store-management tools and visual Studio are available in preview; some integrations, publishing and data-isolation workflows are still under verification.'}
               </p>
             </div>
             <span className="text-xs font-black text-[#00A896] flex items-center gap-1">
@@ -391,7 +397,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </p>
             </div>
             <span className="text-xs font-black text-[#00A896] flex items-center gap-1">
-              <span>{isAr ? 'عرض الباقات والمدفوعات' : 'View Plans & Banking'}</span>
+              <span>{isAr ? 'عرض الباقات والأسعار' : 'View Packages & Pricing'}</span>
               <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
             </span>
           </div>
@@ -425,8 +431,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
                 {isAr
-                  ? 'اختر الولاية الأنسب لنشاطك (وايومنغ للتجارة الإلكترونية، ديلاوير للاستثمار) وقم بتحديد اسم الشركة والمدراء.'
-                  : 'Choose the best state (Wyoming for commerce, Delaware for VC) and specify company name & managers.'}
+                  ? 'قارن الولايات وفق مكان النشاط والإقامة والضرائب والالتزامات، ثم اختر الولاية واسم LLC واكتب وصف النشاط لحفظ مسودة.'
+                  : 'Compare states based on operations, residence, taxes and compliance; then choose a state, enter an LLC name and describe the activity to save a draft.'}
               </p>
             </div>
 
@@ -449,7 +455,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 03
               </div>
               <h3 className="text-base font-black text-[#003445] dark:text-white">
-                {isAr ? 'تفعيل البنك والدفع وإطلاق المتجر' : 'Banking, Gateways & Launch'}
+                {isAr ? 'طلبات الدفع وتجهيز المتجر' : 'Payment Applications & Store Setup'}
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
                 {isAr
@@ -498,7 +504,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                     onClick={() => onOpenFormationModal('WY')}
                     className="px-3 py-1.5 rounded-lg bg-[#004457] hover:bg-[#003342] text-white font-bold text-[11px] cursor-pointer"
                   >
-                    {isAr ? 'تأسيس في وايومنغ' : 'Form in WY'}
+                    {isAr ? 'اختيار وايومنغ' : 'Select WY'}
                   </button>
                 </td>
               </tr>
@@ -515,7 +521,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                     onClick={() => onOpenFormationModal('DE')}
                     className="px-3 py-1.5 rounded-lg bg-[#004457] hover:bg-[#003342] text-white font-bold text-[11px] cursor-pointer"
                   >
-                    {isAr ? 'تأسيس في ديلاوير' : 'Form in DE'}
+                    {isAr ? 'اختيار ديلاوير' : 'Select DE'}
                   </button>
                 </td>
               </tr>
@@ -532,7 +538,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                     onClick={() => onOpenFormationModal('NM')}
                     className="px-3 py-1.5 rounded-lg bg-[#004457] hover:bg-[#003342] text-white font-bold text-[11px] cursor-pointer"
                   >
-                    {isAr ? 'تأسيس في نيو مكسيكو' : 'Form in NM'}
+                    {isAr ? 'اختيار نيو مكسيكو' : 'Select NM'}
                   </button>
                 </td>
               </tr>
@@ -548,13 +554,13 @@ export const LandingView: React.FC<LandingViewProps> = ({
             <div>
               <span className="text-xs font-black text-[#00A896]">
                 {isAr
-                  ? 'أسعار كافة الولايات الأمريكية بشفافية تامة — شاملة الرسوم الحكومية'
-                  : 'Transparent All 50 US States Formation Pricing — Including State Filing Fees'}
+                  ? 'تقديرات أولية لرسوم الولايات الأمريكية الخمسين — تُراجع قبل التسعير النهائي'
+                  : 'Preliminary fee estimates for all 50 US states — verified before a final quote'}
               </span>
               <h3 className="text-lg sm:text-xl font-black text-[#003445] dark:text-white mt-0.5">
                 {isAr
-                  ? 'تشمل جميع الباقات: رسوم سكرتير الولاية الحكومية + تأسيس (50 ولاية أمريكية)'
-                  : 'All Packages Include: Secretary of State Filing Fee + Formation (All 50 US States)'}
+                  ? 'رسوم الولاية المعروضة تقديرية وغير ملزمة؛ تُراجع الرسوم الحكومية الرسمية قبل أي عرض نهائي. لا يوجد دفع أو إيداع قانوني عبر المعاينة.'
+                  : 'State fees shown are non-binding estimates and must be checked against official state sources before a final quote. Preview does not collect payment or submit a filing.'}
               </h3>
             </div>
 
@@ -565,11 +571,11 @@ export const LandingView: React.FC<LandingViewProps> = ({
               <span>
                 {showStatesPricing
                   ? isAr
-                    ? 'إخفاء جدول أسعار الولايات الأمريكية (50 ولاية)'
-                    : 'Hide All 50 US States Pricing'
+                    ? 'إخفاء تقديرات الولايات الأمريكية (50 ولاية)'
+                    : 'Hide All 50 US State Estimates'
                   : isAr
-                  ? 'عرض أسعار كافة الولايات الأمريكية (50 ولاية)'
-                  : 'Show All 50 US States Pricing'}
+                  ? 'عرض التقديرات الأولية للولايات الأمريكية (50 ولاية)'
+                  : 'Show Preliminary Estimates for All 50 US States'}
               </span>
               {showStatesPricing ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             </button>
@@ -717,7 +723,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
         <div className="rounded-3xl bg-gradient-to-r from-[#003445] via-[#004D5E] to-[#003445] text-white p-8 sm:p-12 shadow-2xl relative overflow-hidden flex flex-col lg:flex-row lg:items-center justify-between gap-8 border-2 border-[#00A896]/30">
           <div className="space-y-3 max-w-2xl">
             <span className="px-3 py-1 rounded-full bg-[#E5C158] text-slate-950 font-black text-xs uppercase tracking-wider inline-block">
-              {isAr ? 'انطلاقة موثوقة وسريعة' : 'Fast & Compliant Launch'}
+              {isAr ? 'خطوات واضحة للبدء' : 'Clear Next Steps'}
             </span>
             <h2 className="text-2xl sm:text-4xl font-black leading-tight">
               {isAr
@@ -726,8 +732,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
             </h2>
             <p className="text-xs sm:text-sm text-teal-100 leading-relaxed">
               {isAr
-                ? 'ابدأ اليوم بتأسيس شركتك الأمريكية، واحصل على الرقم الضريبي EIN، وأدر متاجرك الإلكترونية من لوحة واحدة موحدة.'
-                : 'Form your US company, obtain IRS EIN, and run all your e-commerce stores from one unified portal.'}
+                ? 'ابدأ بمراجعة خيار تأسيس شركتك الأمريكية وتجهيز طلب EIN، ثم تابع متجرك عبر قبس وفق الخدمات المفعّلة.'
+                : 'Review a US LLC option and prepare an EIN application; C-Corp requests require manual review. Manage your store through the QABS services currently enabled.'}
             </p>
           </div>
 
@@ -744,15 +750,17 @@ export const LandingView: React.FC<LandingViewProps> = ({
             >
               {isAr ? 'الدخول إلى البوابة الموحدة' : 'Open Unified Portal'}
             </button>
-            <a
-              href={`https://wa.me/${siteContent.whatsappNumber.replace(/[^0-9]/g, '')}`}
-              target="_blank"
-              rel="noreferrer"
-              className="px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs transition-all cursor-pointer flex items-center justify-center gap-2 text-center"
-            >
-              <Phone className="w-3.5 h-3.5" />
-              <span>{isAr ? 'استشارة فورية عبر واتساب' : 'WhatsApp Consultation'}</span>
-            </a>
+            {siteContent.whatsappNumber.trim() && (
+              <a
+                href={`https://wa.me/${siteContent.whatsappNumber.replace(/[^0-9]/g, '')}`}
+                target="_blank"
+                rel="noreferrer"
+                className="px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs transition-all cursor-pointer flex items-center justify-center gap-2 text-center"
+              >
+                <Phone className="w-3.5 h-3.5" />
+                <span>{isAr ? 'استشارة فورية عبر واتساب' : 'WhatsApp Consultation'}</span>
+              </a>
+            )}
           </div>
         </div>
       </section>

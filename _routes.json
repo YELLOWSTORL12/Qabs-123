@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "include": [
+    "/health",
+    "/api/*",
+    "/storefront-assets/*",
+    "/storefront/*",
+    "/templates/*",
+    "/studio/*"
+  ],
+  "exclude": []
+}

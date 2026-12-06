@@ -2,7 +2,7 @@ export type Language = 'ar' | 'en';
 
 export type AppMode = 'landing' | 'portal' | 'store_builder' | 'billing' | 'admin' | 'template_hub';
 
-export type UserRole = 'super_admin' | 'merchant' | 'support_agent' | 'compliance_officer';
+export type UserRole = 'super_admin' | 'admin' | 'staff' | 'customer' | 'partner' | 'store_owner' | 'store_staff' | 'merchant' | 'support_agent';
 
 export interface UserProfile {
   id: string;
@@ -76,7 +76,7 @@ export interface RefundRecord {
   customerName: string;
 }
 
-export type Jurisdiction = 'US_DELAWARE' | 'US_WYOMING' | 'US_NEW_MEXICO' | 'UK_LTD' | string;
+export type Jurisdiction = 'US_DELAWARE' | 'US_WYOMING' | 'US_NEW_MEXICO' | 'wyoming' | 'delaware' | 'florida' | 'texas' | 'new-mexico' | 'alabama' | 'alaska' | 'arizona' | 'arkansas' | 'california' | 'colorado' | 'connecticut' | 'georgia' | 'hawaii' | 'idaho' | 'illinois' | 'indiana' | 'iowa' | 'kansas' | 'kentucky' | 'louisiana' | 'maine' | 'maryland' | 'massachusetts' | 'michigan' | 'minnesota' | 'mississippi' | 'missouri' | 'montana' | 'nebraska' | 'nevada' | 'new-hampshire' | 'new-jersey' | 'new-york' | 'north-carolina' | 'north-dakota' | 'ohio' | 'oklahoma' | 'oregon' | 'pennsylvania' | 'rhode-island' | 'south-carolina' | 'south-dakota' | 'tennessee' | 'utah' | 'vermont' | 'virginia' | 'washington' | 'west-virginia' | 'wisconsin';
 
 export interface StatePricingItem {
   code: string;
@@ -105,7 +105,7 @@ export interface CompanyFormation {
   ownerName?: string;
   ownerEmail?: string;
   jurisdiction: Jurisdiction;
-  entityType: 'LLC' | 'C-CORP' | 'LTD';
+  entityType: 'LLC' | 'C-CORP';
   stateFileNumber?: string;
   ein?: string;
   crn?: string;
@@ -338,7 +338,7 @@ export interface StoreInstance {
   totalRevenue: number;
   status: 'active' | 'setup' | 'paused' | 'draft' | 'pending_approval' | 'suspended';
   // Approval lifecycle (Strict rule: no store published before QABS approval)
-  approvalStatus?: 'draft' | 'pending_review' | 'approved_published' | 'changes_requested' | 'rejected';
+  approvalStatus?: 'draft' | 'pending_review' | 'approved' | 'approved_published' | 'changes_requested' | 'rejected';
   adminReviewNotes?: string;
   adminFeedback?: string;
   // Payment gateway lifecycle (Strict rule: no payment gateway activated automatically)

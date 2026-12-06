@@ -33,6 +33,9 @@ type CentralAdminTab =
   | 'reports'
   | 'audit_logs';
 
+// Keep this disabled until privileged admin actions are fully server-backed and audited.
+const isAdminWorkspaceEnabled = (): boolean => false;
+
 export const AdminView: React.FC = () => {
   const {
     language,
@@ -92,18 +95,43 @@ export const AdminView: React.FC = () => {
 
   const totalPlatformGMV = stores.reduce((acc, s) => acc + s.totalRevenue, 0);
 
-  if (user.role !== 'super_admin') {
+  if (user.role !== 'super_admin' && user.role !== 'admin') {
     return (
       <div className="max-w-2xl mx-auto px-4 py-16 text-center">
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-8 text-amber-900">
           <ShieldCheck className="w-10 h-10 mx-auto mb-3" />
-          <h2 className="text-lg font-black">{isAr ? 'هذه لوحة معاينة الإدارة العليا فقط' : 'Super-admin demo preview only'}</h2>
-          <p className="mt-2 text-sm">{isAr ? 'بدّل دور العرض التجريبي إلى الإدارة العليا للمتابعة. هذا ليس نظام صلاحيات إنتاجياً.' : 'Switch the demo preview role to super admin to continue. This is not production authorization.'}</p>
+          <h2 className="text-lg font-black">{isAr ? 'غير مصرح لك بالوصول إلى لوحة الإدارة' : 'Admin access required'}</h2>
+          <p className="mt-2 text-sm">{isAr ? 'تحتاج إلى حساب يحمل صلاحية الإدارة للوصول إلى هذه الصفحة.' : 'This account does not have the required server-assigned administrator role.'}</p>
         </div>
       </div>
     );
   }
 
+  // Fail closed: this view still reads and mutates browser-local demo state.
+  // Keep privileged controls hidden until every admin operation is backed by
+  // authenticated server APIs and audited end-to-end.
+  if (!isAdminWorkspaceEnabled()) {
+    return (
+    <div className="max-w-2xl mx-auto px-4 py-16 text-center">
+      <div className="rounded-2xl border border-amber-300 bg-amber-50 p-8 text-amber-950">
+        <AlertTriangle className="w-10 h-10 mx-auto mb-3" />
+        <h2 className="text-lg font-black">
+          {isAr ? 'وحدة الإدارة غير مفعّلة في المعاينة' : 'Admin workspace is unavailable in preview'}
+        </h2>
+        <p className="mt-3 text-sm leading-7">
+          {isAr
+            ? 'صلاحية حسابك الإدارية معروفة، لكن أدوات الإدارة لم تُربط بعد بالكامل بخدمات خادمية موثوقة. أوقفنا إجراءات الإدارة التجريبية مؤقتاً لمنع تسجيل تغييرات محلية على أنها عمليات حقيقية.'
+            : 'Your administrator role is recognized, but admin tools are not yet fully connected to trusted server services. Demo-only controls are temporarily hidden to prevent local changes from appearing as real operations.'}
+        </p>
+        <p className="mt-3 text-xs text-amber-800">
+          {isAr ? 'ستُتاح هذه الوحدة بعد اكتمال واجهات الإدارة واختبارات الصلاحيات والتدقيق.' : 'This workspace will reopen after admin APIs, authorization, and audit tests are complete.'}
+        </p>
+      </div>
+    </div>
+    );
+  }
+
+  /* Existing local-only admin UI is intentionally retained below for later API integration. */
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       {/* Central Control Header */}
@@ -236,7 +264,7 @@ export const AdminView: React.FC = () => {
                           <td className="p-3.5">
                             <span
                               className={`px-2.5 py-1 rounded-full text-[10px] font-black ${
-                                st.approvalStatus === 'approved_published'
+                                ['approved', 'approved_published'].includes(st.approvalStatus || '')
                                   ? 'bg-emerald-100 text-emerald-800'
                                   : st.approvalStatus === 'pending_review'
                                   ? 'bg-amber-100 text-amber-800'
@@ -245,10 +273,10 @@ export const AdminView: React.FC = () => {
                                   : 'bg-slate-100 text-slate-700'
                               }`}
                             >
-                              {st.approvalStatus === 'approved_published'
+                              {['approved', 'approved_published'].includes(st.approvalStatus || '')
                                 ? isAr
-                                  ? 'موافقة تجريبية — غير منشور'
-                                  : 'Demo approved — not published'
+                                  ? 'تمت الموافقة — غير منشور'
+                                  : 'Approved — not published'
                                 : st.approvalStatus === 'pending_review'
                                 ? isAr
                                   ? 'بانتظار الموافقة'

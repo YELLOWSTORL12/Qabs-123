@@ -1,7 +1,7 @@
 # QABS — MASTER UNIFIED PLATFORM TEMPLATE
 ## منصة قبس الرقمية المتكاملة لتأسيس الشركات والتجارة الإلكترونية والخدمات الرقمية
 
-[![GitHub Template](https://img.shields.io/badge/GitHub-Template-gold.svg)](https://github.com/velouraa12-design/QABS-UNIFIED-PLATFORM-TEMPLATE)
+[![GitHub Template](https://img.shields.io/badge/GitHub-Template-gold.svg)](https://github.com/YELLOWSTORL12/Qabs-123)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue)](https://www.typescriptlang.org/)
 [![Vite & React](https://img.shields.io/badge/Vite-8.x_React_19-teal)](https://vitejs.dev/)
@@ -10,14 +10,14 @@
 
 ---
 
-> **Verified release status (2026-11-20):** The current root app is a browser-local demonstration preview. It does not yet provide production server authentication, persistent customer data, verified tenant isolation, live payment processing, bank/gateway activation, or production DNS management. Provider names and feature screens do not prove integrations are connected. CI runs TypeScript/lint, unit tests, a production build, and a limited secret-pattern scan; passing CI is not production security certification. Do not enter real customer or payment data.
+> **Verified preview status (2026-12-02):** `preview.qabs1.store` is deployed from the isolated QABS preview branch and has a Cloudflare Studio Worker + D1 backend. Server persistence is implemented for account/session APIs, authenticated LLC formation-selection drafts, customer requests, store drafts, store draft content/lifecycle, and selected workspace resources. Formation selections are draft-only: no owner identity/document collection, payment, name reservation, EIN issuance, or state filing occurs. C-Corp is manual-review only and is not enabled in the preview API. Many other workspace collections/actions still use browser-local/mock state. Public registration, email login/recovery, payments, store publication, shipping, and live bank/payment activation remain disabled or unverified. The admin workspace and review actions remain disabled pending full server RBAC and audit tests. CI checks do not replace authenticated browser acceptance or a full security audit. Do not enter real customer or payment data.
 
 ## 🌟 نظرة عامة (Overview)
 
 مستودع قالب سيادي متكامل **QABS-UNIFIED-PLATFORM-TEMPLATE** مصمم لتمكين رواد الأعمال والتجار الرقميين من إطلاق وتشغيل منظومة أعمال رقمية عالمية تشمل:
-1. **تأسيس الشركات العالمية**: بوابات التأسيس في الولايات المتحدة (وايومنغ، ديلاوير) والمملكة المتحدة (UK LTD) واستخراج أرقام الضريبة الفيدرالية **IRS EIN**.
+1. **خدمات تأسيس الأعمال الأمريكية للعملاء**: واجهة المعاينة تدعم LLC حالياً؛ طلبات C-Corp تتطلب مراجعة يدوية ولا تتوفر كخيار API بعد. تشمل المساعدة طلب EIN والوكيل المسجل وفق الأهلية؛ لا تُعرض خدمات تأسيس الشركات البريطانية.
 2. **إدارة المتاجر المتعددة (Multi-Store & Store Builder)**: بنية عزل تامة للمستأجرين، دعم النطاقات الخاصة، وإدارة الكتالوج والمخزون والطلبات.
-3. **بوابات الدفع والبنوك الرقمية**: تكاملات معتمدة مع **Stripe Connect**، **PayPal Commerce**، **Tap Payments**، **Moyasar**، وحسابات **Mercury** و **Wise Business**.
+3. **تهيئة وربط حلول الدفع وحسابات الأعمال وفق أهلية العميل ومتطلبات كل مزوّد؛ لا يعني عرض الخدمة أن أي بوابة أو حساب مصرفي مفعّل تلقائياً.
 4. **نظام الاشتراكات والفوترة والأرصدة**: باقات شهرية وسنوية، محفظة أرصدة مسبقة الدفع، فواتير ضريبية، سجل عمولات، واستردادات مالية.
 5. **استوديو الذكاء الاصطناعي للأعمال**: محرك لصياغة القرارات القانونية وكتابة الأوصاف التسويقية وحملات الإعلانات.
 6. **لوحة تحكم الإدارة العليا (Super Admin Master)**: حوكمة المستأجرين، مصفوفة الصلاحيات RBAC، وسجل تدقيق أمني غير قابل للتعديل.
@@ -36,9 +36,9 @@ QABS-UNIFIED-PLATFORM-TEMPLATE/
 ├── qabs-customer-dashboard/    # بوابة العميل والتاجر وإدارة الشركات والطلبات
 ├── qabs-store-builder/         # محرك تصميم وتخصيص المتاجر المستقلة وإدارة الكتالوج
 ├── qabs-multi-store/           # معمارية عزل المستأجرين والنطاقات المخصصة
-├── qabs-formation/             # بوابة تأسيس الشركات الأمريكية والبريطانية والوكيل المسجل
+├── qabs-formation/             # خدمات تأسيس الأعمال الأمريكية للعملاء والوكيل المسجل
 ├── qabs-compliance/            # تقويم الامتثال السنوي وتجديدات سكرتير الولاية
-├── qabs-payments/              # تكاملات بوابات الدفع Stripe, Tap, Moyasar, PayPal
+├── qabs-payments/              # تجهيز طلبات بوابات الدفع Stripe, Tap, Moyasar, PayPal؛ التفعيل الحي غير متاح في المعاينة
 ├── qabs-billing/               # نظام الاشتراكات، المحفظة مسبقة الدفع، والفواتير
 ├── qabs-ai/                    # استوديو الذكاء الاصطناعي للأعمال عبر Gemini
 ├── qabs-crm/                   # مركز التذاكر والدعم الفني والاستشارات
@@ -92,3 +92,8 @@ npm run dev
 - الموقع الرسمي: [qabs1.store](https://qabs1.store)
 - بوابة العملاء: [portal.qabs1.store](https://portal.qabs1.store)
 - واتساب الدعم الفني: `+159 710 784 967`
+
+
+## Historical snapshots
+
+The `legacy-imports/` directory is retained for reference and migration history only. It is not the active application source and its old service lists, sample data, URLs, or integration claims must not be treated as current QABS offerings or live capabilities.
