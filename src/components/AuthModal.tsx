@@ -102,6 +102,7 @@ export const AuthModal: React.FC = () => {
           <button
             type="button"
             onClick={() => setAuthMode('register')}
+            title={isAr ? 'إنشاء حساب جديد' : 'Create a new account'}
             className={`flex-1 py-2.5 font-medium transition-colors cursor-pointer text-center ${
               authMode === 'register'
                 ? 'text-[#00A389] border-b-2 border-[#00A389] font-bold bg-[#082030]'
@@ -113,6 +114,7 @@ export const AuthModal: React.FC = () => {
           <button
             type="button"
             onClick={() => setAuthMode('recover')}
+            title={isAr ? 'استعادة كلمة المرور' : 'Recover password'}
             className={`flex-1 py-2.5 font-medium transition-colors cursor-pointer text-center ${
               authMode === 'recover'
                 ? 'text-cyan-400 border-b-2 border-cyan-400 font-bold bg-[#082030]'
@@ -125,6 +127,13 @@ export const AuthModal: React.FC = () => {
 
         {/* Form Body */}
         <div className="p-6 space-y-4">
+          {authMode !== 'login' && (
+            <div role="status" className="rounded-lg border border-cyan-800/70 bg-cyan-950/30 px-3 py-2.5 text-xs leading-6 text-cyan-100">
+              {authMode === 'register'
+                ? (isAr ? 'بعد التسجيل سنرسل رابط تحقق إلى بريدك. لن تتمكن من الدخول قبل تأكيد البريد.' : 'We will send an email verification link after registration. You can sign in once your email is verified.')
+                : (isAr ? 'أدخل بريد حسابك لإرسال رابط آمن لإعادة تعيين كلمة المرور.' : 'Enter your account email to receive a secure password reset link.')}
+            </div>
+          )}
           {authMode === 'login' && (
             <form onSubmit={handleLoginSubmit} className="space-y-4">
               <div>
@@ -257,8 +266,8 @@ export const AuthModal: React.FC = () => {
             <form onSubmit={handleRecoverSubmit} className="space-y-4">
               <p className="text-xs text-slate-300 leading-relaxed">
                 {isAr
-                  ? 'أدخل بريد حسابك. إذا كان الحساب موجوداً وكان إرسال البريد متاحاً، فسيصلك رابط صالح لمدة 15 دقيقة.'
-                  : 'Enter your account email. If the account exists and email delivery is available, a 15-minute reset link will be sent.'}
+                  ? 'سنرسل رابطاً صالحاً لمدة 30 دقيقة إذا كان البريد مرتبطاً بحساب.'
+                  : 'We will send a link valid for 30 minutes if this email belongs to an account.'}
               </p>
 
               <div>

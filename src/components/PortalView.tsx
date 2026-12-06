@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
+import { createStudioApi } from '../services/studioApi.mjs';
+
+const studioApi = createStudioApi();
 import {
   LayoutDashboard,
   Store,
@@ -25,16 +28,10 @@ import {
   Edit3,
   Eye,
   Lock,
-  ShieldCheck,
   Database,
   RefreshCw,
   Barcode,
   Building2,
-  Download,
-  Copy,
-  ExternalLink,
-  X,
-  FileCheck
 } from 'lucide-react';
 
 interface PortalViewProps {
@@ -69,8 +66,10 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     activeStoreId,
     setActiveStoreId,
     addStore,
+    createServerStoreDraft,
     updateStoreDetails,
     submitStoreForApproval,
+    reviewStoreApproval,
     requestPaymentActivation,
     requestDomainVerification,
     products,
@@ -97,10 +96,55 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     addStaff,
     triggerSystemBackup,
     user,
-    companies
+    serverRequests,
+    serverRequestsLoading,
+    serverRequestsError,
+    refreshServerRequests
   } = useApp();
 
   const isAr = language === 'ar';
+  const [storeContent, setStoreContent] = useState<any>(null);
+  const [storeContentRevision, setStoreContentRevision] = useState(0);
+  const [storeContentLoading, setStoreContentLoading] = useState(false);
+  const [storeContentSaving, setStoreContentSaving] = useState(false);
+  const [storeContentError, setStoreContentError] = useState<string | null>(null);
+  const [storeContentNotice, setStoreContentNotice] = useState<string | null>(null);
+  const [reviewNote, setReviewNote] = useState('');
+
+  const updateServerTheme = (patch: Record<string, unknown>) => {
+    setStoreContent((current: any) => current ? {
+      ...current,
+      theme: { ...current.theme, ...patch }
+    } : current);
+    setStoreContentNotice(null);
+  };
+
+  const saveServerStoreDesign = async () => {
+    if (!currentStore?.id || !storeContent) return;
+    setStoreContentSaving(true);
+    setStoreContentError(null);
+    setStoreContentNotice(null);
+    try {
+      const result: any = await studioApi.saveStoreContent(currentStore.id, {
+        revision: storeContentRevision,
+        config: storeContent
+      });
+      setStoreContent(result?.config || storeContent);
+      setStoreContentRevision(result?.revision ?? storeContentRevision + 1);
+      updateStoreDetails(currentStore.id, {
+        primaryColor: storeContent.theme?.foreground || currentStore.primaryColor,
+        accentColor: storeContent.accent || currentStore.accentColor
+      });
+      setStoreContentNotice(isAr ? 'تم حفظ تصميم المسودة في الخادم. المتجر لم يُنشر.' : 'Draft design saved to the server. The store remains unpublished.');
+    } catch (error: any) {
+      setStoreContentError(error?.status === 409
+        ? (isAr ? 'تعارض إصدار: أعد تحميل التصميم قبل الحفظ.' : 'Revision conflict: reload the design before saving.')
+        : (error?.message || (isAr ? 'فشل حفظ التصميم.' : 'Could not save the design.')));
+    } finally {
+      setStoreContentSaving(false);
+    }
+  };
+
   const tabSlugs: Record<ClientTab, string> = {
     overview: 'overview', my_stores: 'stores', create_store: 'create-store', store_design: 'design',
     pages: 'pages', products: 'products', inventory: 'inventory', orders: 'orders',
@@ -134,11 +178,35 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
   // UI-level demo scoping: non-admin profiles see only owned or explicitly assigned stores.
   // This is not a security boundary; production tenant isolation requires server authorization.
-  const visibleStores = user.role === 'super_admin'
+  const visibleStores = user.role === 'super_admin' || user.role === 'admin'
     ? stores
     : stores.filter(store => store.ownerId === user.id || store.ownerEmail?.toLowerCase() === user.email.toLowerCase() || staff.some(member => member.status === 'active' && member.storeId === store.id && member.email.toLowerCase() === user.email.toLowerCase()));
-  const visibleCompanies = user.role === 'super_admin' ? companies : companies.filter(company => company.ownerId === user.id);
   const currentStore = visibleStores.find(s => s.id === activeStoreId) || visibleStores[0];
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!currentStore?.id) {
+      setStoreContent(null);
+      setStoreContentRevision(0);
+      return;
+    }
+    setStoreContentLoading(true);
+    setStoreContentError(null);
+    setStoreContentNotice(null);
+    studioApi.getStoreContent(currentStore.id)
+      .then((result: any) => {
+        if (cancelled) return;
+        setStoreContent(result?.config || null);
+        setStoreContentRevision(Number.isSafeInteger(result?.revision) ? result.revision : 0);
+      })
+      .catch((error: any) => {
+        if (cancelled) return;
+        setStoreContent(null);
+        setStoreContentError(error?.message || (isAr ? 'تعذّر تحميل محتوى المتجر المحفوظ.' : 'Could not load saved storefront content.'));
+      })
+      .finally(() => { if (!cancelled) setStoreContentLoading(false); });
+    return () => { cancelled = true; };
+  }, [currentStore?.id, isAr]);
   const storeProducts = products.filter(p => p.storeId === currentStore?.id);
   const storeOrders = orders.filter(o => o.storeId === currentStore?.id);
   const storeCustomers = customers.filter(c => c.storeId === currentStore?.id);
@@ -198,15 +266,9 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
   const [staffEmail, setStaffEmail] = useState('');
 
   // Local state for Company Formation Section
-  const [companyFilter, setCompanyFilter] = useState<'all' | 'approved' | 'in_progress'>('all');
-  const [viewingDoc, setViewingDoc] = useState<{ docName: string; companyName: string; type: string; date: string; jurisdiction?: string; ein?: string; fileNumber?: string } | null>(null);
   const [copiedText, setCopiedText] = useState<string | null>(null);
 
-  const copyToClipboard = (text: string, label: string) => {
-    navigator.clipboard?.writeText(text);
-    setCopiedText(label);
-    setTimeout(() => setCopiedText(null), 2000);
-  };
+
 
   const sidebarItems: { id: ClientTab; labelAr: string; labelEn: string; descAr: string; icon: React.ElementType; badge?: number | string }[] = [
     { id: 'overview', labelAr: 'الرئيسية', labelEn: 'Overview', descAr: 'ملخص المبيعات والطلبات', icon: LayoutDashboard },
@@ -225,10 +287,10 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     { id: 'apps', labelAr: 'التطبيقات', labelEn: 'Apps', descAr: 'تكاملات وإضافات', icon: Puzzle },
     { id: 'analytics', labelAr: 'التحليلات', labelEn: 'Analytics', descAr: 'المبيعات والأداء', icon: BarChart3 },
     { id: 'settings', labelAr: 'الإعدادات', labelEn: 'Settings', descAr: 'بيانات المتجر والصلاحيات', icon: Settings },
-    { id: 'company_formation', labelAr: 'تأسيس الشركات', labelEn: 'Company Formation', descAr: 'تأسيس الكيانات وإدارة الملفات والوثائق', icon: Building2, badge: visibleCompanies.length }
+    { id: 'company_formation', labelAr: 'تأسيس الشركات', labelEn: 'Company Formation', descAr: 'تأسيس الكيانات وإدارة الملفات والوثائق', icon: Building2, badge: serverRequests.length }
   ];
 
-  const handleInlineCreateStore = (e: React.FormEvent) => {
+  const handleInlineCreateStore = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = newStoreName.trim();
     const cleanSlug = newStoreSubdomain.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
@@ -241,7 +303,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
       return;
     }
     const tpl = storeTemplates.find(t => t.id === newStoreTemplate) || storeTemplates[0];
-    addStore({
+    const created = await createServerStoreDraft({
       name: cleanName,
       ownerName: user.name,
       ownerEmail: user.email,
@@ -263,6 +325,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
       paymentApprovalStatus: 'unconfigured',
       gatewayType: 'Tap'
     });
+    if (!created) return;
     setNewStoreName('');
     setNewStoreSubdomain('');
     navigateToTab('overview');
@@ -311,20 +374,27 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
     setProdNameEn('');
   };
 
-  if (!currentStore) {
+  if (!currentStore && !['my_stores', 'create_store', 'company_formation'].includes(activeTab)) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-16 text-center">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#071D2B] p-8 space-y-4">
           <Store className="w-12 h-12 mx-auto text-[#00A896]" />
           <h2 className="text-xl font-black text-[#004457] dark:text-white">
-            {isAr ? 'لا توجد متاجر مرتبطة بهذا الملف التجريبي' : 'No stores are linked to this demo profile'}
+            {isAr ? 'ابدأ بإنشاء متجرك الأول' : 'Start by creating your first store'}
           </h2>
           <p className="text-sm text-slate-500">
-            {isAr ? 'أنشئ متجرك الأول لبدء إدارة المنتجات والطلبات.' : 'Create your first store to manage products and orders.'}
+            {isAr
+              ? 'هذا القسم يحتاج إلى متجر محفوظ في حسابك. يمكنك فتح متاجري أو إنشاء متجر جديد؛ ستبقى بقية الأقسام متاحة بعد إنشاء المسودة.'
+              : 'This section needs a saved store in your account. Open My Stores or create a store; store-management sections become available once your draft exists.'}
           </p>
-          <button type="button" onClick={onOpenStoreModal} className="rounded-xl bg-[#004457] px-5 py-3 text-sm font-bold text-white">
-            {isAr ? 'إنشاء متجر' : 'Create Store'}
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button type="button" onClick={() => navigateToTab('my_stores')} className="rounded-xl border border-[#004457] px-5 py-3 text-sm font-bold text-[#004457] dark:text-white">
+              {isAr ? 'متاجري' : 'My Stores'}
+            </button>
+            <button type="button" onClick={() => navigateToTab('create_store')} className="rounded-xl bg-[#004457] px-5 py-3 text-sm font-bold text-white">
+              {isAr ? 'إنشاء متجر' : 'Create Store'}
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -355,17 +425,17 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
               </span>
               <span
                 className={`px-2.5 py-0.5 rounded-full text-[11px] font-black ${
-                  currentStore.approvalStatus === 'approved_published'
+                  (currentStore.approvalStatus === 'approved_published' || currentStore.approvalStatus === 'approved')
                     ? 'bg-emerald-400/20 text-emerald-200 border border-emerald-400/40'
                     : currentStore.approvalStatus === 'pending_review'
                     ? 'bg-amber-400/20 text-amber-200 border border-amber-400/40'
                     : 'bg-white/15 text-slate-200 border border-white/20'
                 }`}
               >
-                {currentStore.approvalStatus === 'approved_published'
+                {(currentStore.approvalStatus === 'approved_published' || currentStore.approvalStatus === 'approved')
                   ? isAr
-                    ? 'موافقة تجريبية — غير منشور'
-                    : 'Demo approved — not published'
+                    ? 'اعتماد المسودة — غير منشور'
+                    : 'Draft approved — not published'
                   : currentStore.approvalStatus === 'pending_review'
                   ? isAr
                     ? 'قيد مراجعة إدارة قبس'
@@ -414,18 +484,56 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
             <span>{isAr ? 'فتح منشئ المتاجر QABS Studio' : 'Open QABS Studio'}</span>
           </button>
 
-          {currentStore.approvalStatus !== 'approved_published' &&
+          {currentStore.approvalStatus !== 'approved_published' && currentStore.approvalStatus !== 'approved' &&
             currentStore.approvalStatus !== 'pending_review' && (
               <button
                 onClick={() => submitStoreForApproval(currentStore.id)}
                 className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>{isAr ? 'تسجيل طلب مراجعة تجريبي' : 'Record Demo Review Request'}</span>
+                <span>{isAr ? 'طلب مراجعة قبس' : 'Request QABS Review'}</span>
               </button>
             )}
         </div>
       </div>
+
+      {/* Admin review is server-authorized; approval does not publish the storefront. */}
+      {(user.role === 'admin' || user.role === 'super_admin') && currentStore.approvalStatus === 'pending_review' && (
+        <section className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/30">
+          <div className="flex flex-col gap-1 mb-3">
+            <h3 className="font-black text-amber-950 dark:text-amber-100">{isAr ? 'مراجعة طلب المتجر' : 'Store review queue'}</h3>
+            <p className="text-xs text-amber-900/80 dark:text-amber-200/80">
+              {currentStore.ownerEmail || (isAr ? 'حساب العميل' : 'Customer account')} · {currentStore.subdomain}
+            </p>
+            <p className="text-xs text-amber-900/80 dark:text-amber-200/80">
+              {isAr ? 'الموافقة لا تنشر المتجر ولا تحجز النطاق.' : 'Approval does not publish the store or reserve its subdomain.'}
+            </p>
+          </div>
+          <textarea
+            value={reviewNote}
+            onChange={event => setReviewNote(event.target.value)}
+            maxLength={1000}
+            rows={3}
+            placeholder={isAr ? 'ملاحظة المراجعة، مطلوبة عند طلب التعديلات...' : 'Review note; required when requesting changes...'}
+            className="w-full rounded-xl border border-amber-200 bg-white p-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-amber-400 dark:border-amber-800 dark:bg-slate-900 dark:text-white"
+          />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              onClick={() => reviewStoreApproval(currentStore.id, 'approved_published')}
+              className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white hover:bg-emerald-700"
+            >{isAr ? 'اعتماد المسودة دون نشر' : 'Approve draft (not published)'}</button>
+            <button
+              disabled={!reviewNote.trim()}
+              onClick={() => reviewStoreApproval(currentStore.id, 'changes_requested', reviewNote.trim())}
+              className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-black text-white hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-40"
+            >{isAr ? 'طلب تعديلات' : 'Request changes'}</button>
+            <button
+              onClick={() => reviewStoreApproval(currentStore.id, 'rejected', reviewNote.trim())}
+              className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-black text-white hover:bg-rose-700"
+            >{isAr ? 'رفض الطلب' : 'Reject draft'}</button>
+          </div>
+        </section>
+      )}
 
       {/* Admin Feedback Alert if changes requested */}
       {currentStore.adminFeedback && (
@@ -569,20 +677,20 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-base font-black text-[#004457] dark:text-white">
-                      {isAr ? 'مسار جاهزية واعتماد المتجر (8 خطوات)' : 'Store Launch & Approval Checklist (8 Steps)'}
+                      {isAr ? 'مسار جاهزية ومراجعة المتجر (8 خطوات)' : 'Store Review Readiness (8 Steps)'}
                     </h3>
                     <p className="text-xs text-slate-500">
                       {isAr
-                        ? 'لا يتم نشر المتجر للجمهور أو تفعيل الدفع الإلكتروني إلا بعد استكمال الخطوات واعتماد قبس'
-                        : 'Store publication and live payment processing require completing these steps and QABS approval'}
+                        ? 'الموافقة على المسودة لا تعني نشر المتجر أو تفعيل الدفع؛ يلزم إجراء نشر مستقل لاحقاً'
+                        : 'Draft approval does not publish the store or enable payments; a separate publishing release is still required'}
                     </p>
                   </div>
-                  {currentStore.approvalStatus !== 'approved_published' && (
+                  {currentStore.approvalStatus !== 'approved_published' && currentStore.approvalStatus !== 'approved' && (
                     <button
                       onClick={() => submitStoreForApproval(currentStore.id)}
                       className="px-4 py-2 rounded-xl bg-[#004457] text-white text-xs font-black hover:bg-[#003342] cursor-pointer"
                     >
-                      {isAr ? 'طلب اعتماد ونشر المتجر الآن' : 'Request Publication Approval'}
+                      {isAr ? 'طلب مراجعة المسودة' : 'Request Draft Review'}
                     </button>
                   )}
                 </div>
@@ -595,8 +703,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                     { step: 4, title: isAr ? '4. تخصيص التصميم' : '4. Design Customized', done: true, tab: 'store_design' as ClientTab },
                     { step: 5, title: isAr ? '5. إضافة المنتجات' : '5. Products Added', done: storeProducts.length > 0, tab: 'products' as ClientTab },
                     { step: 6, title: isAr ? '6. إعداد الدفع والشحن' : '6. Payment & Shipping', done: currentStore.paymentApprovalStatus !== 'unconfigured', tab: 'payments' as ClientTab },
-                    { step: 7, title: isAr ? '7. تسجيل طلب مراجعة محلي' : '7. Local review request', done: currentStore.approvalStatus === 'pending_review' || currentStore.approvalStatus === 'approved_published', tab: 'overview' as ClientTab },
-                    { step: 8, title: isAr ? '8. اعتماد تجريبي — دون نشر فعلي' : '8. Demo approval — not published', done: currentStore.approvalStatus === 'approved_published', tab: 'overview' as ClientTab }
+                    { step: 7, title: isAr ? '7. إرسال طلب المراجعة' : '7. Review request submitted', done: currentStore.approvalStatus === 'pending_review' || (currentStore.approvalStatus === 'approved_published' || currentStore.approvalStatus === 'approved'), tab: 'overview' as ClientTab },
+                    { step: 8, title: isAr ? '8. اعتماد المسودة — دون نشر' : '8. Draft approved — not published', done: (currentStore.approvalStatus === 'approved_published' || currentStore.approvalStatus === 'approved'), tab: 'overview' as ClientTab }
                   ].map(st => (
                     <div
                       key={st.step}
@@ -763,8 +871,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                           >
                             {st.approvalStatus === 'approved_published'
                               ? isAr
-                                ? 'موافقة تجريبية — غير منشور'
-                                : 'Demo approved — not published'
+                                ? 'اعتماد المسودة — غير منشور'
+                                : 'Draft approved — not published'
                               : st.approvalStatus === 'pending_review'
                               ? isAr
                                 ? 'بانتظار الاعتماد'
@@ -985,6 +1093,28 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                 </button>
               </div>
 
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                    {storeContentLoading
+                      ? (isAr ? 'جارٍ تحميل التصميم المحفوظ...' : 'Loading saved design...')
+                      : storeContent
+                        ? (isAr ? 'التصميم مرتبط بمسودة محفوظة على الخادم' : 'Design is connected to the server draft')
+                        : (isAr ? 'لا توجد بيانات تصميم خادمية متاحة' : 'No server design data available')}
+                  </div>
+                  <button type="button" disabled={!storeContent || storeContentLoading || storeContentSaving}
+                    onClick={saveServerStoreDesign}
+                    className="px-4 py-2 rounded-xl bg-[#004457] text-white text-xs font-black disabled:opacity-50">
+                    {storeContentSaving ? (isAr ? 'جارٍ الحفظ...' : 'Saving...') : (isAr ? 'حفظ التصميم على الخادم' : 'Save design to server')}
+                  </button>
+                </div>
+                {storeContentError && <p role="alert" className="text-xs text-red-600">{storeContentError}</p>}
+                {storeContentNotice && <p role="status" className="text-xs text-emerald-700">{storeContentNotice}</p>}
+                <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                  {isAr ? 'يحفظ هذا الإجراء إعدادات مسودة التصميم فقط؛ لا ينشر المتجر ولا يفعّل الدفع أو الشحن.' : 'This saves draft design settings only; it does not publish the store or enable payments or shipping.'}
+                </p>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
@@ -993,8 +1123,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   <div className="flex items-center gap-2">
                     <input
                       type="color"
-                      value={currentStore.primaryColor || '#004457'}
-                      onChange={e => updateStoreDetails(currentStore.id, { primaryColor: e.target.value })}
+                      value={storeContent?.theme?.foreground || currentStore.primaryColor || '#004457'}
+                      onChange={e => updateServerTheme({ foreground: e.target.value })}
                       className="w-10 h-10 rounded-lg border border-slate-300 cursor-pointer"
                     />
                     <span className="text-xs font-mono">{currentStore.primaryColor || '#004457'}</span>
@@ -1008,8 +1138,8 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                   <div className="flex items-center gap-2">
                     <input
                       type="color"
-                      value={currentStore.accentColor || '#C8A24A'}
-                      onChange={e => updateStoreDetails(currentStore.id, { accentColor: e.target.value })}
+                      value={storeContent?.accent || currentStore.accentColor || '#C8A24A'}
+                      onChange={e => setStoreContent((current: any) => current ? { ...current, accent: e.target.value } : current)}
                       className="w-10 h-10 rounded-lg border border-slate-300 cursor-pointer"
                     />
                     <span className="text-xs font-mono">{currentStore.accentColor || '#C8A24A'}</span>
@@ -1021,14 +1151,12 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
                     {isAr ? 'الخط الرسمي للمتجر' : 'Store Typography'}
                   </label>
                   <select
-                    value={currentStore.fontFamily || 'Cairo'}
-                    onChange={e => updateStoreDetails(currentStore.id, { fontFamily: e.target.value as any })}
+                    value={storeContent?.theme?.font === 'serif' ? 'serif' : 'sans'}
+                    onChange={e => updateServerTheme({ font: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2.5 text-xs font-bold"
                   >
-                    <option value="Cairo">Cairo (كايرو العصري)</option>
-                    <option value="Tajawal">Tajawal (تجوال للتجارة)</option>
-                    <option value="IBM Plex Sans Arabic">IBM Plex Sans Arabic</option>
-                    <option value="Readex Pro">Readex Pro</option>
+                    <option value="sans">{isAr ? "خط sans" : "Sans"}</option>
+                    <option value="serif">{isAr ? "خط serif" : "Serif"}</option>
                   </select>
                 </div>
               </div>
@@ -1834,13 +1962,13 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
 
               <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
                 <div>
-                  <div className="text-xs text-slate-500">{isAr ? 'النطاق الفرعي المجاني من قبس:' : 'Default QABS Subdomain:'}</div>
+                  <div className="text-xs text-slate-500">{isAr ? 'النطاق الفرعي المقترح (غير محجوز):' : 'Proposed QABS subdomain (not reserved):'}</div>
                   <div className="text-sm font-mono font-black text-[#004457] dark:text-teal-300 mt-0.5">
                     https://{currentStore.subdomain}
                   </div>
                 </div>
                 <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
-                  {isAr ? 'SSL غير متحقق' : 'SSL not verified'}
+                  {isAr ? 'غير محجوز بعد' : 'Not reserved yet'}
                 </span>
               </div>
 
@@ -2101,401 +2229,152 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
             </div>
           )}
 
-          {/* SECTION: COMPANY FORMATION (تأسيس الشركات والوثائق الرسمية) */}
+          {/* SECTION: SERVER-BACKED COMPANY FORMATION DRAFTS */}
           {activeTab === 'company_formation' && (
             <div className="space-y-6">
-              {/* Top Banner & Corporate KPIs */}
-              <div className="bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-6">
+              <div className="bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-black text-[#00A896] uppercase tracking-wider">
-                        {isAr ? 'الخدمات الرقمية وحوكمة الشركات' : 'Corporate Governance'}
+                        {isAr ? 'طلبات محفوظة على الخادم' : 'Server-Saved Requests'}
                       </span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5C158]/20 text-[#004457] dark:text-[#E5C158]">
-                        US Company Portfolio
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
+                        LLC · Draft only
                       </span>
                     </div>
                     <h2 className="text-xl font-black text-[#004457] dark:text-white mt-1">
-                      {isAr ? 'إدارة الكيانات والشركات والوثائق الرسمية' : 'Corporate Entities & Legal Documents Vault'}
+                      {isAr ? 'مسودات طلبات تأسيس الشركات' : 'Company Formation Drafts'}
                     </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 mt-1 max-w-2xl leading-relaxed">
                       {isAr
-                        ? 'متابعة ملفات تأسيس الشركات الأمريكية، أرقام EIN الفيدرالية، والوكيل المسجل وخزينة الوثائق'
-                        : 'Track US company filings, IRS EIN letters, registered agent records & document vault'}
+                        ? 'هذه اختيارات LLC محفوظة في قاعدة بيانات المعاينة. لا تعني قبول الاسم أو دفع الرسوم أو تقديم مستندات إلى الولاية أو إصدار EIN.'
+                        : 'These LLC selections are saved in the preview database. They do not reserve a name, collect payment, file with a state, or issue an EIN.'}
                     </p>
                   </div>
-
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => void refreshServerRequests()}
+                      disabled={serverRequestsLoading}
+                      className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                      aria-label={isAr ? 'تحديث الطلبات' : 'Refresh requests'}
+                    >
+                      <RefreshCw className={`w-4 h-4 ${serverRequestsLoading ? 'animate-spin' : ''}`} />
+                    </button>
                     <button
                       onClick={onOpenFormationModal}
                       className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#004457] to-[#00A896] text-white text-xs font-black hover:opacity-95 transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
                     >
                       <Plus className="w-4 h-4" />
-                      <span>{isAr ? 'تأسيس شركة جديدة' : 'Form New Company'}</span>
+                      <span>{isAr ? 'مسودة LLC جديدة' : 'New LLC Draft'}</span>
                     </button>
                   </div>
                 </div>
 
-                {/* KPI Metrics */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                    <div className="text-xs text-slate-500 font-bold">{isAr ? 'إجمالي الكيانات' : 'Total Entities'}</div>
-                    <div className="text-2xl font-black text-[#004457] dark:text-white font-mono mt-1">
-                      {visibleCompanies.length}
-                    </div>
-                    <div className="text-[11px] text-teal-600 font-bold mt-1">
-                      {isAr ? 'أمريكية' : 'US Entities'}
-                    </div>
+                    <div className="text-[11px] text-slate-500 font-bold">{isAr ? 'إجمالي المسودات' : 'Total Drafts'}</div>
+                    <div className="text-2xl font-black text-[#004457] dark:text-white font-mono mt-1">{serverRequests.length}</div>
                   </div>
-
                   <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                    <div className="text-xs text-slate-500 font-bold">{isAr ? 'حالة تجريبية' : 'Demo status'}</div>
-                    <div className="text-2xl font-black text-emerald-600 font-mono mt-1">
-                      {visibleCompanies.filter(c => c.status === 'approved').length}
-                    </div>
-                    <div className="text-[11px] text-emerald-600 font-bold mt-1">
-                      {isAr ? 'بيانات عرض فقط — غير متحقق' : 'Demo data — not verified'}
-                    </div>
+                    <div className="text-[11px] text-slate-500 font-bold">{isAr ? 'مسودات غير مرسلة' : 'Unsubmitted Drafts'}</div>
+                    <div className="text-2xl font-black text-amber-600 font-mono mt-1">{serverRequests.filter(r => r.status === 'draft').length}</div>
                   </div>
-
                   <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                    <div className="text-xs text-slate-500 font-bold">{isAr ? 'أرقام EIN المسجلة في بيانات العرض' : 'EIN values in demo data'}</div>
-                    <div className="text-2xl font-black text-[#004457] dark:text-white font-mono mt-1">
-                      {visibleCompanies.filter(c => c.ein).length}
-                    </div>
-                    <div className="text-[11px] text-teal-600 font-bold mt-1">
-                      {isAr ? 'لا يوجد تحقق من خطاب IRS' : 'IRS letter not verified'}
-                    </div>
+                    <div className="text-[11px] text-slate-500 font-bold">{isAr ? 'مدفوعات مؤكدة' : 'Confirmed Payments'}</div>
+                    <div className="text-2xl font-black text-[#004457] dark:text-white font-mono mt-1">{serverRequests.filter(r => r.payment_status === 'paid').length}</div>
                   </div>
-
                   <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                    <div className="text-xs text-slate-500 font-bold">{isAr ? 'الامتثال السنوي' : 'Compliance Calendar'}</div>
-                    <div className="text-sm font-black text-emerald-600 mt-2 flex items-center gap-1">
-                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                      <span>{isAr ? 'غير متحقق' : 'Not verified'}</span>
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1">
-                      {isAr ? 'حالة الوكيل غير متحققة' : 'Agent status not verified'}
-                    </div>
+                    <div className="text-[11px] text-slate-500 font-bold">{isAr ? 'إيداعات حكومية' : 'Government Filings'}</div>
+                    <div className="text-2xl font-black text-[#004457] dark:text-white font-mono mt-1">{serverRequests.filter(r => ['submitted_to_state', 'filed', 'approved'].includes(r.status)).length}</div>
                   </div>
-                </div>
-
-                {/* Filter Tabs */}
-                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <button
-                    onClick={() => setCompanyFilter('all')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      companyFilter === 'all'
-                        ? 'bg-[#004457] text-white shadow-xs'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    {isAr ? 'جميع الشركات' : 'All Companies'} ({visibleCompanies.length})
-                  </button>
-                  <button
-                    onClick={() => setCompanyFilter('approved')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      companyFilter === 'approved'
-                        ? 'bg-[#004457] text-white shadow-xs'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    {isAr ? 'الموافقات التجريبية' : 'Demo approvals'} ({visibleCompanies.filter(c => c.status === 'approved').length})
-                  </button>
-                  <button
-                    onClick={() => setCompanyFilter('in_progress')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      companyFilter === 'in_progress'
-                        ? 'bg-[#004457] text-white shadow-xs'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    {isAr ? 'قيد الإيداع والمراجعة' : 'In Progress'} ({visibleCompanies.filter(c => c.status !== 'approved').length})
-                  </button>
                 </div>
               </div>
 
-              {/* Companies List Cards */}
-              <div className="space-y-5">
-                {visibleCompanies
-                  .filter(comp => {
-                    if (companyFilter === 'approved') return comp.status === 'approved';
-                    if (companyFilter === 'in_progress') return comp.status !== 'approved';
-                    return true;
-                  })
-                  .map(comp => (
-                    <div
-                      key={comp.id}
-                      className="bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-5"
-                    >
-                      {/* Company Header */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
-                        <div className="flex items-center gap-3">
-                          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#004457] to-[#00A896] text-[#E5C158] font-black text-lg flex items-center justify-center font-mono shadow-sm">
-                            <Building2 className="w-6 h-6" />
-                          </div>
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="text-base sm:text-lg font-black text-[#004457] dark:text-white">
-                                {comp.companyName}
-                              </h3>
-                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-200">
-                                {comp.entityType}
-                              </span>
-                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                {comp.jurisdiction.replace('US_', '').replace('_', ' ')}
-                              </span>
-                            </div>
-                            <div className="text-xs text-slate-500 mt-0.5">
-                              {isAr ? 'تاريخ حفظ الطلب محلياً:' : 'Local request date:'} <span className="font-mono">{comp.filingDate}</span>
-                            </div>
-                          </div>
-                        </div>
+              {serverRequestsError && (
+                <div role="alert" className="p-4 rounded-xl border border-red-200 bg-red-50 dark:bg-red-950/30 text-red-800 dark:text-red-200 text-xs font-bold flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{isAr ? 'تعذر تحميل مسودات التأسيس من الخادم. حاول التحديث أو تسجيل الدخول مجدداً.' : 'Could not load formation drafts from the server. Refresh or sign in again.'}</span>
+                </div>
+              )}
 
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-black self-start sm:self-center ${
-                            comp.status === 'approved'
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                              : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                          }`}
-                        >
-                          {comp.status === 'approved'
-                            ? isAr
-                              ? 'حالة تجريبية — غير موثقة حكومياً'
-                              : 'Demo status — not government verified'
-                            : isAr
-                            ? 'قيد الإيداع والمراجعة الحكومية'
-                            : 'Submitted to State'}
-                        </span>
-                      </div>
+              {serverRequestsLoading && (
+                <div className="p-10 text-center bg-white dark:bg-[#071D2B] rounded-2xl border border-slate-200 dark:border-slate-800 text-sm text-slate-500">
+                  <RefreshCw className="w-5 h-5 mx-auto mb-2 animate-spin text-[#00A896]" />
+                  {isAr ? 'جارٍ تحميل المسودات المحفوظة...' : 'Loading saved drafts...'}
+                </div>
+              )}
 
-                      {/* Demo Registration Data Grid */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
-                        <div>
-                          <span className="text-slate-400 block text-[11px]">
-                            {isAr ? 'رقم قيد الولاية / CRN (إن توفر)' : 'State File / CRN (if issued)'}
-                          </span>
-                          <span className="font-mono font-bold text-[#004457] dark:text-teal-300 mt-0.5 block">
-                            {comp.stateFileNumber || comp.crn || 'قيد الإصدار'}
-                          </span>
-                        </div>
+              {!serverRequestsLoading && serverRequests.length === 0 && (
+                <div className="p-12 text-center bg-white dark:bg-[#071D2B] rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
+                  <Building2 className="w-12 h-12 text-slate-300 mx-auto" />
+                  <p className="text-sm font-bold text-slate-600 dark:text-slate-400">
+                    {isAr ? 'لا توجد مسودات تأسيس محفوظة في حسابك.' : 'No formation drafts are saved in your account yet.'}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {isAr ? 'يمكنك إنشاء مسودة LLC؛ لن يتم الدفع أو الإيداع الحكومي من المعاينة.' : 'Create an LLC draft selection; preview does not collect payment or submit a government filing.'}
+                  </p>
+                  <button
+                    onClick={onOpenFormationModal}
+                    className="px-5 py-2.5 rounded-xl bg-[#004457] text-white text-xs font-black cursor-pointer"
+                  >
+                    {isAr ? 'إنشاء مسودة LLC' : 'Create LLC Draft'}
+                  </button>
+                </div>
+              )}
 
-                        <div>
-                          <div className="flex items-center justify-between">
-                            <span className="text-slate-400 text-[11px]">
-                              {isAr ? 'الرقم الضريبي الفيدرالي EIN (إن توفر)' : 'IRS Federal EIN (if issued)'}
-                            </span>
-                            {comp.ein && (
-                              <button
-                                onClick={() => copyToClipboard(comp.ein!, comp.id + '_ein')}
-                                className="text-[10px] text-[#00A896] hover:underline flex items-center gap-1 cursor-pointer"
-                              >
-                                <Copy className="w-3 h-3" />
-                                <span>{copiedText === comp.id + '_ein' ? (isAr ? 'تم النسخ!' : 'Copied!') : (isAr ? 'نسخ' : 'Copy')}</span>
-                              </button>
-                            )}
-                          </div>
-                          <span className="font-mono font-bold text-[#004457] dark:text-teal-300 mt-0.5 block">
-                            {comp.ein || (isAr ? 'غير متوفر في بيانات العرض' : 'Not present in demo data')}
-                          </span>
-                        </div>
-
-                        <div>
-                          <span className="text-slate-400 block text-[11px]">
-                            {isAr ? 'الوكيل المسجل والعنوان' : 'Registered Agent'}
-                          </span>
-                          <span className="font-medium text-slate-700 dark:text-slate-300 mt-0.5 block truncate" title={comp.registeredAddress}>
-                            {comp.registeredAddress}
-                          </span>
-                        </div>
-
-                        <div>
-                          <span className="text-slate-400 block text-[11px]">
-                            {isAr ? 'موعد متابعة تقديري (غير رسمي)' : 'Estimated follow-up date (not official)'}
-                          </span>
-                          <span className="font-mono font-bold text-amber-600 mt-0.5 block">
-                            {comp.renewalDueDate}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Official Documents Vault */}
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                          <h4 className="text-xs font-black text-[#004457] dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-                            <FileCheck className="w-4 h-4 text-[#00A896]" />
-                            <span>{isAr ? 'نماذج ووثائق تجريبية — ليست شهادات رسمية' : 'Demo document samples — not official certificates'}</span>
-                          </h4>
-                          <span className="text-[11px] text-slate-400">
-                            {comp.documents.length} {isAr ? 'نماذج تجريبية' : 'Demo samples'}
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                          {comp.documents.map((doc, dIdx) => (
-                            <div
-                              key={dIdx}
-                              className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#061824] flex items-center justify-between gap-3 shadow-2xs hover:border-[#00A896] transition-colors"
-                            >
-                              <div className="min-w-0">
-                                <div className="text-xs font-bold text-[#004457] dark:text-white truncate">
-                                  {doc.name}
-                                </div>
-                                <div className="text-[10px] text-slate-400 mt-0.5 font-mono">
-                                  {doc.date} • {isAr ? 'نموذج تجريبي — غير معتمد' : 'Demo sample — not certified'}
-                                </div>
-                              </div>
-
-                              <button
-                                onClick={() =>
-                                  setViewingDoc({
-                                    docName: doc.name,
-                                    companyName: comp.companyName,
-                                    type: doc.type,
-                                    date: doc.date,
-                                    jurisdiction: comp.jurisdiction,
-                                    ein: comp.ein,
-                                    fileNumber: comp.stateFileNumber || comp.crn
-                                  })
-                                }
-                                className="px-2.5 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-950 text-[#004457] dark:text-teal-300 hover:bg-teal-100 text-[11px] font-bold shrink-0 cursor-pointer flex items-center gap-1"
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                                <span>{isAr ? 'معاينة' : 'View'}</span>
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Linked Banking & Store Quick Actions */}
-                      <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+              {!serverRequestsLoading && serverRequests.map(request => {
+                const date = new Date(request.created_at);
+                const dateLabel = Number.isNaN(date.getTime())
+                  ? request.created_at
+                  : date.toLocaleString(isAr ? 'ar' : 'en-US');
+                const isDraft = request.status === 'draft';
+                const isPaid = request.payment_status === 'paid';
+                return (
+                  <div key={request.id} className="bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-slate-500 font-bold">{isAr ? 'حالة الربط (تجريبية):' : 'Connection status (demo):'}</span>
-                          <span className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold flex items-center gap-1">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>{isAr ? 'Mercury / Wise — غير مربوط' : 'Mercury / Wise — not connected'}</span>
-                          </span>
-                          <span className="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 font-bold flex items-center gap-1">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>{isAr ? 'Stripe — غير مربوط' : 'Stripe — not connected'}</span>
+                          <h3 className="text-base font-black text-[#004457] dark:text-white">{request.company_name} {request.entity}</h3>
+                          <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">{request.state}</span>
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-black ${isDraft ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200' : 'bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-200'}`}>
+                            {isDraft ? (isAr ? 'مسودة' : 'Draft') : request.status}
                           </span>
                         </div>
-
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => navigateToTab('my_stores')}
-                            className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs cursor-pointer hover:bg-slate-200"
-                          >
-                            {isAr ? 'ربط بمتجر إلكتروني' : 'Link to Store'}
-                          </button>
-                          <button
-                            onClick={onOpenFormationModal}
-                            className="px-3 py-1.5 rounded-lg bg-[#004457] text-white font-bold text-xs cursor-pointer hover:bg-[#003342]"
-                          >
-                            {isAr ? '+ تأسيس كيان إضافي' : '+ Add Another Entity'}
-                          </button>
-                        </div>
+                        <p className="text-[10px] text-slate-500 font-mono mt-1 break-all">{request.id}</p>
+                      </div>
+                      <div className="text-xs text-slate-500 flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>{dateLabel}</span>
                       </div>
                     </div>
-                  ))}
 
-                {visibleCompanies.length === 0 && (
-                  <div className="p-12 text-center bg-white dark:bg-[#071D2B] rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
-                    <Building2 className="w-12 h-12 text-slate-300 mx-auto" />
-                    <p className="text-sm font-bold text-slate-600 dark:text-slate-400">
-                      {isAr ? 'لم تقم بتأسيس أي شركة بعد' : 'No corporate entities registered yet'}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                        <div className="text-slate-500 mb-1">{isAr ? 'حالة الدفع' : 'Payment status'}</div>
+                        <div className={`font-bold ${isPaid ? 'text-emerald-600' : 'text-amber-600'}`}>{isPaid ? (isAr ? 'مدفوع' : 'Paid') : (isAr ? 'غير مدفوع' : 'Unpaid')}</div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                        <div className="text-slate-500 mb-1">{isAr ? 'الإيداع الحكومي' : 'Government filing'}</div>
+                        <div className="font-bold text-slate-700 dark:text-slate-200">{['submitted_to_state', 'filed', 'approved'].includes(request.status) ? (isAr ? 'تم بدء الإجراء — راجع الدعم' : 'Process started — contact support') : (isAr ? 'لم يبدأ' : 'Not started')}</div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                        <div className="text-slate-500 mb-1">{isAr ? 'رقم المراجعة' : 'Revision'}</div>
+                        <div className="font-bold text-slate-700 dark:text-slate-200">#{request.revision}</div>
+                      </div>
+                    </div>
+
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      {isAr
+                        ? 'المسودة محفوظة في قاعدة بيانات المعاينة. لا يوجد حجز اسم أو تعيين وكيل أو تحصيل رسوم أو تقديم حكومي.'
+                        : 'Draft saved in the preview database. No name reservation, agent assignment, payment collection, or government filing has occurred.'}
                     </p>
-                    <button
-                      onClick={onOpenFormationModal}
-                      className="px-5 py-2.5 rounded-xl bg-[#004457] text-white text-xs font-black cursor-pointer"
-                    >
-                      {isAr ? 'ابدأ تأسيس شركتك الأولى الآن' : 'Start Your First Formation'}
-                    </button>
                   </div>
-                )}
-              </div>
+                );
+              })}
             </div>
           )}
 
-          {/* DOCUMENT PREVIEW MODAL */}
-          {viewingDoc && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-              <div className="bg-white dark:bg-[#071D2B] border-2 border-[#00A896] rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 shadow-2xl relative">
-                <button
-                  onClick={() => setViewingDoc(null)}
-                  className="absolute top-5 left-5 rtl:left-auto rtl:right-5 p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-
-                {/* Certificate Header */}
-                <div className="text-center space-y-2 border-b-2 border-[#00A896]/30 pb-5">
-                  <div className="inline-block p-3 rounded-2xl bg-[#004457] text-[#E5C158] font-mono shadow-md mb-1">
-                    <ShieldCheck className="w-8 h-8" />
-                  </div>
-                  <div className="text-xs uppercase font-extrabold tracking-widest text-[#00A896]">
-                    DEMO DOCUMENT PREVIEW — NOT OFFICIAL
-                  </div>
-                  <h3 className="text-xl sm:text-2xl font-black text-[#003445] dark:text-white">
-                    {viewingDoc.docName}
-                  </h3>
-                  <div className="text-xs text-slate-500 font-mono">
-                    Jurisdiction: {viewingDoc.jurisdiction || 'US Registry'}
-                  </div>
-                </div>
-
-                {/* Simulated Certificate Body */}
-                <div className="p-6 rounded-2xl bg-amber-50/50 dark:bg-slate-900/80 border border-amber-200/60 dark:border-slate-800 space-y-4 text-xs font-mono leading-relaxed">
-                  <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
-                    <span className="font-bold text-slate-500">ENTITY LEGAL NAME:</span>
-                    <span className="font-black text-[#004457] dark:text-[#E5C158]">{viewingDoc.companyName}</span>
-                  </div>
-                  <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
-                    <span className="font-bold text-slate-500">REGISTRATION FILE NUMBER:</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.fileNumber || (isAr ? 'غير متوفر — نموذج تجريبي' : 'Not provided — demo sample')}</span>
-                  </div>
-                  <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
-                    <span className="font-bold text-slate-500">IRS FEDERAL EIN (IF ISSUED):</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.ein || (isAr ? 'غير متوفر — نموذج تجريبي' : 'Not provided — demo sample')}</span>
-                  </div>
-                  <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
-                    <span className="font-bold text-slate-500">DEMO RECORD DATE:</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{viewingDoc.date}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-500">STATUS:</span>
-                    <span className="font-bold text-emerald-600 uppercase">SAMPLE DATA — NOT AN OFFICIAL FILING</span>
-                  </div>
-                </div>
-
-                {/* Actions */}
-                <div className="flex items-center justify-between pt-2">
-                  <span className="text-[11px] text-slate-400 font-mono">
-                    DEMO PREVIEW — NOT A GOVERNMENT DOCUMENT
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => {
-                        window.print();
-                      }}
-                      className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-[#004457] dark:text-slate-200 text-xs font-bold cursor-pointer flex items-center gap-1.5"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>{isAr ? 'طباعة نموذج تجريبي' : 'Print Demo Sample'}</span>
-                    </button>
-                    <button
-                      onClick={() => setViewingDoc(null)}
-                      className="px-5 py-2 rounded-xl bg-[#004457] text-white text-xs font-black cursor-pointer hover:bg-[#003342]"
-                    >
-                      {isAr ? 'إغلاق' : 'Close'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
         </main>
       </div>
     </div>

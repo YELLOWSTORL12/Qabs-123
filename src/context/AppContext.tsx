@@ -1,6 +1,7 @@
 import { inspectLocalWorkspace, isLocalSnapshotCurrent, writeLocalSnapshot } from '../utils/local-workspace-guard.mjs';
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
-import { createStudioApi } from '../services/studioApi.mjs';
+import { createStudioApi, mapServerRole } from '../services/studioApi.mjs';
+import { createDraftSlug, mapServerStoreDrafts } from '../utils/server-store-drafts.mjs';
 
 const studioApi = createStudioApi();
 import {
@@ -51,6 +52,36 @@ import {
   DEFAULT_STORE_SECTIONS
 } from '../data/mockData.ts';
 
+type ServerFormationRequest = {
+  id: string;
+  entity: string;
+  state: string;
+  company_name: string;
+  status: string;
+  payment_status: string;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+};
+
+type FormationSelectionInput = {
+  attempt_id: string;
+  entity: 'LLC';
+  state: string;
+  company_name: string;
+  activity: string;
+  package: 'starter' | 'complete' | 'premium';
+  addons: string[];
+};
+
+type FormationSelectionResult = {
+  id: string;
+  status?: string;
+  duplicate?: boolean;
+  paymentConfirmed?: boolean;
+  documentsCollected?: boolean;
+};
+
 interface AppContextType {
   language: Language;
   setLanguage: (lang: Language) => void;
@@ -62,12 +93,18 @@ interface AppContextType {
   switchRole: (role: UserRole) => void;
   companies: CompanyFormation[];
   addCompany: (comp: Omit<CompanyFormation, 'id' | 'filingDate' | 'status' | 'documents'>) => void;
+  submitFormationSelection: (details: FormationSelectionInput) => Promise<FormationSelectionResult>;
+  serverRequests: ServerFormationRequest[];
+  serverRequestsLoading: boolean;
+  serverRequestsError: string | null;
+  refreshServerRequests: () => Promise<void>;
   updateCompanyStatus: (id: string, status: CompanyFormation['status']) => void;
   // QABS Stores Multi-Tenant Core
   stores: StoreInstance[];
   activeStoreId: string;
   setActiveStoreId: (id: string) => void;
-  addStore: (store: Omit<StoreInstance, 'id' | 'productsCount' | 'ordersCount' | 'totalRevenue' | 'createdAt'>) => void;
+  addStore: (store: Omit<StoreInstance, 'id' | 'productsCount' | 'ordersCount' | 'totalRevenue' | 'createdAt'> & { id?: string }) => void;
+  createServerStoreDraft: (store: Omit<StoreInstance, 'id' | 'productsCount' | 'ordersCount' | 'totalRevenue' | 'createdAt'>) => Promise<boolean>;
   updateStoreTheme: (id: string, theme: StoreInstance['theme'], customDomain?: string) => void;
   updateStoreDetails: (id: string, updates: Partial<StoreInstance>) => void;
   submitStoreForApproval: (storeId: string) => void;
@@ -177,6 +214,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
   const [initialWorkspace] = useState(() => inspectLocalWorkspace(workspaceStorage, LOCAL_WORKSPACE_KEY));
   const persistenceRef = useRef(initialWorkspace);
+  const serverStoreHydrationRef = useRef(0);
+  const serverRequestHydrationRef = useRef(0);
   const [workspaceStorageBlocked, setWorkspaceStorageBlocked] = useState(!initialWorkspace.writable);
   const savedWorkspace: LocalWorkspaceData = initialWorkspace.data;
 
@@ -238,7 +277,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     avatar: '',
     credits: 0
   });
-  const [companies, setCompanies] = useState<CompanyFormation[]>(readLocalValue(savedWorkspace, 'companies', INITIAL_COMPANIES));
+  const [companies, setCompanies] = useState<CompanyFormation[]>(readLocalValue<CompanyFormation[]>(savedWorkspace, 'companies', INITIAL_COMPANIES).filter(company => !String(company.notes || '').includes('Demo sample record only')));
   const [stores, setStores] = useState<StoreInstance[]>(savedStores);
   const [activeStoreId, setActiveStoreId] = useState<string>(() => {
     const savedActiveId = savedWorkspace.activeStoreId;
@@ -268,6 +307,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [refunds, setRefunds] = useState<RefundRecord[]>(savedRefunds);
 
   // Auth modal states
+  const [serverStoresLoading, setServerStoresLoading] = useState(false);
+  const [serverRequests, setServerRequests] = useState<ServerFormationRequest[]>([]);
+  const [serverRequestsLoading, setServerRequestsLoading] = useState(false);
+  const [serverRequestsError, setServerRequestsError] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'recover'>('login');
 
@@ -351,7 +394,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const canAccessStore = (storeId: string) => {
     const target = stores.find(store => store.id === storeId);
     if (!target) return false;
-    if (user.role === 'super_admin') return true;
+    if (user.role === 'super_admin' || user.role === 'admin') return true;
     const isOwner = target.ownerId === user.id || target.ownerEmail?.toLowerCase() === user.email.toLowerCase();
     const isAssignedStaff = staff.some(member => member.status === 'active' && member.storeId === storeId && member.email.toLowerCase() === user.email.toLowerCase());
     return isOwner || isAssignedStaff;
@@ -383,6 +426,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       : 'Formation request saved locally as a demo draft; nothing was filed with a government agency.');
   };
 
+  const submitFormationSelection = async (details: FormationSelectionInput): Promise<FormationSelectionResult> => {
+    const result = await studioApi.submitFormationSelection(details) as FormationSelectionResult;
+    const requestId = ++serverRequestHydrationRef.current;
+    setServerRequestsLoading(true);
+    try {
+      const payload = await studioApi.listRequests();
+      if (requestId === serverRequestHydrationRef.current) {
+        setServerRequests(Array.isArray(payload?.requests) ? payload.requests as ServerFormationRequest[] : []);
+        setServerRequestsError(null);
+      }
+    } catch {
+      if (requestId === serverRequestHydrationRef.current) {
+        setServerRequestsError('requests_unavailable');
+      }
+    } finally {
+      if (requestId === serverRequestHydrationRef.current) setServerRequestsLoading(false);
+    }
+    return result;
+  };
+
   const updateCompanyStatus = (id: string, status: CompanyFormation['status']) => {
     const target = companies.find(company => company.id === id);
     if (!target || (user.role !== 'super_admin' && target.ownerId !== user.id)) {
@@ -400,12 +463,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // --- QABS STORES MULTI-TENANT ACTIONS ---
   const addStore = (
-    storeData: Omit<StoreInstance, 'id' | 'productsCount' | 'ordersCount' | 'totalRevenue' | 'createdAt'>
+    storeData: Omit<StoreInstance, 'id' | 'productsCount' | 'ordersCount' | 'totalRevenue' | 'createdAt'> & { id?: string }
   ) => {
     const cleanName = storeData.name.trim();
     const cleanSubdomain = storeData.subdomain.trim().toLowerCase();
     const slug = cleanSubdomain.replace(/\.qabs1\.store$/, '');
-    if (cleanName.length < 2 || !/^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?$/.test(slug)) {
+    if (cleanName.length < 2 || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(slug)) {
       showToast(language === 'ar' ? 'اسم المتجر أو الرابط الفرعي غير صالح.' : 'Store name or subdomain is invalid.');
       return;
     }
@@ -413,7 +476,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(language === 'ar' ? 'الرابط الفرعي مستخدم بالفعل.' : 'That subdomain is already in use.');
       return;
     }
-    const newStoreId = `store_${Date.now()}`;
+    const newStoreId = storeData.id || `store_${Date.now()}`;
     const today = new Date().toISOString().split('T')[0];
     const newStore: StoreInstance = {
       ...storeData,
@@ -528,6 +591,80 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
+  const createServerStoreDraft = async (
+    storeData: Omit<StoreInstance, 'id' | 'productsCount' | 'ordersCount' | 'totalRevenue' | 'createdAt'>
+  ): Promise<boolean> => {
+    if (serverStoresLoading) {
+      showToast(language === 'ar' ? 'جارٍ تحميل متاجرك المحفوظة، حاول بعد لحظة.' : 'Your saved stores are still loading. Try again in a moment.');
+      return false;
+    }
+    if (!user.id || user.id === 'guest') {
+      showToast(language === 'ar' ? 'سجّل الدخول أولاً لإنشاء متجر محفوظ.' : 'Sign in before creating a saved store.');
+      return false;
+    }
+    const cleanName = storeData.name.trim();
+    const cleanSubdomain = storeData.subdomain.trim().toLowerCase();
+    const slug = cleanSubdomain.replace(/\.qabs1\.store$/, '');
+    if (cleanName.length < 2 || !/^[a-z0-9](?:[a-z0-9-]{0,53}[a-z0-9])?$/.test(slug)) {
+      showToast(language === 'ar' ? 'اسم المتجر أو الرابط الفرعي غير صالح.' : 'Store name or subdomain is invalid.');
+      return false;
+    }
+    if (stores.some(store => store.subdomain.toLowerCase() === `${slug}.qabs1.store`)) {
+      showToast(language === 'ar' ? 'الرابط الفرعي مستخدم بالفعل.' : 'That subdomain is already in use.');
+      return false;
+    }
+    try {
+      const templateKeyByUi: Record<string, string> = {
+        tpl_luxury_royal: 'qabs-furniture',
+        tpl_aqua_modern: 'classic-store',
+        tpl_minimal_fashion: 'qabs-fashion',
+        tpl_tech_dark: 'digital-store',
+        tpl_specialty_cafe: 'booking-store'
+      };
+      const uiTemplateId = String(storeData.templateId || 'tpl_aqua_modern');
+      const templateKey = templateKeyByUi[uiTemplateId] || 'classic-store';
+      const response = await studioApi.createStoreDraft({ name: cleanName, templateKey });
+      const serverStore = response?.store || response?.data?.store;
+      const serverId = response?.id || serverStore?.id || response?.data?.id;
+      if (typeof serverId !== 'string' || !serverId) {
+        throw new Error('server_store_id_missing');
+      }
+
+      // Persist the requested subdomain as draft metadata in the server-owned content record.
+      // It remains a proposal only; domain reservation and publication are separate operations.
+      let draftSlug = createDraftSlug(cleanName, serverId);
+      try {
+        const initialContent = await studioApi.getStoreContent(serverId);
+        if (!initialContent?.config || !Number.isSafeInteger(initialContent.revision)) {
+          throw new Error('store_content_initialization_failed');
+        }
+        const savedContent = await studioApi.saveStoreContent(serverId, {
+          revision: initialContent.revision,
+          config: { ...initialContent.config, slug, templateId: uiTemplateId }
+        });
+        if (savedContent?.config?.slug !== slug) throw new Error('store_subdomain_not_persisted');
+        draftSlug = slug;
+      } catch (contentError) {
+        const warning = contentError instanceof Error ? contentError.message : 'store_subdomain_not_persisted';
+        showToast(language === 'ar'
+          ? `تم إنشاء المسودة، لكن تعذّر حفظ الرابط المقترح؛ سيظهر رابط مؤقت حتى إعادة المحاولة: ${warning}`
+          : `Draft created, but the proposed subdomain was not saved; a temporary placeholder is shown: ${warning}`);
+      }
+
+      addStore({
+        ...storeData,
+        name: cleanName,
+        subdomain: draftSlug + '.qabs1.store',
+        id: serverId
+      });
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'store_creation_failed';
+      showToast(language === 'ar' ? `تعذر حفظ المتجر على الخادم: ${message}` : `Could not save store on server: ${message}`);
+      return false;
+    }
+  };
+
   const updateStoreTheme = (id: string, newTheme: StoreInstance['theme'], customDomain?: string) => {
     if (!canAccessStore(id)) return;
     setStores(prev =>
@@ -561,7 +698,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast(language === 'ar' ? 'تم حفظ إعدادات وتصميم المتجر محلياً' : 'Store settings & design saved locally');
   };
 
-  const submitStoreForApproval = (storeId: string) => {
+  const submitStoreForApproval = async (storeId: string): Promise<void> => {
     const targetStore = stores.find(s => s.id === storeId);
     if (!canAccessStore(storeId)) {
       showToast(language === 'ar' ? 'لا تملك الوصول إلى هذا المتجر.' : 'You do not have access to this store.');
@@ -571,42 +708,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(language === 'ar' ? 'المتجر المحدد غير موجود.' : 'Selected store was not found.');
       return;
     }
-    if (!targetStore.name.trim() || !targetStore.subdomain.trim()) {
-      showToast(language === 'ar' ? 'أكمل اسم المتجر والنطاق الفرعي أولاً.' : 'Complete the store name and subdomain first.');
+    if (!targetStore.name.trim()) {
+      showToast(language === 'ar' ? 'أدخل اسم المتجر أولاً.' : 'Enter a valid store name first.');
       return;
     }
-    setStores(prev =>
-      prev.map(s =>
-        s.id === storeId
-          ? {
-              ...s,
-              status: 'pending_approval',
-              approvalStatus: 'pending_review',
-              adminFeedback: undefined
-            }
-          : s
-      )
-    );
-    appendAudit(
-      `إرسال المتجر (${targetStore?.name || storeId}) إلى إدارة قبس للمراجعة والاعتماد قبل النشر`,
-      `Submitted store (${targetStore?.name || storeId}) to QABS Admin for publication review`,
-      targetStore?.subdomain || storeId,
-      'info'
-    );
-    showToast(
-      language === 'ar'
-        ? 'تم تسجيل طلب المراجعة محلياً في الوضع التجريبي؛ لم يُرسل إلى خادم.'
-        : 'Review request recorded locally in demo mode; nothing was sent to a server.'
-    );
+    try {
+      // The Worker validates ownership and the current lifecycle state before submission.
+      await studioApi.submitStoreDraft(storeId);
+      setStores(prev =>
+        prev.map(s =>
+          s.id === storeId
+            ? {
+                ...s,
+                status: 'pending_approval',
+                approvalStatus: 'pending_review',
+                adminFeedback: undefined
+              }
+            : s
+        )
+      );
+      appendAudit(
+        `تم إرسال المتجر (${targetStore.name}) إلى إدارة قبس للمراجعة`,
+        `Store (${targetStore.name}) submitted to QABS for review`,
+        targetStore.subdomain || storeId,
+        'info'
+      );
+      showToast(
+        language === 'ar'
+          ? 'تم إرسال مسودة المتجر إلى الخادم بنجاح، وهي بانتظار المراجعة.'
+          : 'Store draft was submitted to the server and is awaiting review.'
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'store_submission_failed';
+      showToast(
+        language === 'ar'
+          ? `تعذر إرسال المتجر للمراجعة: ${message}`
+          : `Could not submit the store for review: ${message}`
+      );
+    }
   };
 
-  const reviewStoreApproval = (
+  const reviewStoreApproval = async (
     storeId: string,
     decision: 'approved_published' | 'changes_requested' | 'rejected',
     feedback?: string
   ) => {
-    if (user.role !== 'super_admin' || !canAccessStore(storeId)) {
-      showToast(language === 'ar' ? 'هذه العملية متاحة لمعاينة الإدارة العليا فقط.' : 'This demo action is limited to the super-admin preview.');
+    if (user.role !== 'admin' && user.role !== 'super_admin') {
+      showToast(language === 'ar' ? 'هذه العملية متاحة لمسؤول النظام فقط.' : 'Only an authorized admin can review store drafts.');
       return;
     }
     const targetStore = stores.find(s => s.id === storeId);
@@ -614,38 +762,61 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(language === 'ar' ? 'لا يوجد طلب مراجعة صالح لهذا المتجر.' : 'No valid pending review exists for this store.');
       return;
     }
+
+    const action = decision === 'approved_published'
+      ? 'approve'
+      : decision === 'changes_requested'
+      ? 'request_changes'
+      : 'reject';
+    let serverResult;
+    try {
+      serverResult = await studioApi.reviewStoreDraft(storeId, {
+        action,
+        note: feedback || ''
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'store_review_failed';
+      showToast(language === 'ar' ? `تعذرت مراجعة المتجر: ${message}` : `Store review failed: ${message}`);
+      return;
+    }
+
+    const approvalStatus = serverResult?.status === 'approved'
+      ? 'approved'
+      : serverResult?.status === 'changes_requested'
+      ? 'changes_requested'
+      : 'rejected';
     setStores(prev =>
       prev.map(s =>
         s.id === storeId
           ? {
               ...s,
-              approvalStatus: decision,
-              // Approval is a local preview state; this browser cannot publish a live storefront.
-              status: decision === 'rejected' ? 'suspended' : 'draft',
-              adminFeedback: feedback
+              approvalStatus,
+              // Approval is not publication; publishing remains a separate disabled operation.
+              status: approvalStatus === 'rejected' ? 'suspended' : 'draft',
+              adminFeedback: serverResult?.review_note || feedback || ''
             }
           : s
       )
     );
 
     const statusLabelAr =
-      decision === 'approved_published'
-        ? 'اعتماد ونشر المتجر رسمياً'
-        : decision === 'changes_requested'
-        ? 'طلب تعديلات على المتجر قبل النشر'
-        : 'رفض طلب نشر المتجر';
+      approvalStatus === 'approved'
+        ? 'اعتماد المسودة دون نشر'
+        : approvalStatus === 'changes_requested'
+        ? 'طلب تعديلات على المسودة'
+        : 'رفض المسودة';
 
     appendAudit(
-      `${statusLabelAr}: ${targetStore?.name || storeId}`,
-      `Store review decision (${decision}): ${targetStore?.name || storeId}`,
-      targetStore?.subdomain || storeId,
-      decision === 'approved_published' ? 'info' : 'warning'
+      `${statusLabelAr}: ${targetStore.name || storeId}`,
+      `Store review decision (${approvalStatus}): ${targetStore.name || storeId}`,
+      targetStore.subdomain || storeId,
+      approvalStatus === 'approved' ? 'info' : 'warning'
     );
 
     showToast(
       language === 'ar'
-        ? `تم تحديث حالة العرض التجريبي للمتجر: ${statusLabelAr}`
-        : `Demo store review state updated: ${decision}`
+        ? `تم حفظ قرار المراجعة: ${statusLabelAr}`
+        : `Store review decision saved: ${approvalStatus}. Publication remains disabled.`
     );
   };
 
@@ -1273,19 +1444,92 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
+  const hydrateServerStoreDrafts = async (profile: { id: string; email: string; role?: string; displayName?: string; display_name?: string }) => {
+    const requestId = ++serverStoreHydrationRef.current;
+    setServerStoresLoading(true);
+    // Never expose browser-local demo stores as the authenticated account's server records.
+    setStores([]);
+    setActiveStoreId('');
+    try {
+      const payload = await studioApi.listStoreDrafts();
+      if (requestId !== serverStoreHydrationRef.current) return;
+      let serverStores = mapServerStoreDrafts(payload?.drafts || payload?.stores, profile);
+      if (profile.role === 'admin' || profile.role === 'owner') {
+        try {
+          const reviewPayload = await studioApi.listAdminStoreReviews();
+          const reviewStores = mapServerStoreDrafts(reviewPayload?.reviews, profile);
+          const byId = new Map(reviewStores.map(store => [store.id, store]));
+          for (const store of serverStores) {
+            if (!byId.has(store.id)) byId.set(store.id, store);
+          }
+          serverStores = [...byId.values()];
+        } catch {
+          // Keep the authenticated workspace usable if the admin review queue is unavailable.
+        }
+      }
+      if (requestId !== serverStoreHydrationRef.current) return;
+      setStores(serverStores);
+      setActiveStoreId(serverStores[0]?.id || '');
+    } catch {
+      if (requestId === serverStoreHydrationRef.current) {
+        setStores([]);
+        setActiveStoreId('');
+      }
+    } finally {
+      if (requestId === serverStoreHydrationRef.current) setServerStoresLoading(false);
+    }
+  };
+
+  const clearServerStoreState = () => {
+    serverStoreHydrationRef.current += 1;
+    setServerStoresLoading(false);
+    setStores([]);
+    setActiveStoreId('');
+  };
+
+  const hydrateServerRequests = async () => {
+    const requestId = ++serverRequestHydrationRef.current;
+    setServerRequestsLoading(true);
+    setServerRequestsError(null);
+    setServerRequests([]);
+    try {
+      const payload = await studioApi.listRequests();
+      if (requestId !== serverRequestHydrationRef.current) return;
+      setServerRequests(Array.isArray(payload?.requests) ? payload.requests as ServerFormationRequest[] : []);
+    } catch {
+      if (requestId === serverRequestHydrationRef.current) {
+        setServerRequests([]);
+        setServerRequestsError('requests_unavailable');
+      }
+    } finally {
+      if (requestId === serverRequestHydrationRef.current) setServerRequestsLoading(false);
+    }
+  };
+
+  const clearServerRequestState = () => {
+    serverRequestHydrationRef.current += 1;
+    setServerRequestsLoading(false);
+    setServerRequestsError(null);
+    setServerRequests([]);
+  };
+
   const applyServerUser = (profile: { id: string; email: string; role?: string; displayName?: string; display_name?: string; businessName?: string | null; business_name?: string | null }, displayName = '', companyName = '') => {
     const normalizedEmail = String(profile.email || '').trim().toLowerCase();
     const persistedName = String(profile.displayName || profile.display_name || displayName).trim();
     const persistedBusinessName = String(profile.businessName || profile.business_name || companyName).trim();
+    const mappedRole = mapServerRole(profile.role);
+    if (!mappedRole) throw new Error('unsupported_server_role');
     setUser({
       id: profile.id,
       name: persistedName || normalizedEmail.split('@')[0] || 'QABS User',
       email: normalizedEmail,
-      role: profile.role === 'admin' ? 'super_admin' : 'merchant',
+      role: mappedRole,
       avatar: '',
       ...(persistedBusinessName ? { companyName: persistedBusinessName } : {}),
       credits: 0
     });
+    void hydrateServerStoreDrafts({ ...profile, email: normalizedEmail, displayName: persistedName });
+    void hydrateServerRequests();
   };
 
   useEffect(() => {
@@ -1313,6 +1557,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(language === 'ar' ? 'تم تسجيل الدخول والتحقق من الجلسة.' : 'Signed in; server session verified.');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'authentication_failed';
+      if (message === 'unsupported_server_role') {
+        // A valid session with an unknown role must not remain active in the browser.
+        try { await studioApi.logout(); } catch { /* Fail closed in the UI even if revocation cannot be confirmed. */ }
+      }
       showToast(language === 'ar' ? `تعذر تسجيل الدخول: ${message}` : `Sign-in failed: ${message}`);
     }
   };
@@ -1331,13 +1579,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         businessName: companyName.trim() || null,
         businessType: 'individual'
       });
-      const profile = await studioApi.me();
-      if (!profile?.id || !profile?.email) throw new Error('registered_profile_unavailable');
-      applyServerUser(profile, name, companyName);
       setAuthModalOpen(false);
+      setAuthMode('login');
       showToast(language === 'ar'
-        ? 'تم إنشاء الحساب والتحقق من الجلسة.'
-        : 'Account created and session verified.');
+        ? 'تم استلام طلب التسجيل. افحص بريدك الوارد والرسائل غير المرغوب فيها واضغط رابط التحقق قبل تسجيل الدخول.'
+        : 'Registration request received. Check your inbox and spam folder, then use the verification link before signing in.');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'registration_failed';
       showToast(language === 'ar' ? `تعذر إنشاء الحساب: ${message}` : `Account creation failed: ${message}`);
@@ -1352,7 +1598,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     try {
       const result = await studioApi.requestPasswordReset(normalizedEmail);
-      if (result?.accepted !== true) throw new Error('password_recovery_unavailable');
+      if (result?.ok !== true) throw new Error('password_recovery_unavailable');
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'password_recovery_failed';
@@ -1368,7 +1614,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     try {
       const result = await studioApi.resetPassword({ token, password });
-      if (result?.passwordChanged !== true) throw new Error('password_reset_unconfirmed');
+      if (result?.ok !== true) throw new Error('password_reset_unconfirmed');
+      clearServerStoreState();
+      clearServerRequestState();
       setUser({ id: 'guest', name: 'زائر متاجر قبس', email: 'guest@qabs1.store', role: 'merchant', avatar: '', credits: 0 });
       showToast(language === 'ar' ? 'تم تغيير كلمة المرور. سجّل الدخول مجدداً.' : 'Password changed. Please sign in again.');
       return true;
@@ -1387,6 +1635,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(language === 'ar' ? `تعذر تأكيد الخروج من الخادم: ${message}` : `Server sign-out could not be confirmed: ${message}`);
       return;
     }
+    clearServerStoreState();
+    clearServerRequestState();
     setUser({
       id: 'guest',
       name: 'زائر متاجر قبس',
@@ -1413,11 +1663,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         switchRole,
         companies,
         addCompany,
+        submitFormationSelection,
+        serverRequests,
+        serverRequestsLoading,
+        serverRequestsError,
+        refreshServerRequests: hydrateServerRequests,
         updateCompanyStatus,
         stores,
         activeStoreId,
         setActiveStoreId,
         addStore,
+        createServerStoreDraft,
         updateStoreTheme,
         updateStoreDetails,
         submitStoreForApproval,

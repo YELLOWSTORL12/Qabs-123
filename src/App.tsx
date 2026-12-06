@@ -18,19 +18,26 @@ import { NewStoreModal } from './components/NewStoreModal.tsx';
 import { AIChatModal } from './components/AIChatModal.tsx';
 import { AuthModal } from './components/AuthModal.tsx';
 import { ResetPasswordView } from './components/ResetPasswordView.tsx';
+import { VerifyEmailView } from './components/VerifyEmailView.tsx';
 import { ContentEditorModal } from './components/ContentEditorModal.tsx';
 import { Footer } from './components/Footer.tsx';
 import { LocalBackupButton } from './components/LocalBackupButton.tsx';
 import { CheckCircle } from 'lucide-react';
 
 const MainLayout: React.FC = () => {
-  const { mode, toastMessage, language, workspaceStorageBlocked, setMode, setAuthModalOpen, setAuthMode } = useApp();
+  const { mode, toastMessage, language, workspaceStorageBlocked, setMode, setAuthModalOpen, setAuthMode, user } = useApp();
   const readResetToken = () => {
     const prefix = '#/reset-password/';
     const value = window.location.hash.startsWith(prefix) ? window.location.hash.slice(prefix.length) : '';
     return value.length === 64 && [...value].every(char => '0123456789abcdefABCDEF'.includes(char)) ? value : '';
   };
+  const readVerifyToken = () => {
+    const prefix = '#/verify-email/';
+    const value = window.location.hash.startsWith(prefix) ? window.location.hash.slice(prefix.length) : '';
+    return /^[a-f0-9]{64}$/i.test(value) ? value : '';
+  };
   const [resetToken, setResetToken] = useState(readResetToken);
+  const [verifyToken, setVerifyToken] = useState(readVerifyToken);
 
   // Deep links must open the matching authentication screen; otherwise /login
   // renders the public showcase with a closed modal and appears non-functional.
@@ -52,9 +59,9 @@ const MainLayout: React.FC = () => {
   }, [setMode, setAuthMode, setAuthModalOpen]);
 
   useEffect(() => {
-    const syncResetRoute = () => setResetToken(readResetToken());
-    window.addEventListener('hashchange', syncResetRoute);
-    return () => window.removeEventListener('hashchange', syncResetRoute);
+    const syncAuthRoutes = () => { setResetToken(readResetToken()); setVerifyToken(readVerifyToken()); };
+    window.addEventListener('hashchange', syncAuthRoutes);
+    return () => window.removeEventListener('hashchange', syncAuthRoutes);
   }, []);
 
   const returnToLogin = () => {
@@ -69,13 +76,29 @@ const MainLayout: React.FC = () => {
   const [storeModalOpen, setStoreModalOpen] = useState(false);
   const [aiModalOpen, setAiModalOpen] = useState(false);
 
+  const isAuthenticated = Boolean(user.id && user.id !== 'guest');
+  const openStoreModal = () => {
+    if (!isAuthenticated) {
+      setAuthMode('login');
+      setAuthModalOpen(true);
+      return;
+    }
+    setStoreModalOpen(true);
+  };
+
   const handleOpenFormationWithState = (stateCode?: string) => {
+    if (!isAuthenticated) {
+      setAuthMode('login');
+      setAuthModalOpen(true);
+      return;
+    }
     if (stateCode) {
       setSelectedStateCode(stateCode);
     }
     setFormationModalOpen(true);
   };
 
+  if (verifyToken) return <VerifyEmailView token={verifyToken} />;
   if (resetToken) return <ResetPasswordView token={resetToken} onBackToLogin={returnToLogin} />;
 
   return (
@@ -90,7 +113,7 @@ const MainLayout: React.FC = () => {
 
       <Header
         onOpenFormationModal={() => handleOpenFormationWithState()}
-        onOpenStoreModal={() => setStoreModalOpen(true)}
+        onOpenStoreModal={openStoreModal}
       />
 
       {workspaceStorageBlocked && (
@@ -105,35 +128,48 @@ const MainLayout: React.FC = () => {
         {mode === 'landing' && (
           <LandingView
             onOpenFormationModal={handleOpenFormationWithState}
-            onOpenStoreModal={() => setStoreModalOpen(true)}
+            onOpenStoreModal={openStoreModal}
             onOpenAIModal={() => setAiModalOpen(true)}
           />
         )}
 
-        {mode === 'portal' && (
+        {mode !== 'landing' && !isAuthenticated && (
+          <section className="min-h-[65vh] flex items-center justify-center px-4 py-16 bg-[#F7FAFA] dark:bg-[#03131D]">
+            <div className="max-w-xl w-full rounded-3xl border border-amber-300/70 bg-white dark:bg-[#082030] p-8 sm:p-10 text-center shadow-xl">
+              <div className="mx-auto mb-5 w-14 h-14 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center text-2xl">🔒</div>
+              <h1 className="text-xl sm:text-2xl font-black text-[#004457] dark:text-white">
+                {language === 'ar' ? 'تسجيل الدخول مطلوب' : 'Sign-in required'}
+              </h1>
+              <p className="mt-3 text-sm leading-7 text-slate-600 dark:text-slate-300">
+                {language === 'ar'
+                  ? 'تتطلب مساحة عمل قبس جلسة دخول موثّقة من الخادم. تبقى أدوات المتاجر والفوترة والإدارة مخفية حتى تسجيل الدخول؛ لا نعرض بيانات تجريبية للزوار.'
+                  : 'QABS Workspace requires a server-verified session. Store, billing, and administration tools stay hidden until sign-in; demo data is not shown to visitors.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => { setAuthMode('login'); setAuthModalOpen(true); }}
+                className="mt-6 inline-flex items-center justify-center rounded-xl px-6 py-3 text-sm font-black text-white bg-gradient-to-r from-[#004457] to-[#00A896] hover:opacity-95"
+              >
+                {language === 'ar' ? 'تسجيل الدخول' : 'Sign in'}
+              </button>
+            </div>
+          </section>
+        )}
+
+        {mode === 'portal' && isAuthenticated && (
           <PortalView
             onOpenFormationModal={() => handleOpenFormationWithState()}
-            onOpenStoreModal={() => setStoreModalOpen(true)}
+            onOpenStoreModal={openStoreModal}
           />
         )}
 
-        {mode === 'store_builder' && (
-          <StoreBuilderView
-            onOpenStoreModal={() => setStoreModalOpen(true)}
-          />
+        {mode === 'store_builder' && isAuthenticated && (
+          <StoreBuilderView onOpenStoreModal={openStoreModal} />
         )}
 
-        {mode === 'billing' && (
-          <BillingSubscriptionView />
-        )}
-
-        {mode === 'admin' && (
-          <AdminView />
-        )}
-
-        {mode === 'template_hub' && (
-          <TemplateHubView />
-        )}
+        {mode === 'billing' && isAuthenticated && <BillingSubscriptionView />}
+        {mode === 'admin' && isAuthenticated && <AdminView />}
+        {mode === 'template_hub' && isAuthenticated && <TemplateHubView />}
       </main>
 
       <Footer />
