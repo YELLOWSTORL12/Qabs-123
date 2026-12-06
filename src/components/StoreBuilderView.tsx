@@ -24,6 +24,7 @@ import {
   Star
 } from 'lucide-react';
 import { StoreProduct } from '../types/index.ts';
+import { createStudioApi } from '../services/studioApi.mjs';
 
 interface StoreBuilderViewProps {
   onOpenStoreModal: () => void;
@@ -73,6 +74,8 @@ export const StoreBuilderView: React.FC<StoreBuilderViewProps> = ({ onOpenStoreM
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [checkoutCustomerName, setCheckoutCustomerName] = useState('عميل متجر قبس');
   const [checkoutSuccess, setCheckoutSuccess] = useState(false);
+  const [serverBusy, setServerBusy] = useState(false);
+  const [serverError, setServerError] = useState('');
 
   if (!currentStore) return <div className="max-w-3xl mx-auto p-10 text-center text-slate-500">{isAr ? 'لا توجد متاجر مرتبطة بهذا الملف التجريبي.' : 'No stores are linked to this demo profile.'}</div>;
 
@@ -159,8 +162,30 @@ export const StoreBuilderView: React.FC<StoreBuilderViewProps> = ({ onOpenStoreM
     }, 2500);
   };
 
+  const submitStoreToBackend = async () => {
+    setServerBusy(true);
+    setServerError('');
+    try {
+      await createStudioApi().submitStoreDraft(currentStore.id);
+      submitStoreForApproval(currentStore.id);
+      showToast(isAr ? 'تم إرسال المتجر للخدمة الخلفية للمراجعة' : 'Store submitted to the backend for review');
+    } catch (error) {
+      setServerError(error instanceof Error
+        ? error.message
+        : (isAr ? 'تعذر إرسال المتجر للخدمة الخلفية' : 'Could not submit store to backend'));
+    } finally {
+      setServerBusy(false);
+    }
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      {serverError && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-800">
+          {serverError}
+        </div>
+      )}
+
       {/* Studio Top Bar */}
       <div className="rounded-2xl bg-[#03131D] text-white p-4 sm:p-5 border border-cyan-950 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -241,11 +266,14 @@ export const StoreBuilderView: React.FC<StoreBuilderViewProps> = ({ onOpenStoreM
 
           {/* Submit for QABS Publication Approval */}
           <button
-            onClick={() => submitStoreForApproval(currentStore.id)}
-            className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#C8A24A] to-[#E5C158] text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer shadow-md"
+            onClick={submitStoreToBackend}
+            disabled={serverBusy}
+            className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#C8A24A] to-[#E5C158] text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer shadow-md disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Send className="w-3.5 h-3.5" />
-            <span>{isAr ? 'إرسال المتجر للاعتماد والنشر' : 'Submit for Approval'}</span>
+            <span>{serverBusy
+              ? (isAr ? 'جارٍ الإرسال...' : 'Submitting...')
+              : (isAr ? 'إرسال المتجر للاعتماد والنشر' : 'Submit for Approval')}</span>
           </button>
         </div>
       </div>
