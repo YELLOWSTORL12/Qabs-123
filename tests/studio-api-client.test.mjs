@@ -170,3 +170,24 @@ test('store draft update and submit use owner API routes with CSRF protection', 
   assert.equal(calls[2].options.method, 'POST');
   assert.ok(calls.slice(1).every(call => new Headers(call.options.headers).get('X-CSRF-Token') === 'csrf-store'));
 });
+
+test('store review queue and decisions use reviewer endpoints with CSRF protection', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith('/me')) return json(200, { csrfToken: 'csrf-reviewer' });
+    if (url.endsWith('/admin/store-reviews')) return json(200, { stores: [{ id: 'store-123', status: 'submitted' }] });
+    return json(200, { store: { id: 'store-123', status: 'approved', review_note: 'ok' } });
+  }});
+  const queue = await api.listAdminStoreReviews();
+  await api.reviewStoreDraft('store-123', { action: 'approve', note: 'ok' });
+  assert.deepEqual(queue.stores[0], { id: 'store-123', status: 'submitted' });
+  assert.deepEqual(calls.map(call => call.url), [
+    '/studio/api/admin/store-reviews',
+    '/studio/api/me',
+    '/studio/api/admin/store-drafts/store-123/review'
+  ]);
+  assert.equal(calls[2].options.method, 'POST');
+  assert.deepEqual(JSON.parse(calls[2].options.body), { action: 'approve', note: 'ok' });
+  assert.equal(new Headers(calls[2].options.headers).get('X-CSRF-Token'), 'csrf-reviewer');
+});
