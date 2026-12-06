@@ -1,3 +1,4 @@
+import { SESSION_ROLE_KEYS, PRIVILEGED_REVIEWER_ROLES } from './rolePolicy.mjs';
 const encoder = new TextEncoder();
 const PASSWORD_ITERATIONS = 100000;
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
@@ -101,8 +102,8 @@ async function currentSession(request, env) {
   const tokenHash = await sha256(token);
   return env.DB.prepare(`SELECT s.id AS session_id,s.csrf_token,s.expires_at,u.id,u.email,u.display_name,u.business_name,u.business_type,u.status,r.role_key AS role
     FROM sessions s JOIN users u ON u.id=s.user_id JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id
-    WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND u.status='active' AND r.role_key IN ('customer','owner','admin','staff','partner','store_owner','store_staff')
-    ORDER BY CASE r.role_key WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END LIMIT 1`).bind(tokenHash, new Date().toISOString()).first();
+    WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND u.status='active' AND r.role_key IN (${SESSION_ROLE_KEYS.map(() => '?').join(',')})
+    ORDER BY CASE r.role_key WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END LIMIT 1`).bind(tokenHash, new Date().toISOString(), ...SESSION_ROLE_KEYS).first();
 }
 
 export function validateStoreDraft(data) {
@@ -188,14 +189,14 @@ export function validateStoreReview(data) {
 async function requireStoreReviewer(request, env) {
   const auth = await mutationSession(request, env);
   if (auth.error) return auth;
-  if (!['owner', 'admin'].includes(auth.row.role)) return { error: json({ error: 'store_review_forbidden' }, 403) };
+  if (!PRIVILEGED_REVIEWER_ROLES.includes(auth.row.role)) return { error: json({ error: 'store_review_forbidden' }, 403) };
   return auth;
 }
 async function handleStoreReviewQueue(request, env) {
   if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
   const row = await currentSession(request, env);
   if (!row) return json({ error: 'authentication_required' }, 401);
-  if (!['owner', 'admin'].includes(row.role)) return json({ error: 'store_review_forbidden' }, 403);
+  if (!PRIVILEGED_REVIEWER_ROLES.includes(row.role)) return json({ error: 'store_review_forbidden' }, 403);
   const result = await env.DB.prepare(
     "SELECT id,owner_user_id,name,slug,status,review_note,created_at,updated_at FROM stores WHERE status IN ('submitted','approved','published','changes_requested','rejected','suspended') ORDER BY CASE status WHEN 'submitted' THEN 0 ELSE 1 END,updated_at ASC LIMIT 100"
   ).all();
