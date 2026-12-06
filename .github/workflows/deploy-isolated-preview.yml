@@ -1,0 +1,71 @@
+name: QABS isolated preview deploy
+# Branch updates intentionally retrigger the isolated Preview workflow only.
+
+on:
+  push:
+    branches:
+      - fix/preview-auth-store-schema-compat-20261204
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qabs-isolated-preview
+  cancel-in-progress: false
+
+env:
+  PREVIEW_URL: https://qabs-portal-ui-preview-20261204.httpsstagingqabs1store.workers.dev
+
+jobs:
+  validate:
+    if: github.event_name != 'pull_request' || github.head_ref == 'fix/preview-auth-store-schema-compat-20261204'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --ignore-scripts --legacy-peer-deps
+      - name: TypeScript validation
+        run: npm run lint
+      - name: Automated tests
+        run: npm test
+      - name: Build QABS UI
+        run: npm run build
+
+  deploy-preview:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/fix/preview-auth-store-schema-compat-20261204')
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --ignore-scripts --legacy-peer-deps
+      - name: Build QABS UI
+        run: npm run build
+      - name: Apply isolated D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4 d1 migrations apply qabs-portal-preview-isolated-20261204 --remote --config wrangler.preview.jsonc
+      - name: Deploy only to isolated QABS preview Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4 deploy --config wrangler.preview.jsonc
+      - name: Read-only smoke test approved Preview URL
+        run: node scripts/preview-smoke.mjs "$PREVIEW_URL"
+      - name: Synthetic authentication and tenant-isolation acceptance
+        run: node scripts/preview-auth-acceptance.mjs "$PREVIEW_URL"
+      - name: Synthetic product CRUD and tenant-isolation acceptance
+        run: node scripts/preview-product-acceptance.mjs "$PREVIEW_URL"

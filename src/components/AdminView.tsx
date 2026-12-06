@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import { SUBSCRIPTION_PLANS } from '../data/mockData.ts';
+import { createStudioApi } from '../services/studioApi.mjs';
 import {
   ShieldCheck,
   Store,
@@ -19,6 +20,19 @@ import {
   Plus,
   Eye
 } from 'lucide-react';
+
+type AdminReviewStore = {
+  id: string;
+  owner_user_id?: string;
+  name?: string;
+  slug?: string;
+  status?: string;
+  review_note?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+type ServerReviewAction = 'approve' | 'request_changes' | 'reject';
 
 type CentralAdminTab =
   | 'all_stores'
@@ -55,8 +69,67 @@ export const AdminView: React.FC = () => {
   } = useApp();
 
   const isAr = language === 'ar';
+  const canAccessAdmin = ['super_admin', 'owner', 'admin'].includes(user.role);
   const [activeTab, setActiveTab] = useState<CentralAdminTab>('all_stores');
   const [feedbackNotes, setFeedbackNotes] = useState<Record<string, string>>({});
+  const [serverReviewStores, setServerReviewStores] = useState<AdminReviewStore[] | null>(null);
+  const [reviewQueueError, setReviewQueueError] = useState('');
+  const [reviewBusyId, setReviewBusyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!canAccessAdmin || !['approvals', 'creation_requests'].includes(activeTab)) return undefined;
+    let cancelled = false;
+    setReviewQueueError('');
+    setServerReviewStores(null);
+    createStudioApi()
+      .listAdminStoreReviews()
+      .then(payload => {
+        if (!cancelled) setServerReviewStores(Array.isArray(payload?.stores) ? payload.stores : []);
+      })
+      .catch(error => {
+        if (cancelled) return;
+        setReviewQueueError(error?.message || (isAr ? 'تعذر تحميل قائمة المراجعة' : 'Review queue unavailable'));
+        setServerReviewStores([]);
+      });
+    return () => { cancelled = true; };
+  }, [activeTab, canAccessAdmin, isAr]);
+
+  const reviewStores = (serverReviewStores === null ? stores : serverReviewStores.map(remote => {
+    const local = stores.find(store => store.id === remote.id);
+    const approvalStatus = remote.status === 'submitted'
+      ? 'pending_review'
+      : remote.status === 'approved' || remote.status === 'published'
+      ? 'approved_published'
+      : remote.status || local?.approvalStatus || 'pending_review';
+    return {
+      ...local,
+      id: remote.id,
+      name: remote.name || local?.name || remote.slug || remote.id,
+      subdomain: remote.slug || local?.subdomain || '',
+      ownerName: local?.ownerName || remote.owner_user_id || '-',
+      activityAr: local?.activityAr || 'متجر مرتبط بالخدمة الخلفية',
+      activityEn: local?.activityEn || 'Backend-backed store review',
+      approvalStatus
+    };
+  })) as typeof stores;
+
+  const submitServerReview = async (storeId: string, action: ServerReviewAction, note = '') => {
+    if (serverReviewStores === null) {
+      reviewStoreApproval(storeId, action === 'approve' ? 'approved_published' : action === 'request_changes' ? 'changes_requested' : 'rejected', note);
+      return;
+    }
+    setReviewBusyId(storeId);
+    setReviewQueueError('');
+    try {
+      const payload = await createStudioApi().reviewStoreDraft(storeId, { action, note });
+      const updated = payload?.store;
+      if (updated) setServerReviewStores(current => (current || []).map(store => store.id === storeId ? updated : store));
+    } catch (error) {
+      setReviewQueueError(error instanceof Error ? error.message : (isAr ? 'تعذر حفظ قرار المراجعة' : 'Could not save review decision'));
+    } finally {
+      setReviewBusyId(null);
+    }
+  };
 
   // Add Template state
   const [tplNameAr, setTplNameAr] = useState('');
@@ -79,7 +152,7 @@ export const AdminView: React.FC = () => {
   }[] = [
     { id: 'all_stores', labelAr: 'جميع المتاجر', labelEn: 'All Stores', descAr: 'عرض المتاجر وحالتها', icon: Store, badge: stores.length },
     { id: 'creation_requests', labelAr: 'طلبات الإنشاء', labelEn: 'Creation Requests', descAr: 'مراجعة المتاجر الجديدة', icon: FilePlus2, badge: pendingCreationStores.length },
-    { id: 'approvals', labelAr: 'الموافقات', labelEn: 'Approvals', descAr: 'قبول أو رفض أو طلب تعديلات', icon: ShieldCheck, badge: stores.filter(s => s.approvalStatus === 'pending_review').length },
+    { id: 'approvals', labelAr: 'الموافقات', labelEn: 'Approvals', descAr: 'قبول أو رفض أو طلب تعديلات', icon: ShieldCheck, badge: reviewStores.filter(s => s.approvalStatus === 'pending_review').length },
     { id: 'templates', labelAr: 'القوالب', labelEn: 'Templates', descAr: 'إضافة وتعديل قوالب المتاجر', icon: Palette, badge: storeTemplates.length },
     { id: 'clients', labelAr: 'العملاء', labelEn: 'Clients', descAr: 'إدارة حسابات العملاء', icon: Users, badge: stores.length },
     { id: 'subscriptions', labelAr: 'الاشتراكات', labelEn: 'Subscriptions', descAr: 'الباقات والتجديدات', icon: CreditCard },
@@ -92,7 +165,7 @@ export const AdminView: React.FC = () => {
 
   const totalPlatformGMV = stores.reduce((acc, s) => acc + s.totalRevenue, 0);
 
-  if (user.role !== 'super_admin') {
+  if (!canAccessAdmin) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-16 text-center">
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-8 text-amber-900">
@@ -105,9 +178,9 @@ export const AdminView: React.FC = () => {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <div className="qabs-admin-shell max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       {/* Central Control Header */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#03131D] via-[#004457] to-[#03131D] text-white p-6 border border-cyan-900 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="qabs-admin-hero rounded-2xl bg-gradient-to-r from-[#03131D] via-[#004457] to-[#03131D] text-white p-6 border border-cyan-900 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#C8A24A]/20 border border-[#C8A24A]/40 text-[#E5C158] text-xs font-black">
             <ShieldCheck className="w-4 h-4" />
@@ -124,8 +197,8 @@ export const AdminView: React.FC = () => {
           </h1>
           <p className="text-xs text-teal-100">
             {isAr
-              ? 'وضع تجريبي محلي: الموافقات تسجل داخل المتصفح فقط ولا تنشر المتاجر أو تفعّل الدفع.'
-              : 'Local demo mode: approvals are recorded in this browser only; stores are not published and payments are not activated.'}
+              ? 'اعتماد المتاجر متصل بالخدمة الخلفية؛ بعض أدوات الإدارة القديمة ما زالت تحتاج ربطاً قبل التشغيل الإنتاجي.'
+              : 'Store approvals use the backend; some legacy admin tools still need backend wiring before production.'}
           </p>
         </div>
 
@@ -138,10 +211,33 @@ export const AdminView: React.FC = () => {
         </button>
       </div>
 
+      <section className="qabs-admin-kpis" aria-label={isAr ? 'ملخص مؤشرات الإدارة' : 'Admin KPI summary'}>
+        <div className="qabs-admin-kpi">
+          <span className="qabs-admin-kpi__label">{isAr ? 'إجمالي المتاجر' : 'Total stores'}</span>
+          <strong className="qabs-admin-kpi__value">{stores.length.toLocaleString(isAr ? 'ar-SA' : 'en-US')}</strong>
+          <span className="qabs-admin-kpi__trend">{isAr ? 'متاجر معزولة لكل عميل' : 'Isolated tenant stores'}</span>
+        </div>
+        <div className="qabs-admin-kpi">
+          <span className="qabs-admin-kpi__label">{isAr ? 'بانتظار المراجعة' : 'Pending review'}</span>
+          <strong className="qabs-admin-kpi__value">{reviewStores.filter(s => s.approvalStatus === 'pending_review').length.toLocaleString(isAr ? 'ar-SA' : 'en-US')}</strong>
+          <span className="qabs-admin-kpi__trend qabs-admin-kpi__trend--attention">{isAr ? 'تحتاج قرار مراجع' : 'Needs reviewer decision'}</span>
+        </div>
+        <div className="qabs-admin-kpi">
+          <span className="qabs-admin-kpi__label">{isAr ? 'عمليات المنصة' : 'Platform operations'}</span>
+          <strong className="qabs-admin-kpi__value">{orders.length.toLocaleString(isAr ? 'ar-SA' : 'en-US')}</strong>
+          <span className="qabs-admin-kpi__trend">{isAr ? 'طلبات معزولة عن المتاجر' : 'Tenant-isolated orders'}</span>
+        </div>
+        <div className="qabs-admin-kpi">
+          <span className="qabs-admin-kpi__label">{isAr ? 'إيرادات المنصة المسجلة' : 'Recorded platform revenue'}</span>
+          <strong className="qabs-admin-kpi__value">${totalPlatformGMV.toLocaleString(isAr ? 'ar-SA' : 'en-US')}</strong>
+          <span className="qabs-admin-kpi__trend qabs-admin-kpi__trend--positive">{isAr ? 'من بيانات المتاجر الحالية' : 'From current store data'}</span>
+        </div>
+      </section>
+
       {/* Main Layout: 11-Section Sidebar + Active Admin Panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="qabs-admin-layout grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Sidebar: 11 Required Admin Sections */}
-        <aside className="lg:col-span-3">
+        <aside className="lg:order-2 lg:col-span-3">
           <div className="bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 rounded-2xl p-3 space-y-1 shadow-sm">
             <div className="px-3 py-2 text-[11px] font-black text-slate-400 uppercase border-b border-slate-100 dark:border-slate-800 mb-1">
               {isAr ? 'أقسام لوحة قبس (11 قسماً)' : 'QABS Central Admin (11)'}
@@ -184,7 +280,7 @@ export const AdminView: React.FC = () => {
         </aside>
 
         {/* Main Workspace (9 cols) */}
-        <main className="lg:col-span-9 space-y-6">
+        <main className="lg:order-1 lg:col-span-9 space-y-6">
           {/* 1. ALL STORES (جميع المتاجر — عرض المتاجر وحالتها) */}
           {activeTab === 'all_stores' && (
             <div className="bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-5">
@@ -337,14 +433,15 @@ export const AdminView: React.FC = () => {
                     : 'Store Publication Approvals (Approve / Request Changes / Reject)'}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  {isAr
-                    ? 'حالة مراجعة تجريبية فقط؛ لا يتم نشر المتجر فعلياً من هذا المتصفح'
-                    : 'Demo review state only; no storefront is published from this browser'}
+                  {serverReviewStores !== null
+                    ? (isAr ? 'متصل بالخدمة الخلفية؛ القرار يسجل في قاعدة D1 بعد التحقق من صلاحية المراجع' : 'Connected to the backend; decisions are persisted to D1 after reviewer authorization')
+                    : (isAr ? 'جاري تحميل قائمة المراجعة من الخدمة الخلفية' : 'Loading the review queue from the backend')}
                 </p>
               </div>
 
+              {reviewQueueError && <p className="rounded-xl bg-rose-50 text-rose-700 px-4 py-3 text-xs font-bold">{reviewQueueError}</p>}
               <div className="space-y-4">
-                {stores.map(st => (
+                {reviewStores.map(st => (
                   <div
                     key={st.id}
                     className="p-5 rounded-2xl border-2 border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 space-y-4"
@@ -387,7 +484,8 @@ export const AdminView: React.FC = () => {
 
                       <div className="flex flex-wrap items-center gap-2">
                         <button
-                          onClick={() => reviewStoreApproval(st.id, 'approved_published')}
+                          onClick={() => submitServerReview(st.id, 'approve')}
+                          disabled={reviewBusyId === st.id}
                           className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
@@ -396,9 +494,9 @@ export const AdminView: React.FC = () => {
 
                         <button
                           onClick={() =>
-                            reviewStoreApproval(
+                            submitServerReview(
                               st.id,
-                              'changes_requested',
+                              'request_changes',
                               feedbackNotes[st.id] || 'يرجى استكمال صفحة سياسة الاسترجاع وصور المنتجات قبل النشر'
                             )
                           }
@@ -410,7 +508,7 @@ export const AdminView: React.FC = () => {
 
                         <button
                           onClick={() =>
-                            reviewStoreApproval(st.id, 'rejected', feedbackNotes[st.id] || 'مخالفة شروط المتاجر')
+                            submitServerReview(st.id, 'reject', feedbackNotes[st.id] || 'مخالفة شروط المتاجر')
                           }
                           className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
                         >

@@ -1,0 +1,77 @@
+name: QABS isolated preview auth-store compatibility validation
+
+on:
+  push:
+    branches:
+      - fix/preview-auth-store-schema-compat-20261204
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --ignore-scripts --legacy-peer-deps
+      - name: TypeScript validation
+        run: npm run lint
+      - name: Automated tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Verify preview migration SQL against SQLite constraints
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          db = sqlite3.connect(':memory:')
+          db.execute("CREATE TABLE users(id TEXT PRIMARY KEY)")
+          sql = open('migrations/0003_preview_store_api_compat_20261204.sql', encoding='utf-8').read()
+          db.executescript(sql)
+          names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+          assert 'stores' in names
+          db.execute("INSERT INTO users(id) VALUES ('synthetic-user')")
+          db.execute("INSERT INTO stores(id,owner_user_id,name,slug,status,created_at,updated_at) VALUES ('s','synthetic-user','Synthetic Store','synthetic-store','draft','now','now')")
+          assert db.execute("SELECT COUNT(*) FROM stores").fetchone()[0] == 1
+          print('migration 0003 SQLite schema smoke test passed')
+
+          # Exercise the additive unified data-plane migrations against the
+          # actual legacy table names present in isolated Preview.
+          db.executescript("""
+          CREATE TABLE requests(id TEXT PRIMARY KEY);
+          CREATE TABLE formation_documents(id TEXT PRIMARY KEY, request_id TEXT, owner_id TEXT, kind TEXT, status TEXT, created_at TEXT);
+          CREATE TABLE store_products(
+            id TEXT PRIMARY KEY, store_id TEXT NOT NULL REFERENCES stores(id),
+            owner_user_id TEXT NOT NULL REFERENCES users(id), title TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '', price_cents INTEGER NOT NULL,
+            stock INTEGER NOT NULL DEFAULT 0, currency TEXT NOT NULL DEFAULT 'USD',
+            status TEXT NOT NULL DEFAULT 'draft', revision INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+          );
+          CREATE TABLE audit_events(
+            id TEXT PRIMARY KEY, actor_user_id TEXT REFERENCES users(id),
+            action TEXT NOT NULL, resource_type TEXT NOT NULL, resource_id TEXT,
+            outcome TEXT NOT NULL, metadata_json TEXT, created_at TEXT
+          );
+          """)
+          db.executescript(open('migrations/0006_unified_qabs_data_plane.sql', encoding='utf-8').read())
+          db.executescript(open('migrations/0007_preview_store_customers_20261204.sql', encoding='utf-8').read())
+          names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+          required = {'store_customers','store_orders','store_order_items','store_inventory_movements',
+                      'store_discounts','store_shipping_zones','store_domains','subscriptions','invoices',
+                      'subscription_invoices','payment_transactions','wallet_accounts','wallet_ledger_entries',
+                      'formation_cases','formation_case_documents','notifications','email_messages',
+                      'support_tickets','support_ticket_messages','store_member_permissions','idempotency_keys'}
+          assert required.issubset(names), required - names
+          cols = {row[1] for row in db.execute("PRAGMA table_info(store_customers)")}
+          assert 'revision' in cols
+          legacy_cols = {row[1] for row in db.execute('PRAGMA table_info(formation_documents)')}
+          assert 'request_id' in legacy_cols
+          print('migrations 0006/0007 SQLite data-plane schema smoke test passed')
+          PY

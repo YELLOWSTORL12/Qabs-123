@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "qabs-portal-ui-preview-20261204",
+  "main": "infrastructure/cloudflare/worker-template/src/index.mjs",
+  "compatibility_date": "2026-11-30",
+  "compatibility_flags": [],
+  "keep_vars": true,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "qabs-portal-preview-isolated-20261204",
+      "database_id": "649ffabe-a0df-49d7-83f3-2406b9dced6e",
+      "migrations_dir": "./migrations"
+    }
+  ],
+  "vars": {
+    "APP_ENV": "preview",
+    "APP_ORIGIN": "https://qabs-portal-ui-preview-20261204.httpsstagingqabs1store.workers.dev",
+    "MAIL_FROM": "no-reply@mail.qabs1.store",
+    "PREVIEW_EMAIL_VERIFICATION_BYPASS": "true"
+  },
+  "account_id": "d1c24135f8b8eb634e49ae26346090ea"
+}
