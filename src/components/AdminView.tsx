@@ -34,6 +34,28 @@ type AdminReviewStore = {
 
 type ServerReviewAction = 'approve' | 'request_changes' | 'reject';
 
+type ServerSupportTicket = {
+  id: string;
+  ticket_number?: string;
+  subject?: string;
+  category?: string;
+  priority?: string;
+  status?: string;
+  user_id?: string;
+  created_at?: string;
+  updated_at?: string;
+};
+
+type ServerAuditEvent = {
+  id: string;
+  actor_user_id?: string | null;
+  action?: string;
+  resource_type?: string;
+  resource_id?: string | null;
+  outcome?: string;
+  created_at?: string;
+};
+
 type CentralAdminTab =
   | 'all_stores'
   | 'creation_requests'
@@ -59,10 +81,6 @@ export const AdminView: React.FC = () => {
     verifyStoreDomain,
     storeTemplates,
     addStoreTemplate,
-    tickets,
-    resolveTicket,
-    auditLogs,
-    triggerSystemBackup,
     products,
     orders,
     invoices
@@ -75,6 +93,11 @@ export const AdminView: React.FC = () => {
   const [serverReviewStores, setServerReviewStores] = useState<AdminReviewStore[] | null>(null);
   const [reviewQueueError, setReviewQueueError] = useState('');
   const [reviewBusyId, setReviewBusyId] = useState<string | null>(null);
+  const [serverTickets, setServerTickets] = useState<ServerSupportTicket[] | null>(null);
+  const [supportError, setSupportError] = useState('');
+  const [supportBusyId, setSupportBusyId] = useState<string | null>(null);
+  const [serverAuditEvents, setServerAuditEvents] = useState<ServerAuditEvent[] | null>(null);
+  const [auditError, setAuditError] = useState('');
 
   useEffect(() => {
     if (!canAccessAdmin || !['approvals', 'creation_requests'].includes(activeTab)) return undefined;
@@ -93,6 +116,53 @@ export const AdminView: React.FC = () => {
       });
     return () => { cancelled = true; };
   }, [activeTab, canAccessAdmin, isAr]);
+
+  useEffect(() => {
+    if (!canAccessAdmin || !['support', 'audit_logs'].includes(activeTab)) return undefined;
+    let cancelled = false;
+    if (activeTab === 'support') {
+      setSupportError('');
+      setServerTickets(null);
+      createStudioApi()
+        .listSupportTickets()
+        .then(payload => {
+          if (!cancelled) setServerTickets(Array.isArray(payload?.tickets) ? payload.tickets : []);
+        })
+        .catch(error => {
+          if (cancelled) return;
+          setSupportError(error?.message || (isAr ? 'تعذر تحميل تذاكر الدعم' : 'Support tickets unavailable'));
+          setServerTickets([]);
+        });
+    } else {
+      setAuditError('');
+      setServerAuditEvents(null);
+      createStudioApi()
+        .listAdminAudit()
+        .then(payload => {
+          if (!cancelled) setServerAuditEvents(Array.isArray(payload?.events) ? payload.events : []);
+        })
+        .catch(error => {
+          if (cancelled) return;
+          setAuditError(error?.message || (isAr ? 'تعذر تحميل سجل العمليات' : 'Audit log unavailable'));
+          setServerAuditEvents([]);
+        });
+    }
+    return () => { cancelled = true; };
+  }, [activeTab, canAccessAdmin, isAr]);
+
+  const resolveServerTicket = async (ticketId: string) => {
+    setSupportBusyId(ticketId);
+    setSupportError('');
+    try {
+      const payload = await createStudioApi().updateSupportTicket(ticketId, { status: 'resolved' });
+      const updated = payload?.ticket;
+      if (updated) setServerTickets(current => (current || []).map(ticket => ticket.id === ticketId ? updated : ticket));
+    } catch (error) {
+      setSupportError(error instanceof Error ? error.message : (isAr ? 'تعذر تحديث التذكرة' : 'Could not update ticket'));
+    } finally {
+      setSupportBusyId(null);
+    }
+  };
 
   const reviewStores = (serverReviewStores === null ? stores : serverReviewStores.map(remote => {
     const local = stores.find(store => store.id === remote.id);
@@ -158,9 +228,9 @@ export const AdminView: React.FC = () => {
     { id: 'subscriptions', labelAr: 'الاشتراكات', labelEn: 'Subscriptions', descAr: 'الباقات والتجديدات', icon: CreditCard },
     { id: 'payments', labelAr: 'المدفوعات', labelEn: 'Payments', descAr: 'مراجعة وتفعيل بوابات الدفع', icon: CreditCard, badge: pendingPaymentStores.length },
     { id: 'domains', labelAr: 'النطاقات', labelEn: 'Domains', descAr: 'مراجعة وتأكيد النطاقات', icon: Globe },
-    { id: 'support', labelAr: 'الدعم', labelEn: 'Support', descAr: 'تذاكر الدعم الفني', icon: LifeBuoy, badge: tickets.filter(t => t.status !== 'resolved').length },
+    { id: 'support', labelAr: 'الدعم', labelEn: 'Support', descAr: 'تذاكر الدعم الفني', icon: LifeBuoy, badge: serverTickets?.filter(ticket => !['resolved', 'closed'].includes(ticket.status || '')).length },
     { id: 'reports', labelAr: 'التقارير', labelEn: 'Reports', descAr: 'إحصائيات المنصة', icon: BarChart3 },
-    { id: 'audit_logs', labelAr: 'سجل العمليات', labelEn: 'Audit Logs', descAr: 'تتبع جميع التغييرات والنسخ الاحتياطي', icon: History, badge: auditLogs.length }
+    { id: 'audit_logs', labelAr: 'سجل العمليات', labelEn: 'Audit Logs', descAr: 'تتبع جميع التغييرات والنسخ الاحتياطي', icon: History, badge: serverAuditEvents?.length }
   ];
 
   const totalPlatformGMV = stores.reduce((acc, s) => acc + s.totalRevenue, 0);
@@ -203,11 +273,13 @@ export const AdminView: React.FC = () => {
         </div>
 
         <button
-          onClick={() => triggerSystemBackup('جميع متاجر منصة قبس')}
-          className="px-4 py-2.5 rounded-xl bg-[#E5C158] text-slate-950 font-black text-xs hover:bg-[#d8b348] transition-all flex items-center gap-2 cursor-pointer self-start lg:self-center"
+          type="button"
+          disabled
+          title={isAr ? 'النسخ الاحتياطي يتطلب خدمة تخزين معتمدة ولم يُفعّل بعد' : 'Backup requires an approved storage service and is not enabled yet'}
+          className="px-4 py-2.5 rounded-xl bg-[#E5C158]/60 text-slate-700 font-black text-xs flex items-center gap-2 cursor-not-allowed self-start lg:self-center"
         >
           <Database className="w-4 h-4" />
-          <span>{isAr ? 'نسخ احتياطي شامل لبيانات المتاجر' : 'Full Multi-Store Backup'}</span>
+          <span>{isAr ? 'النسخ الاحتياطي غير متاح بعد' : 'Backup not available yet'}</span>
         </button>
       </div>
 
@@ -769,35 +841,47 @@ export const AdminView: React.FC = () => {
               <h2 className="text-lg font-black text-[#004457] dark:text-white">
                 {isAr ? 'تذاكر الدعم الفني للمتاجر' : 'Stores Technical Support Tickets'}
               </h2>
-              <div className="space-y-3">
-                {tickets.map(t => (
-                  <div
-                    key={t.id}
-                    className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs"
-                  >
-                    <div>
-                      <div className="font-black text-[#004457] dark:text-white">
-                        {t.ticketNumber} — {t.subject}
-                      </div>
-                      <div className="text-slate-500">
-                        {t.clientName} • {t.updatedAt}
-                      </div>
-                    </div>
-                    {t.status !== 'resolved' ? (
-                      <button
-                        onClick={() => resolveTicket(t.id)}
-                        className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold cursor-pointer"
+              {supportError && <p className="rounded-xl bg-red-50 text-red-700 px-4 py-3 text-xs font-bold">{supportError}</p>}
+              {serverTickets === null ? (
+                <p className="text-sm text-slate-500">{isAr ? 'جارٍ تحميل التذاكر من الخدمة الخلفية…' : 'Loading tickets from the backend…'}</p>
+              ) : serverTickets.length === 0 ? (
+                <p className="text-sm text-slate-500">{isAr ? 'لا توجد تذاكر دعم متاحة.' : 'No support tickets available.'}</p>
+              ) : (
+                <div className="space-y-3">
+                  {serverTickets.map(ticket => {
+                    const resolved = ['resolved', 'closed'].includes(ticket.status || '');
+                    return (
+                      <div
+                        key={ticket.id}
+                        className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4 text-xs"
                       >
-                        {isAr ? 'إغلاق وحل التذكرة' : 'Resolve'}
-                      </button>
-                    ) : (
-                      <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-bold">
-                        {isAr ? 'تم الحل' : 'Resolved'}
-                      </span>
-                    )}
-                  </div>
-                ))}
-              </div>
+                        <div>
+                          <div className="font-black text-[#004457] dark:text-white">
+                            {ticket.ticket_number || ticket.id} — {ticket.subject || (isAr ? 'بدون عنوان' : 'Untitled')}
+                          </div>
+                          <div className="text-slate-500">
+                            {ticket.category || (isAr ? 'دعم عام' : 'General support')} • {ticket.updated_at || ticket.created_at || '-'}
+                          </div>
+                        </div>
+                        {resolved ? (
+                          <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-bold">
+                            {isAr ? 'تم الحل' : 'Resolved'}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={supportBusyId === ticket.id}
+                            onClick={() => resolveServerTicket(ticket.id)}
+                            className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {supportBusyId === ticket.id ? (isAr ? 'جارٍ الحفظ…' : 'Saving…') : (isAr ? 'إغلاق وحل التذكرة' : 'Resolve')}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
@@ -836,30 +920,42 @@ export const AdminView: React.FC = () => {
                   {isAr ? 'سجل العمليات المركزي والنسخ الاحتياطي' : 'Central Audit Logs & Backups'}
                 </h2>
                 <button
-                  onClick={() => triggerSystemBackup('نسخة فورية شاملة')}
-                  className="px-3.5 py-2 rounded-xl bg-[#004457] text-white text-xs font-bold cursor-pointer"
+                  type="button"
+                  disabled
+                  title={isAr ? 'النسخ الاحتياطي يتطلب خدمة تخزين معتمدة' : 'Backup requires an approved storage service'}
+                  className="px-3.5 py-2 rounded-xl bg-slate-300 text-slate-600 text-xs font-bold cursor-not-allowed"
                 >
-                  {isAr ? '+ أخذ نسخة احتياطية الآن' : '+ Run Backup Now'}
+                  {isAr ? 'النسخ الاحتياطي غير متاح بعد' : 'Backup unavailable'}
                 </button>
               </div>
-              <div className="space-y-2.5">
-                {auditLogs.map(log => (
-                  <div
-                    key={log.id}
-                    className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs"
-                  >
-                    <div>
-                      <div className="font-bold text-[#004457] dark:text-white">
-                        {isAr ? log.actionAr : log.actionEn}
+              {auditError && <p className="rounded-xl bg-red-50 text-red-700 px-4 py-3 text-xs font-bold">{auditError}</p>}
+              {serverAuditEvents === null ? (
+                <p className="text-sm text-slate-500">{isAr ? 'جارٍ تحميل سجل العمليات من الخدمة الخلفية…' : 'Loading audit events from the backend…'}</p>
+              ) : serverAuditEvents.length === 0 ? (
+                <p className="text-sm text-slate-500">{isAr ? 'لا توجد أحداث تدقيق متاحة.' : 'No audit events available.'}</p>
+              ) : (
+                <div className="space-y-2.5">
+                  {serverAuditEvents.map(event => (
+                    <div
+                      key={event.id}
+                      className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4 text-xs"
+                    >
+                      <div>
+                        <div className="font-bold text-[#004457] dark:text-white">
+                          {event.action || (isAr ? 'حدث إداري' : 'Admin event')}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {event.actor_user_id || 'system'} • <span className="font-mono">{event.resource_type || '-'}{event.resource_id ? `:${event.resource_id}` : ''}</span>
+                        </div>
                       </div>
-                      <div className="text-[11px] text-slate-500">
-                        {log.actor} • <span className="font-mono">{log.target}</span>
+                      <div className="text-right">
+                        <div className="text-[11px] font-mono text-slate-400">{event.created_at || '-'}</div>
+                        <div className="text-[11px] text-slate-500">{event.outcome || (isAr ? 'مسجل' : 'recorded')}</div>
                       </div>
                     </div>
-                    <span className="text-[11px] font-mono text-slate-400">{log.timestamp}</span>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </main>
