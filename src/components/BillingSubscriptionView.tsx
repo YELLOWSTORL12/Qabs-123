@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import {
   CreditCard,
@@ -17,54 +17,51 @@ import {
   Wallet
 } from 'lucide-react';
 import { SUBSCRIPTION_PLANS } from '../data/mockData.ts';
-import { Invoice } from '../types/index.ts';
+import { createStudioApi } from '../services/studioApi.mjs';
+
+type ServerInvoice = {
+  id: string;
+  invoice_number?: string;
+  issued_at?: string;
+  description?: string;
+  client_name?: string;
+  amount_minor?: number;
+  amount?: number;
+  currency?: string;
+  status?: string;
+};
 
 export const BillingSubscriptionView: React.FC = () => {
   const {
     language,
-    subscription,
-    changeSubscriptionPlan,
-    invoices,
-    commissions,
-    refunds,
-    orders,
-    issueRefund,
-    user,
-    topUpCredits,
-    showToast
+    subscription
   } = useApp();
 
   const isAr = language === 'ar';
 
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>(subscription.billingCycle);
-  const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
+  const [selectedInvoice, setSelectedInvoice] = useState<ServerInvoice | null>(null);
+  const [serverInvoices, setServerInvoices] = useState<ServerInvoice[] | null>(null);
+  const [billingError, setBillingError] = useState('');
 
-  // Refund Modal state
-  const [refundModalOpen, setRefundModalOpen] = useState(false);
-  const [refundOrderNumber, setRefundOrderNumber] = useState('');
-  const [refundAmount, setRefundAmount] = useState(50);
-  const [refundReason, setRefundReason] = useState('');
+  useEffect(() => {
+    let cancelled = false;
+    setBillingError('');
+    setServerInvoices(null);
+    Promise.all([createStudioApi().listSubscriptions(), createStudioApi().listInvoices()])
+      .then(([, invoicePayload]) => {
+        if (!cancelled) setServerInvoices(Array.isArray(invoicePayload?.invoices) ? invoicePayload.invoices : []);
+      })
+      .catch(error => {
+        if (cancelled) return;
+        setBillingError(error?.message || (isAr ? 'تعذر تحميل بيانات الفوترة' : 'Billing data unavailable'));
+        setServerInvoices([]);
+      });
+    return () => { cancelled = true; };
+  }, [isAr]);
 
   const currentPlan = SUBSCRIPTION_PLANS.find(p => p.id === subscription.planId) || SUBSCRIPTION_PLANS[1];
 
-  const handleRefundSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!refundOrderNumber.trim() || !Number.isFinite(Number(refundAmount)) || Number(refundAmount) <= 0) {
-      showToast(isAr ? 'أدخل رقم طلب ومبلغ استرداد صحيحاً.' : 'Enter an order number and a valid refund amount.');
-      return;
-    }
-
-    issueRefund(
-      refundOrderNumber,
-      Number(refundAmount),
-      refundReason || 'طلب استرداد تجريبي',
-      refundReason || 'Sandbox customer refund'
-    );
-
-    setRefundModalOpen(false);
-    setRefundOrderNumber('');
-    setRefundReason('');
-  };
 
   return (
     <div className="w-full bg-[#03131D] text-slate-100 min-h-screen py-8">
@@ -74,7 +71,7 @@ export const BillingSubscriptionView: React.FC = () => {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-bold text-white">
-                {isAr ? 'الاشتراكات والفوترة — وضع تجريبي' : 'Subscriptions & Billing — Demo Mode'}
+                {isAr ? 'الاشتراكات والفوترة' : 'Subscriptions & Billing'}
               </h1>
               <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#D4AF37]/15 text-[#D4AF37] font-medium border border-[#D4AF37]/30">
                 qabs-billing v2.4
@@ -82,8 +79,8 @@ export const BillingSubscriptionView: React.FC = () => {
             </div>
             <p className="text-xs text-slate-400 mt-1">
               {isAr
-                ? 'عرض الباقات والفواتير والأرصدة التجريبية؛ لا يتم تحصيل رسوم أو تنفيذ استرداد مالي'
-                : 'Demo plans, invoices and credits only; no charges or refunds are processed'}
+                ? 'بيانات الفوترة للقراءة فقط؛ لا يتم تحصيل رسوم أو تنفيذ استرداد مالي من هذه الواجهة'
+                : 'Read-only billing data; this view does not charge or process refunds'}
             </p>
           </div>
 
@@ -93,12 +90,13 @@ export const BillingSubscriptionView: React.FC = () => {
               <Wallet className="w-5 h-5 text-[#D4AF37]" />
               <div>
                 <span className="text-[10px] text-slate-400 block">{isAr ? 'رصيد المحفظة مسبق الدفع:' : 'Pre-paid Balance:'}</span>
-                <span className="text-sm font-black text-[#D4AF37] tabular-nums">${user.credits.toLocaleString()}</span>
+                <span className="text-sm font-black text-slate-400 tabular-nums">—</span>
               </div>
             </div>
             <button
-              onClick={() => topUpCredits(250)}
-              className="px-3 py-1.5 text-xs font-bold text-slate-950 bg-gradient-to-r from-[#D4AF37] to-[#F3E5AB] rounded-md hover:from-[#C59B27] hover:to-[#E5D28A] transition-all cursor-pointer flex items-center gap-1"
+              disabled
+              title={isAr ? 'الشحن يتطلب تدفق دفع معتمد' : 'Top-up requires an approved billing flow'}
+              className="px-3 py-1.5 text-xs font-bold text-slate-600 bg-slate-300 rounded-md cursor-not-allowed flex items-center gap-1"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{isAr ? 'شحن +$250' : 'Top-up +$250'}</span>
@@ -202,8 +200,9 @@ export const BillingSubscriptionView: React.FC = () => {
                       </div>
                     ) : (
                       <button
-                        onClick={() => changeSubscriptionPlan(plan.id, billingCycle)}
-                        className="w-full py-2.5 rounded-lg bg-slate-800 hover:bg-[#D4AF37] hover:text-slate-950 text-white text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                        disabled
+                        title={isAr ? 'تغيير الباقة يحتاج عقد API للفوترة وموافقة المنتج' : 'Plan changes require a documented billing API contract'}
+                        className="w-full py-2.5 rounded-lg bg-slate-700 text-slate-400 text-xs font-bold cursor-not-allowed flex items-center justify-center gap-1.5"
                       >
                         <span>{isAr ? 'الترقية إلى هذه الخطة' : 'Switch to this Plan'}</span>
                         {isAr ? <ArrowLeft className="w-3.5 h-3.5" /> : <ArrowRight className="w-3.5 h-3.5" />}
@@ -233,20 +232,20 @@ export const BillingSubscriptionView: React.FC = () => {
 
             <div className="flex items-center gap-2">
               <button
-                onClick={() => topUpCredits(100)}
-                className="px-3 py-1.5 text-xs bg-[#051724] border border-cyan-950 hover:border-[#D4AF37] text-slate-200 rounded cursor-pointer"
+                disabled
+                title={isAr ? 'الشحن غير متاح قبل تفعيل مزود دفع معتمد' : 'Top-up is unavailable until an approved provider is enabled'} className="px-3 py-1.5 text-xs bg-slate-700 text-slate-400 rounded cursor-not-allowed"
               >
                 +$100
               </button>
               <button
-                onClick={() => topUpCredits(500)}
-                className="px-3 py-1.5 text-xs bg-[#051724] border border-cyan-950 hover:border-[#D4AF37] text-slate-200 rounded cursor-pointer"
+                disabled
+                title={isAr ? 'الشحن غير متاح قبل تفعيل مزود دفع معتمد' : 'Top-up is unavailable until an approved provider is enabled'} className="px-3 py-1.5 text-xs bg-slate-700 text-slate-400 rounded cursor-not-allowed"
               >
                 +$500
               </button>
               <button
-                onClick={() => topUpCredits(1000)}
-                className="px-3 py-1.5 text-xs font-bold bg-[#D4AF37] hover:bg-[#C59B27] text-slate-950 rounded cursor-pointer"
+                disabled
+                title={isAr ? 'الشحن غير متاح قبل تفعيل مزود دفع معتمد' : 'Top-up is unavailable until an approved provider is enabled'} className="px-3 py-1.5 text-xs font-bold bg-slate-700 text-slate-400 rounded cursor-not-allowed"
               >
                 +$1,000
               </button>
@@ -256,7 +255,7 @@ export const BillingSubscriptionView: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
             <div className="p-4 rounded-lg bg-[#051724] border border-cyan-950">
               <span className="text-[11px] text-slate-400">{isAr ? 'الرصيد المتاح حالياً' : 'Available Balance'}</span>
-              <div className="text-2xl font-black text-[#D4AF37] tabular-nums mt-1">${user.credits.toLocaleString()}</div>
+              <div className="text-2xl font-black text-slate-400 tabular-nums mt-1">—</div>
             </div>
             <div className="p-4 rounded-lg bg-[#051724] border border-cyan-950">
               <span className="text-[11px] text-slate-400">{isAr ? 'استهلاك الذكاء الاصطناعي' : 'AI Studio Compute'}</span>
@@ -271,6 +270,7 @@ export const BillingSubscriptionView: React.FC = () => {
 
         {/* Section 3: Invoices & Receipts Vault */}
         <section className="p-6 rounded-xl bg-[#082030] border border-cyan-950/80 space-y-4">
+          {billingError && <p className="rounded-xl bg-amber-950/40 border border-amber-800 px-4 py-3 text-xs text-amber-200">{billingError}</p>}
           <div className="flex items-center justify-between pb-3 border-b border-slate-800">
             <div>
               <h2 className="text-base font-bold text-white flex items-center gap-2">
@@ -281,7 +281,7 @@ export const BillingSubscriptionView: React.FC = () => {
                 {isAr ? 'فواتير قابلة للتحميل والطباعة ومطابقة للإقرارات المحاسبية' : 'Statutory tax receipts compliant with corporate book-keeping'}
               </p>
             </div>
-            <span className="text-xs font-mono text-slate-400">{invoices.length} {isAr ? 'فواتير صادرة' : 'invoices'}</span>
+            <span className="text-xs font-mono text-slate-400">{serverInvoices === null ? '—' : serverInvoices.length} {isAr ? 'فواتير صادرة' : 'invoices'}</span>
           </div>
 
           <div className="overflow-x-auto">
@@ -298,26 +298,26 @@ export const BillingSubscriptionView: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60">
-                {invoices.map(inv => (
+                {(serverInvoices || []).map(inv => (
                   <tr key={inv.id} className="hover:bg-cyan-950/20 transition-colors">
-                    <td className="py-3 px-3 font-mono font-bold text-[#D4AF37]">{inv.invoiceNumber}</td>
-                    <td className="py-3 px-3 text-slate-300 font-mono">{inv.date}</td>
+                    <td className="py-3 px-3 font-mono font-bold text-[#D4AF37]">{inv.invoice_number || inv.id}</td>
+                    <td className="py-3 px-3 text-slate-300 font-mono">{inv.issued_at || '-'}</td>
                     <td className="py-3 px-3 text-white max-w-[280px] truncate">
-                      {isAr ? inv.descriptionAr : inv.descriptionEn}
+                      {inv.description || (isAr ? 'فاتورة محفوظة' : 'Stored invoice')}
                     </td>
-                    <td className="py-3 px-3 text-slate-400">{inv.clientName}</td>
+                    <td className="py-3 px-3 text-slate-400">{inv.client_name || '-'}</td>
                     <td className="py-3 px-3 font-mono font-bold text-white text-right tabular-nums">
-                      ${inv.amount.toLocaleString()}
+                      ${((inv.amount_minor ?? ((inv.amount || 0) * 100)) / 100).toLocaleString()}
                     </td>
                     <td className="py-3 px-3 text-center">
                       <span
                         className={`inline-block px-2 py-0.5 rounded text-[10px] font-semibold ${
-                          inv.status === 'paid'
+                          inv.status === 'paid' || inv.status === 'succeeded'
                             ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
                             : 'bg-amber-950 text-amber-300 border border-amber-800'
                         }`}
                       >
-                        {inv.status.toUpperCase()}
+                        {(inv.status || 'unknown').toUpperCase()}
                       </span>
                     </td>
                     <td className="py-3 px-3 text-center">
@@ -353,22 +353,7 @@ export const BillingSubscriptionView: React.FC = () => {
             </div>
 
             <div className="space-y-3">
-              {commissions.map(c => (
-                <div key={c.id} className="p-3 bg-[#051724] border border-cyan-950/60 rounded-lg flex items-center justify-between text-xs">
-                  <div>
-                    <div className="font-bold text-white">{c.storeName} · {c.orderNumber}</div>
-                    <div className="text-[11px] text-slate-400">
-                      {isAr ? 'قيمة الطلب الإجمالية:' : 'Gross Order Total:'} ${c.grossAmount}
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <span className="font-mono font-bold text-[#D4AF37] tabular-nums">
-                      ${c.commissionAmount.toFixed(2)}
-                    </span>
-                    <span className="block text-[10px] text-slate-400 font-mono">({c.commissionRate}%)</span>
-                  </div>
-                </div>
-              ))}
+              <p className="rounded-xl border border-amber-800 bg-amber-950/30 p-4 text-xs text-amber-200">{isAr ? 'سجل العمولات يحتاج endpoint مالي موثق؛ لم نعد نعرض بيانات محلية هنا.' : 'Commission ledger requires a documented finance endpoint; local data is not displayed here.'}</p>
             </div>
           </div>
 
@@ -384,28 +369,11 @@ export const BillingSubscriptionView: React.FC = () => {
                   {isAr ? 'معالجة استرجاع المبالغ لحسابات العملاء وبوابات الدفع' : 'Stripe & Tap automated customer refund processing'}
                 </p>
               </div>
-              <button
-                onClick={() => setRefundModalOpen(true)}
-                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-cyan-300 rounded text-xs font-semibold cursor-pointer flex items-center gap-1"
-              >
-                <Plus className="w-3 h-3" />
-                <span>{isAr ? 'طلب استرداد' : 'Issue Refund'}</span>
-              </button>
+              <span className="rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-400">{isAr ? 'غير متاح قبل عقد الاسترداد' : 'Unavailable pending refund contract'}</span>
             </div>
 
             <div className="space-y-3">
-              {refunds.map(r => (
-                <div key={r.id} className="p-3 bg-[#051724] border border-cyan-950/60 rounded-lg flex items-center justify-between text-xs">
-                  <div>
-                    <div className="font-bold text-white">{r.orderNumber} · {r.customerName}</div>
-                    <div className="text-[11px] text-slate-400">{isAr ? r.reasonAr : r.reasonEn}</div>
-                  </div>
-                  <div className="text-right">
-                    <span className="font-mono font-bold text-red-400 tabular-nums">-${r.amount}</span>
-                    <span className="block text-[10px] text-emerald-400 font-mono">{r.status}</span>
-                  </div>
-                </div>
-              ))}
+              <p className="rounded-xl border border-amber-800 bg-amber-950/30 p-4 text-xs text-amber-200">{isAr ? 'الاسترداد المالي لا يُنفذ من هذه الواجهة حتى تتوفر واجهة دفع Sandbox موثقة.' : 'Refunds are disabled here until a documented sandbox payment endpoint is available.'}</p>
             </div>
           </div>
         </div>
@@ -418,7 +386,7 @@ export const BillingSubscriptionView: React.FC = () => {
             <div className="flex justify-between items-center pb-3 border-b border-slate-800">
               <div className="flex items-center gap-2">
                 <img src="/qabas-logo.png" alt="قبس | QABS" className="h-8 w-auto rounded bg-white px-2 py-0.5" />
-                <span className="text-xs font-mono font-bold text-[#D4AF37]">{selectedInvoice.invoiceNumber}</span>
+                <span className="text-xs font-mono font-bold text-[#D4AF37]">{selectedInvoice.invoice_number || selectedInvoice.id}</span>
               </div>
               <button onClick={() => setSelectedInvoice(null)} className="text-slate-400 hover:text-white">✕</button>
             </div>
@@ -426,31 +394,30 @@ export const BillingSubscriptionView: React.FC = () => {
             <div className="space-y-3 text-xs">
               <div className="flex justify-between">
                 <span className="text-slate-400">{isAr ? 'تاريخ الإصدار:' : 'Issue Date:'}</span>
-                <span className="text-white font-mono">{selectedInvoice.date}</span>
+                <span className="text-white font-mono">{selectedInvoice.issued_at || '-'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400">{isAr ? 'المستفيد / العميل:' : 'Billed To:'}</span>
-                <span className="text-white font-semibold">{selectedInvoice.clientName}</span>
+                <span className="text-white font-semibold">{selectedInvoice.client_name || '-'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400">{isAr ? 'الخدمة / البيان:' : 'Service:'}</span>
-                <span className="text-white">{isAr ? selectedInvoice.descriptionAr : selectedInvoice.descriptionEn}</span>
+                <span className="text-white">{selectedInvoice.description || (isAr ? 'فاتورة محفوظة' : 'Stored invoice')}</span>
               </div>
               <div className="flex justify-between items-center p-3 rounded-lg bg-[#051724] border border-cyan-950 text-sm">
                 <span className="font-bold text-slate-300">{isAr ? 'المجموع المدفوع:' : 'Total Amount Paid:'}</span>
-                <span className="font-black text-[#D4AF37] tabular-nums text-lg">${selectedInvoice.amount.toLocaleString()} USD</span>
+                <span className="font-black text-[#D4AF37] tabular-nums text-lg">${((selectedInvoice.amount_minor ?? ((selectedInvoice.amount || 0) * 100)) / 100).toLocaleString()} {selectedInvoice.currency || 'USD'}</span>
               </div>
             </div>
 
             <div className="pt-3 border-t border-slate-800 flex justify-end gap-2">
               <button
-                onClick={() => {
-                  showToast(isAr ? 'تم حفظ الإيصال بصيغة PDF' : 'Receipt PDF downloaded');
-                  setSelectedInvoice(null);
-                }}
-                className="px-4 py-2 bg-[#D4AF37] hover:bg-[#C59B27] text-slate-950 font-bold text-xs rounded cursor-pointer"
+                type="button"
+                disabled
+                title={isAr ? 'تنزيل PDF يحتاج خدمة ملفات موثقة' : 'PDF download requires a documented file service'}
+                className="px-4 py-2 bg-slate-700 text-slate-400 font-bold text-xs rounded cursor-not-allowed"
               >
-                {isAr ? 'تحميل الفاتورة PDF' : 'Download Official PDF'}
+                {isAr ? 'التنزيل غير متاح بعد' : 'Download unavailable'}
               </button>
             </div>
           </div>
@@ -458,75 +425,6 @@ export const BillingSubscriptionView: React.FC = () => {
       )}
 
       {/* Refund Modal */}
-      {refundModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <form onSubmit={handleRefundSubmit} className="bg-[#082030] border border-cyan-950 rounded-xl shadow-2xl max-w-md w-full text-slate-100 p-6 space-y-4">
-            <div className="flex justify-between items-center pb-2 border-b border-slate-800">
-              <h3 className="text-sm font-bold text-white">{isAr ? 'تسجيل طلب استرداد تجريبي' : 'Record Demo Refund Request'}</h3>
-              <button type="button" onClick={() => setRefundModalOpen(false)} className="text-slate-400">✕</button>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
-                {isAr ? 'رقم الطلب (Order ID)' : 'Order Number'}
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. QBS-8921"
-                value={refundOrderNumber}
-                onChange={e => setRefundOrderNumber(e.target.value)}
-                className="w-full bg-[#051724] border border-cyan-950 rounded px-3 py-2 text-xs text-white font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
-                {isAr ? 'مبلغ طلب الاسترداد ($)' : 'Requested Refund Amount ($)'}
-              </label>
-              <input
-                type="number"
-                required
-                min="0.01"
-                step="0.01"
-                max={orders.find(order => order.orderNumber.toLowerCase() === refundOrderNumber.trim().toLowerCase())?.total}
-                value={refundAmount}
-                onChange={e => setRefundAmount(Number(e.target.value))}
-                className="w-full bg-[#051724] border border-cyan-950 rounded px-3 py-2 text-xs text-white font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
-                {isAr ? 'سبب الاسترداد' : 'Refund Reason'}
-              </label>
-              <input
-                type="text"
-                placeholder={isAr ? 'طلب العميل، منتج غير متوفر، إلخ' : 'Customer request, stock out, etc.'}
-                value={refundReason}
-                onChange={e => setRefundReason(e.target.value)}
-                className="w-full bg-[#051724] border border-cyan-950 rounded px-3 py-2 text-xs text-white"
-              />
-            </div>
-
-            <div className="pt-2 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setRefundModalOpen(false)}
-                className="px-3 py-2 text-xs text-slate-400"
-              >
-                {isAr ? 'إلغاء' : 'Cancel'}
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white font-bold text-xs rounded cursor-pointer"
-              >
-                {isAr ? 'تأكيد وصرف الاسترداد' : 'Confirm & Process Refund'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
     </div>
   );
 };
