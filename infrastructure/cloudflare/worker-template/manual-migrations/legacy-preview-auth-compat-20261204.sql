@@ -1,3 +1,9 @@
+-- MANUAL LEGACY-ONLY MIGRATION — NOT PART OF THE CANONICAL D1 MIGRATION CHAIN.
+-- Preserve for separately audited legacy preview databases only.
+-- Do NOT run against databases initialized with migrations/0001_qabs_core.sql:
+-- that canonical schema already contains the columns and tables this script adds.
+-- Before any manual use, inspect the target schema and take a verified backup.
+
 -- QABS preview auth compatibility migration.
 -- Apply only to qabs-portal-preview-isolated-20261204 after snapshot/export.
 -- Legacy users and session records are retained; legacy sessions are not trusted as new sessions.

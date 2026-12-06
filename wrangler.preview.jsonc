@@ -14,7 +14,8 @@
     {
       "binding": "DB",
       "database_name": "qabs-portal-preview-isolated-20261204",
-      "database_id": "649ffabe-a0df-49d7-83f3-2406b9dced6e"
+      "database_id": "649ffabe-a0df-49d7-83f3-2406b9dced6e",
+      "migrations_dir": "./migrations"
     }
   ],
   "vars": {

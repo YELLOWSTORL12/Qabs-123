@@ -61,4 +61,59 @@ body { background: var(--qabs-ivory); }
 .qabs-sidebar-group { margin: 16px 8px 5px; padding: 9px 8px 5px; border-top: 1px solid #EEE9DD; color: var(--qabs-gold-ink); font-size: 10px; font-weight: 900; letter-spacing: .02em; }
 .qabs-sidebar-group:first-of-type { margin-top: 4px; border-top: 0; }
 @media (min-width: 1024px) { #root aside { align-self: start; } #root aside > div { position: sticky; top: 18px; } }
-@media (max-width: 1023px) { #root aside > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; } #root aside > div > div:first-child { grid-column: 1 / -1; } .qabs-sidebar-group { grid-column: 1 / -1; } }
+@media (max-width: 1023px) { #root aside > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; } #root aside > div > div:first-child { grid-column: 1 / -1; } .qabs-sidebar-group { grid-column: 1 / -1; } #root aside.qabs-section-nav > div { display: block; } #root aside.qabs-section-nav button { width: 100%; } }
+
+
+/* Shopify-style independent workspace shell. */
+.qabs-portal-shell { max-width: 1440px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: minmax(250px, 300px) minmax(0, 1fr); gap: 24px; align-items: start; direction: rtl; }
+.qabs-portal-content { min-width: 0; direction: rtl; }
+.qabs-portal-content > .max-w-7xl { max-width: none; padding: 0; }
+.qabs-portal-content > .max-w-7xl > .grid > aside { display: none !important; }
+.qabs-portal-content > .max-w-7xl > .grid > main { grid-column: 1 / -1 !important; }
+.qabs-workspace-nav { position: sticky; top: 24px; border: 1px solid var(--qabs-border); border-radius: 16px; background: #fff; box-shadow: 0 1px 2px rgb(20 36 62 / 5%), 0 8px 24px rgb(20 36 62 / 5%); color: var(--qabs-navy); overflow: hidden; }
+.qabs-workspace-nav__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 16px; border-bottom: 1px solid var(--qabs-border); }
+.qabs-workspace-nav__eyebrow { color: var(--qabs-gold-ink); font-size: 10px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
+.qabs-workspace-nav__title { margin-top: 4px; font-size: 17px; font-weight: 900; }
+.qabs-workspace-nav__icon { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgb(213 180 107 / 65%); border-radius: 12px; background: var(--qabs-ivory); color: var(--qabs-gold-ink); cursor: pointer; }
+.qabs-workspace-nav__body { padding: 10px; max-height: calc(100vh - 150px); overflow: auto; }
+.qabs-workspace-nav__note { margin: 2px 8px 10px; color: #7D7A75; font-size: 11px; }
+.qabs-workspace-nav__group + .qabs-workspace-nav__group { margin-top: 12px; padding-top: 10px; border-top: 1px solid #EEE9DD; }
+.qabs-workspace-nav__group h2 { margin: 0 8px 5px; color: var(--qabs-gold-ink); font-size: 10px; font-weight: 900; }
+.qabs-workspace-nav__item { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 11px; color: #334155; text-decoration: none; transition: background .15s ease, color .15s ease; }
+.qabs-workspace-nav__item:hover, .qabs-workspace-nav__item:focus-visible { background: #F8F7F2; outline: none; }
+.qabs-workspace-nav__item.is-active { background: var(--qabs-navy); color: #fff; }
+.qabs-workspace-nav__item-main { min-width: 0; display: flex; align-items: center; gap: 10px; }
+.qabs-workspace-nav__item-main > svg { flex: 0 0 auto; color: var(--qabs-gold-ink); }
+.qabs-workspace-nav__item.is-active .qabs-workspace-nav__item-main > svg { color: var(--qabs-gold); }
+.qabs-workspace-nav__item strong, .qabs-workspace-nav__item small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qabs-workspace-nav__item strong { font-size: 12px; }
+.qabs-workspace-nav__item small { margin-top: 2px; color: #94A3B8; font-size: 10px; }
+.qabs-workspace-nav__item.is-active small { color: #CFE5E2; }
+.qabs-workspace-nav__item em { min-width: 22px; padding: 3px 6px; border-radius: 999px; background: #F0EFED; color: #64748B; font-size: 10px; font-style: normal; text-align: center; }
+@media (max-width: 1023px) { .qabs-portal-shell { display: block; padding: 16px; } .qabs-workspace-nav { position: relative; top: auto; margin-bottom: 16px; } .qabs-workspace-nav__body { max-height: none; } }
+
+/* Admin control center visual system: compact KPI rhythm, RTL reading order, and mobile-safe cards. */
+.qabs-admin-shell { direction: rtl; }
+.qabs-admin-hero { min-height: 190px; border-radius: 20px !important; box-shadow: 0 18px 42px rgb(20 36 62 / 12%) !important; }
+.qabs-admin-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.qabs-admin-kpi { min-height: 108px; padding: 18px 20px; border: 1px solid var(--qabs-border); border-radius: 16px; background: #fff; box-shadow: 0 1px 2px rgb(20 36 62 / 4%), 0 8px 24px rgb(20 36 62 / 4%); }
+.qabs-admin-kpi__label { display: block; color: #7D7A75; font-size: 11px; font-weight: 800; }
+.qabs-admin-kpi__value { display: block; margin-top: 8px; color: var(--qabs-navy); font-size: 25px; line-height: 1; font-variant-numeric: tabular-nums; }
+.qabs-admin-kpi__trend { display: block; margin-top: 8px; color: #2F8061; font-size: 10px; font-weight: 800; }
+.qabs-admin-kpi__trend--attention { color: #A87520; }
+.qabs-admin-kpi__trend--positive { color: #2F8061; }
+.qabs-admin-layout > aside > div, .qabs-admin-layout > main > div { border-color: var(--qabs-border) !important; box-shadow: 0 1px 2px rgb(20 36 62 / 4%), 0 8px 24px rgb(20 36 62 / 4%); }
+.qabs-admin-layout table { min-width: 680px; }
+@media (max-width: 1023px) {
+  .qabs-admin-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .qabs-admin-kpi { min-height: 100px; padding: 15px; }
+  .qabs-admin-kpi__value { font-size: 22px; }
+  .qabs-admin-hero { min-height: 0; }
+}
+@media (max-width: 480px) {
+  .qabs-admin-shell { padding-inline: 16px; }
+  .qabs-admin-kpis { gap: 10px; }
+  .qabs-admin-kpi { padding: 13px; }
+  .qabs-admin-kpi__label { font-size: 10px; }
+  .qabs-admin-kpi__value { font-size: 20px; }
+}

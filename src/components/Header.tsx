@@ -242,7 +242,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenFormationModal, onOpenStor
                   className="w-full text-left px-3 py-2.5 text-[#004457] dark:text-slate-200 hover:bg-teal-50 dark:hover:bg-cyan-900/40 flex items-center gap-2 font-semibold cursor-pointer"
                 >
                   <Layers className="w-4 h-4 text-[#00A896]" />
-                  <span>{isAr ? 'تأسيس شركة أمريكية / بريطانية' : 'Form US / UK Company'}</span>
+                  <span>{isAr ? 'تأسيس شركة أمريكية' : 'Form US Company'}</span>
                 </button>
                 <button
                   onClick={() => {

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import {
   validateRegistration,
   normalizeEmail,
@@ -164,7 +165,7 @@ test('public registration fails closed until email verification is implemented',
     })
   }), env);
   assert.equal(response.status, 503);
-  assert.equal((await response.json()).error, 'registration_disabled_until_email_verification');
+  assert.equal((await response.json()).error, 'email_verification_not_configured');
 });
 
 test('store draft validation accepts a trimmed name and rejects invalid payloads', async () => {
@@ -191,4 +192,47 @@ test('store review actions enforce valid actions and mandatory review notes', ()
   assert.deepEqual(validateStoreReview({ action: 'reject', note: ' ' }), { ok: false, error: 'review_note_required' });
   assert.deepEqual(validateStoreReview({ action: 'publish' }), { ok: false, error: 'invalid_review_action' });
   assert.deepEqual(validateStoreReview({ action: 'approve', note: 'x'.repeat(1001) }), { ok: false, error: 'invalid_review_note' });
+});
+
+
+test('preview registration persists the current PBKDF2 password hash schema', async () => {
+  const statements = [];
+  const db = {
+    prepare(sql) {
+      const statement = { sql, values: [], bind(...values) { this.values = values; return this; },
+        async first() { if (sql.includes('INSERT INTO auth_rate_limits')) return { attempts: 1 }; return null; },
+        async run() { return { success: true }; }, async all() { return { results: [] }; }
+      };
+      statements.push(statement); return statement;
+    },
+    async batch(batchStatements) { for (const statement of batchStatements) statements.push(statement); return batchStatements.map(() => ({ success: true })); }
+  };
+  const env = { APP_ENV: 'preview', PREVIEW_EMAIL_VERIFICATION_BYPASS: 'true', APP_ORIGIN: 'https://preview.example.test', DB: db };
+  const response = await worker.fetch(new Request('https://preview.example.test/studio/api/auth/register', {
+    method: 'POST', headers: { Origin: 'https://preview.example.test', 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.10' },
+    body: JSON.stringify({ email: 'preview-new-user@example.test', password: 'a-strong-preview-password', displayName: 'Preview User', businessType: 'individual' })
+  }), env);
+  assert.equal(response.status, 201);
+  const insert = statements.find(statement => statement.sql.includes('INSERT INTO users'));
+  assert.ok(insert, 'registration must insert a user row');
+  assert.match(insert.sql, /password_hash,salt,iterations,display_name,business_name,business_type,status,email_verified_at/);
+  assert.equal(insert.values.length, 12);
+  assert.ok(insert.values[2].startsWith('pbkdf2-sha256'));
+  assert.equal(insert.values[3], '');
+  assert.equal(insert.values[4], 100000);
+  assert.equal(insert.values[5], 'Preview User');
+  assert.equal(insert.values[6], null);
+  assert.equal(insert.values[7], 'individual');
+  assert.equal(insert.values[8], 'active');
+  assert.equal(typeof insert.values[9], 'string');
+});
+
+test('store review authorization and transitions stay enforced server-side', async () => {
+  const source = await readFile(new URL('../infrastructure/cloudflare/worker-template/src/index.mjs', import.meta.url), 'utf8');
+  assert.ok(source.includes("if (!['owner', 'admin'].includes(auth.row.role))"));
+  assert.ok(source.includes("store_review_forbidden"));
+  assert.ok(source.includes("path === '/admin/store-reviews'"));
+  assert.ok(source.includes("approve: { from: ['submitted'], to: 'approved'"));
+  assert.ok(source.includes("request_changes: { from: ['submitted'], to: 'changes_requested'"));
+  assert.ok(source.includes("reject: { from: ['submitted'], to: 'rejected'"));
 });
