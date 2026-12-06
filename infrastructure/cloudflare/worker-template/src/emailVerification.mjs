@@ -66,7 +66,7 @@ export function createEmailVerificationHandler({ json, readJson }) {
       const userId = id(), timestamp = now(), passwordHash = await hashPassword(input.password);
       try {
         await env.DB.batch([
-          env.DB.prepare("INSERT INTO users(id,email,password_hash,display_name,business_name,business_type,status,email_verified_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?, ?,?,?)").bind(userId, input.email, passwordHash, input.displayName, input.businessName, 'individual', previewMode ? 'active' : 'pending', previewMode ? timestamp : null, timestamp, timestamp),
+          env.DB.prepare("INSERT INTO users(id,email,password_hash,salt,iterations,display_name,business_name,business_type,status,email_verified_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)").bind(userId, input.email, passwordHash, '', PASSWORD_ITERATIONS, input.displayName, input.businessName, 'individual', previewMode ? 'active' : 'pending', previewMode ? timestamp : null, timestamp, timestamp),
           env.DB.prepare("INSERT INTO user_roles(user_id,role_id) VALUES(?, 'role_customer')").bind(userId),
           env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome,metadata_json) VALUES(?,?,'auth.register','user',?,'success',?)").bind(id(), userId, userId, JSON.stringify({ emailVerificationBypassed: previewMode }))
         ]);
