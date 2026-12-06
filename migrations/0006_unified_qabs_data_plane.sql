@@ -197,27 +197,12 @@ CREATE TABLE IF NOT EXISTS subscriptions (
 CREATE INDEX IF NOT EXISTS idx_subscriptions_user_status
   ON subscriptions(user_id, status, renewal_at);
 
-CREATE TABLE IF NOT EXISTS invoices (
-  id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  store_id TEXT REFERENCES stores(id) ON DELETE SET NULL,
-  invoice_number TEXT NOT NULL UNIQUE,
-  description TEXT NOT NULL DEFAULT '',
-  subtotal_minor INTEGER NOT NULL DEFAULT 0 CHECK(subtotal_minor >= 0),
-  tax_minor INTEGER NOT NULL DEFAULT 0 CHECK(tax_minor >= 0),
-  total_minor INTEGER NOT NULL CHECK(total_minor >= 0),
-  currency TEXT NOT NULL DEFAULT 'USD' CHECK(length(currency)=3),
-  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('draft','pending','paid','overdue','cancelled','refunded')),
-  issued_at TEXT,
-  due_at TEXT,
-  paid_at TEXT,
-  provider_invoice_id TEXT,
-  metadata_json TEXT NOT NULL DEFAULT '{}',
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-);
--- The legacy invoices table may already exist with a different owner/status shape.
--- Do not create indexes against optional columns from this additive migration.
+-- Billing compatibility: `invoices` is the canonical table created by
+-- migrations/0001_qabs_core.sql. Its owner column is `customer_user_id` and
+-- its amount column is `amount_minor`; do not redefine it here with the
+-- incompatible `user_id`/`total_minor` shape from the earlier proposal.
+-- The `subscriptions` table above is new in this migration and may reference
+-- the existing invoice table through subscription_invoices below.
 
 CREATE TABLE IF NOT EXISTS subscription_invoices (
   id TEXT PRIMARY KEY,
