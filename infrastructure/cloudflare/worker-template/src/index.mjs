@@ -185,12 +185,6 @@ export function validateStoreReview(data) {
   if (action === 'reject' && note.length < 3) return { ok: false, error: 'review_note_required' };
   return { ok: true, action, note };
 }
-async function requireStoreReviewer(request, env) {
-  const auth = await mutationSession(request, env);
-  if (auth.error) return auth;
-  if (!['owner', 'admin'].includes(auth.row.role)) return { error: json({ error: 'store_review_forbidden' }, 403) };
-  return auth;
-}
 async function handleStoreReviewQueue(request, env) {
   if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
   const row = await currentSession(request, env);
@@ -200,6 +194,17 @@ async function handleStoreReviewQueue(request, env) {
     "SELECT id,owner_user_id,name,slug,status,review_note,created_at,updated_at FROM stores WHERE status IN ('submitted','approved','published','changes_requested','rejected','suspended') ORDER BY CASE status WHEN 'submitted' THEN 0 ELSE 1 END,updated_at ASC LIMIT 100"
   ).all();
   return json({ stores: result.results || [] });
+}
+// Fail closed: every reviewer mutation requires an allowed Origin even when the
+// D1 binding is missing, so a misconfigured environment can never accept a
+// cross-site POST. The database check happens after origin/CSRF validation.
+async function requireStoreReviewer(request, env) {
+  if (!originAllowed(request, env)) return { error: json({ error: 'origin_not_allowed' }, 403) };
+  if (!env.DB) return { error: json({ error: 'auth_database_unavailable' }, 503) };
+  const auth = await mutationSession(request, env);
+  if (auth.error) return auth;
+  if (!['owner', 'admin'].includes(auth.row.role)) return { error: json({ error: 'store_review_forbidden' }, 403) };
+  return auth;
 }
 async function handleStoreReview(request, env, storeId) {
   const auth = await requireStoreReviewer(request, env);
@@ -317,7 +322,7 @@ async function handleGetInvoice(request, env, invoiceId) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Allow': 'GET, POST, OPTIONS', 'Cache-Control': 'no-store' } });
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Allow': 'GET, POST, PATCH, OPTIONS', 'Cache-Control': 'no-store' } });
     if (url.pathname === '/health' && request.method === 'GET') return json({ service: 'QABS Preview Auth API', environment: env.APP_ENV || 'preview', productionReady: false });
     if (!url.pathname.startsWith('/studio/api/')) return json({ error: 'not_found' }, 404);
     const path = url.pathname.slice('/studio/api'.length);
