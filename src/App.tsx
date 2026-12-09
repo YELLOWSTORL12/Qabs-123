@@ -10,7 +10,7 @@ import { Header } from './components/Header.tsx';
 import { LandingView } from './components/LandingView.tsx';
 import { PortalView } from './components/PortalView.tsx';
 import { StoreBuilderView } from './components/StoreBuilderView.tsx';
-import { BillingSubscriptionView } from './components/BillingSubscriptionView.tsx';
+import { BillingComingSoon } from './components/BillingComingSoon.tsx';
 import { AdminView } from './components/AdminView.tsx';
 import { TemplateHubView } from './components/TemplateHubView.tsx';
 import { FormationWizardModal } from './components/FormationWizardModal.tsx';
@@ -123,9 +123,7 @@ const MainLayout: React.FC = () => {
           />
         )}
 
-        {mode === 'billing' && (
-          <BillingSubscriptionView />
-        )}
+        {mode === 'billing' && <BillingComingSoon isArabic={language === 'ar'} />}
 
         {mode === 'admin' && (
           <AdminView />
