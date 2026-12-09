@@ -1,0 +1,982 @@
+{
+  "captured_at": "2026-11-20",
+  "safety_note": "Secret values and plain-text binding values intentionally excluded. Live customer data and object contents are not exported.",
+  "workers": [
+    {
+      "name": "lingering-disk-d349",
+      "compatibility_date": "2026-11-17",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": []
+    },
+    {
+      "name": "qabs-123-preview-c31cc600",
+      "compatibility_date": "2026-11-13",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": [
+        {
+          "type": "service",
+          "name": "API",
+          "service": "qabs-isolated-staging-worker-staging"
+        }
+      ]
+    },
+    {
+      "name": "qabs-auth-staging-20261115",
+      "compatibility_date": "2026-11-15",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": [
+        {
+          "type": "plain_text",
+          "name": "APP_ENV"
+        },
+        {
+          "type": "plain_text",
+          "name": "APP_ORIGIN"
+        },
+        {
+          "type": "secret_text",
+          "name": "AUTH_MAIL_FROM"
+        },
+        {
+          "type": "d1",
+          "name": "DB",
+          "id": "3c377d25-40c6-423c-8efb-6073e242547f"
+        },
+        {
+          "type": "secret_text",
+          "name": "RESEND_API_KEY"
+        }
+      ]
+    },
+    {
+      "name": "qabs-commerce-reference-preview",
+      "compatibility_date": "2025-01-01",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": [
+        {
+          "type": "secret_text",
+          "name": "ACCOUNT_SECURITY_KEY"
+        },
+        {
+          "type": "plain_text",
+          "name": "APP_BASEPATH"
+        },
+        {
+          "type": "plain_text",
+          "name": "APP_ORIGIN"
+        },
+        {
+          "type": "plain_text",
+          "name": "CONSOLE_ENABLED"
+        },
+        {
+          "type": "d1",
+          "name": "DB",
+          "id": "79efe682-3cc5-48b8-9678-4c5f6855e6f6"
+        },
+        {
+          "type": "plain_text",
+          "name": "EMAIL_LOGIN_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "FORMATION_DETAILS_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "FORMATION_UPLOAD_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "GOOGLE_LOGIN_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "PASSWORD_RECOVERY_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "PROJECTS_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "REFERENCE_PREVIEW"
+        },
+        {
+          "type": "plain_text",
+          "name": "REGISTRATION_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "STORE_LINKS_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "WORKSPACE_STORES_ENABLED"
+        }
+      ]
+    },
+    {
+      "name": "qabs-commerce-tenant-isolation-preview-20261107",
+      "compatibility_date": "2026-10-15",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": [
+        {
+          "type": "plain_text",
+          "name": "APP_ORIGIN"
+        },
+        {
+          "type": "d1",
+          "name": "DB",
+          "id": "2d25e890-671a-4a32-91da-69446f7fef27"
+        }
+      ]
+    },
+    {
+      "name": "qabs-company-formation-page",
+      "compatibility_date": "2025-01-01",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": []
+    },
+    {
+      "name": "qabs-digital-portal-staging",
+      "compatibility_date": "2025-01-01",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": [
+        {
+          "type": "secret_text",
+          "name": "ACCOUNT_SECURITY_KEY"
+        },
+        {
+          "type": "ai",
+          "name": "AI"
+        },
+        {
+          "type": "plain_text",
+          "name": "APP_BASEPATH"
+        },
+        {
+          "type": "plain_text",
+          "name": "APP_ORIGIN"
+        },
+        {
+          "type": "service",
+          "name": "COMMERCE",
+          "service": "qabs-stores"
+        },
+        {
+          "type": "plain_text",
+          "name": "CONSOLE_ENABLED"
+        },
+        {
+          "type": "d1",
+          "name": "DB",
+          "id": "cb88d911-8b7f-45d3-b361-37d88f402333"
+        },
+        {
+          "type": "plain_text",
+          "name": "EMAIL_CHANGE_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "EMAIL_LOGIN_ENABLED"
+        },
+        {
+          "type": "secret_text",
+          "name": "FORMATION_DATA_KEY"
+        },
+        {
+          "type": "plain_text",
+          "name": "FORMATION_DETAILS_ENABLED"
+        },
+        {
+          "type": "r2_bucket",
+          "name": "FORMATION_DOCUMENTS",
+          "bucket_name": "qabs-formation-private-staging"
+        },
+        {
+          "type": "plain_text",
+          "name": "FORMATION_UPLOAD_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "GOOGLE_CLIENT_ID"
+        },
+        {
+          "type": "plain_text",
+          "name": "GOOGLE_LOGIN_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "IDENTITY_LINK_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "MAIL_FROM"
+        },
+        {
+          "type": "plain_text",
+          "name": "PASSWORD_RECOVERY_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "PROJECTS_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "REGISTRATION_ENABLED"
+        },
+        {
+          "type": "secret_text",
+          "name": "RESEND_API_KEY"
+        },
+        {
+          "type": "plain_text",
+          "name": "STORE_LINKS_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "WORKSPACE_STORES_ENABLED"
+        }
+      ]
+    },
+    {
+      "name": "qabs-engineering-isolated-preview",
+      "compatibility_date": "2025-01-01",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": [
+        {
+          "type": "plain_text",
+          "name": "QABS_PREVIEW_ONLY"
+        }
+      ]
+    },
+    {
+      "name": "qabs-forms",
+      "compatibility_date": "2026-10-11",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": [
+        {
+          "type": "d1",
+          "name": "DB",
+          "id": "5ce0fa7f-d455-4db0-bdeb-b9caec7b24fa"
+        },
+        {
+          "type": "secret_text",
+          "name": "RESEND_API_KEY"
+        },
+        {
+          "type": "secret_text",
+          "name": "TURNSTILE_SECRET_KEY"
+        }
+      ]
+    },
+    {
+      "name": "qabs-isolated-staging-worker-staging",
+      "compatibility_date": "2026-11-12",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": [
+        {
+          "type": "r2_bucket",
+          "name": "ARTIFACTS",
+          "bucket_name": "qabs-isolated-staging-artifacts-20261110"
+        },
+        {
+          "type": "d1",
+          "name": "DB",
+          "id": "bee3d2a1-def7-4e71-857e-3c21e42f809d"
+        },
+        {
+          "type": "plain_text",
+          "name": "QABS_STAGING_D1_NAME"
+        },
+        {
+          "type": "plain_text",
+          "name": "QABS_STAGING_D1_UUID"
+        },
+        {
+          "type": "plain_text",
+          "name": "QABS_STAGING_ENV"
+        },
+        {
+          "type": "plain_text",
+          "name": "QABS_STAGING_R2_BUCKET"
+        }
+      ]
+    },
+    {
+      "name": "qabs-nine-portals-preview",
+      "compatibility_date": "2026-10-15",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": []
+    },
+    {
+      "name": "qabs-partnerships-preview-20261113",
+      "compatibility_date": "2026-11-13",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": [
+        {
+          "type": "d1",
+          "name": "DB",
+          "id": "a14876e3-0569-4f55-a0c2-862e5f6200f4"
+        },
+        {
+          "type": "plain_text",
+          "name": "QABS_STAGING_D1_UUID"
+        },
+        {
+          "type": "plain_text",
+          "name": "QABS_STAGING_ENV"
+        }
+      ]
+    },
+    {
+      "name": "qabs-portal-home-20261111",
+      "compatibility_date": "2026-10-15",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": []
+    },
+    {
+      "name": "qabs-preview-router-backup-20261115",
+      "compatibility_date": "2026-11-13",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": [
+        {
+          "type": "service",
+          "name": "API",
+          "service": "qabs-isolated-staging-worker-staging"
+        }
+      ]
+    },
+    {
+      "name": "qabs-recovered-commerce-staging-20261110",
+      "compatibility_date": "2026-11-10",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": [
+        {
+          "type": "plain_text",
+          "name": "APP_BASEPATH"
+        },
+        {
+          "type": "plain_text",
+          "name": "APP_ENVIRONMENT"
+        },
+        {
+          "type": "plain_text",
+          "name": "APP_ORIGIN"
+        },
+        {
+          "type": "d1",
+          "name": "DB",
+          "id": "15b5be72-6554-490a-8d6c-ae1be9e36ad5"
+        },
+        {
+          "type": "plain_text",
+          "name": "IDENTITY_LINK_ENABLED"
+        },
+        {
+          "type": "r2_bucket",
+          "name": "IMAGES",
+          "bucket_name": "qabs-recovered-commerce-artifacts-20261110"
+        },
+        {
+          "type": "plain_text",
+          "name": "PAYMENTS_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "SHOPIFY_ENABLED"
+        }
+      ]
+    },
+    {
+      "name": "qabs-recovered-dashboard-staging-20261110",
+      "compatibility_date": "2026-11-10",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": [
+        {
+          "type": "plain_text",
+          "name": "APP_BASEPATH"
+        },
+        {
+          "type": "plain_text",
+          "name": "APP_ENVIRONMENT"
+        },
+        {
+          "type": "plain_text",
+          "name": "APP_ORIGIN"
+        },
+        {
+          "type": "plain_text",
+          "name": "CONSOLE_ENABLED"
+        },
+        {
+          "type": "d1",
+          "name": "DB",
+          "id": "4f4021d3-2ade-409f-b923-cf1bb5e0827b"
+        },
+        {
+          "type": "r2_bucket",
+          "name": "IMAGES",
+          "bucket_name": "qabs-recovered-dashboard-artifacts-20261110"
+        },
+        {
+          "type": "plain_text",
+          "name": "PROJECTS_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "REGISTRATION_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "STORE_LINKS_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "WORKSPACE_STORES_ENABLED"
+        }
+      ]
+    },
+    {
+      "name": "qabs-recovered-formation-staging-20261110",
+      "compatibility_date": "2026-11-10",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": []
+    },
+    {
+      "name": "qabs-reference-public",
+      "compatibility_date": "2025-01-01",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": [
+        {
+          "type": "plain_text",
+          "name": "APP_BASEPATH"
+        },
+        {
+          "type": "plain_text",
+          "name": "APP_ORIGIN"
+        },
+        {
+          "type": "d1",
+          "name": "DB",
+          "id": "a0fd3654-d0cc-4606-a300-003cef120cd3"
+        },
+        {
+          "type": "plain_text",
+          "name": "REFERENCE_PUBLIC"
+        }
+      ]
+    },
+    {
+      "name": "qabs-services-preview",
+      "compatibility_date": "2025-01-01",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": [
+        {
+          "type": "secret_text",
+          "name": "ACCOUNT_SECURITY_KEY"
+        },
+        {
+          "type": "plain_text",
+          "name": "APP_BASEPATH"
+        },
+        {
+          "type": "plain_text",
+          "name": "APP_ORIGIN"
+        },
+        {
+          "type": "plain_text",
+          "name": "CONSOLE_ENABLED"
+        },
+        {
+          "type": "d1",
+          "name": "DB",
+          "id": "6180b976-335c-49f8-b714-74d9d94a08e8"
+        },
+        {
+          "type": "plain_text",
+          "name": "EMAIL_LOGIN_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "FORMATION_DETAILS_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "FORMATION_UPLOAD_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "GOOGLE_LOGIN_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "PASSWORD_RECOVERY_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "PROJECTS_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "REGISTRATION_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "STORE_LINKS_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "WORKSPACE_STORES_ENABLED"
+        }
+      ]
+    },
+    {
+      "name": "qabs-stores",
+      "compatibility_date": "2026-10-15",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": [
+        {
+          "type": "plain_text",
+          "name": "ADMIN_EMAIL"
+        },
+        {
+          "type": "secret_text",
+          "name": "ALERT_ADMIN_EMAIL"
+        },
+        {
+          "type": "plain_text",
+          "name": "APP_ORIGIN"
+        },
+        {
+          "type": "secret_text",
+          "name": "BACKUP_ENCRYPTION_KEY"
+        },
+        {
+          "type": "d1",
+          "name": "DB",
+          "id": "26464e53-52d2-45e1-8fa8-c3fd64dab074"
+        },
+        {
+          "type": "secret_text",
+          "name": "DNA_LIVE_API_KEY"
+        },
+        {
+          "type": "secret_text",
+          "name": "DNA_LIVE_RESELLER_ID"
+        },
+        {
+          "type": "secret_text",
+          "name": "DOCUMENT_ENCRYPTION_KEY"
+        },
+        {
+          "type": "service",
+          "name": "FORMATION",
+          "service": "qabs-company-formation-page"
+        },
+        {
+          "type": "plain_text",
+          "name": "IDENTITY_LINK_ENABLED"
+        },
+        {
+          "type": "r2_bucket",
+          "name": "IMAGES",
+          "bucket_name": "qabs-stores-images"
+        },
+        {
+          "type": "plain_text",
+          "name": "MAIL_FROM"
+        },
+        {
+          "type": "secret_text",
+          "name": "RESEND_API_KEY"
+        },
+        {
+          "type": "secret_text",
+          "name": "SHOPIFY_CLIENT_ID"
+        },
+        {
+          "type": "secret_text",
+          "name": "SHOPIFY_CLIENT_SECRET"
+        },
+        {
+          "type": "secret_text",
+          "name": "STRIPE_SECRET_KEY"
+        },
+        {
+          "type": "service",
+          "name": "STUDIO",
+          "service": "qabs-digital-portal-staging"
+        }
+      ]
+    },
+    {
+      "name": "qabs-stores-acceptance-preview",
+      "compatibility_date": "2025-01-01",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": [
+        {
+          "type": "secret_text",
+          "name": "ACCOUNT_SECURITY_KEY"
+        },
+        {
+          "type": "plain_text",
+          "name": "APP_BASEPATH"
+        },
+        {
+          "type": "plain_text",
+          "name": "APP_ORIGIN"
+        },
+        {
+          "type": "plain_text",
+          "name": "CONSOLE_ENABLED"
+        },
+        {
+          "type": "d1",
+          "name": "DB",
+          "id": "bd839609-07d8-4155-ae5c-d7bbcf9f0ade"
+        },
+        {
+          "type": "plain_text",
+          "name": "EMAIL_LOGIN_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "FORMATION_DETAILS_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "FORMATION_UPLOAD_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "GOOGLE_LOGIN_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "PASSWORD_RECOVERY_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "PROJECTS_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "REGISTRATION_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "STORE_LINKS_ENABLED"
+        },
+        {
+          "type": "plain_text",
+          "name": "WORKSPACE_STORES_ENABLED"
+        }
+      ]
+    },
+    {
+      "name": "qabs-unified-workspace-staging",
+      "compatibility_date": "2026-11-13",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": [
+        {
+          "type": "service",
+          "name": "API",
+          "service": "qabs-stores-acceptance-preview"
+        }
+      ]
+    },
+    {
+      "name": "qabs-unified-workspace-staging-v2",
+      "compatibility_date": "2026-11-13",
+      "compatibility_flags": [],
+      "usage_model": "standard",
+      "bindings": [
+        {
+          "type": "service",
+          "name": "API",
+          "service": "qabs-stores-acceptance-preview"
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "qabs-phase1-preview",
+      "subdomain": "qabs-phase1-preview.pages.dev",
+      "production_branch": "main",
+      "source": {
+        "type": "github",
+        "config": {
+          "owner": "velouraa12-design",
+          "repo_name": "Qabs-123",
+          "production_branch": "main"
+        }
+      },
+      "build_config": {
+        "build_command": "npm run build",
+        "destination_dir": "dist",
+        "root_dir": "/"
+      }
+    },
+    {
+      "name": "qabs-workspace-reference-preview",
+      "subdomain": "qabs-workspace-reference-preview.pages.dev",
+      "production_branch": "autonomous/qabs-baseline-audit-20261118",
+      "build_config": {
+        "build_command": "",
+        "destination_dir": "dist",
+        "root_dir": "/"
+      }
+    },
+    {
+      "name": "qabs-123-demo",
+      "subdomain": "qabs-123-demo.pages.dev",
+      "production_branch": "main",
+      "build_config": {}
+    },
+    {
+      "name": "qabs-services-complete",
+      "subdomain": "qabs-services-complete.pages.dev",
+      "production_branch": "main",
+      "build_config": {
+        "build_command": "",
+        "destination_dir": "",
+        "root_dir": "/"
+      }
+    },
+    {
+      "name": "qabs-cloudflare-api",
+      "subdomain": "qabs-cloudflare-api.pages.dev",
+      "production_branch": "main",
+      "build_config": {}
+    }
+  ],
+  "d1": [
+    {
+      "name": "qabs-auth-staging-20261115",
+      "uuid": "3c377d25-40c6-423c-8efb-6073e242547f",
+      "num_tables": 0,
+      "file_size": 286720
+    },
+    {
+      "name": "qabs-partnerships-preview-db-20261113",
+      "uuid": "a14876e3-0569-4f55-a0c2-862e5f6200f4",
+      "num_tables": 0,
+      "file_size": 135168
+    },
+    {
+      "name": "qabs-recovered-commerce-staging-20261110",
+      "uuid": "15b5be72-6554-490a-8d6c-ae1be9e36ad5",
+      "num_tables": 0,
+      "file_size": 737280
+    },
+    {
+      "name": "qabs-recovered-dashboard-staging-20261110",
+      "uuid": "4f4021d3-2ade-409f-b923-cf1bb5e0827b",
+      "num_tables": 0,
+      "file_size": 569344
+    },
+    {
+      "name": "qabs-isolated-staging-db-20261110",
+      "uuid": "bee3d2a1-def7-4e71-857e-3c21e42f809d",
+      "num_tables": 0,
+      "file_size": 266240
+    },
+    {
+      "name": "qabs-backup-restore-synthetic-20261107",
+      "uuid": "92d4ae8c-2dfc-4eac-bed9-0f54f88e7552",
+      "num_tables": 0,
+      "file_size": 28672
+    },
+    {
+      "name": "qabs-commerce-tenant-isolation-preview-20261107",
+      "uuid": "2d25e890-671a-4a32-91da-69446f7fef27",
+      "num_tables": 0,
+      "file_size": 737280
+    },
+    {
+      "name": "qabs-reference-public-db",
+      "uuid": "a0fd3654-d0cc-4606-a300-003cef120cd3",
+      "num_tables": 0,
+      "file_size": 143360
+    },
+    {
+      "name": "qabs-commerce-reference-preview-db",
+      "uuid": "79efe682-3cc5-48b8-9678-4c5f6855e6f6",
+      "num_tables": 0,
+      "file_size": 602112
+    },
+    {
+      "name": "qabs-stores-acceptance-preview",
+      "uuid": "bd839609-07d8-4155-ae5c-d7bbcf9f0ade",
+      "num_tables": 0,
+      "file_size": 479232
+    },
+    {
+      "name": "qabs-services-preview",
+      "uuid": "6180b976-335c-49f8-b714-74d9d94a08e8",
+      "num_tables": 0,
+      "file_size": 876544
+    },
+    {
+      "name": "qabs-digital-portal-staging-db",
+      "uuid": "cb88d911-8b7f-45d3-b361-37d88f402333",
+      "num_tables": 0,
+      "file_size": 761856
+    },
+    {
+      "name": "qabs-stores-db",
+      "uuid": "26464e53-52d2-45e1-8fa8-c3fd64dab074",
+      "num_tables": 0,
+      "file_size": 1097728
+    },
+    {
+      "name": "qabs-forms-db",
+      "uuid": "5ce0fa7f-d455-4db0-bdeb-b9caec7b24fa",
+      "num_tables": 0,
+      "file_size": 57344
+    },
+    {
+      "name": "home-",
+      "uuid": "94c4d2ae-b8f8-492e-9792-3063440f4391",
+      "num_tables": 0,
+      "file_size": 12288
+    }
+  ],
+  "r2": [
+    {
+      "name": "qabs-d1-backups-private",
+      "creation_date": "2026-11-07T04:50:31.776Z"
+    },
+    {
+      "name": "qabs-formation-private-staging",
+      "creation_date": "2026-10-27T11:35:18.642Z"
+    },
+    {
+      "name": "qabs-isolated-staging-artifacts-20261110",
+      "creation_date": "2026-11-09T21:36:28.085Z"
+    },
+    {
+      "name": "qabs-recovered-commerce-artifacts-20261110",
+      "creation_date": "2026-11-10T02:30:27.474Z"
+    },
+    {
+      "name": "qabs-recovered-dashboard-artifacts-20261110",
+      "creation_date": "2026-11-10T02:16:09.918Z"
+    },
+    {
+      "name": "qabs-stores-images",
+      "creation_date": "2026-10-11T10:45:28.228Z"
+    }
+  ],
+  "kv": [
+    {
+      "title": "Commerce llms.txt",
+      "id": "1a5e3c5f944d4bc6947a5a91ba8dc41b"
+    },
+    {
+      "title": "AI Agent Visibility",
+      "id": "82f3b527bdfe4071b018d9b70c16631a"
+    },
+    {
+      "title": "qabs-recovered-dashboard-staging-upload-20261110",
+      "id": "e6c0aaa8ba5c4bd2a6c1c07cfffcee03"
+    }
+  ],
+  "routes": [
+    {
+      "id": "2ff7438aa198ad14f05607c1050d6b97",
+      "name": "qabs1.store",
+      "status": "active",
+      "routes": [
+        {
+          "pattern": "portal.qabs1.store/studio*",
+          "script": "qabs-digital-portal-staging",
+          "request_limit_fail_open": false
+        },
+        {
+          "pattern": "portal.qabs1.store/studio/formation*",
+          "script": "qabs-company-formation-page",
+          "request_limit_fail_open": false
+        },
+        {
+          "pattern": "portal.qabs1.store/reference-store*",
+          "script": "qabs-reference-public",
+          "request_limit_fail_open": false
+        },
+        {
+          "pattern": "staging.qabs1.store/*",
+          "script": "qabs-isolated-staging-worker-staging",
+          "request_limit_fail_open": false
+        },
+        {
+          "pattern": "staging.qabs1.store/recovered-formation/*",
+          "script": "qabs-recovered-formation-staging-20261110",
+          "request_limit_fail_open": false
+        },
+        {
+          "pattern": "staging.qabs1.store/recovered-dashboard/*",
+          "script": "qabs-recovered-dashboard-staging-20261110",
+          "request_limit_fail_open": false
+        },
+        {
+          "pattern": "staging.qabs1.store/recovered-commerce/*",
+          "script": "qabs-recovered-commerce-staging-20261110",
+          "request_limit_fail_open": false
+        },
+        {
+          "pattern": "portal.qabs1.store/",
+          "script": "qabs-portal-home-20261111",
+          "request_limit_fail_open": false
+        }
+      ]
+    }
+  ],
+  "custom_domains": [
+    {
+      "hostname": "portal.qabs1.store",
+      "service": "qabs-stores",
+      "environment": "production",
+      "enabled": true,
+      "previews_enabled": false
+    },
+    {
+      "hostname": "test.qabs1.store",
+      "service": "qabs-commerce-tenant-isolation-preview-20261107",
+      "environment": "production",
+      "enabled": true,
+      "previews_enabled": false
+    },
+    {
+      "hostname": "preview.qabs1.store",
+      "service": "qabs-123-preview-c31cc600",
+      "environment": "production",
+      "enabled": true,
+      "previews_enabled": false
+    }
+  ]
+}

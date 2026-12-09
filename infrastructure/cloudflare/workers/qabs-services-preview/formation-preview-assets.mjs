@@ -1,0 +1,5 @@
+import part0 from './formation-preview-part-0.mjs';
+import part1 from './formation-preview-part-1.mjs';
+// Snapshot of the existing public formation assets, used only by isolated preview.
+const packed=part0+part1;let cached;
+export async function formationPreviewAsset(path){const key={'/formation':'HTML','/formation/':'HTML','/formation.js':'JS','/formation.css':'CSS'}[path];if(!key)return null;if(!cached)cached=JSON.parse(await new Response(new Blob([Uint8Array.from(atob(packed),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).text());return new Response(cached[key],{headers:{'Content-Type':{HTML:'text/html; charset=utf-8',JS:'text/javascript; charset=utf-8',CSS:'text/css; charset=utf-8'}[key],'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'SAMEORIGIN','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"}})}
