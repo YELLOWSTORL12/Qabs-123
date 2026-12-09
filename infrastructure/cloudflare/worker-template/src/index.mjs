@@ -185,12 +185,6 @@ export function validateStoreReview(data) {
   if (action === 'reject' && note.length < 3) return { ok: false, error: 'review_note_required' };
   return { ok: true, action, note };
 }
-async function requireStoreReviewer(request, env) {
-  const auth = await mutationSession(request, env);
-  if (auth.error) return auth;
-  if (!['owner', 'admin'].includes(auth.row.role)) return { error: json({ error: 'store_review_forbidden' }, 403) };
-  return auth;
-}
 async function handleStoreReviewQueue(request, env) {
   if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
   const row = await currentSession(request, env);
@@ -200,6 +194,17 @@ async function handleStoreReviewQueue(request, env) {
     "SELECT id,owner_user_id,name,slug,status,review_note,created_at,updated_at FROM stores WHERE status IN ('submitted','approved','published','changes_requested','rejected','suspended') ORDER BY CASE status WHEN 'submitted' THEN 0 ELSE 1 END,updated_at ASC LIMIT 100"
   ).all();
   return json({ stores: result.results || [] });
+}
+// Fail closed: every reviewer mutation requires an allowed Origin even when the
+// D1 binding is missing, so a misconfigured environment can never accept a
+// cross-site POST. The database check happens after origin/CSRF validation.
+async function requireStoreReviewer(request, env) {
+  if (!originAllowed(request, env)) return { error: json({ error: 'origin_not_allowed' }, 403) };
+  if (!env.DB) return { error: json({ error: 'auth_database_unavailable' }, 503) };
+  const auth = await mutationSession(request, env);
+  if (auth.error) return auth;
+  if (!['owner', 'admin'].includes(auth.row.role)) return { error: json({ error: 'store_review_forbidden' }, 403) };
+  return auth;
 }
 async function handleStoreReview(request, env, storeId) {
   const auth = await requireStoreReviewer(request, env);
@@ -262,16 +267,68 @@ async function handleLogout(request, env) {
   await env.DB.prepare('UPDATE sessions SET revoked_at=? WHERE id=? AND revoked_at IS NULL').bind(new Date().toISOString(), row.session_id).run();
   return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', env, 0) });
 }
+
+const INVOICE_STATUSES = ['draft', 'open', 'paid', 'void', 'refunded', 'overdue'];
+const REVIEWER_ROLES = ['owner', 'admin'];
+
+export function validateInvoicesQuery(searchParams) {
+  const limitRaw = searchParams.get('limit');
+  let limit = 50;
+  if (limitRaw !== null && limitRaw !== '') {
+    limit = Number(limitRaw);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) return { ok: false, error: 'invalid_limit' };
+  }
+  const status = searchParams.get('status');
+  if (status !== null && status !== '' && !INVOICE_STATUSES.includes(status)) return { ok: false, error: 'invalid_status' };
+  return { ok: true, limit, status: status || null };
+}
+
+// Server-derived tenant scope only: the customer id always comes from the
+// authenticated session row, never from client input. Reviewer roles may see
+// every invoice; customers see only their own records.
+function invoiceScopeSql(row) {
+  if (REVIEWER_ROLES.includes(row.role)) return { where: '', params: [] };
+  return { where: 'AND customer_user_id = ?', params: [row.id] };
+}
+
+async function handleListInvoices(request, env) {
+  if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
+  const row = await currentSession(request, env);
+  if (!row) return json({ error: 'authentication_required' }, 401);
+  const query = validateInvoicesQuery(new URL(request.url).searchParams);
+  if (!query.ok) return json({ error: query.error }, 400);
+  const scope = invoiceScopeSql(row);
+  const filters = [scope.where];
+  const params = [...scope.params];
+  if (query.status) { filters.push("AND status = ?"); params.push(query.status); }
+  params.push(query.limit);
+  const result = await env.DB.prepare(
+    `SELECT id,invoice_number,currency,amount_minor,status,due_at,paid_at,created_at FROM invoices WHERE 1=1 ${filters.filter(Boolean).join(' ')} ORDER BY created_at DESC LIMIT ?`
+  ).bind(...params).all();
+  return json({ invoices: result.results || [] });
+}
+
+async function handleGetInvoice(request, env, invoiceId) {
+  if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
+  const row = await currentSession(request, env);
+  if (!row) return json({ error: 'authentication_required' }, 401);
+  const scope = invoiceScopeSql(row);
+  const invoice = await env.DB.prepare(
+    `SELECT id,invoice_number,currency,amount_minor,status,due_at,paid_at,created_at FROM invoices WHERE id = ? ${scope.where}`
+  ).bind(invoiceId, ...scope.params).first();
+  if (!invoice) return json({ error: 'invoice_not_found' }, 404);
+  return json({ invoice });
+}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Allow': 'GET, POST, OPTIONS', 'Cache-Control': 'no-store' } });
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Allow': 'GET, POST, PATCH, OPTIONS', 'Cache-Control': 'no-store' } });
     if (url.pathname === '/health' && request.method === 'GET') return json({ service: 'QABS Preview Auth API', environment: env.APP_ENV || 'preview', productionReady: false });
     if (!url.pathname.startsWith('/studio/api/')) return json({ error: 'not_found' }, 404);
     const path = url.pathname.slice('/studio/api'.length);
 
     if (request.method === 'GET' && path === '/admin/store-reviews') return handleStoreReviewQueue(request, env);
-    const storeReviewMatch = path.match(/^\\/admin\\/store-drafts\\/([A-Za-z0-9-]+)\\/review$/);
+    const storeReviewMatch = path.match(/^\/admin\/store-drafts\/([A-Za-z0-9-]+)\/review$/);
     if (storeReviewMatch && request.method === 'POST') return handleStoreReview(request, env, storeReviewMatch[1]);
     if (request.method === 'GET' && path === '/store-drafts') return handleListStoreDrafts(request, env);
     if (request.method === 'POST' && path === '/store-drafts') return handleCreateStoreDraft(request, env);
@@ -279,6 +336,9 @@ export default {
     if (storeDraftMatch && request.method === 'PATCH') return handleUpdateStoreDraft(request, env, storeDraftMatch[1]);
     const submitStoreMatch = path.match(/^\/store-drafts\/([A-Za-z0-9-]+)\/submit$/);
     if (submitStoreMatch && request.method === 'POST') return handleSubmitStoreDraft(request, env, submitStoreMatch[1]);
+    if (request.method === 'GET' && path === '/invoices') return handleListInvoices(request, env);
+    const invoiceMatch = path.match(/^\/invoices\/([A-Za-z0-9-]+)$/);
+    if (invoiceMatch && request.method === 'GET') return handleGetInvoice(request, env, invoiceMatch[1]);
     if (request.method === 'POST' && path === '/auth/register') return handleRegister(request, env);
     if (request.method === 'POST' && path === '/auth/login') return handleLogin(request, env);
     if (request.method === 'GET' && path === '/me') return handleMe(request, env);

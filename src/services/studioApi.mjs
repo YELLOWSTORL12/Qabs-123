@@ -57,6 +57,19 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
       return request(`/workspace-stores?${params.toString()}`);
     },
     listStoreDrafts: () => request('/store-drafts'),
+    // Read-only, server-scoped billing views; the client never supplies a user id.
+    listInvoices: (filters = {}) => {
+      const params = new URLSearchParams();
+      for (const key of ['status', 'limit']) {
+        const value = filters[key];
+        if (value !== undefined && value !== '') params.set(key, String(value));
+      }
+      return request(`/invoices${params.size ? `?${params.toString()}` : ''}`);
+    },
+    getInvoice: invoiceId => {
+      if (!invoiceId) throw new Error('invoice_id_required');
+      return request(`/invoices/${encodeURIComponent(invoiceId)}`);
+    },
     createRequest: details => request('/requests', { method: 'POST', body: details }),
     listFormationDocuments: (formationId) => {
       const params = new URLSearchParams();
