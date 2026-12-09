@@ -262,6 +262,58 @@ async function handleLogout(request, env) {
   await env.DB.prepare('UPDATE sessions SET revoked_at=? WHERE id=? AND revoked_at IS NULL').bind(new Date().toISOString(), row.session_id).run();
   return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', env, 0) });
 }
+
+const INVOICE_STATUSES = ['draft', 'open', 'paid', 'void', 'refunded', 'overdue'];
+const REVIEWER_ROLES = ['owner', 'admin'];
+
+export function validateInvoicesQuery(searchParams) {
+  const limitRaw = searchParams.get('limit');
+  let limit = 50;
+  if (limitRaw !== null && limitRaw !== '') {
+    limit = Number(limitRaw);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) return { ok: false, error: 'invalid_limit' };
+  }
+  const status = searchParams.get('status');
+  if (status !== null && status !== '' && !INVOICE_STATUSES.includes(status)) return { ok: false, error: 'invalid_status' };
+  return { ok: true, limit, status: status || null };
+}
+
+// Server-derived tenant scope only: the customer id always comes from the
+// authenticated session row, never from client input. Reviewer roles may see
+// every invoice; customers see only their own records.
+function invoiceScopeSql(row) {
+  if (REVIEWER_ROLES.includes(row.role)) return { where: '', params: [] };
+  return { where: 'AND customer_user_id = ?', params: [row.id] };
+}
+
+async function handleListInvoices(request, env) {
+  if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
+  const row = await currentSession(request, env);
+  if (!row) return json({ error: 'authentication_required' }, 401);
+  const query = validateInvoicesQuery(new URL(request.url).searchParams);
+  if (!query.ok) return json({ error: query.error }, 400);
+  const scope = invoiceScopeSql(row);
+  const filters = [scope.where];
+  const params = [...scope.params];
+  if (query.status) { filters.push("AND status = ?"); params.push(query.status); }
+  params.push(query.limit);
+  const result = await env.DB.prepare(
+    `SELECT id,invoice_number,currency,amount_minor,status,due_at,paid_at,created_at FROM invoices WHERE 1=1 ${filters.filter(Boolean).join(' ')} ORDER BY created_at DESC LIMIT ?`
+  ).bind(...params).all();
+  return json({ invoices: result.results || [] });
+}
+
+async function handleGetInvoice(request, env, invoiceId) {
+  if (!env.DB) return json({ error: 'auth_database_unavailable' }, 503);
+  const row = await currentSession(request, env);
+  if (!row) return json({ error: 'authentication_required' }, 401);
+  const scope = invoiceScopeSql(row);
+  const invoice = await env.DB.prepare(
+    `SELECT id,invoice_number,currency,amount_minor,status,due_at,paid_at,created_at FROM invoices WHERE id = ? ${scope.where}`
+  ).bind(invoiceId, ...scope.params).first();
+  if (!invoice) return json({ error: 'invoice_not_found' }, 404);
+  return json({ invoice });
+}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -271,7 +323,7 @@ export default {
     const path = url.pathname.slice('/studio/api'.length);
 
     if (request.method === 'GET' && path === '/admin/store-reviews') return handleStoreReviewQueue(request, env);
-    const storeReviewMatch = path.match(/^\\/admin\\/store-drafts\\/([A-Za-z0-9-]+)\\/review$/);
+    const storeReviewMatch = path.match(/^\/admin\/store-drafts\/([A-Za-z0-9-]+)\/review$/);
     if (storeReviewMatch && request.method === 'POST') return handleStoreReview(request, env, storeReviewMatch[1]);
     if (request.method === 'GET' && path === '/store-drafts') return handleListStoreDrafts(request, env);
     if (request.method === 'POST' && path === '/store-drafts') return handleCreateStoreDraft(request, env);
@@ -279,6 +331,9 @@ export default {
     if (storeDraftMatch && request.method === 'PATCH') return handleUpdateStoreDraft(request, env, storeDraftMatch[1]);
     const submitStoreMatch = path.match(/^\/store-drafts\/([A-Za-z0-9-]+)\/submit$/);
     if (submitStoreMatch && request.method === 'POST') return handleSubmitStoreDraft(request, env, submitStoreMatch[1]);
+    if (request.method === 'GET' && path === '/invoices') return handleListInvoices(request, env);
+    const invoiceMatch = path.match(/^\/invoices\/([A-Za-z0-9-]+)$/);
+    if (invoiceMatch && request.method === 'GET') return handleGetInvoice(request, env, invoiceMatch[1]);
     if (request.method === 'POST' && path === '/auth/register') return handleRegister(request, env);
     if (request.method === 'POST' && path === '/auth/login') return handleLogin(request, env);
     if (request.method === 'GET' && path === '/me') return handleMe(request, env);
