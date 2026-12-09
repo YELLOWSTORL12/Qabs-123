@@ -1,0 +1,91 @@
+[
+  {
+    "name": "theme_info",
+    "theme_name": "QABS — قبس",
+    "theme_author": "QABS Digital",
+    "theme_version": "1.0.0",
+    "theme_documentation_url": "https://qabs1.store",
+    "theme_support_url": "https://qabs1.store"
+  },
+  {
+    "name": "brand",
+    "settings": [
+      {
+        "type": "image_picker",
+        "id": "logo",
+        "label": "Logo"
+      },
+      {
+        "type": "range",
+        "id": "logo_width",
+        "min": 80,
+        "max": 260,
+        "step": 10,
+        "unit": "px",
+        "label": "Logo width",
+        "default": 150
+      },
+      {
+        "type": "color",
+        "id": "color_navy",
+        "label": "Navy",
+        "default": "#071A2B"
+      },
+      {
+        "type": "color",
+        "id": "color_gold",
+        "label": "Gold",
+        "default": "#D6B66C"
+      },
+      {
+        "type": "color",
+        "id": "color_ink",
+        "label": "Text",
+        "default": "#172333"
+      },
+      {
+        "type": "color",
+        "id": "color_surface",
+        "label": "Surface",
+        "default": "#F6F7F8"
+      }
+    ]
+  },
+  {
+    "name": "header",
+    "settings": [
+      {
+        "type": "checkbox",
+        "id": "show_announcement",
+        "label": "Show announcement bar",
+        "default": true
+      },
+      {
+        "type": "text",
+        "id": "announcement_text",
+        "label": "Announcement",
+        "default": "حلول رقمية متكاملة لرواد الأعمال حول العالم"
+      },
+      {
+        "type": "url",
+        "id": "announcement_link",
+        "label": "Announcement link"
+      }
+    ]
+  },
+  {
+    "name": "social",
+    "settings": [
+      {
+        "type": "text",
+        "id": "instagram_url",
+        "label": "Instagram URL"
+      },
+      {
+        "type": "text",
+        "id": "whatsapp_url",
+        "label": "WhatsApp URL"
+      }
+    ]
+  }
+]

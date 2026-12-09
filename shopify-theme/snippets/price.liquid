@@ -1,0 +1,1 @@
+<div class="price">{% if product.compare_at_price > product.price %}<span class="visually-hidden">Sale price</span><strong>{{ product.price | money }}</strong><s>{{ product.compare_at_price | money }}</s>{% else %}<strong>{{ product.price | money }}</strong>{% endif %}</div>
