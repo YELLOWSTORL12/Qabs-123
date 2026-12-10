@@ -57,3 +57,25 @@ test('both me routes preserve the verified session profile', async () => {
     assert.equal((await response.json()).role,'customer');
   }
 });
+
+test('registration and recovery flows remain disabled unless preview and opt-in are both set', async () => {
+  for (const env of [
+    { APP_ENV: 'production', AUTH_FLOWS_ENABLED: 'true' },
+    { APP_ENV: 'preview', AUTH_FLOWS_ENABLED: 'false' },
+    { APP_ENV: 'preview' },
+    { AUTH_FLOWS_ENABLED: 'true' }
+  ]) {
+    for (const route of ['/auth/register','/auth/verify-email','/auth/password/forgot','/auth/password/reset']) {
+      const response = await worker.fetch(req(route,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:'{}'}), {APP_ORIGIN:origin,...env});
+      assert.equal(response.status,503,`${env.APP_ENV}:${route}`);
+    }
+  }
+});
+
+test('enabled preview rejects cross-origin attempts for each auth flow', async () => {
+  const env = { APP_ENV:'preview', AUTH_FLOWS_ENABLED:'true', APP_ORIGIN:origin };
+  for (const route of ['/auth/register','/auth/verify-email','/auth/password/forgot','/auth/password/reset']) {
+    const response = await worker.fetch(req(route,{method:'POST',headers:{Origin:'https://attacker.example.test','Content-Type':'application/json'},body:'{}'}), env);
+    assert.equal(response.status,403,route);
+  }
+});
