@@ -2,9 +2,9 @@ name: QABS Platform CI & Quality Check
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, qabs/admin-dashboard-integration-preview-20261210 ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main, master, fix/auth-verified-session-20261210 ]
 
 jobs:
   validate:
@@ -17,7 +17,7 @@ jobs:
     - name: Setup Node.js Environment
       uses: actions/setup-node@v4
       with:
-        node-version: 20
+        node-version: 22
 
     - name: Install Dependencies
       run: npm install --ignore-scripts --legacy-peer-deps

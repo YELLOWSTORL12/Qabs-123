@@ -23,6 +23,7 @@ import { parseAuthAction } from './services/authLinks.mjs';
 import { ContentEditorModal } from './components/ContentEditorModal.tsx';
 import { Footer } from './components/Footer.tsx';
 import { LocalBackupButton } from './components/LocalBackupButton.tsx';
+import { AdminDashboardPreview } from './components/AdminDashboardPreview.tsx';
 import { CheckCircle } from 'lucide-react';
 
 const MainLayout: React.FC = () => {
@@ -72,6 +73,8 @@ const MainLayout: React.FC = () => {
     }
     setFormationModalOpen(true);
   };
+
+  if (window.location.pathname === '/admin-preview' || window.location.hash === '#/admin-preview') return <AdminDashboardPreview />;
 
   if (authAction?.type === 'reset') return <ResetPasswordView token={authAction.token} onBackToLogin={returnToLogin} />;
   if (authAction?.type === 'verify') return <VerifyEmailView token={authAction.token} onBackToLogin={returnToLogin} />;
