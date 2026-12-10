@@ -11,12 +11,17 @@ This branch is an incomplete, non-production change. Do not merge or deploy it u
 
 ## Client contract gaps to resolve before integration
 
-- The current `AppContext.tsx` treats registration as an immediate session and then calls `/me`. Preview registration returns an accepted request pending email verification instead. Provide a verification UI and show the correct pending-account state; do not auto-sign in a pending account.
-- The current UI expects `accepted: true` from forgot-password and `passwordChanged: true` from reset; the examined preview returns `ok: true` and messages instead. Agree and test one response contract before connecting them.
-- `ResetPasswordView.tsx` and the recovery form describe a 15-minute link, while the examined preview creates 30-minute tokens. Align the implementation and the displayed text.
+- Preview registration returns `verificationRequired: true`, but the AppContext pending-registration change is supplied only as `patches/auth-registration-context.patch`; it has NOT been applied to this branch because the file exceeds the connection input limit. Apply and review it before integration testing. Until then, registration UI still incorrectly expects an immediate session.
+- Preview forgot-password now returns `accepted: true` for both existing and absent accounts, and reset returns `passwordChanged: true` only after success; validate the contract with the actual deployed backend before connecting it.
+- Recovery UI no longer promises a fixed validity period. The preview token lifetime is 30 minutes; confirm policy and messages against the final backend.
 - `applyServerUser` maps server `admin` to UI `super_admin` and all other roles to `merchant`. The UI currently defines only four role values, while the template uses a different role catalogue. Do not equate or silently elevate roles; make a reviewed authorization matrix across both systems.
-- `verifyEmail` exists in the client and an experimental backend handler exists behind the preview gate, but the verification UI is not wired. Registration requires an email verification link followed by a separate password-setup email, to avoid activation with a password selected before mailbox ownership was proven. The interface and messages must explicitly support that two-step sequence.
+- Verification UI and the gated experimental backend support two steps: verification followed by a separate password-setup email, so the pre-verification password cannot be used. The verification UI requires a deliberate click rather than consuming the token on page load; test actual email links and delivery.
 
 ## Local integration check
 
 Run `node scripts/auth-preview-integration.mjs` on Node 22.5+ (with `--experimental-sqlite` if required). It creates an in-memory SQLite database using the two existing migration files and uses a mocked email provider; it does not access Cloudflare D1 or send mail. It is separate from the Node 20 CI test suite. Review token race conditions and timing side channels independently before any real deployment.
+
+- The Studio client permits only its configured same-origin hosts, and currently blocks `preview.qabs1.store`; explicitly review allowed staging hostnames before any preview deployment. No host restriction was relaxed in this branch.
+- Component checks in a local headless browser used mocked API/context; they are not a complete app build, typecheck or end-to-end test.
+
+- **Integration incomplete:** Apply `patches/auth-registration-context.patch` to the branch before building or exercising registration. It has been tested only locally and is not applied to the checked-in AppContext.

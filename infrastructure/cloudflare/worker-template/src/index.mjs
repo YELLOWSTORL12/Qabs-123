@@ -298,7 +298,7 @@ async function handleRegister(request, env) {
   const emailAllowed = await rateLimit(env.DB, `register-email:${valid.email}`, 5, 900);
   if (!ipAllowed || !emailAllowed) return json({ error: 'too_many_attempts' }, 429);
   const existing = await env.DB.prepare('SELECT id,status FROM users WHERE email=? COLLATE NOCASE').bind(valid.email).first();
-  if (existing?.status === 'active') return json({ ok: true, message: 'If registration can proceed, a verification email will be sent.' }, 202);
+  if (existing?.status === 'active') return json({ ok: true, verificationRequired: true, message: 'If registration can proceed, a verification email will be sent.' }, 202);
   let userId = existing?.id;
   if (!userId) {
     userId = crypto.randomUUID();
@@ -311,10 +311,10 @@ async function handleRegister(request, env) {
       ]);
     } catch {
       // A concurrent registration may have won the unique-email race. Do not disclose account existence.
-      return json({ ok: true, message: 'If registration can proceed, a verification email will be sent.' }, 202);
+      return json({ ok: true, verificationRequired: true, message: 'If registration can proceed, a verification email will be sent.' }, 202);
     }
   } else if (existing.status !== 'pending') {
-    return json({ ok: true, message: 'If registration can proceed, a verification email will be sent.' }, 202);
+    return json({ ok: true, verificationRequired: true, message: 'If registration can proceed, a verification email will be sent.' }, 202);
   }
   const action = await createActionToken(env.DB, userId, 'email_verification');
   const delivery = await sendAuthEmail(env, { to: valid.email, purpose: 'email_verification', token: action.token, tokenId: action.tokenId });
@@ -322,11 +322,11 @@ async function handleRegister(request, env) {
     await env.DB.prepare('UPDATE auth_action_tokens SET invalidated_at=? WHERE id=? AND consumed_at IS NULL')
       .bind(new Date().toISOString(), action.tokenId).run();
     console.error('auth_registration_email_delivery_failed');
-    return json({ ok: true, message: 'If registration can proceed, a verification email will be sent.' }, 202);
+    return json({ ok: true, verificationRequired: true, message: 'If registration can proceed, a verification email will be sent.' }, 202);
   }
   await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'auth.registration_verification_sent','user',?,'success')")
     .bind(crypto.randomUUID(), userId, userId).run();
-  return json({ ok: true, message: 'If registration can proceed, a verification email will be sent.' }, 202);
+  return json({ ok: true, verificationRequired: true, message: 'If registration can proceed, a verification email will be sent.' }, 202);
 }
 async function handleVerifyEmail(request, env) {
   if (!originAllowed(request, env)) return json({ error: 'origin_not_allowed' }, 403);
@@ -391,12 +391,12 @@ async function handleForgotPassword(request, env) {
       await env.DB.prepare('UPDATE auth_action_tokens SET invalidated_at=? WHERE id=? AND consumed_at IS NULL')
         .bind(new Date().toISOString(), action.tokenId).run();
       console.error('auth_password_reset_email_delivery_failed');
-      return json({ ok: true, message: 'If the account exists, a password reset email will be sent.' }, 202);
+      return json({ ok: true, accepted: true, message: 'If the account exists, a password reset email will be sent.' }, 202);
     }
     await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'auth.password_reset_requested','user',?,'success')")
       .bind(crypto.randomUUID(), user.id, user.id).run();
   }
-  return json({ ok: true, message: 'If the account exists, a password reset email will be sent.' }, 202);
+  return json({ ok: true, accepted: true, message: 'If the account exists, a password reset email will be sent.' }, 202);
 }
 async function handleResetPassword(request, env) {
   if (!originAllowed(request, env)) return json({ error: 'origin_not_allowed' }, 403);
@@ -423,7 +423,7 @@ async function handleResetPassword(request, env) {
       .bind(now, tokenHash, now)
   ]);
   if (!result?.[0]?.results?.length) return json({ error: 'invalid_or_expired_token_or_password' }, 400);
-  return json({ ok: true, message: 'password_reset_complete' });
+  return json({ ok: true, passwordChanged: true, message: 'password_reset_complete' });
 }
 async function handleLogin(request, env) {
   if (!originAllowed(request, env)) return json({ error: 'origin_not_allowed' }, 403);

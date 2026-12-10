@@ -38,7 +38,7 @@ try {
   }
   async function registerDisabled(environment){return post('/auth/register',{email:'x@example.test',password:pwd,displayName:'Test Person'},{environment});}
   const a='alpha@example.test',b='bravo@example.test';
-  expect('register pending', (await register(a)).status===202);
+  const registration=await register(a); expect('register pending and reports verification required', registration.status===202&&registration.body.verificationRequired===true);
   expect('pending cannot log in', (await login(a)).status===401);
   const verifyToken=token('verify-email');
   expect('verification rejects wrong origin',(await post('/auth/verify-email',{token:verifyToken},{from:'https://attacker.example.test'})).status===403);
@@ -61,11 +61,11 @@ try {
   expect('other customer cannot list draft',(await req('/store-drafts',{cookie:cb})).body.stores.length===0);
   expect('other customer cannot edit draft',(await req(`/store-drafts/${draft.body.store.id}`,{method:'PATCH',body:{name:'Hijacked'},cookie:cb,csrf:pb.body.csrfToken})).status===404);
   expect('customer cannot access admin queue',(await req('/admin/store-reviews',{cookie:cb})).status===403);
-  expect('forgot password accepted',(await post('/auth/password/forgot',{email:a})).status===202);
+  const forgot=await post('/auth/password/forgot',{email:a}); expect('forgot password accepted',forgot.status===202&&forgot.body.accepted===true);
   const expired=token('reset-password'); db.prepare("UPDATE auth_action_tokens SET expires_at='2000-01-01T00:00:00.000Z' WHERE purpose='password_reset' AND user_id=(SELECT id FROM users WHERE email=?)").run(a);
   expect('expired reset token rejected',(await post('/auth/password/reset',{token:expired,password:'different-password-123!'})).status===400);
   await post('/auth/password/forgot',{email:a}); const reset=token('reset-password');
-  expect('password reset succeeds',(await post('/auth/password/reset',{token:reset,password:'different-password-123!'})).status===200);
+  const resetResult=await post('/auth/password/reset',{token:reset,password:'different-password-123!'}); expect('password reset succeeds',resetResult.status===200&&resetResult.body.passwordChanged===true);
   expect('reset revokes previous sessions',(await req('/me',{cookie:ca})).status===401);
   expect('old password denied',(await login(a)).status===401);
   expect('new password accepted',(await login(a,'different-password-123!')).status===200);

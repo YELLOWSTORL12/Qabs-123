@@ -1,0 +1,24 @@
+--- a/src/context/AppContext.tsx
++++ b/src/context/AppContext.tsx
+@@ -1324,13 +1324,20 @@
+       return;
+     }
+     try {
+-      await studioApi.register({
++      const registration = await studioApi.register({
+         email: normalizedEmail,
+         password,
+         displayName: name.trim(),
+         businessName: companyName.trim() || null,
+         businessType: 'individual'
+       });
++      if (registration?.verificationRequired === true) {
++        setAuthModalOpen(false);
++        showToast(language === 'ar'
++          ? 'إذا أمكن إنشاء الحساب، ستصلك رسالة للتحقق من البريد. بعدها ستصلك رسالة منفصلة لتعيين كلمة المرور.'
++          : 'If registration can proceed, check your email for verification, followed by a separate password setup link.');
++        return;
++      }
+       const profile = await studioApi.me();
+       if (!profile?.id || !profile?.email) throw new Error('registered_profile_unavailable');
+       applyServerUser(profile, name, companyName);
