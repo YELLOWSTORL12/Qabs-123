@@ -11,7 +11,7 @@ This branch is an incomplete, non-production change. Do not merge or deploy it u
 
 ## Client contract gaps to resolve before integration
 
-- Preview registration returns `verificationRequired: true`, but the AppContext pending-registration change is supplied only as `patches/auth-registration-context.patch`; it has NOT been applied to this branch because the file exceeds the connection input limit. Apply and review it before integration testing. Until then, registration UI still incorrectly expects an immediate session.
+- Preview registration returns `verificationRequired: true`, and AppContext displays a neutral pending-verification message without creating a session. Test the full sequence in an isolated Worker. Older backends without the flag retain the previous immediate-session handling.
 - Preview forgot-password now returns `accepted: true` for both existing and absent accounts, and reset returns `passwordChanged: true` only after success; validate the contract with the actual deployed backend before connecting it.
 - Recovery UI no longer promises a fixed validity period. The preview token lifetime is 30 minutes; confirm policy and messages against the final backend.
 - `applyServerUser` maps server `admin` to UI `super_admin` and all other roles to `merchant`. The UI currently defines only four role values, while the template uses a different role catalogue. Do not equate or silently elevate roles; make a reviewed authorization matrix across both systems.
@@ -24,4 +24,4 @@ Run `node scripts/auth-preview-integration.mjs` on Node 22.5+ (with `--experimen
 - The Studio client permits only its configured same-origin hosts, and currently blocks `preview.qabs1.store`; explicitly review allowed staging hostnames before any preview deployment. No host restriction was relaxed in this branch.
 - Component checks in a local headless browser used mocked API/context; they are not a complete app build, typecheck or end-to-end test.
 
-- **Integration incomplete:** Apply `patches/auth-registration-context.patch` to the branch before building or exercising registration. It has been tested only locally and is not applied to the checked-in AppContext.
+- The archived `patches/auth-registration-context.patch` is superseded: the AppContext change has now been applied in the branch. Do not apply the patch again.
