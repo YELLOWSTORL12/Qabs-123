@@ -1,11 +1,12 @@
 import { previewProductCsvWith } from '../../tools/product-csv-core.mjs';
+import { COUNTRIES } from '../../infrastructure/cloudflare/workers/qabs-digital-portal-staging/countries.mjs';
 const steps=[
   {name:'تفاصيل المتجر',desc:'اسم المتجر ونوعه وبلده ولغته وعملته.',note:'ستُربط هذه الخطوة بإعدادات المتجر الفعلية لاحقًا.'},
   {name:'التصميم والقالب',desc:'اختر قالبًا أو ارفعه أو جهّز تصميمًا بمساعدة الذكاء الاصطناعي.',note:'القوالب والإنشاء بالذكاء الاصطناعي غير موصولة في هذه النسخة.'},
   {name:'المنتجات',desc:'أضف منتجاتك أو استعرض ملف CSV قبل ربط الاستيراد.',note:''},
   {name:'الشحن والتكاملات',desc:'اختر خدمات الشحن والتكاملات المناسبة لنشاطك.',note:'شركات الشحن ومصادر المنتجات غير متصلة في هذه النسخة.'},
   {name:'المدفوعات والاشتراك',desc:'راجع الباقة وخيارات الدفع قبل تفعيل الاشتراك.',note:'لا توجد بوابة دفع أو أسعار مفعّلة في هذه النسخة، ولا يمكن إجراء دفع.'},
-  {name:'مراجعة المتجر',desc:'راجع الإعدادات قبل إكمال ربط لوحة التحكم ونشر المتجر.',note:'المراجعة والنشر غير متاحين قبل اكتمال الربط والاختبارات.'}
+  {name:'مراجعة المتجر',desc:'راجع ما أدخلته مؤقتًا قبل اكتمال ربط المتجر.',note:'المراجعة للتجربة فقط؛ لا يتم حفظ المتجر أو نشره.'}
 ];
 // Catalog names are grounded in workspace-stores-ui-packed.mjs, not a claim of production readiness.
 const sections=[
@@ -41,6 +42,36 @@ function selectSection(i){
  content.replaceChildren();const box=el('div',undefined,'empty');box.append(el('strong','موجود في المستودع · غير مرتبط هنا'),el('p',sections[i].note));content.append(box);
  document.querySelector('.panel').scrollIntoView({block:'start'});
 }
+const draft={name:'',kind:'',language:'',country:'',currency:'',time_zone:''};
+const kindNames={physical:'منتجات فعلية',digital:'منتجات رقمية',mixed:'منتجات مختلطة'};
+const languageNames={ar:'العربية',en:'الإنجليزية'};
+const regionNames=new Intl.DisplayNames(['ar'],{type:'region'});
+function field(form,key,title,options){
+ const label=el('label',title,'field');const control=el(options?'select':'input');control.name=key;control.id='draft-'+key;control.required=true;
+ if(options){const placeholder=el('option','اختر '+title);placeholder.value='';control.append(placeholder);for(const [value,text] of options){const option=el('option',text);option.value=value;control.append(option)}}
+ else{control.type='text';control.maxLength=120;control.placeholder='مثال: متجر الأناقة';control.pattern='[^<>\\x00-\\x1F]+';}
+ control.value=draft[key];control.addEventListener('input',()=>{draft[key]=control.value;if(key==='name')document.querySelector('.store-badge b').textContent=draft.name.trim()||'متجر جديد'});
+ label.append(control);form.append(label);return control;
+}
+function renderIdentity(){
+ const form=el('form',undefined,'setup-form');form.noValidate=false;
+ form.append(el('p','تُحفظ المدخلات في هذه الصفحة مؤقتًا فقط، وستختفي عند إعادة تحميلها.','form-note'));
+ const fields=el('div',undefined,'form-grid');
+ field(fields,'name','اسم المتجر');field(fields,'kind','نوع المتجر',[['physical',kindNames.physical],['digital',kindNames.digital],['mixed',kindNames.mixed]]);
+ field(fields,'language','لغة المتجر',[['ar','العربية'],['en','الإنجليزية']]);
+ field(fields,'country','بلد المنشأة',COUNTRIES.map(v=>[v,regionNames.of(v)]).sort((a,b)=>a[1].localeCompare(b[1],'ar')));
+ field(fields,'currency','العملة',Intl.supportedValuesOf('currency').map(v=>[v,v]));
+ field(fields,'time_zone','المنطقة الزمنية',['UTC',...Intl.supportedValuesOf('timeZone')].map(v=>[v,v]));
+ form.append(fields);const controls=el('div',undefined,'flow-actions'),next=el('button','متابعة إلى التصميم','primary');next.type='submit';controls.append(next);form.append(controls);
+ form.addEventListener('submit',e=>{e.preventDefault();const n=form.querySelector('#draft-name');if(!draft.name.trim()){n.setCustomValidity('أدخل اسم المتجر');n.reportValidity();n.addEventListener('input',()=>n.setCustomValidity(''),{once:true});return}selectStep(1)});content.append(form);
+}
+function renderReview(){
+ const box=el('div',undefined,'review');box.append(el('h3','بيانات المتجر المؤقتة'));
+ const data=[['اسم المتجر',draft.name.trim()],['نوع المتجر',kindNames[draft.kind]],['اللغة',languageNames[draft.language]],['بلد المنشأة',draft.country?regionNames.of(draft.country):''],['العملة',draft.currency],['المنطقة الزمنية',draft.time_zone]];
+ const list=el('dl');for(const [name,value] of data){const row=el('div',undefined,'review-row');row.append(el('dt',name),el('dd',value||'لم يُحدد'));list.append(row)}
+ box.append(list,el('p','هذه مراجعة مؤقتة فقط؛ لم يُنشأ متجر ولم يتم الدفع أو النشر.','form-note'));content.append(box);
+}
+function flowActions(i){const group=el('div',undefined,'flow-actions');if(i>0){const prev=el('button','السابق','secondary');prev.type='button';prev.addEventListener('click',()=>selectStep(i-1));group.append(prev)}if(i<5){const next=el('button',i===4?'مراجعة البيانات':'متابعة','primary');next.type='button';next.addEventListener('click',()=>selectStep(i+1));group.append(next)}content.append(group)}
 function selectStep(i,keepSection=false){
  if(!keepSection)buttons.forEach(b=>b.setAttribute('aria-pressed','false'));
  nav.replaceChildren();steps.forEach((step,n)=>{const b=el('button',undefined,'step');b.type='button';if(n===i)b.setAttribute('aria-current','step');b.append(el('span',String(n+1),'step-num'),el('span',step.name));b.addEventListener('click',()=>selectStep(n));nav.append(b)});
@@ -48,10 +79,12 @@ function selectStep(i,keepSection=false){
  document.querySelector('#section-title').textContent=steps[i].name;
  document.querySelector('#section-description').textContent=steps[i].desc;
  content.replaceChildren();
- if(i!==2){const box=el('div',undefined,'empty');box.append(el('strong','قيد التجهيز'),el('p',steps[i].note));content.append(box);return}
+ if(i===0){renderIdentity();return}
+ if(i===5){renderReview();flowActions(i);return}
+ if(i!==2){const box=el('div',undefined,'empty');box.append(el('strong','قيد التجهيز'),el('p',steps[i].note));content.append(box);flowActions(i);return}
  const area=el('div',undefined,'file-area'), title=el('h3','معاينة ملف المنتجات'), desc=el('p','اختر ملف CSV بفواصل، بحد أقصى ١ ميغابايت و١٠٠٠ صف. لا يتم رفع الملف أو حفظه.');
  const label=el('label','اختيار ملف CSV','file-select');label.htmlFor='csv-file';const input=el('input');input.type='file';input.id='csv-file';input.accept='.csv,text/csv';const status=el('div','','result');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
- area.append(title,desc,label,input,status);content.append(area);
+ area.append(title,desc,label,input,status);content.append(area);flowActions(i);
  let selection=0;input.addEventListener('change',async()=>{const current=++selection;status.replaceChildren();status.classList.remove('error');area.querySelector('.table-wrap')?.remove();const file=input.files?.[0];if(!file)return;
  try{if(file.size>1_000_000)throw Error('size');const text=await file.text();if(current!==selection)return;const data=previewProductCsvWith(window.Papa,text);status.textContent=`تمت قراءة ${data.rows.length} صف. هذه معاينة فقط؛ لم تُضف المنتجات إلى المتجر.`;
  const wrap=el('div',undefined,'table-wrap'),table=el('table'),head=el('thead'),hr=el('tr'),body=el('tbody');for(const h of data.headers)hr.append(el('th',h));head.append(hr);for(const row of data.rows.slice(0,20)){const tr=el('tr');for(const cell of row)tr.append(el('td',cell));body.append(tr)}table.append(head,body);wrap.append(table);area.append(wrap);

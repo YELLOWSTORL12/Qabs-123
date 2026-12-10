@@ -9,6 +9,7 @@ const allowed=new Map([
  ['/prototypes/store-dashboard/index.html',['prototypes/store-dashboard/index.html','text/html; charset=utf-8']],
  ['/prototypes/store-dashboard/style.css',['prototypes/store-dashboard/style.css','text/css; charset=utf-8']],
  ['/prototypes/store-dashboard/app.mjs',['prototypes/store-dashboard/app.mjs','text/javascript; charset=utf-8']],
+ ['/infrastructure/cloudflare/workers/qabs-digital-portal-staging/countries.mjs',['infrastructure/cloudflare/workers/qabs-digital-portal-staging/countries.mjs','text/javascript; charset=utf-8']],
  ['/tools/product-csv-core.mjs',['tools/product-csv-core.mjs','text/javascript; charset=utf-8']],
  ['/third_party/papaparse-5.7.0/papaparse.min.cjs',['third_party/papaparse-5.7.0/papaparse.min.cjs','text/javascript; charset=utf-8']]
 ]);
