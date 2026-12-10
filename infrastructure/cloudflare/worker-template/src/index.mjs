@@ -102,7 +102,7 @@ async function currentSession(request, env) {
   const tokenHash = await sha256(token);
   return env.DB.prepare(`SELECT s.id AS session_id,s.csrf_token,s.expires_at,u.id,u.email,u.display_name,u.business_name,u.business_type,u.status,r.role_key AS role
     FROM sessions s JOIN users u ON u.id=s.user_id JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id
-    WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND u.status='active' AND r.role_key IN (${SESSION_ROLE_KEYS.map(() => '?').join(',')})
+    WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND u.status='active' AND u.email_verified_at IS NOT NULL AND r.role_key IN (${SESSION_ROLE_KEYS.map(() => '?').join(',')})
     ORDER BY CASE r.role_key WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END LIMIT 1`).bind(tokenHash, new Date().toISOString(), ...SESSION_ROLE_KEYS).first();
 }
 
@@ -242,8 +242,8 @@ async function handleLogin(request, env) {
   if (!email || !password || password.length > 128) return json({ error: 'invalid_credentials' }, 400);
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   if (!await rateLimit(env.DB, `login:${email}:${ip}`, 10, 900)) return json({ error: 'too_many_attempts' }, 429);
-  const user = await env.DB.prepare("SELECT id,password_hash,status FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
-  if (!user || user.status !== 'active' || !await verifyPassword(password, user.password_hash)) return json({ error: 'invalid_credentials' }, 401);
+  const user = await env.DB.prepare("SELECT id,password_hash,status,email_verified_at FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
+  if (!user || user.status !== 'active' || !user.email_verified_at || !await verifyPassword(password, user.password_hash)) return json({ error: 'invalid_credentials' }, 401);
   const session = await createSession(env.DB, user.id);
   await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,resource_type,resource_id,outcome) VALUES(?,?,'auth.login','user',?,'success')").bind(crypto.randomUUID(), user.id, user.id).run();
   return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(session.token, env) });
@@ -282,7 +282,7 @@ export default {
     if (submitStoreMatch && request.method === 'POST') return handleSubmitStoreDraft(request, env, submitStoreMatch[1]);
     if (request.method === 'POST' && path === '/auth/register') return handleRegister(request, env);
     if (request.method === 'POST' && path === '/auth/login') return handleLogin(request, env);
-    if (request.method === 'GET' && path === '/me') return handleMe(request, env);
+    if (request.method === 'GET' && (path === '/me' || path === '/auth/me')) return handleMe(request, env);
     if (request.method === 'POST' && path === '/auth/logout') return handleLogout(request, env);
     if (request.method === 'POST' && path === '/auth/password/forgot') return json({ error: 'password_recovery_not_configured' }, 503);
     if (request.method === 'POST' && path === '/auth/password/reset') return json({ error: 'password_recovery_not_configured' }, 503);
