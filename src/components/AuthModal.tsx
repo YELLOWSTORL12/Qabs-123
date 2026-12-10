@@ -242,6 +242,9 @@ export const AuthModal: React.FC = () => {
               </div>
 
 
+              <p className="text-xs text-slate-400">
+                {isAr ? 'قد يُطلب منك بعد تأكيد البريد تعيين كلمة مرور نهائية عبر رسالة منفصلة.' : 'After email verification, you may need to set your final password using a separate email.'}
+              </p>
               <button
                 type="submit"
                 disabled={isSubmitting}
@@ -257,8 +260,8 @@ export const AuthModal: React.FC = () => {
             <form onSubmit={handleRecoverSubmit} className="space-y-4">
               <p className="text-xs text-slate-300 leading-relaxed">
                 {isAr
-                  ? 'أدخل بريد حسابك. إذا كان الحساب موجوداً وكان إرسال البريد متاحاً، فسيصلك رابط صالح لمدة 15 دقيقة.'
-                  : 'Enter your account email. If the account exists and email delivery is available, a 15-minute reset link will be sent.'}
+                  ? 'أدخل بريد حسابك. إذا كان الحساب موجوداً وكان إرسال البريد متاحاً، فسيصلك رابط صالح لمدة محدودة.'
+                  : 'Enter your account email. If the account exists and email delivery is available, a time-limited reset link will be sent.'}
               </p>
 
               <div>

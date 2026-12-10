@@ -18,6 +18,8 @@ import { NewStoreModal } from './components/NewStoreModal.tsx';
 import { AIChatModal } from './components/AIChatModal.tsx';
 import { AuthModal } from './components/AuthModal.tsx';
 import { ResetPasswordView } from './components/ResetPasswordView.tsx';
+import { VerifyEmailView } from './components/VerifyEmailView.tsx';
+import { parseAuthAction } from './services/authLinks.mjs';
 import { ContentEditorModal } from './components/ContentEditorModal.tsx';
 import { Footer } from './components/Footer.tsx';
 import { LocalBackupButton } from './components/LocalBackupButton.tsx';
@@ -25,12 +27,7 @@ import { CheckCircle } from 'lucide-react';
 
 const MainLayout: React.FC = () => {
   const { mode, toastMessage, language, workspaceStorageBlocked, setMode, setAuthModalOpen, setAuthMode } = useApp();
-  const readResetToken = () => {
-    const prefix = '#/reset-password/';
-    const value = window.location.hash.startsWith(prefix) ? window.location.hash.slice(prefix.length) : '';
-    return value.length === 64 && [...value].every(char => '0123456789abcdefABCDEF'.includes(char)) ? value : '';
-  };
-  const [resetToken, setResetToken] = useState(readResetToken);
+  const [authAction, setAuthAction] = useState(() => parseAuthAction(window.location.hash));
 
   // Deep links must open the matching authentication screen; otherwise /login
   // renders the public showcase with a closed modal and appears non-functional.
@@ -52,14 +49,14 @@ const MainLayout: React.FC = () => {
   }, [setMode, setAuthMode, setAuthModalOpen]);
 
   useEffect(() => {
-    const syncResetRoute = () => setResetToken(readResetToken());
-    window.addEventListener('hashchange', syncResetRoute);
-    return () => window.removeEventListener('hashchange', syncResetRoute);
+    const syncAuthRoute = () => setAuthAction(parseAuthAction(window.location.hash));
+    window.addEventListener('hashchange', syncAuthRoute);
+    return () => window.removeEventListener('hashchange', syncAuthRoute);
   }, []);
 
   const returnToLogin = () => {
     window.location.hash = '#/home';
-    setResetToken('');
+    setAuthAction(null);
     setAuthMode('login');
     setAuthModalOpen(true);
   };
@@ -76,7 +73,8 @@ const MainLayout: React.FC = () => {
     setFormationModalOpen(true);
   };
 
-  if (resetToken) return <ResetPasswordView token={resetToken} onBackToLogin={returnToLogin} />;
+  if (authAction?.type === 'reset') return <ResetPasswordView token={authAction.token} onBackToLogin={returnToLogin} />;
+  if (authAction?.type === 'verify') return <VerifyEmailView token={authAction.token} onBackToLogin={returnToLogin} />;
 
   return (
     <div className="min-h-screen bg-[#F7FAFA] dark:bg-[#03131D] text-[#003E52] dark:text-slate-100 flex flex-col font-sans transition-colors selection:bg-[#00A896]/25 selection:text-[#003445] dark:selection:text-white">

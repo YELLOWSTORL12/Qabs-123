@@ -11,14 +11,19 @@ export const ResetPasswordView: React.FC<Props> = ({ token, onBackToLogin }) => 
   const [confirmation, setConfirmation] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [complete, setComplete] = useState(false);
+  const [failed, setFailed] = useState(false);
   const validToken = /^[a-f0-9]{64}$/i.test(token);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!validToken || password.length < 12 || password.length > 128 || password !== confirmation || submitting) return;
     setSubmitting(true);
+    setFailed(false);
     try {
-      setComplete(await resetPassword(token, password));
+      const changed = await resetPassword(token, password);
+      setComplete(changed);
+      setFailed(!changed);
+      if (changed) { setPassword(''); setConfirmation(''); window.history.replaceState(null, '', window.location.pathname + window.location.search); }
     } finally {
       setSubmitting(false);
     }
@@ -31,7 +36,7 @@ export const ResetPasswordView: React.FC<Props> = ({ token, onBackToLogin }) => 
           <div className="rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-3 text-[#D4AF37]"><ShieldCheck className="h-6 w-6" /></div>
           <div>
             <h1 className="text-lg font-bold">{isAr ? 'إعادة تعيين كلمة المرور' : 'Reset your password'}</h1>
-            <p className="text-xs text-slate-400">{isAr ? 'رابط آمن لمرة واحدة وصالح لمدة 15 دقيقة' : 'Secure single-use link, valid for 15 minutes'}</p>
+            <p className="text-xs text-slate-400">{isAr ? 'رابط آمن لمرة واحدة وصالح لمدة محدودة' : 'Secure single-use link, valid for a limited time'}</p>
           </div>
         </div>
         {!validToken ? (
@@ -56,6 +61,7 @@ export const ResetPasswordView: React.FC<Props> = ({ token, onBackToLogin }) => 
               {isAr ? 'تأكيد كلمة المرور' : 'Confirm password'}
               <input type="password" required minLength={12} maxLength={128} autoComplete="new-password" value={confirmation} onChange={e => setConfirmation(e.target.value)} className="mt-2 w-full rounded-lg border border-cyan-950 bg-[#051724] px-3 py-3 text-sm text-white outline-none focus:border-[#D4AF37]" />
             </label>
+            {failed && <p role="alert" className="text-xs text-red-300">{isAr ? 'تعذر تغيير كلمة المرور. قد يكون الرابط منتهيًا أو مستخدمًا؛ اطلب رابطًا جديدًا.' : 'Could not change the password. The link may have expired or been used; request a new link.'}</p>}
             {confirmation && password !== confirmation && <p className="text-xs text-red-300">{isAr ? 'كلمتا المرور غير متطابقتين.' : 'Passwords do not match.'}</p>}
             <p className="text-xs text-slate-400">{isAr ? 'استخدم 12 حرفاً على الأقل.' : 'Use at least 12 characters.'}</p>
             <button disabled={submitting || password.length < 12 || password !== confirmation} type="submit" className="w-full rounded-lg bg-gradient-to-r from-[#D4AF37] to-[#F3E5AB] px-4 py-3 text-sm font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-50">{submitting ? (isAr ? 'جارٍ التحقق...' : 'Verifying...') : (isAr ? 'تغيير كلمة المرور' : 'Change password')}</button>
