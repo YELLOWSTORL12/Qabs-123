@@ -53,3 +53,12 @@ test('email delivery failure does not verify account or leave a usable challenge
 test('email code cannot create a new account with registration disabled',async()=>{
  const {raw,env}=setup();Object.assign(env,{EMAIL_LOGIN_ENABLED:'true',RESEND_API_KEY:'synthetic-test-only',MAIL_FROM:'test@example.invalid'});let sent='';const old=globalThis.fetch;globalThis.fetch=async(u,o)=>{sent=JSON.parse(o.body).text;return new Response('ok',{status:200})};try{let r=await worker.fetch(req('/workspace/api/auth/email/start','POST',{email:'new@example.invalid'}),env);assert.equal(r.status,200);const d=await r.json(),cookie=r.headers.get('set-cookie').split(';')[0],code=sent.match(/Sign-in code: (\d{8})/)[1];r=await worker.fetch(req('/workspace/api/auth/email/verify','POST',{challenge_id:d.challenge_id,code},{Cookie:cookie}),env);assert.equal(r.status,401);assert.equal(raw.prepare('SELECT count(*) n FROM users').get().n,2)}finally{globalThis.fetch=old}
 });
+
+
+test('deployed stores gateway prefixed Studio paths resolve without redirects',async()=>{
+ const {env}=setup();let r=await worker.fetch(req('/studio/workspace/login'),env);assert.equal(r.status,200);assert.match(r.headers.get('content-type'),/html/);
+ r=await worker.fetch(req('/studio/workspace/app.js'),env);assert.equal(r.status,200);assert.match(r.headers.get('content-type'),/javascript/);new Script(await r.text());
+ r=await worker.fetch(req('/studio/workspace/api/auth/login','POST',{email:'verified@example.invalid',password:pass}),env);assert.equal(r.status,200);const cookie=r.headers.get('set-cookie').split(';')[0];
+ r=await worker.fetch(req('/studio/workspace/api/me','GET',null,{Cookie:cookie}),env);assert.equal(r.status,200);const user=await r.json();assert.equal(user.id,'verified');
+ r=await worker.fetch(req('/studio/workspace/api/auth/logout','POST',{}, {Cookie:cookie,'X-CSRF-Token':user.csrf}),env);assert.equal(r.status,200);
+});
