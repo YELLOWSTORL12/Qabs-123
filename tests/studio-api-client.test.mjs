@@ -170,3 +170,39 @@ test('store draft update and submit use owner API routes with CSRF protection', 
   assert.equal(calls[2].options.method, 'POST');
   assert.ok(calls.slice(1).every(call => new Headers(call.options.headers).get('X-CSRF-Token') === 'csrf-store'));
 });
+
+test('email verification posts same-origin without requiring a session', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => { calls.push({url, options}); return json(200, {ok:true}); } });
+  await api.verifyEmail('a'.repeat(64));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, '/studio/api/auth/verify-email');
+  assert.equal(calls[0].options.method, 'POST');
+  assert.equal(calls[0].options.credentials, 'same-origin');
+  assert.deepEqual(JSON.parse(calls[0].options.body), {token:'a'.repeat(64)});
+  assert.equal(new Headers(calls[0].options.headers).has('X-CSRF-Token'), false);
+});
+
+test('authentication rejects successful HTML responses from a misrouted gateway', async () => {
+  const html = {ok:true,status:200,headers:{get:()=> 'text/html; charset=utf-8'}};
+  const api = createStudioApi({fetchImpl: async () => html});
+  for (const call of [() => api.me(), () => api.login({email:'person@example.test',password:'test'}), () => api.verifyEmail('a'.repeat(64))]) {
+    await assert.rejects(call(), e => e instanceof StudioApiError && e.message === 'invalid_auth_api_response');
+  }
+});
+
+test('an HTML session response clears any previous CSRF token', async () => {
+  let calls = 0;
+  const api = createStudioApi({fetchImpl: async (url) => {
+    if (url.endsWith('/me')) {
+      calls++;
+      if (calls === 1) return json(200, {csrfToken:'csrf-test-only'});
+      return {ok:true,status:200,headers:{get:()=> 'text/html'}};
+    }
+    throw new Error('mutation should be blocked');
+  }});
+  await api.me();
+  await assert.rejects(api.me(), e => e.message === 'invalid_auth_api_response');
+  await assert.rejects(api.createRequest({title:'blocked'}), e => e.message === 'invalid_auth_api_response');
+  assert.equal(calls,3);
+});

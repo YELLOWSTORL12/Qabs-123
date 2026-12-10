@@ -10,7 +10,7 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     if (locationLike?.hostname && !allowedHosts.includes(locationLike.hostname)) { throw new Error('Studio API client is restricted to approved same-origin QABS hosts'); }
     const upperMethod = method.toUpperCase();
     const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(upperMethod);
-    const preSessionAuth = ['/auth/login', '/auth/register', '/auth/password/forgot', '/auth/password/reset'].includes(path);
+    const preSessionAuth = ['/auth/login', '/auth/register', '/auth/verify-email', '/auth/password/forgot', '/auth/password/reset'].includes(path);
     const requestHeaders = new Headers({ Accept: 'application/json', ...headers });
     if (body !== undefined) requestHeaders.set('Content-Type', 'application/json');
     if (mutating && !preSessionAuth) {
@@ -24,7 +24,13 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const contentType = response.headers?.get?.('content-type') || '';
-    const payload = contentType.includes('application/json') ? await response.json() : null;
+    // A gateway can return the SPA HTML with status 200 for an API path.
+    // Never treat that as a successful authentication response.
+    if (response.ok && (path.startsWith('/auth/') || path === '/me') && !contentType.toLowerCase().includes('application/json')) {
+      csrfToken = null;
+      throw new StudioApiError('invalid_auth_api_response', response.status, null);
+    }
+    const payload = contentType.toLowerCase().includes('application/json') ? await response.json() : null;
     if (response.status === 401) csrfToken = null;
     if (!response.ok) {
       throw new StudioApiError(payload?.message || payload?.error || `Studio API request failed (${response.status})`, response.status, payload);
@@ -41,6 +47,7 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
     me,
     login: credentials => { csrfToken = null; return request('/auth/login', { method: 'POST', body: credentials }); },
     register: details => { csrfToken = null; return request('/auth/register', { method: 'POST', body: details }); },
+    verifyEmail: token => request('/auth/verify-email', { method: 'POST', body: { token } }),
     requestPasswordReset: email => request('/auth/password/forgot', { method: 'POST', body: { email } }),
     resetPassword: ({ token, password }) => request('/auth/password/reset', { method: 'POST', body: { token, password } }),
     logout: async () => { const result = await request('/auth/logout', { method: 'POST', body: {} }); csrfToken = null; return result; },
