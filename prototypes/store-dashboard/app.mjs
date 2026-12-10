@@ -1,4 +1,5 @@
 import { previewProductCsvWith } from '../../tools/product-csv-core.mjs';
+import { getTemplates } from '../../infrastructure/cloudflare/workers/qabs-digital-portal-staging/templates-packed.mjs';
 import { COUNTRIES } from '../../infrastructure/cloudflare/workers/qabs-digital-portal-staging/countries.mjs';
 const steps=[
   {name:'تفاصيل المتجر',desc:'اسم المتجر ونوعه وبلده ولغته وعملته.',note:'ستُربط هذه الخطوة بإعدادات المتجر الفعلية لاحقًا.'},
@@ -42,7 +43,8 @@ function selectSection(i){
  content.replaceChildren();const box=el('div',undefined,'empty');box.append(el('strong','موجود في المستودع · غير مرتبط هنا'),el('p',sections[i].note));content.append(box);
  document.querySelector('.panel').scrollIntoView({block:'start'});
 }
-const draft={name:'',kind:'',language:'',country:'',currency:'',time_zone:''};
+const draft={name:'',kind:'',language:'',country:'',currency:'',time_zone:'',template_key:''};
+let templateCatalog=[];
 const kindNames={physical:'منتجات فعلية',digital:'منتجات رقمية',mixed:'منتجات مختلطة'};
 const languageNames={ar:'العربية',en:'الإنجليزية'};
 const regionNames=new Intl.DisplayNames(['ar'],{type:'region'});
@@ -65,9 +67,20 @@ function renderIdentity(){
  form.append(fields);const controls=el('div',undefined,'flow-actions'),next=el('button','متابعة إلى التصميم','primary');next.type='submit';controls.append(next);form.append(controls);
  form.addEventListener('submit',e=>{e.preventDefault();const n=form.querySelector('#draft-name');if(!draft.name.trim()){n.setCustomValidity('أدخل اسم المتجر');n.reportValidity();n.addEventListener('input',()=>n.setCustomValidity(''),{once:true});return}selectStep(1)});content.append(form);
 }
+async function renderTemplates(){
+ const host=el('div',undefined,'templates'),intro=el('p','اختر قالبًا من القائمة الموجودة في المستودع أو تخطَّ هذه الخطوة. الاختيار مؤقت ولا يطبّق قالبًا على متجر حقيقي.','form-note');
+ const searchLabel=el('label','ابحث عن قالب','field'),search=el('input');search.type='search';search.placeholder='مثال: أزياء أو إلكترونيات';searchLabel.append(search);
+ const status=el('p','جارٍ تحميل القوالب…','form-note');status.setAttribute('role','status');const cards=el('div',undefined,'template-grid');
+ const extras=el('div',undefined,'template-extras');for(const [title,note] of [['إنشاء قالب بالذكاء الاصطناعي','قيد التجهيز — الخدمة غير متصلة'],['رفع قالب','قيد التجهيز — الرفع غير متاح بعد']]){const item=el('div',undefined,'template-extra');item.append(el('strong',title),el('small',note));extras.append(item)}
+ const skip=el('button','تخطي واختيار لاحقًا','skip-template');skip.type='button';skip.addEventListener('click',()=>{draft.template_key='';selectStep(2)});host.append(intro,searchLabel,status,cards,extras,skip);content.append(host);
+ const update=()=>{cards.replaceChildren();const q=search.value.trim().toLocaleLowerCase('ar');const filtered=templateCatalog.filter(t=>t.ar.toLocaleLowerCase('ar').includes(q));status.textContent=filtered.length?`عدد القوالب: ${filtered.length}`:'لا توجد قوالب مطابقة.';
+ for(const t of filtered){const label=el('label',undefined,'template-card'),radio=el('input');radio.type='radio';radio.name='template';radio.value=t.key;radio.checked=draft.template_key===t.key;radio.addEventListener('change',()=>{draft.template_key=t.key});const body=el('span',undefined,'template-body');body.append(el('strong',t.ar),el('small','قالب موجود في المستودع'));label.append(radio,body);cards.append(label)}};
+ search.addEventListener('input',update);
+ try{const result=await getTemplates();templateCatalog=(Array.isArray(result.catalog)?result.catalog:[]).filter(t=>typeof t.key==='string'&&/^qabs-[a-z]+$/.test(t.key)&&typeof t.ar==='string'&&t.ar.length<=100).slice(0,100).map(t=>({key:t.key,ar:t.ar}));if(!host.isConnected)return;update()}catch{if(host.isConnected)status.textContent='تعذّر تحميل قائمة القوالب في النسخة المحلية.'}
+}
 function renderReview(){
  const box=el('div',undefined,'review');box.append(el('h3','بيانات المتجر المؤقتة'));
- const data=[['اسم المتجر',draft.name.trim()],['نوع المتجر',kindNames[draft.kind]],['اللغة',languageNames[draft.language]],['بلد المنشأة',draft.country?regionNames.of(draft.country):''],['العملة',draft.currency],['المنطقة الزمنية',draft.time_zone]];
+ const data=[['اسم المتجر',draft.name.trim()],['نوع المتجر',kindNames[draft.kind]],['اللغة',languageNames[draft.language]],['بلد المنشأة',draft.country?regionNames.of(draft.country):''],['العملة',draft.currency],['المنطقة الزمنية',draft.time_zone],['القالب',templateCatalog.find(t=>t.key===draft.template_key)?.ar||'']];
  const list=el('dl');for(const [name,value] of data){const row=el('div',undefined,'review-row');row.append(el('dt',name),el('dd',value||'لم يُحدد'));list.append(row)}
  box.append(list,el('p','هذه مراجعة مؤقتة فقط؛ لم يُنشأ متجر ولم يتم الدفع أو النشر.','form-note'));content.append(box);
 }
@@ -80,6 +93,7 @@ function selectStep(i,keepSection=false){
  document.querySelector('#section-description').textContent=steps[i].desc;
  content.replaceChildren();
  if(i===0){renderIdentity();return}
+ if(i===1){renderTemplates();flowActions(i);return}
  if(i===5){renderReview();flowActions(i);return}
  if(i!==2){const box=el('div',undefined,'empty');box.append(el('strong','قيد التجهيز'),el('p',steps[i].note));content.append(box);flowActions(i);return}
  const area=el('div',undefined,'file-area'), title=el('h3','معاينة ملف المنتجات'), desc=el('p','اختر ملف CSV بفواصل، بحد أقصى ١ ميغابايت و١٠٠٠ صف. لا يتم رفع الملف أو حفظه.');
