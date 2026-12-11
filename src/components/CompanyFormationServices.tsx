@@ -66,7 +66,7 @@ export const CompanyFormationServices: React.FC<{ isArabic: boolean }> = ({ isAr
  const t = (ar:string,en:string) => isArabic ? ar : en;
  const loadRequests = async () => {
   try {
-   const data = await studioApi.listServiceRequests();
+   const data = await studioApi.listServiceRequests({});
    setRequests(Array.isArray(data.requests) ? data.requests.filter((r:RequestRow)=>services.some(s=>s.key===r.service)) : []);
   } catch(e) { setError(e instanceof Error ? e.message : t('تعذّر تحميل الطلبات.','Could not load requests.')); }
  };
