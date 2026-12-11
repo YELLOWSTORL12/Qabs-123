@@ -1,3 +1,4 @@
+import { handleGuestPreview } from './guestPreviewWorkspace.mjs';
 import { createStoreMemberHandler, validateStoreMemberInput as validateStoreMemberInputImpl } from './adminPermissions.mjs';
 import { createFinancialInstrumentHandler, validateFinancialInstrumentInput as validateFinancialInstrumentInputImpl } from './financeInstruments.mjs';
 import { createOperationsHandler } from './operations.mjs';
@@ -754,6 +755,8 @@ const handlePayments = createPaymentHandler({ json, readJson, mutationSession, c
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const guestPreviewResponse = await handleGuestPreview(request, env);
+    if (guestPreviewResponse) return guestPreviewResponse;
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Allow': 'GET, POST, OPTIONS', 'Cache-Control': 'no-store' } });
     if (url.pathname === '/health' && request.method === 'GET') return json({ service: 'QABS Preview Auth API', environment: env.APP_ENV || 'preview', productionReady: false });
     if (url.pathname.startsWith('/studio/api/')) {
