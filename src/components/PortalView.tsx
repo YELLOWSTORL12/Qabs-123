@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { CompanyFormationServices } from './CompanyFormationServices.tsx';
 import { useApp } from '../context/AppContext.tsx';
 import {
   LayoutDashboard,
@@ -2104,6 +2105,7 @@ export const PortalView: React.FC<PortalViewProps> = ({ onOpenStoreModal, onOpen
           {/* SECTION: COMPANY FORMATION (تأسيس الشركات والوثائق الرسمية) */}
           {activeTab === 'company_formation' && (
             <div className="space-y-6">
+              <CompanyFormationServices isArabic={isAr} />
               {/* Top Banner & Corporate KPIs */}
               <div className="bg-white dark:bg-[#071D2B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
