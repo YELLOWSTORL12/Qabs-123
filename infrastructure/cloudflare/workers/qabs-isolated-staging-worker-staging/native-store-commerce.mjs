@@ -9,6 +9,8 @@ const TABLES = [
   "CREATE TABLE IF NOT EXISTS native_store_media (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, product_id TEXT NOT NULL REFERENCES native_store_products(id) ON DELETE CASCADE, object_key TEXT NOT NULL, alt_text TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS native_inventory_locations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, name TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(store_id,name))",
   "CREATE TABLE IF NOT EXISTS native_inventory_levels (tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, location_id TEXT NOT NULL REFERENCES native_inventory_locations(id) ON DELETE CASCADE, variant_id TEXT NOT NULL REFERENCES native_store_variants(id) ON DELETE CASCADE, quantity INTEGER NOT NULL DEFAULT 0 CHECK(quantity>=0), revision INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL, PRIMARY KEY(location_id,variant_id))",
+  "CREATE TABLE IF NOT EXISTS native_inventory_movements (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, location_id TEXT NOT NULL REFERENCES native_inventory_locations(id) ON DELETE CASCADE, variant_id TEXT NOT NULL REFERENCES native_store_variants(id) ON DELETE CASCADE, actor_id TEXT NOT NULL REFERENCES staging_users(id) ON DELETE RESTRICT, delta INTEGER NOT NULL CHECK(delta<>0), quantity_before INTEGER NOT NULL CHECK(quantity_before>=0), quantity_after INTEGER NOT NULL CHECK(quantity_after>=0), reason TEXT NOT NULL, idempotency_key TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(tenant_id,idempotency_key))",
+  "CREATE INDEX IF NOT EXISTS idx_native_inventory_movements_store ON native_inventory_movements(tenant_id,store_id,created_at DESC)",
   "CREATE TABLE IF NOT EXISTS native_store_customers (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, email TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(store_id,email))",
   "CREATE INDEX IF NOT EXISTS idx_native_customers_store ON native_store_customers(tenant_id,store_id,created_at DESC)",
   "CREATE TABLE IF NOT EXISTS native_store_orders (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES staging_tenants(id) ON DELETE CASCADE, store_id TEXT NOT NULL REFERENCES staging_stores(id) ON DELETE CASCADE, customer_id TEXT REFERENCES native_store_customers(id) ON DELETE SET NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','processing','fulfilled','cancelled')), payment_status TEXT NOT NULL DEFAULT 'unpaid' CHECK(payment_status IN ('unpaid','not_applicable')), total_cents INTEGER NOT NULL CHECK(total_cents>=0), currency TEXT NOT NULL CHECK(length(currency)=3), revision INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
@@ -105,16 +107,54 @@ export async function nativeStoreCommerceRoute(request,env,url){
    const orderId=id('ord'),ts=now();await env.DB.prepare("INSERT INTO native_store_orders(id,tenant_id,store_id,status,payment_status,total_cents,currency,created_at,updated_at) VALUES(?1,?2,?3,'pending','unpaid',?4,?5,?6,?6)").bind(orderId,tenant,storeId,total,currency,ts).run();
    await log(env.DB,tenant,storeId,user.id,'order.created','order',orderId,{paymentEnabled:false});return json({order:{id:orderId,status:'pending',payment_status:'unpaid',total_cents:total,currency,revision:1},paymentsEnabled:false},201);
   }
+  if(resource==='locations'&&request.method==='GET'){
+   const result=await env.DB.prepare('SELECT id,name,created_at FROM native_inventory_locations WHERE tenant_id=?1 AND store_id=?2 ORDER BY created_at ASC').bind(tenant,storeId).all();
+   return json({locations:result.results||[]});
+  }
   if(resource==='inventory'&&request.method==='GET'){
-   const result=await env.DB.prepare('SELECT l.location_id,l.variant_id,l.quantity,l.revision,l.updated_at FROM native_inventory_levels l WHERE l.tenant_id=?1 AND l.store_id=?2 ORDER BY l.updated_at DESC LIMIT 100').bind(tenant,storeId).all();return json({levels:result.results||[]});
+   const result=await env.DB.prepare('SELECT l.location_id,loc.name AS location_name,l.variant_id,v.sku,v.product_id,p.title AS product_title,l.quantity,l.revision,l.updated_at FROM native_inventory_levels l JOIN native_inventory_locations loc ON loc.id=l.location_id AND loc.tenant_id=l.tenant_id AND loc.store_id=l.store_id JOIN native_store_variants v ON v.id=l.variant_id AND v.tenant_id=l.tenant_id AND v.store_id=l.store_id JOIN native_store_products p ON p.id=v.product_id AND p.tenant_id=v.tenant_id AND p.store_id=v.store_id WHERE l.tenant_id=?1 AND l.store_id=?2 ORDER BY l.updated_at DESC LIMIT 100').bind(tenant,storeId).all();
+   return json({levels:result.results||[]});
   }
   if(resource==='inventory'&&request.method==='POST'){
-   const b=await readBody(request),variantId=str(b?.variant_id,100),locationId=str(b?.location_id,100),delta=Number(b?.delta),revision=Number(b?.revision);
-   if(!variantId||!locationId||!Number.isInteger(delta)||delta===0||Math.abs(delta)>100000||!Number.isInteger(revision)||revision<1)return json({error:'INVALID_INVENTORY_ADJUSTMENT'},400);
-   const variant=await env.DB.prepare('SELECT id FROM native_store_variants WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(variantId,tenant,storeId).first();const location=await env.DB.prepare('SELECT id FROM native_inventory_locations WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(locationId,tenant,storeId).first();if(!variant||!location)return json({error:'NOT_FOUND'},404);
-   const changed=await env.DB.prepare('UPDATE native_inventory_levels SET quantity=quantity+?1,revision=revision+1,updated_at=?2 WHERE tenant_id=?3 AND store_id=?4 AND location_id=?5 AND variant_id=?6 AND revision=?7 AND quantity+?1>=0').bind(delta,now(),tenant,storeId,locationId,variantId,revision).run();
-   if(!changed.meta?.changes)return json({error:'REVISION_CONFLICT_OR_INSUFFICIENT_STOCK'},409);
-   await log(env.DB,tenant,storeId,user.id,'inventory.adjusted','inventory',variantId,{delta,revision:revision+1});return json({ok:true,revision:revision+1});
+   const b=await readBody(request),variantId=str(b?.variant_id,100),locationId=str(b?.location_id,100),delta=Number(b?.delta),revision=Number(b?.revision),reason=str(b?.reason,240),key=str(request.headers.get('idempotency-key'),120);
+   if(!variantId||!locationId||!Number.isInteger(delta)||delta===0||Math.abs(delta)>100000||!Number.isInteger(revision)||revision<1||!reason||!key)return json({error:'INVALID_INVENTORY_ADJUSTMENT'},400);
+   const variant=await env.DB.prepare('SELECT id FROM native_store_variants WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(variantId,tenant,storeId).first();
+   const location=await env.DB.prepare('SELECT id FROM native_inventory_locations WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(locationId,tenant,storeId).first();
+   if(!variant||!location)return json({error:'NOT_FOUND'},404);
+   const replay=await env.DB.prepare('SELECT variant_id,location_id,delta,quantity_after FROM native_inventory_movements WHERE tenant_id=?1 AND idempotency_key=?2').bind(tenant,key).first();
+   if(replay)return replay.variant_id===variantId&&replay.location_id===locationId&&replay.delta===delta?json({ok:true,replayed:true,quantity:replay.quantity_after}):json({error:'IDEMPOTENCY_CONFLICT'},409);
+   const current=await env.DB.prepare('SELECT quantity,revision FROM native_inventory_levels WHERE tenant_id=?1 AND store_id=?2 AND location_id=?3 AND variant_id=?4').bind(tenant,storeId,locationId,variantId).first();
+   if(!current)return json({error:'INVENTORY_LEVEL_NOT_INITIALIZED'},409);
+   const after=current.quantity+delta;if(after<0)return json({error:'INSUFFICIENT_STOCK'},409);
+   const ts=now(),movementId=id('mov');
+   const results=await env.DB.batch([
+    env.DB.prepare('UPDATE native_inventory_levels SET quantity=?1,revision=revision+1,updated_at=?2 WHERE tenant_id=?3 AND store_id=?4 AND location_id=?5 AND variant_id=?6 AND revision=?7 AND quantity=?8').bind(after,ts,tenant,storeId,locationId,variantId,revision,current.quantity),
+    env.DB.prepare('INSERT INTO native_inventory_movements(id,tenant_id,store_id,location_id,variant_id,actor_id,delta,quantity_before,quantity_after,reason,idempotency_key,created_at) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12 WHERE EXISTS(SELECT 1 FROM native_inventory_levels WHERE tenant_id=?2 AND store_id=?3 AND location_id=?4 AND variant_id=?5 AND revision=?13 AND quantity=?9)').bind(movementId,tenant,storeId,locationId,variantId,user.id,delta,current.quantity,after,reason,key,ts,revision+1)
+   ]);
+   if(!results[0].meta?.changes)return json({error:'REVISION_CONFLICT'},409);
+   await log(env.DB,tenant,storeId,user.id,'inventory.adjusted','inventory',variantId,{delta,quantityBefore:current.quantity,quantityAfter:after,reason,movementId});
+   return json({ok:true,quantity:after,revision:revision+1,movementId});
+  }
+  if(resource==='inventory'&&parts[5]==='movements'&&request.method==='GET'){
+   const {limit,offset}=page(url);
+   const result=await env.DB.prepare('SELECT id,location_id,variant_id,delta,quantity_before,quantity_after,reason,actor_id,created_at FROM native_inventory_movements WHERE tenant_id=?1 AND store_id=?2 ORDER BY created_at DESC LIMIT ?3 OFFSET ?4').bind(tenant,storeId,limit,offset).all();
+   return json({movements:result.results||[],limit,offset});
+  }
+  if(resource==='inventory'&&parts[5]==='levels'&&request.method==='POST'){
+   const b=await readBody(request),variantId=str(b?.variant_id,100),locationId=str(b?.location_id,100),quantity=Number(b?.quantity),reason=str(b?.reason||'Initial stock',240),key=str(request.headers.get('idempotency-key'),120);
+   if(!variantId||!locationId||!Number.isInteger(quantity)||quantity<0||quantity>100000||!reason||!key)return json({error:'INVALID_INITIAL_STOCK'},400);
+   const variant=await env.DB.prepare('SELECT id FROM native_store_variants WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(variantId,tenant,storeId).first();
+   const location=await env.DB.prepare('SELECT id FROM native_inventory_locations WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(locationId,tenant,storeId).first();
+   if(!variant||!location)return json({error:'NOT_FOUND'},404);
+   const old=await env.DB.prepare('SELECT id,quantity FROM native_inventory_levels WHERE tenant_id=?1 AND store_id=?2 AND location_id=?3 AND variant_id=?4').bind(tenant,storeId,locationId,variantId).first();
+   if(old)return json({error:'INVENTORY_LEVEL_EXISTS',quantity:old.quantity},409);
+   const ts=now(),movementId=id('mov'),levelId=id('lvl');
+   await env.DB.batch([
+    env.DB.prepare('INSERT INTO native_inventory_levels(tenant_id,store_id,location_id,variant_id,quantity,revision,updated_at) VALUES(?1,?2,?3,?4,?5,1,?6)').bind(tenant,storeId,locationId,variantId,quantity,ts),
+    env.DB.prepare('INSERT INTO native_inventory_movements(id,tenant_id,store_id,location_id,variant_id,actor_id,delta,quantity_before,quantity_after,reason,idempotency_key,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,0,?7,?8,?9,?10)').bind(movementId,tenant,storeId,locationId,variantId,user.id,quantity,quantity,reason,key,ts)
+   ]);
+   await log(env.DB,tenant,storeId,user.id,'inventory.initialized','inventory',variantId,{quantity,reason,movementId});
+   return json({ok:true,quantity,revision:1,movementId},201);
   }
   if(resource==='fulfillments'&&request.method==='POST'){
    const b=await readBody(request),orderId=str(b?.order_id,100),status=str(b?.status,20),revision=Number(b?.revision),tracking=str(b?.tracking_ref||'',120);
