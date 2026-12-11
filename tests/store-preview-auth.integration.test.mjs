@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+let DatabaseSync;
+try { ({ DatabaseSync } = await import('node:sqlite')); } catch {}
+
+test('real worker session and CSRF gate protect draft requests on isolated SQLite', { skip: !DatabaseSync }, async () => {
+  const { default: worker } = await import('../infrastructure/cloudflare/worker-template/src/index.mjs');
+  const { submitStorePreviewDraft } = await import('../infrastructure/cloudflare/worker-template/src/storePreviewClient.mjs');
+  const db = new DatabaseSync(':memory:');
+  db.exec(`PRAGMA foreign_keys=ON;
+    CREATE TABLE users(id TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,salt TEXT NOT NULL,iterations INTEGER NOT NULL,role TEXT NOT NULL DEFAULT 'client',email_verified INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL,display_name TEXT NOT NULL DEFAULT '',business_name TEXT,business_type TEXT NOT NULL DEFAULT 'individual',status TEXT NOT NULL DEFAULT 'active',email_verified_at TEXT,updated_at TEXT);
+    CREATE TABLE roles(id TEXT PRIMARY KEY,role_key TEXT NOT NULL UNIQUE,label TEXT NOT NULL);
+    CREATE TABLE user_roles(user_id TEXT NOT NULL REFERENCES users(id),role_id TEXT NOT NULL REFERENCES roles(id),granted_by TEXT REFERENCES users(id),created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),PRIMARY KEY(user_id,role_id));
+    CREATE TABLE sessions(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),token_hash TEXT NOT NULL UNIQUE,csrf_token TEXT NOT NULL,expires_at TEXT NOT NULL,revoked_at TEXT,created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),last_seen_at TEXT);
+    CREATE TABLE service_requests(id TEXT PRIMARY KEY,customer_user_id TEXT NOT NULL REFERENCES users(id),service_key TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','submitted','in_review','needs_information','accepted','rejected','completed','cancelled')),payload_json TEXT NOT NULL DEFAULT '{}',created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
+    CREATE TABLE audit_events(id TEXT PRIMARY KEY,actor_user_id TEXT REFERENCES users(id),action TEXT NOT NULL,resource_type TEXT NOT NULL,resource_id TEXT,outcome TEXT NOT NULL,metadata_json TEXT NOT NULL DEFAULT '{}',created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+    INSERT INTO users(id,email,password_hash,salt,iterations,created_at) VALUES ('u-a','a@example.invalid','hash','salt',100000,'2026-01-01'),('u-b','b@example.invalid','hash','salt',100000,'2026-01-01');
+    INSERT INTO roles VALUES ('customer','customer','Customer');
+    INSERT INTO user_roles(user_id,role_id) VALUES ('u-a','customer'),('u-b','customer');`);
+  const bind = (sql) => ({ bind(...args) { const stmt=db.prepare(sql); return { first: async () => stmt.get(...args) ?? null, all: async () => ({results:stmt.all(...args)}), run: async () => stmt.run(...args) }; } });
+  const env = { APP_ORIGIN:'https://portal.test', APP_ENV:'preview', DB:{ prepare:bind } };
+  const csrfA='A'.repeat(32), csrfB='B'.repeat(32), tokenA='a'.repeat(43), tokenB='b'.repeat(43);
+  const hash = async (value) => Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))).toString('base64url');
+  db.prepare('INSERT INTO sessions(id,user_id,token_hash,csrf_token,expires_at) VALUES (?,?,?,?,?)').run('s-a','u-a',await hash(tokenA),csrfA,'2099-01-01T00:00:00.000Z');
+  db.prepare('INSERT INTO sessions(id,user_id,token_hash,csrf_token,expires_at) VALUES (?,?,?,?,?)').run('s-b','u-b',await hash(tokenB),csrfB,'2099-01-01T00:00:00.000Z');
+  const send=(path,{method='GET',cookie=tokenA,origin='https://portal.test',csrf,body}={})=>worker.fetch(new Request('https://portal.test'+path,{method,headers:{...(cookie?{Cookie:'qabs_preview_session='+cookie}:{}),...(origin?{Origin:origin}:{}),...(csrf?{'X-CSRF-Token':csrf}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})}),env);
+  const payload={service_key:'store.setup',payload:{name:'متجر'}};
+  assert.equal((await send('/studio/api/me',{cookie:null})).status,401);
+  assert.equal((await send('/studio/api/services/requests',{method:'POST',origin:'https://other.test',csrf:csrfA,body:payload})).status,403);
+  assert.equal((await send('/studio/api/services/requests',{method:'POST',body:payload})).status,403);
+  assert.equal((await send('/studio/api/services/requests',{method:'POST',cookie:null,csrf:csrfA,body:payload})).status,401);
+  const transport=(path,options)=>send(path,{method:options.method,csrf:options.headers['X-CSRF-Token'],body:options.body?JSON.parse(options.body):undefined});
+  const form=new FormData(); form.append('name','متجر تجريبي'); form.append('products','خدمات');
+  const result=await submitStorePreviewDraft(form,transport);
+  assert.equal(result.status,'draft');
+  const ownerRead=await send('/studio/api/services/requests/'+result.requestId);
+  assert.equal(ownerRead.status,200); assert.equal((await ownerRead.json()).request.payload.name,'متجر تجريبي');
+  assert.equal((await send('/studio/api/services/requests/'+result.requestId,{cookie:tokenB})).status,404);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM service_requests').get().n,1);
+  db.close();
+});
