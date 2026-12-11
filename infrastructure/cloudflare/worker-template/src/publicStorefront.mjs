@@ -61,7 +61,7 @@ export function createPublicStorefrontHandler({ json, readJson, normalizeEmail, 
       if (line.product_type!=='digital') {
         statements.push(env.DB.prepare("UPDATE store_products SET stock=stock-?,revision=revision+1,updated_at=? WHERE id=? AND store_id=? AND status='published' AND stock>=?").bind(line.quantity,now,line.id,store.id,line.quantity));
         // A failed conditional decrement deliberately violates NOT NULL and rolls back the D1 batch.
-        statements.push(env.DB.prepare("INSERT INTO store_order_status_history(id,order_id,note) SELECT NULL,?,'stock_race_lost' WHERE changes()=0").bind(orderId));
+        statements.push(env.DB.prepare("INSERT INTO store_order_status_history(id,order_id,note) SELECT 'stock_race_lost',NULL,'stock_race_lost' WHERE changes()=0").bind(orderId));
       }
       statements.push(env.DB.prepare("INSERT INTO store_order_items(id,order_id,product_id,title_snapshot,sku_snapshot,quantity,unit_price_minor,total_minor,created_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(crypto.randomUUID(),orderId,line.id,line.title,line.sku,line.quantity,line.price_cents,line.lineTotal,now));
       if (line.product_type!=='digital') statements.push(env.DB.prepare("INSERT INTO store_inventory_movements(id,store_id,product_id,actor_user_id,quantity_delta,reason,reference_type,reference_id,note,created_at) VALUES(?,?,?,NULL,?,'sale','order',?,'Public storefront checkout',?)").bind(crypto.randomUUID(),store.id,line.id,-line.quantity,orderId,now));
