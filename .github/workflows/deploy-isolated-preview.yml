@@ -4,7 +4,7 @@ name: QABS isolated preview deploy
 on:
   push:
     branches:
-      - fix/preview-auth-store-schema-compat-20261204
+      - work/store-service-safety-20261211
   pull_request:
     branches:
       - main
@@ -22,7 +22,7 @@ env:
 
 jobs:
   validate:
-    if: github.event_name != 'pull_request' || github.head_ref == 'fix/preview-auth-store-schema-compat-20261204'
+    if: github.event_name != 'pull_request' || github.head_ref == 'work/store-service-safety-20261211'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -41,7 +41,7 @@ jobs:
         run: npm run build
 
   deploy-preview:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/fix/preview-auth-store-schema-compat-20261204')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/work/store-service-safety-20261211')
     needs: validate
     runs-on: ubuntu-latest
     steps:
