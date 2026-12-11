@@ -1,6 +1,7 @@
 import { inspectLocalWorkspace, isLocalSnapshotCurrent, writeLocalSnapshot } from '../utils/local-workspace-guard.mjs';
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { createStudioApi } from '../services/studioApi.mjs';
+import type { AppContextType } from './AppContextTypes.ts';
 
 const studioApi = createStudioApi();
 import {
@@ -50,93 +51,6 @@ import {
   INITIAL_STORE_TEMPLATES,
   DEFAULT_STORE_SECTIONS
 } from '../data/mockData.ts';
-
-interface AppContextType {
-  language: Language;
-  setLanguage: (lang: Language) => void;
-  theme: 'dark' | 'light';
-  toggleTheme: () => void;
-  mode: AppMode;
-  setMode: (mode: AppMode) => void;
-  user: UserProfile;
-  switchRole: (role: UserRole) => void;
-  companies: CompanyFormation[];
-  addCompany: (comp: Omit<CompanyFormation, 'id' | 'filingDate' | 'status' | 'documents'>) => void;
-  updateCompanyStatus: (id: string, status: CompanyFormation['status']) => void;
-  // QABS Stores Multi-Tenant Core
-  stores: StoreInstance[];
-  activeStoreId: string;
-  setActiveStoreId: (id: string) => void;
-  addStore: (store: Omit<StoreInstance, 'id' | 'productsCount' | 'ordersCount' | 'totalRevenue' | 'createdAt'>) => void;
-  updateStoreTheme: (id: string, theme: StoreInstance['theme'], customDomain?: string) => void;
-  updateStoreDetails: (id: string, updates: Partial<StoreInstance>) => void;
-  submitStoreForApproval: (storeId: string) => void;
-  reviewStoreApproval: (
-    storeId: string,
-    decision: 'approved_published' | 'changes_requested' | 'rejected',
-    feedback?: string
-  ) => void;
-  requestPaymentActivation: (storeId: string, gatewayType: StoreInstance['gatewayType']) => void;
-  approveStorePayment: (storeId: string, approved: boolean) => void;
-  requestDomainVerification: (storeId: string, customDomain: string) => void;
-  verifyStoreDomain: (storeId: string) => void;
-  saveStoreSnapshot: (storeId: string, label: string) => void;
-  restoreStoreSnapshot: (storeId: string, snapshotId: string) => void;
-  updateStoreSections: (storeId: string, sections: StoreSectionBlock[]) => void;
-  // Isolated Store Commerce Entities
-  products: StoreProduct[];
-  addProduct: (product: Omit<StoreProduct, 'id' | 'salesCount' | 'storeId'> & { storeId?: string }) => void;
-  updateProduct: (id: string, updates: Partial<StoreProduct>) => void;
-  deleteProduct: (id: string) => void;
-  orders: StoreOrder[];
-  addOrder: (order: Omit<StoreOrder, 'id' | 'orderNumber' | 'date'>) => void;
-  updateOrderStatus: (id: string, status: StoreOrder['status'], trackingNumber?: string) => void;
-  customers: StoreCustomer[];
-  addCustomer: (customer: Omit<StoreCustomer, 'id' | 'ordersCount' | 'totalSpent' | 'lastOrderDate'>) => void;
-  discounts: StoreDiscount[];
-  addDiscount: (discount: Omit<StoreDiscount, 'id' | 'usedCount'>) => void;
-  toggleDiscountStatus: (id: string) => void;
-  shippingZones: StoreShippingZone[];
-  addShippingZone: (zone: Omit<StoreShippingZone, 'id'>) => void;
-  storePages: StorePageItem[];
-  saveStorePage: (page: Omit<StorePageItem, 'id' | 'updatedAt'> & { id?: string }) => void;
-  deleteStorePage: (id: string) => void;
-  storeApps: StoreAppAddon[];
-  toggleStoreApp: (appId: string, storeId: string) => void;
-  storeTemplates: StoreTemplatePreset[];
-  addStoreTemplate: (tpl: Omit<StoreTemplatePreset, 'id'>) => void;
-  triggerSystemBackup: (targetLabel?: string) => void;
-  // Support, Staff, Audit & Subscriptions
-  banking: BankingAccount[];
-  addBankAccount: (bank: Omit<BankingAccount, 'id' | 'balance' | 'status'>) => void;
-  tickets: SupportTicket[];
-  addTicket: (t: Omit<SupportTicket, 'id' | 'ticketNumber' | 'createdAt' | 'updatedAt' | 'status'>) => void;
-  resolveTicket: (id: string) => void;
-  staff: StaffMember[];
-  addStaff: (s: Omit<StaffMember, 'id' | 'lastActive' | 'status'>) => void;
-  auditLogs: AuditLogItem[];
-  subscription: UserSubscription;
-  changeSubscriptionPlan: (planId: 'starter' | 'growth' | 'enterprise', cycle: 'monthly' | 'annual') => void;
-  invoices: Invoice[];
-  commissions: CommissionRecord[];
-  refunds: RefundRecord[];
-  issueRefund: (orderNumber: string, amount: number, reasonAr: string, reasonEn: string) => void;
-  topUpCredits: (amount: number) => void;
-  workspaceStorageBlocked: boolean;
-  verifyLocalWorkspaceUnchanged: () => boolean;
-  // Auth state & modals
-  authModalOpen: boolean;
-  setAuthModalOpen: (open: boolean) => void;
-  authMode: 'login' | 'register' | 'recover';
-  setAuthMode: (mode: 'login' | 'register' | 'recover') => void;
-  login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, companyName: string, password: string) => Promise<void>;
-  requestPasswordReset: (email: string) => Promise<boolean>;
-  resetPassword: (token: string, password: string) => Promise<boolean>;
-  logout: () => Promise<void>;
-  toastMessage: string | null;
-  showToast: (msg: string) => void;
-}
 
 const safeStorageGet = (key: string): string | null => {
   try {
@@ -268,6 +182,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [refunds, setRefunds] = useState<RefundRecord[]>(savedRefunds);
 
   // Auth modal states
+  const [authState, setAuthState] = useState<'checking' | 'authenticated' | 'guest' | 'unavailable'>('checking');
+  const authGeneration = useRef(0);
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'recover'>('login');
 
@@ -1286,14 +1202,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...(persistedBusinessName ? { companyName: persistedBusinessName } : {}),
       credits: 0
     });
+    setAuthState('authenticated');
   };
 
   useEffect(() => {
     let active = true;
+    const generation = authGeneration.current;
     studioApi.me().then(profile => {
-      if (active && profile?.id && profile?.email) applyServerUser(profile);
-    }).catch(() => {
-      // An unauthenticated visitor remains a guest; no demo identity is created.
+      if (!active || generation !== authGeneration.current) return;
+      if (profile?.id && profile?.email) applyServerUser(profile);
+      else setAuthState('unavailable');
+    }).catch(error => {
+      if (!active || generation !== authGeneration.current) return;
+      setAuthState(error?.status === 401 ? 'guest' : 'unavailable');
     });
     return () => { active = false; };
   }, []);
@@ -1304,14 +1225,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(language === 'ar' ? 'أدخل البريد الإلكتروني وكلمة المرور.' : 'Enter your email and password.');
       return;
     }
+    authGeneration.current += 1;
     try {
       await studioApi.login({ email: normalizedEmail, password });
       const profile = await studioApi.me();
       if (!profile?.id || !profile?.email) throw new Error('authenticated_profile_unavailable');
       applyServerUser(profile);
+      setMode('portal');
       setAuthModalOpen(false);
       showToast(language === 'ar' ? 'تم تسجيل الدخول والتحقق من الجلسة.' : 'Signed in; server session verified.');
     } catch (error) {
+      setAuthState('guest');
       const message = error instanceof Error ? error.message : 'authentication_failed';
       showToast(language === 'ar' ? `تعذر تسجيل الدخول: ${message}` : `Sign-in failed: ${message}`);
     }
@@ -1323,22 +1247,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(language === 'ar' ? 'أدخل اسماً وبريداً صالحاً وكلمة مرور من 12 حرفاً على الأقل.' : 'Enter a valid name, email, and a password of at least 12 characters.');
       return;
     }
+    authGeneration.current += 1;
     try {
-      await studioApi.register({
+      const registration = await studioApi.register({
         email: normalizedEmail,
         password,
         displayName: name.trim(),
         businessName: companyName.trim() || null,
         businessType: 'individual'
       });
+      if (registration?.emailVerificationRequired) {
+        setAuthState('guest');
+        setAuthMode('login');
+        setAuthModalOpen(false);
+        showToast(language === 'ar' ? 'تحقق من بريدك الإلكتروني، ثم سجّل الدخول.' : 'Verify your email, then sign in.');
+        return;
+      }
       const profile = await studioApi.me();
       if (!profile?.id || !profile?.email) throw new Error('registered_profile_unavailable');
       applyServerUser(profile, name, companyName);
+      setMode('portal');
       setAuthModalOpen(false);
       showToast(language === 'ar'
         ? 'تم إنشاء الحساب والتحقق من الجلسة.'
         : 'Account created and session verified.');
     } catch (error) {
+      setAuthState('guest');
       const message = error instanceof Error ? error.message : 'registration_failed';
       showToast(language === 'ar' ? `تعذر إنشاء الحساب: ${message}` : `Account creation failed: ${message}`);
     }
@@ -1369,6 +1303,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const result = await studioApi.resetPassword({ token, password });
       if (result?.passwordChanged !== true) throw new Error('password_reset_unconfirmed');
+      authGeneration.current += 1;
+      setAuthState('guest');
       setUser({ id: 'guest', name: 'زائر متاجر قبس', email: 'guest@qabs1.store', role: 'merchant', avatar: '', credits: 0 });
       showToast(language === 'ar' ? 'تم تغيير كلمة المرور. سجّل الدخول مجدداً.' : 'Password changed. Please sign in again.');
       return true;
@@ -1380,6 +1316,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const logout = async () => {
+    authGeneration.current += 1;
     try {
       await studioApi.logout();
     } catch (error) {
@@ -1387,6 +1324,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(language === 'ar' ? `تعذر تأكيد الخروج من الخادم: ${message}` : `Server sign-out could not be confirmed: ${message}`);
       return;
     }
+    setAuthState('guest');
     setUser({
       id: 'guest',
       name: 'زائر متاجر قبس',
@@ -1466,6 +1404,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         refunds,
         issueRefund,
         topUpCredits,
+        authState,
         authModalOpen,
         setAuthModalOpen,
         authMode,
