@@ -15,11 +15,34 @@ const id = v => typeof v === 'string' && /^[a-f0-9-]{36}$/.test(v);
 const exact = (o,keys) => !!o && typeof o==='object' && !Array.isArray(o) && Object.keys(o).length===keys.length && keys.every(k=>Object.hasOwn(o,k));
 const fields = (o,required,optional=[]) => !!o && typeof o==='object' && !Array.isArray(o) && required.every(k=>Object.hasOwn(o,k)) && Object.keys(o).every(k=>[...required,...optional].includes(k));
 const count = (v,max) => Number.isSafeInteger(v) && v>=0 && v<=max;
+const draftSingles = {
+  kind:['متجر إلكتروني','موقع تعريفي','متجر وموقع','موقع إعلاني'],
+  design:['قالب جاهز','إنشاء بالذكاء الاصطناعي','رفع قالب','أختار لاحقًا'],
+  domain:['لدي نطاق','أحتاج نطاقًا','نطاق فرعي','لاحقًا'],
+  currency:['SAR','USD','AED','YER'],
+};
+const draftMultiples = {
+  products:['منتجات ملموسة','منتجات رقمية','دروبشيبنغ','خدمات'],
+  sources:['Alibaba','1688','SHEIN','إضافة يدوية'],
+  payment:['بوابة قبس','محفظة قبس','بوابة دفع أخرى','أقرر لاحقًا'],
+  shipping:['DHL','Aramex','FedEx','شركة أخرى'],
+};
+const validSetupDraft = value => {
+  const names=['schemaVersion','name','description','designNotes','country',...Object.keys(draftSingles),...Object.keys(draftMultiples)];
+  if (!exact(value,names) || value.schemaVersion!==1 || !text(value.name,100)) return false;
+  for (const [key,limit] of Object.entries({description:1200,designNotes:1200,country:100})) if(typeof value[key]!=='string' || value[key].length>limit) return false;
+  for (const [key,allowed] of Object.entries(draftSingles)) if(value[key]!==null && !allowed.includes(value[key])) return false;
+  for (const [key,allowed] of Object.entries(draftMultiples)) {
+    const list=value[key];
+    if(!Array.isArray(list) || list.length>allowed.length || new Set(list).size!==list.length || list.some(v=>!allowed.includes(v))) return false;
+  }
+  return true;
+};
 export function validGuestWorkspace(value) {
   if (!exact(value,['stores']) || !Array.isArray(value.stores) || value.stores.length>3) return false;
   const seen=new Set();
   for (const store of value.stores) {
-    if (!fields(store,['id','name','country','currency','products'],['orders']) || !id(store.id) || seen.has(store.id) || !text(store.name,100) || !text(store.country,80) || !['SAR','USD','AED','YER'].includes(store.currency) || !Array.isArray(store.products) || store.products.length>40 || (store.orders!==undefined && (!Array.isArray(store.orders) || store.orders.length>30))) return false;
+    if (!fields(store,['id','name','country','currency','products'],['orders','setupDraft']) || (store.setupDraft!==undefined && !validSetupDraft(store.setupDraft)) || !id(store.id) || seen.has(store.id) || !text(store.name,100) || !text(store.country,80) || !['SAR','USD','AED','YER'].includes(store.currency) || !Array.isArray(store.products) || store.products.length>40 || (store.orders!==undefined && (!Array.isArray(store.orders) || store.orders.length>30))) return false;
     seen.add(store.id);
     for (const product of store.products) {
       if (!fields(product,['id','name','priceMinor'],['quantity']) || !id(product.id) || seen.has(product.id) || !text(product.name,100) || !count(product.priceMinor,100000000) || (product.quantity!==undefined && !count(product.quantity,99999))) return false;

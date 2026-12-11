@@ -26,6 +26,12 @@ test('guest staging sessions isolate and persist bounded demo data',async()=>{
   for(let i=0;i<3;i++) assert.equal((await send('/preview-guest/session',{method:'POST'})).status,201);
   assert.equal((await send('/preview-guest/session',{method:'POST'})).status,503);
   assert.equal(validGuestWorkspace({stores:[{...store,products:[...store.products,store.products[0]]}]}),false);
+  sqlite.prepare('UPDATE qabs_guest_preview_workspaces SET last_write_ms=0').run();
+  const setupDraft={schemaVersion:1,name:'متجر تجريبي',description:'',designNotes:'',country:'اليمن',kind:'متجر إلكتروني',design:'قالب جاهز',domain:null,currency:'YER',products:['منتجات رقمية'],sources:['Alibaba'],payment:['بوابة قبس'],shipping:['DHL']};
+  const saved=await send('/preview-guest/workspace',{method:'PUT',cookie,body:{revision:1,workspace:{stores:[{...store,setupDraft}]}}});
+  assert.equal(saved.status,200);
+  const loaded=await (await send('/preview-guest/workspace',{cookie})).json();
+  assert.deepEqual(loaded.workspace.stores[0].setupDraft,setupDraft);
   assert.equal((await send('/preview-guest/session',{method:'DELETE',cookie,site:'https://evil.test'})).status,403);
   assert.equal((await send('/preview-guest/session',{method:'DELETE',cookie})).status,200);
   assert.equal((await send('/preview-guest/workspace',{cookie})).status,401);
@@ -39,4 +45,14 @@ test('legacy demo data stays valid and inventory and simulated orders stay bound
   assert.equal(validGuestWorkspace({stores:[{...next,products:[{...next.products[0],quantity:-1}]}]}),false);
   assert.equal(validGuestWorkspace({stores:[{...next,orders:[{...next.orders[0],status:'paid'}]}]}),false);
   assert.equal(validGuestWorkspace({stores:[{...next,orders:[{...next.orders[0],customerEmail:'secret@example.com'}]}]}),false);
+});
+
+test('optional setup drafts preserve unpriced choices and reject fake entitlements',()=>{
+  const setupDraft={schemaVersion:1,name:'متجر تجريبي',description:'',designNotes:'',country:'اليمن',kind:'متجر إلكتروني',design:'قالب جاهز',domain:null,currency:'YER',products:['منتجات رقمية'],sources:['Alibaba'],payment:['بوابة قبس'],shipping:['DHL']};
+  const extended={...store,setupDraft};
+  assert.equal(validGuestWorkspace({stores:[extended]}),true);
+  assert.equal(validGuestWorkspace({stores:[{...store,setupDraft:{...setupDraft,paid:true}}]}),false);
+  assert.equal(validGuestWorkspace({stores:[{...store,setupDraft:{...setupDraft,payment:['مزود وهمي']}}]}),false);
+  assert.equal(validGuestWorkspace({stores:[{...store,setupDraft:{...setupDraft,shipping:['DHL','DHL']}}]}),false);
+  assert.equal(validGuestWorkspace({stores:[{...store,setupDraft:{...setupDraft,description:'x'.repeat(1201)}}]}),false);
 });
