@@ -83,9 +83,25 @@ async function services(request, env, pathParts, deps) {
     const valid = validateServiceRequestInput(await readJson(request), true);
     if (!valid.ok) return json({ error: valid.error }, 400);
     const nextStatus = valid.status || existing.status;
+    const isStoreSetup = existing.service_key === 'store.setup' || valid.serviceKey === 'store.setup';
     if (!admin(auth.row) && valid.status && !['draft', 'submitted', 'cancelled'].includes(valid.status)) return json({ error: 'service_status_forbidden' }, 403);
-    const updated = await env.DB.prepare('UPDATE service_requests SET service_key=?,status=?,payload_json=?,updated_at=? WHERE id=? RETURNING id,customer_user_id,service_key,status,payload_json,created_at,updated_at')
-      .bind(valid.serviceKey || existing.service_key, nextStatus, valid.payload === undefined ? existing.payload_json : JSON.stringify(valid.payload), now(), requestId).first();
+    if (isStoreSetup && !admin(auth.row)) {
+      if (valid.serviceKey !== undefined && valid.serviceKey !== existing.service_key) return json({ error: 'service_key_locked' }, 403);
+      if (valid.payload !== undefined && !['draft', 'needs_information'].includes(existing.status)) return json({ error: 'service_request_locked' }, 409);
+      const allowed = { draft: ['draft', 'submitted', 'cancelled'], submitted: ['submitted', 'cancelled'], needs_information: ['needs_information', 'submitted', 'cancelled'] };
+      if (!allowed[existing.status]?.includes(nextStatus)) return json({ error: 'service_transition_forbidden' }, 409);
+    }
+    const values = [valid.serviceKey || existing.service_key, nextStatus, valid.payload === undefined ? existing.payload_json : JSON.stringify(valid.payload), now(), requestId];
+    let updated;
+    if (isStoreSetup) {
+      // Optimistic concurrency prevents stale merchant changes from overwriting a review.
+      updated = await env.DB.prepare('UPDATE service_requests SET service_key=?,status=?,payload_json=?,updated_at=? WHERE id=? AND customer_user_id=? AND service_key=? AND status=? AND payload_json=? AND updated_at=? RETURNING id,customer_user_id,service_key,status,payload_json,created_at,updated_at')
+        .bind(...values, existing.customer_user_id, existing.service_key, existing.status, existing.payload_json, existing.updated_at).first();
+      if (!updated) return json({ error: 'service_request_changed' }, 409);
+    } else {
+      updated = await env.DB.prepare('UPDATE service_requests SET service_key=?,status=?,payload_json=?,updated_at=? WHERE id=? RETURNING id,customer_user_id,service_key,status,payload_json,created_at,updated_at')
+        .bind(...values).first();
+    }
     await audit(env.DB, auth.row.id, 'service_request.update', 'service_request', requestId);
     return json({ request: { ...updated, payload: parseJson(updated.payload_json) } });
   }
