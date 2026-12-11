@@ -55,6 +55,16 @@ const services: Service[] = [
  ]}
 ];
 
+const servicePageUrls: Record<ServiceKey, string> = {
+ formation: '/services/company-formation',
+ ein: '/services/ein',
+ registered_agent: '/services/registered-agent',
+ us_llc: '/services/us-llc',
+ compliance: '/services/compliance',
+ annual_report: '/services/annual-report',
+ company_renewal: '/services/company-renewal'
+};
+
 const studioApi = createStudioApi();
 export const CompanyFormationServices: React.FC<{ isArabic: boolean }> = ({ isArabic }) => {
  const [selected, setSelected] = useState<Service | null>(null);
@@ -102,7 +112,10 @@ export const CompanyFormationServices: React.FC<{ isArabic: boolean }> = ({ isAr
   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
    {services.map(service=><article key={service.key} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 flex flex-col gap-3">
     <div><h4 className="font-black text-sm text-[#004457] dark:text-white">{t(service.titleAr,service.titleEn)}</h4><p className="text-xs text-slate-500 mt-1">{t(service.descriptionAr,service.descriptionEn)}</p></div>
-    <button type="button" onClick={()=>open(service)} className="mt-auto inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[#004457] to-[#00A896] px-3 py-2.5 text-xs font-black text-white">{t('ابدأ الآن','Start now')} {isArabic?<ArrowLeft className="w-3.5 h-3.5"/>:<ArrowRight className="w-3.5 h-3.5"/>}</button>
+    <div className="mt-auto grid grid-cols-1 sm:grid-cols-2 gap-2">
+     <a href={servicePageUrls[service.key]} className="inline-flex items-center justify-center rounded-lg border border-[#D5B46B] px-3 py-2.5 text-xs font-bold text-[#004457] dark:text-[#E5C158] hover:bg-amber-50 dark:hover:bg-slate-800">{t('تفاصيل الخدمة','Service details')}</a>
+     <button type="button" onClick={()=>open(service)} className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[#004457] to-[#00A896] px-3 py-2.5 text-xs font-black text-white">{t('ابدأ الآن','Start now')} {isArabic?<ArrowLeft className="w-3.5 h-3.5"/>:<ArrowRight className="w-3.5 h-3.5"/>}</button>
+    </div>
    </article>)}
   </div>
   <div className="border-t border-slate-100 dark:border-slate-800 pt-4 space-y-3">
