@@ -55,6 +55,10 @@ export async function handleGuestPreview(request, env) {
     if(!inserted) return json({error:'preview_capacity_reached'},503);
     return json({workspace:{stores:[]},revision:0,expiresAt:created+TTL},201,{'Set-Cookie':`${COOKIE}=${token}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=604800`});
   }
+  if (url.pathname==='/preview-guest/session' && request.method==='DELETE') {
+    if(row) await env.DB.prepare('DELETE FROM qabs_guest_preview_workspaces WHERE token_hash=?').bind(row.token_hash).run();
+    return json({deleted:true},200,{'Set-Cookie':`${COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0`});
+  }
   if (!row) return json({error:'preview_session_required'},401);
   if (url.pathname==='/preview-guest/workspace' && request.method==='GET') return json({workspace:JSON.parse(row.data_json),revision:row.revision,expiresAt:row.expires_at});
   if (url.pathname==='/preview-guest/workspace' && request.method==='PUT') {

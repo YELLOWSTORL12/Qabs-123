@@ -26,5 +26,9 @@ test('guest staging sessions isolate and persist bounded demo data',async()=>{
   for(let i=0;i<3;i++) assert.equal((await send('/preview-guest/session',{method:'POST'})).status,201);
   assert.equal((await send('/preview-guest/session',{method:'POST'})).status,503);
   assert.equal(validGuestWorkspace({stores:[{...store,products:[...store.products,store.products[0]]}]}),false);
+  assert.equal((await send('/preview-guest/session',{method:'DELETE',cookie,site:'https://evil.test'})).status,403);
+  assert.equal((await send('/preview-guest/session',{method:'DELETE',cookie})).status,200);
+  assert.equal((await send('/preview-guest/workspace',{cookie})).status,401);
+  assert.equal((await (await send('/preview-guest/workspace',{cookie:cookieB})).json()).workspace.stores.length,0);
   sqlite.close();
 });

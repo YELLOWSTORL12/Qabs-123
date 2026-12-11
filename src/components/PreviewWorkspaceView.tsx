@@ -45,6 +45,10 @@ export const PreviewWorkspaceView: React.FC<{section:string}> = ({section}) => {
   const removeProduct=async(id:string)=>{if(!snapshot || !window.confirm(ar?'حذف هذا المنتج التجريبي؟':'Delete this demo product?'))return;
     await save({stores:snapshot.workspace.stores.map(s=>s.id===storeId?{...s,products:s.products.filter(p=>p.id!==id)}:s)});
   };
+  const reset=async()=>{if(!window.confirm(ar?'مسح بيانات التجربة من هذا المتصفح؟':'Delete this browser’s demo data?'))return;
+    setBusy(true); setError(''); try {const response=await fetch('/preview-guest/session',{method:'DELETE',credentials:'same-origin',cache:'no-store'}); if(!response.ok)throw Error('reset'); window.location.reload();}
+    catch {setError(ar?'تعذر مسح بيانات التجربة. حاول مجدداً.':'Could not delete demo data. Try again.');setBusy(false);}
+  };
   const stores=snapshot?.workspace.stores || []; const selected=stores.find(s=>s.id===storeId); const productCount=stores.reduce((n,s)=>n+s.products.length,0);
   const title=titles[section] || [ar?'أقسام أخرى':'Other sections', 'Other sections'];
   return <section className="mx-auto max-w-5xl p-4 md:p-10" dir={ar?'rtl':'ltr'}>
@@ -80,7 +84,8 @@ export const PreviewWorkspaceView: React.FC<{section:string}> = ({section}) => {
         </>}
       </div>}
       {snapshot && !['overview','stores','create-store','products'].includes(section) && <p className="mt-5 leading-7">{ar?'هذا القسم لم يُفعّل بعد في التجربة. ابدأ بإنشاء متجر وإضافة منتجات تجريبية.':'This section is not active yet. Start by creating a demo store and adding sample products.'}</p>}
-      <p className="mt-8 text-sm"><a className="font-bold text-teal-700 underline dark:text-teal-300" href={intro}>{ar?'فتح صفحة مواصفات المتجر':'Open store introduction'}</a></p>
+      {snapshot && <button type="button" disabled={busy} className="mt-8 min-h-11 text-sm font-bold text-red-700 underline dark:text-red-300" onClick={reset}>{ar?'مسح بيانات التجربة':'Delete demo data'}</button>}
+      <p className="mt-4 text-sm"><a className="font-bold text-teal-700 underline dark:text-teal-300" href={intro}>{ar?'فتح صفحة مواصفات المتجر':'Open store introduction'}</a></p>
     </div>
   </section>;
 };
