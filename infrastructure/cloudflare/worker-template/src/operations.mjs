@@ -45,7 +45,7 @@ export function validateServiceRequestInput(data, partial = false) {
   if (JSON.stringify(payload ?? {}).length > 12000) return { ok: false, error: 'service_payload_too_large' };
   if (status !== undefined && !SERVICE_STATUSES.has(status)) return { ok: false, error: 'invalid_service_status' };
   if (!partial && !serviceKey) return { ok: false, error: 'service_key_required' };
-  return { ok: true, serviceKey, payload: payload ?? {}, status };
+  return { ok: true, serviceKey, payload: partial ? payload : (payload ?? {}), status };
 }
 
 async function services(request, env, pathParts, deps) {
