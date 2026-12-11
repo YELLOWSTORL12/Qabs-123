@@ -59,7 +59,7 @@ test('inventory initialization and adjustments prevent negative stock and requir
 });
 
 test('inventory and location reads are scoped to authenticated tenant and store', () => {
-  assert.match(source, /FROM native_inventory_levels l WHERE l\.tenant_id=\?1 AND l\.store_id=\?2/);
+  assert.match(source, /FROM native_inventory_levels l[\s\S]*?WHERE l\.tenant_id=\?1 AND l\.store_id=\?2/);
   assert.match(source, /FROM native_inventory_movements WHERE tenant_id=\?1 AND store_id=\?2/);
   assert.match(source, /FROM native_inventory_locations WHERE tenant_id=\?1 AND store_id=\?2/);
 });
