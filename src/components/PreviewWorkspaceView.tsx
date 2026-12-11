@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import { PreviewShippingCalculator } from './PreviewShippingCalculator.tsx';
+import { PreviewQabsTemplates } from './PreviewQabsTemplates.tsx';
 import { createDemoOrder, changeDemoOrderStatus } from '../utils/guest-orders.mjs';
 import { INTRO_ORIGIN, READY, receivePreviewDraft } from '../utils/preview-transfer.mjs';
 
@@ -11,7 +12,7 @@ type Store = {id:string; name:string; country:string; currency:string; products:
 type Workspace = {stores:Store[]};
 type Snapshot = {workspace:Workspace; revision:number; expiresAt:number};
 const intro = 'https://qabs-stores-intro-preview-20261210.httpsstagingqabs1store.workers.dev/';
-const titles: Record<string,[string,string]> = {overview:['الرئيسية','Overview'],stores:['متاجري','My stores'],'create-store':['إنشاء متجر','Create store'],products:['المنتجات','Products'],inventory:['المخزون','Inventory'],orders:['الطلبات','Orders'],import:['استيراد مواصفات تجريبية','Import demo setup'],customers:['العملاء','Customers'],payments:['الدفع','Payments'],shipping:['الشحن','Shipping']};
+const titles: Record<string,[string,string]> = {templates:['قوالب قبس','QABS templates'],overview:['الرئيسية','Overview'],stores:['متاجري','My stores'],'create-store':['إنشاء متجر','Create store'],products:['المنتجات','Products'],inventory:['المخزون','Inventory'],orders:['الطلبات','Orders'],import:['استيراد مواصفات تجريبية','Import demo setup'],customers:['العملاء','Customers'],payments:['الدفع','Payments'],shipping:['الشحن','Shipping']};
 const input='w-full min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900';
 const button='min-h-11 rounded-lg bg-[#004457] px-5 py-2 font-bold text-white disabled:opacity-50';
 
@@ -138,6 +139,10 @@ export const PreviewWorkspaceView: React.FC<{section:string}> = ({section}) => {
         {!selected?.products.length?<p>{ar?'لا توجد منتجات بعد.':'No products yet.'}</p>:<ul className="space-y-2">{selected.products.map(p=><li key={p.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-slate-200 p-4"><span><strong>{p.name}</strong><span className="mx-3">{(p.priceMinor/100).toFixed(2)} {selected.currency}</span></span><button type="button" disabled={busy} className="min-h-11 font-bold text-red-700 underline dark:text-red-300" onClick={()=>removeProduct(p.id)}>{ar?'حذف':'Delete'}</button></li>)}</ul>}
         </>}
       </div>}
+      {snapshot && section==='templates' && <div className="mt-6 space-y-5">
+        {stores.length>0 && <label className="block max-w-xl font-bold">{ar?'المتجر التجريبي':'Demo store'}<select className={input+' mt-2'} value={storeId} onChange={e=>setStoreId(e.target.value)}>{stores.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
+        <PreviewQabsTemplates ar={ar} storeName={selected?.name} currency={selected?.currency} products={selected?.products} />
+      </div>}
       {snapshot && section==='shipping' && <div className="mt-6 space-y-5">
         {!stores.length?<p>{ar?'أنشئ متجراً تجريبياً أولاً.':'Create a demo store first.'} <a className="font-bold underline" href="#/workspace/create-store">{ar?'إنشاء متجر':'Create store'}</a></p>:<>
           <label className="block max-w-xl font-bold">{ar?'المتجر':'Store'}<select className={input+' mt-2'} value={storeId} onChange={e=>setStoreId(e.target.value)}>{stores.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
@@ -156,7 +161,7 @@ export const PreviewWorkspaceView: React.FC<{section:string}> = ({section}) => {
           </div>}
         </>}
       </div>}
-      {snapshot && !['overview','stores','create-store','products','inventory','orders','import','shipping'].includes(section) && <p className="mt-5 leading-7">{ar?'هذا القسم لم يُفعّل بعد في التجربة. ابدأ بإنشاء متجر وإضافة منتجات تجريبية.':'This section is not active yet. Start by creating a demo store and adding sample products.'}</p>}
+      {snapshot && !['overview','stores','create-store','products','inventory','orders','import','shipping','templates'].includes(section) && <p className="mt-5 leading-7">{ar?'هذا القسم لم يُفعّل بعد في التجربة. ابدأ بإنشاء متجر وإضافة منتجات تجريبية.':'This section is not active yet. Start by creating a demo store and adding sample products.'}</p>}
       {snapshot && <button type="button" disabled={busy} className="mt-8 min-h-11 text-sm font-bold text-red-700 underline dark:text-red-300" onClick={reset}>{ar?'مسح بيانات التجربة':'Delete demo data'}</button>}
       <p className="mt-4 text-sm"><a className="font-bold text-teal-700 underline dark:text-teal-300" href={intro}>{ar?'فتح صفحة مواصفات المتجر':'Open store introduction'}</a></p>
     </div>

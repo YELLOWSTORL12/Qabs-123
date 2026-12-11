@@ -1,9 +1,10 @@
 import React from 'react';
-import {LayoutDashboard,Store,ShoppingBag,Package,ClipboardList,Truck} from 'lucide-react';
+import {LayoutDashboard,Store,ShoppingBag,Package,ClipboardList,Truck,Palette} from 'lucide-react';
 import {useApp} from '../context/AppContext.tsx';
 const items=[
   {slug:'overview',ar:'الرئيسية',en:'Overview',icon:LayoutDashboard},
   {slug:'stores',ar:'متاجري',en:'My stores',icon:Store},
+  {slug:'templates',ar:'القوالب',en:'Templates',icon:Palette},
   {slug:'products',ar:'المنتجات',en:'Products',icon:ShoppingBag},
   {slug:'inventory',ar:'المخزون',en:'Inventory',icon:Package},
   {slug:'orders',ar:'الطلبات التجريبية',en:'Demo orders',icon:ClipboardList},
