@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {validGuestWorkspace,handleGuestPreview} from '../infrastructure/cloudflare/worker-template/src/guestPreviewWorkspace.mjs';
+const origin='https://qabs-portal-ui-preview-20261204.httpsstagingqabs1store.workers.dev';
+const store={id:'11111111-1111-4111-8111-111111111111',name:'متجر',country:'السعودية',currency:'SAR',products:[{id:'22222222-2222-4222-8222-222222222222',name:'منتج',priceMinor:100}]};
+const category={id:'33333333-3333-4333-8333-333333333333',name:'تجريبي'};
+test('categories are optional, bounded, and linked only inside their own store',()=>{
+ assert.equal(validGuestWorkspace({stores:[store]}),true);
+ const first={...store,categories:[category],products:[{...store.products[0],categoryId:category.id}]};
+ assert.equal(validGuestWorkspace({stores:[first]}),true);
+ assert.equal(validGuestWorkspace({stores:[{...first,categories:[]}]}),false);
+ assert.equal(validGuestWorkspace({stores:[{...first,categories:[category,category]}]}),false);
+ assert.equal(validGuestWorkspace({stores:[{...first,categories:[category,{id:'66666666-6666-4666-8666-666666666666',name:'  تجريبي  '}]}]}),false);
+ assert.equal(validGuestWorkspace({stores:[{...first,categories:[{...category,name:' ' }]}]}),false);
+ assert.equal(validGuestWorkspace({stores:[{...first,categories:[{...category,paid:true}]}]}),false);
+ const other={...store,id:'44444444-4444-4444-8444-444444444444',products:[{...store.products[0],id:'55555555-5555-4555-8555-555555555555',categoryId:category.id}]};
+ assert.equal(validGuestWorkspace({stores:[first,other]}),false);
+ assert.equal(validGuestWorkspace({stores:[{...first,categories:Array.from({length:31},(_,i)=>({id:String(i).padStart(36,'0'),name:'x'}))}]}),false);
+});
+test('category writes persist only to the synthetic guest session and reject stale revisions',async()=>{
+ const db=new DatabaseSync(':memory:');db.exec('CREATE TABLE qabs_guest_preview_workspaces(token_hash TEXT PRIMARY KEY,ip_hash TEXT NOT NULL,data_json TEXT NOT NULL,revision INTEGER NOT NULL,expires_at INTEGER NOT NULL,last_write_ms INTEGER NOT NULL)');
+ const DB={prepare(sql){return{bind(...args){const q=db.prepare(sql);return{first:async()=>q.get(...args)??null,run:async()=>q.run(...args)}}}}};
+ const env={APP_ENV:'preview',APP_ORIGIN:origin,ACCOUNT_SECURITY_KEY:'synthetic-test-key',DB};
+ const send=(path,{method='GET',cookie='',body}={})=>handleGuestPreview(new Request(origin+path,{method,headers:{'cf-connecting-ip':'192.0.2.1',...(cookie?{cookie}:{}),...(method!=='GET'?{origin}:{}),...(body?{'content-type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})}),env);
+ const a=await send('/preview-guest/session',{method:'POST'}), b=await send('/preview-guest/session',{method:'POST'});const cookie=a.headers.get('set-cookie').split(';')[0],other=b.headers.get('set-cookie').split(';')[0];
+ const workspace={stores:[{...store,categories:[category],products:[{...store.products[0],categoryId:category.id}]}]};
+ const put=await send('/preview-guest/workspace',{method:'PUT',cookie,body:{revision:0,workspace}});assert.equal(put.status,200);
+ assert.deepEqual((await (await send('/preview-guest/workspace',{cookie})).json()).workspace,workspace);
+ assert.deepEqual((await (await send('/preview-guest/workspace',{cookie:other})).json()).workspace,{stores:[]});
+ assert.equal((await send('/preview-guest/workspace',{method:'PUT',cookie,body:{revision:0,workspace}})).status,409);
+ db.prepare('UPDATE qabs_guest_preview_workspaces SET last_write_ms=0').run();
+ assert.equal((await send('/preview-guest/workspace',{method:'PUT',cookie,body:{revision:1,workspace:{stores:[{...workspace.stores[0],categories:[]}]}}})).status,400);
+ assert.deepEqual((await (await send('/preview-guest/workspace',{cookie})).json()).workspace,workspace);
+ db.close();
+});

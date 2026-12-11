@@ -1,5 +1,5 @@
 import React from 'react';
-import {LayoutDashboard,Store,ShoppingBag,Package,ClipboardList,Truck,Palette,ListChecks} from 'lucide-react';
+import {LayoutDashboard,Store,ShoppingBag,Package,ClipboardList,Truck,Palette,ListChecks,Tags} from 'lucide-react';
 import {useApp} from '../context/AppContext.tsx';
 const items=[
   {slug:'overview',ar:'الرئيسية',en:'Overview',icon:LayoutDashboard},
@@ -7,6 +7,7 @@ const items=[
   {slug:'setup',ar:'تجهيز المتجر',en:'Store setup',icon:ListChecks},
   {slug:'templates',ar:'القوالب',en:'Templates',icon:Palette},
   {slug:'products',ar:'المنتجات',en:'Products',icon:ShoppingBag},
+  {slug:'categories',ar:'التصنيفات',en:'Categories',icon:Tags},
   {slug:'inventory',ar:'المخزون',en:'Inventory',icon:Package},
   {slug:'orders',ar:'الطلبات التجريبية',en:'Demo orders',icon:ClipboardList},
   {slug:'shipping',ar:'حاسبة الشحن',en:'Shipping calculator',icon:Truck},
