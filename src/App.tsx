@@ -4,6 +4,8 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { PublicPreviewShop } from './components/PublicPreviewShop.tsx';
+import { validSlug } from './utils/preview-public-cart.mjs';
 import { AppProvider, useApp } from './context/AppContext.tsx';
 import { CustomizerProvider } from './context/CustomizerContext.tsx';
 import { Header } from './components/Header.tsx';
@@ -114,5 +116,11 @@ const MainLayout: React.FC = () => {
   </div>;
 };
 
-export default function App() { return <AppProvider><CustomizerProvider><MainLayout /></CustomizerProvider></AppProvider>; }
+export default function App() {
+  const [hash,setHash] = useState(window.location.hash);
+  useEffect(() => { const onHash = () => setHash(window.location.hash); window.addEventListener('hashchange',onHash); return () => window.removeEventListener('hashchange',onHash); }, []);
+  const match = hash.match(/^#\/shop\/([^/?#]+)$/);
+  if (window.location.hostname === 'qabs-portal-ui-preview-20261204.httpsstagingqabs1store.workers.dev' && match && validSlug(match[1])) return <PublicPreviewShop key={match[1]} slug={match[1]} />;
+  return <AppProvider><CustomizerProvider><MainLayout /></CustomizerProvider></AppProvider>;
+}
 
