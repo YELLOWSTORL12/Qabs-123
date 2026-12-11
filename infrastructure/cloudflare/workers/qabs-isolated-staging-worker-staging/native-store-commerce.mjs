@@ -129,7 +129,7 @@ export async function nativeStoreCommerceRoute(request,env,url){
    const ts=now(),movementId=id('mov');
    const results=await env.DB.batch([
     env.DB.prepare('UPDATE native_inventory_levels SET quantity=?1,revision=revision+1,updated_at=?2 WHERE tenant_id=?3 AND store_id=?4 AND location_id=?5 AND variant_id=?6 AND revision=?7 AND quantity=?8').bind(after,ts,tenant,storeId,locationId,variantId,revision,current.quantity),
-    env.DB.prepare('INSERT INTO native_inventory_movements(id,tenant_id,store_id,location_id,variant_id,actor_id,delta,quantity_before,quantity_after,reason,idempotency_key,created_at) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12 WHERE EXISTS(SELECT 1 FROM native_inventory_levels WHERE tenant_id=?2 AND store_id=?3 AND location_id=?4 AND variant_id=?5 AND revision=?13 AND quantity=?9)').bind(movementId,tenant,storeId,locationId,variantId,user.id,delta,current.quantity,after,reason,key,ts,revision+1)
+    env.DB.prepare('INSERT INTO native_inventory_movements(id,tenant_id,store_id,location_id,variant_id,actor_id,delta,quantity_before,quantity_after,reason,idempotency_key,created_at) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12 WHERE changes()=1 AND EXISTS(SELECT 1 FROM native_inventory_levels WHERE tenant_id=?2 AND store_id=?3 AND location_id=?4 AND variant_id=?5 AND revision=?13 AND quantity=?9)').bind(movementId,tenant,storeId,locationId,variantId,user.id,delta,current.quantity,after,reason,key,ts,revision+1)
    ]);
    if(!results[0].meta?.changes)return json({error:'REVISION_CONFLICT'},409);
    await log(env.DB,tenant,storeId,user.id,'inventory.adjusted','inventory',variantId,{delta,quantityBefore:current.quantity,quantityAfter:after,reason,movementId});
