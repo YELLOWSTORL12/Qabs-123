@@ -1,0 +1,13 @@
+{
+  "repository": "https://github.com/GreatStackDev/QuickCart",
+  "revision": "5c3af9cd66521e4cb4a1660b9bb2d9ad324d1f5c",
+  "license": "MIT",
+  "files": {
+    "LICENSE.md": "e2d9615a31bd265d1118e4d490084c50da1f6c86178425c2c72c0d80fe9fd9b0",
+    "components/ProductCard.jsx": "4b827b8185278f58447c33925c5fbbdbbb59d92d80d29a19858f860b253fd505",
+    "components/HomeProducts.jsx": "e698f83d8d463bc440c5e1320ed76d226e8ba07ad9ce387211353b492df0fb64",
+    "components/Navbar.jsx": "7204d79f74003d6ec8002682e3816203f099cd029a187954c78b3c48b8c22463",
+    "components/HeaderSlider.jsx": "35b6f976922b70c444c81fc65e0582ed611428d4bd7f11ca43eb466750ac73e6",
+    "components/FeaturedProduct.jsx": "a4829b5cbd8a51d6fb5c7f64b7c2c92003f9450484cda776d3d29f10630de273"
+  }
+}
