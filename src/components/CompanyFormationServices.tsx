@@ -99,7 +99,7 @@ export const CompanyFormationServices: React.FC<{ isArabic: boolean }> = ({ isAr
   } catch(e){setError(e instanceof Error ? e.message : t('حدث خطأ أثناء إرسال الطلب.','Request submission failed.'));}
   finally{setLoading(false);}
  };
- const statusLabel = (status:string) => ({draft:t('مسودة','Draft'),under_review:t('قيد المراجعة','Under review'),needs_information:t('بانتظار استكمال البيانات','Information required'),quoted:t('بانتظار العرض','Awaiting quote'),approved:t('تم اعتماد العرض','Quote approved'),in_progress:t('قيد التنفيذ','In progress'),delivered:t('بانتظار اعتماد التسليم','Awaiting delivery acceptance'),completed:t('مكتمل','Completed'),rejected:t('مرفوض','Rejected')}[status] || status);
+ const statusLabel = (status:string) => { const labels:Record<string,string>={draft:t('مسودة','Draft'),under_review:t('قيد المراجعة','Under review'),needs_information:t('بانتظار استكمال البيانات','Information required'),quoted:t('بانتظار العرض','Awaiting quote'),approved:t('تم اعتماد العرض','Quote approved'),in_progress:t('قيد التنفيذ','In progress'),delivered:t('بانتظار اعتماد التسليم','Awaiting delivery acceptance'),completed:t('مكتمل','Completed'),rejected:t('مرفوض','Rejected')}; return labels[status] || status; };
  return <section className="rounded-2xl border border-[#D5B46B]/50 bg-white dark:bg-[#071D2B] p-5 sm:p-6 space-y-5">
   <div className="flex items-start gap-3">
    <div className="w-11 h-11 rounded-xl bg-[#004457] text-[#E5C158] flex items-center justify-center"><Building2 className="w-5 h-5"/></div>
