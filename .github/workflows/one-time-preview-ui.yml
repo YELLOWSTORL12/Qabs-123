@@ -1,4 +1,4 @@
-name: One-time sandbox inventory and orders update
+name: One-time minshop sandbox UI update
 
 on:
   push:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   publish-ui:
-    if: github.event.head_commit.message == 'Publish preview draft receiver 20261211'
+    if: github.event.head_commit.message == 'Publish minshop shipping sandbox 20261211'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -25,7 +25,7 @@ jobs:
         with:
           fetch-depth: 2
       - name: Confirm expected UI base commit
-        run: test "$(git rev-parse HEAD^)" = 9151e38f826f789a853bee6aa001b39ef2a9b9b4
+        run: test "$(git rev-parse HEAD^)" = de8cb089cc175de7c8856d75765fcadace93c9a3
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
