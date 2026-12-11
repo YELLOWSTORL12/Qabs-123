@@ -7,7 +7,7 @@ const source = await readFile(new URL('native-store-commerce.mjs', root), 'utf8'
 const entry = await readFile(new URL('entrypoint.mjs', root), 'utf8');
 
 test('native commerce schema is tenant and store scoped', () => {
-  for (const table of ['native_store_products','native_store_variants','native_store_media','native_inventory_locations','native_inventory_levels','native_store_customers','native_store_orders','native_store_order_items','native_fulfillments','native_store_audit_events']) {
+  for (const table of ['native_store_products','native_store_variants','native_store_media','native_inventory_locations','native_inventory_levels','native_inventory_movements','native_store_customers','native_store_orders','native_store_order_items','native_fulfillments','native_store_audit_events']) {
     assert.match(source, new RegExp('CREATE TABLE IF NOT EXISTS ' + table));
   }
   assert.match(source, /tenant_id TEXT NOT NULL REFERENCES staging_tenants/);
@@ -62,4 +62,11 @@ test('inventory and location reads are scoped to authenticated tenant and store'
   assert.match(source, /FROM native_inventory_levels l WHERE l\.tenant_id=\?1 AND l\.store_id=\?2/);
   assert.match(source, /FROM native_inventory_movements WHERE tenant_id=\?1 AND store_id=\?2/);
   assert.match(source, /FROM native_inventory_locations WHERE tenant_id=\?1 AND store_id=\?2/);
+});
+
+test('inventory subroutes are separated from the inventory collection route', () => {
+  assert.match(source, /resource==='inventory'&&parts\.length===5&&request\.method==='GET'/);
+  assert.match(source, /resource==='inventory'&&parts\.length===5&&request\.method==='POST'/);
+  assert.match(source, /parts\[5\]==='levels'/);
+  assert.match(source, /parts\[5\]==='movements'/);
 });
