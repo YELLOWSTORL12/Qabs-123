@@ -81,6 +81,13 @@ export const PreviewWorkspaceView: React.FC<{section:string}> = ({section}) => {
     const next=snapshot.workspace.stores.map(s=>s.id===storeId?{...s,products:[...s.products,{id:crypto.randomUUID(),name:productName.trim(),priceMinor:minor,quantity:0}]}:s);
     if(await save({stores:next})){setProductName('');setPrice('');}
   };
+  const editProduct=async(e:React.FormEvent<HTMLFormElement>,id:string)=>{e.preventDefault(); if(!snapshot || busy)return;
+    const values=new FormData(e.currentTarget), nextName=String(values.get('name') || '').trim(), nextPrice=String(values.get('price') || '');
+    if(!nextName || nextName.length>100 || !/^\d{1,7}(?:\.\d{1,2})?$/.test(nextPrice))return;
+    const minor=Math.round(Number(nextPrice)*100);if(minor>100000000)return;
+    const store=snapshot.workspace.stores.find(s=>s.id===storeId);if(!store?.products.some(p=>p.id===id))return;
+    await save({stores:snapshot.workspace.stores.map(s=>s.id===storeId?{...s,products:s.products.map(p=>p.id===id?{...p,name:nextName,priceMinor:minor}:p)}:s)});
+  };
   const removeProduct=async(id:string)=>{if(!snapshot)return; const store=snapshot.workspace.stores.find(s=>s.id===storeId);
     if((store?.orders || []).some(o=>o.productId===id && ['new','processing'].includes(o.status))){setError(ar?'أكمل الطلبات المرتبطة بالمنتج أو ألغها أولاً.':'Complete or cancel this product’s open demo orders first.');return;}
     if(!window.confirm(ar?'حذف هذا المنتج التجريبي؟':'Delete this demo product?'))return;
@@ -168,7 +175,7 @@ export const PreviewWorkspaceView: React.FC<{section:string}> = ({section}) => {
           <label className="font-bold">{ar?'السعر التجريبي':'Demo price'} ({selected?.currency})<input className={input+' mt-2'} value={price} onChange={e=>setPrice(e.target.value)} inputMode="decimal" pattern="[0-9]{1,7}([.][0-9]{1,2})?" required /></label>
           <div><button className={button} disabled={busy || !selected || selected.products.length>=40}>{ar?'إضافة المنتج':'Add product'}</button></div>
         </form>
-        {!selected?.products.length?<p>{ar?'لا توجد منتجات بعد.':'No products yet.'}</p>:<ul className="space-y-2">{selected.products.map(p=><li key={p.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-slate-200 p-4"><span><strong>{p.name}</strong><span className="mx-3">{(p.priceMinor/100).toFixed(2)} {selected.currency}</span></span><button type="button" disabled={busy} className="min-h-11 font-bold text-red-700 underline dark:text-red-300" onClick={()=>removeProduct(p.id)}>{ar?'حذف':'Delete'}</button></li>)}</ul>}
+        {!selected?.products.length?<p>{ar?'لا توجد منتجات بعد.':'No products yet.'}</p>:<ul className="space-y-2">{selected.products.map(p=><li key={p.id} className="rounded-lg border border-slate-200 p-4"><div className="flex flex-wrap items-center justify-between gap-4"><span><strong>{p.name}</strong><span className="mx-3">{(p.priceMinor/100).toFixed(2)} {selected.currency}</span></span><button type="button" disabled={busy} className="min-h-11 font-bold text-red-700 underline dark:text-red-300" onClick={()=>removeProduct(p.id)}>{ar?'حذف':'Delete'}</button></div><details key={p.id+':'+p.name+':'+p.priceMinor} className="max-w-full"><summary className="min-h-11 cursor-pointer py-3 font-bold text-teal-800 underline dark:text-teal-300">{ar?'تعديل':'Edit'}</summary><form onSubmit={e=>editProduct(e,p.id)} className="mt-2 grid gap-3 rounded-lg bg-[#f5f7f5] p-4 text-[#17283f]"><label className="font-bold">{ar?'اسم المنتج':'Product name'}<input className={input+' mt-2'} name="name" defaultValue={p.name} maxLength={100} required /></label><label className="font-bold">{ar?'السعر التجريبي':'Demo price'} ({selected.currency})<input className={input+' mt-2'} name="price" defaultValue={(p.priceMinor/100).toFixed(2)} inputMode="decimal" pattern="[0-9]{1,7}([.][0-9]{1,2})?" required /></label><button className={button} disabled={busy}>{ar?'حفظ التعديل':'Save changes'}</button><p className="text-sm">{ar?'الطلبات السابقة تحتفظ باسم المنتج وسعره وقت إنشائها.':'Previous orders keep their original product name and price.'}</p></form></details></li>)}</ul>}
         </>}
       </div>}
       {snapshot && section==='templates' && <div className="mt-6 space-y-5">
