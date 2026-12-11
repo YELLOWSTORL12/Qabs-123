@@ -1,0 +1,11 @@
+name = "qabs-formation-sandbox-20261211"
+main = "worker.mjs"
+compatibility_date = "2026-12-11"
+workers_dev = true
+preview_urls = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "qabs-formation-sandbox-20261211"
+database_id = "2c889e5e-01ea-4226-9dff-64b756607c02"
+migrations_dir = "."
