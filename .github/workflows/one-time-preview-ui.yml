@@ -1,4 +1,4 @@
-name: One-time QABS templates sandbox UI update
+name: One-time QABS template save sandbox update
 
 on:
   push:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   publish-ui:
-    if: github.event.head_commit.message == 'Publish QABS templates sandbox 20261211'
+    if: github.event.head_commit.message == 'Publish QABS template save sandbox 20261211'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -25,7 +25,7 @@ jobs:
         with:
           fetch-depth: 2
       - name: Confirm expected UI base commit
-        run: test "$(git rev-parse HEAD^)" = 71557fded05ad0bf5b531940cfa175b85e682c8c
+        run: test "$(git rev-parse HEAD^)" = fa86e2b520300ec18ef45ef250c6cc7f7801a9d2
       - name: Setup Node
         uses: actions/setup-node@v4
         with:

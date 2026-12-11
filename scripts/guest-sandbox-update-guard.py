@@ -6,7 +6,7 @@ from urllib.request import Request, urlopen
 ACCOUNT='d1c24135f8b8eb634e49ae26346090ea'
 WORKER='qabs-portal-ui-preview-20261204'
 BASE=f'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT}/workers/scripts/{WORKER}'
-EXPECTED='8b9cecf1-c122-46f9-b880-b84566a00cb5'
+EXPECTED='b5a71f5b-b5cd-40af-bf54-b505ee9f0cb5'
 DB='649ffabe-a0df-49d7-83f3-2406b9dced6e'
 EXPECTED_ETAG='8c0066694dad218e80ee9a5e781ba04c2de26b913ca00737f6f3dfb3f382025c'
 EXPECTED_SOURCE_SHA='0c7af4068930d83a26c4cca64f5c649297b99a20fd27a8399826da84b318a981'
@@ -61,7 +61,12 @@ if sys.argv[1]=='prepare':
     p=pathlib.Path('.preview-backend');p.mkdir(exist_ok=True)
     (p/'index.js').write_bytes(patched)
     (p/'sha256').write_text(hashlib.sha256(patched).hexdigest())
-    if hashlib.sha256(patched).hexdigest()!=EXPECTED_SOURCE_SHA: raise RuntimeError('Reconstructed backend differs from tested source; stop')
+    expected_old="['orders','setupDraft']) || (store.setupDraft!==undefined"
+    expected_new="['orders','setupDraft','templateId']) || (store.templateId!==undefined && !['tpl_luxury_royal','tpl_aqua_modern','tpl_minimal_fashion','tpl_tech_dark','tpl_specialty_cafe'].includes(store.templateId)) || (store.setupDraft!==undefined"
+    if module.count(expected_new)!=1 or expected_old in module: raise RuntimeError('Unexpected sandbox template validation change')
+    baseline=module.replace(expected_new,expected_old,1)
+    baseline_source=(start+baseline+end+rest).encode('utf-8')
+    if hashlib.sha256(baseline_source).hexdigest()!=EXPECTED_SOURCE_SHA: raise RuntimeError('Unchanged backend does not match verified baseline')
     active_version=getjson(BASE+'/versions/'+EXPECTED)
     if active_version['resources']['script']['etag']!=EXPECTED_ETAG: raise RuntimeError('Unexpected active backend ETag')
     cfg=json.loads(pathlib.Path('wrangler.preview.jsonc').read_text())
@@ -90,7 +95,7 @@ elif sys.argv[1]=='verify':
     versions=deployments[0]['versions']
     if len(versions)!=1 or versions[0]['percentage']!=100: raise RuntimeError('Unexpected rollout')
     active=getjson(BASE+'/versions/'+versions[0]['version_id'])
-    if active['resources']['script']['etag']!=EXPECTED_ETAG: raise RuntimeError('Deployed backend ETag differs from previously verified backend')
+    if versions[0]['version_id']==EXPECTED or active['resources']['script']['etag']==EXPECTED_ETAG: raise RuntimeError('Expected updated sandbox backend was not deployed')
     bindings={b['name']:b for b in active['resources']['bindings']}
     if bindings.get('DB',{}).get('database_id')!=DB or bindings.get('APP_ENV',{}).get('text')!='preview' or bindings.get('APP_ORIGIN',{}).get('text')!=ORIGIN: raise RuntimeError('Deployed version bindings are not isolated')
     html=pathlib.Path('dist/index.html').read_text()
@@ -98,5 +103,5 @@ elif sys.argv[1]=='verify':
     if not paths: raise RuntimeError('Built asset references not found')
     for path in paths:
         if not pathlib.Path('dist',path.lstrip('/')).is_file(): raise RuntimeError('Built preview asset unavailable')
-    print('Verified tested sandbox backend, isolated bindings and built UI files; live browser smoke required.')
+    print('Verified new sandbox version, isolated bindings and built UI files; live save/reload smoke required.')
 else: raise RuntimeError('Unsupported mode')
