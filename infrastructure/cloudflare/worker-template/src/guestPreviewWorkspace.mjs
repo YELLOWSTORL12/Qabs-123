@@ -13,25 +13,31 @@ const tokenFrom = request => {
 const text = (v,max) => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= max;
 const id = v => typeof v === 'string' && /^[a-f0-9-]{36}$/.test(v);
 const exact = (o,keys) => !!o && typeof o==='object' && !Array.isArray(o) && Object.keys(o).length===keys.length && keys.every(k=>Object.hasOwn(o,k));
+const fields = (o,required,optional=[]) => !!o && typeof o==='object' && !Array.isArray(o) && required.every(k=>Object.hasOwn(o,k)) && Object.keys(o).every(k=>[...required,...optional].includes(k));
+const count = (v,max) => Number.isSafeInteger(v) && v>=0 && v<=max;
 export function validGuestWorkspace(value) {
   if (!exact(value,['stores']) || !Array.isArray(value.stores) || value.stores.length>3) return false;
   const seen=new Set();
   for (const store of value.stores) {
-    if (!exact(store,['id','name','country','currency','products']) || !id(store.id) || seen.has(store.id) || !text(store.name,100) || !text(store.country,80) || !['SAR','USD','AED','YER'].includes(store.currency) || !Array.isArray(store.products) || store.products.length>40) return false;
+    if (!fields(store,['id','name','country','currency','products'],['orders']) || !id(store.id) || seen.has(store.id) || !text(store.name,100) || !text(store.country,80) || !['SAR','USD','AED','YER'].includes(store.currency) || !Array.isArray(store.products) || store.products.length>40 || (store.orders!==undefined && (!Array.isArray(store.orders) || store.orders.length>30))) return false;
     seen.add(store.id);
     for (const product of store.products) {
-      if (!exact(product,['id','name','priceMinor']) || !id(product.id) || seen.has(product.id) || !text(product.name,100) || !Number.isSafeInteger(product.priceMinor) || product.priceMinor<0 || product.priceMinor>100000000) return false;
+      if (!fields(product,['id','name','priceMinor'],['quantity']) || !id(product.id) || seen.has(product.id) || !text(product.name,100) || !count(product.priceMinor,100000000) || (product.quantity!==undefined && !count(product.quantity,99999))) return false;
       seen.add(product.id);
+    }
+    for (const order of store.orders || []) {
+      if (!exact(order,['id','productId','productName','quantity','unitPriceMinor','status','createdAt']) || !id(order.id) || seen.has(order.id) || !id(order.productId) || !text(order.productName,100) || !Number.isSafeInteger(order.quantity) || order.quantity<1 || order.quantity>99999 || !count(order.unitPriceMinor,100000000) || !['new','processing','completed','cancelled'].includes(order.status) || typeof order.createdAt!=='string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(order.createdAt)) return false;
+      seen.add(order.id);
     }
   }
   return true;
 }
 async function readBody(request) {
   const length = Number(request.headers.get('content-length') || 0);
-  if (length > 12000) throw new Error('body_too_large');
+  if (length > 48000) throw new Error('body_too_large');
   if (!request.body) throw new Error('invalid_body');
   const reader = request.body.getReader(); let bytes=0; const chunks=[];
-  for (;;) { const {value,done}=await reader.read(); if(done) break; bytes+=value.byteLength; if(bytes>12000) { await reader.cancel(); throw new Error('body_too_large'); } chunks.push(value); }
+  for (;;) { const {value,done}=await reader.read(); if(done) break; bytes+=value.byteLength; if(bytes>48000) { await reader.cancel(); throw new Error('body_too_large'); } chunks.push(value); }
   const all=new Uint8Array(bytes); let pos=0; for(const c of chunks){all.set(c,pos);pos+=c.byteLength;}
   return JSON.parse(new TextDecoder().decode(all));
 }

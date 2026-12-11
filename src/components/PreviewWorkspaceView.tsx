@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
+import { createDemoOrder, changeDemoOrderStatus } from '../utils/guest-orders.mjs';
 
-type Product = {id:string; name:string; priceMinor:number};
-type Store = {id:string; name:string; country:string; currency:string; products:Product[]};
+type Product = {id:string; name:string; priceMinor:number; quantity?:number};
+type Order = {id:string; productId:string; productName:string; quantity:number; unitPriceMinor:number; status:'new'|'processing'|'completed'|'cancelled'; createdAt:string};
+type Store = {id:string; name:string; country:string; currency:string; products:Product[]; orders?:Order[]};
 type Workspace = {stores:Store[]};
 type Snapshot = {workspace:Workspace; revision:number; expiresAt:number};
 const intro = 'https://qabs-stores-intro-preview-20261210.httpsstagingqabs1store.workers.dev/';
@@ -16,6 +18,7 @@ export const PreviewWorkspaceView: React.FC<{section:string}> = ({section}) => {
   const [error,setError]=useState(''); const [name,setName]=useState(''); const [country,setCountry]=useState('اليمن');
   const [currency,setCurrency]=useState('YER'); const [storeId,setStoreId]=useState('');
   const [productName,setProductName]=useState(''); const [price,setPrice]=useState('');
+  const [productId,setProductId]=useState(''); const [orderQuantity,setOrderQuantity]=useState('1');
   useEffect(()=>{ let live=true;
     fetch('/preview-guest/session',{method:'POST',credentials:'same-origin',cache:'no-store'}).then(async response=>{
       if(!response.ok) throw Error('session'); const data=await response.json();
@@ -33,26 +36,45 @@ export const PreviewWorkspaceView: React.FC<{section:string}> = ({section}) => {
     finally {setBusy(false);}
   };
   const create=async(e:React.FormEvent)=>{e.preventDefault(); if(!snapshot || !name.trim() || !country.trim() || snapshot.workspace.stores.length>=3) return;
-    const item:Store={id:crypto.randomUUID(),name:name.trim(),country:country.trim(),currency,products:[]};
+    const item:Store={id:crypto.randomUUID(),name:name.trim(),country:country.trim(),currency,products:[],orders:[]};
     if(await save({stores:[...snapshot.workspace.stores,item]})){setName('');setStoreId(item.id);window.location.hash='#/workspace/stores';}
   };
   const addProduct=async(e:React.FormEvent)=>{e.preventDefault(); if(!snapshot || !productName.trim() || !/^\d{1,7}(?:\.\d{1,2})?$/.test(price)) return;
     const minor=Math.round(Number(price)*100); if(minor>100000000) return;
     const current=snapshot.workspace.stores.find(s=>s.id===storeId); if(!current || current.products.length>=40)return;
-    const next=snapshot.workspace.stores.map(s=>s.id===storeId?{...s,products:[...s.products,{id:crypto.randomUUID(),name:productName.trim(),priceMinor:minor}]}:s);
+    const next=snapshot.workspace.stores.map(s=>s.id===storeId?{...s,products:[...s.products,{id:crypto.randomUUID(),name:productName.trim(),priceMinor:minor,quantity:0}]}:s);
     if(await save({stores:next})){setProductName('');setPrice('');}
   };
-  const removeProduct=async(id:string)=>{if(!snapshot || !window.confirm(ar?'حذف هذا المنتج التجريبي؟':'Delete this demo product?'))return;
+  const removeProduct=async(id:string)=>{if(!snapshot)return; const store=snapshot.workspace.stores.find(s=>s.id===storeId);
+    if((store?.orders || []).some(o=>o.productId===id && ['new','processing'].includes(o.status))){setError(ar?'أكمل الطلبات المرتبطة بالمنتج أو ألغها أولاً.':'Complete or cancel this product’s open demo orders first.');return;}
+    if(!window.confirm(ar?'حذف هذا المنتج التجريبي؟':'Delete this demo product?'))return;
     await save({stores:snapshot.workspace.stores.map(s=>s.id===storeId?{...s,products:s.products.filter(p=>p.id!==id)}:s)});
+  };
+  const removeStore=async(id:string)=>{if(!snapshot || !window.confirm(ar?'حذف المتجر التجريبي وكل بياناته؟':'Delete this demo store and all its data?'))return;
+    const rest=snapshot.workspace.stores.filter(s=>s.id!==id); if(await save({stores:rest}) && storeId===id)setStoreId(rest[0]?.id || '');
+  };
+  const updateStock=async(e:React.FormEvent<HTMLFormElement>,id:string)=>{e.preventDefault();if(!snapshot)return;
+    const q=Number(new FormData(e.currentTarget).get('quantity')); if(!Number.isSafeInteger(q)||q<0||q>99999)return;
+    await save({stores:snapshot.workspace.stores.map(s=>s.id===storeId?{...s,products:s.products.map(p=>p.id===id?{...p,quantity:q}:p)}:s)});
+  };
+  const addOrder=async(e:React.FormEvent)=>{e.preventDefault();if(!snapshot)return;const store=snapshot.workspace.stores.find(s=>s.id===storeId);if(!store)return;
+    try {const choice=productId && store.products.some(p=>p.id===productId)?productId:store.products[0]?.id;const next=createDemoOrder(store,choice,Number(orderQuantity),crypto.randomUUID(),new Date().toISOString());
+      if(await save({stores:snapshot.workspace.stores.map(s=>s.id===storeId?next:s)}))setOrderQuantity('1');
+    } catch {setError(ar?'تحقق من توفر المخزون والكمية، والحد الأقصى 30 طلباً تجريبياً.':'Check stock and quantity; the limit is 30 demo orders.');}
+  };
+  const changeOrder=async(id:string,status:'processing'|'completed'|'cancelled')=>{if(!snapshot)return;const store=snapshot.workspace.stores.find(s=>s.id===storeId);if(!store)return;
+    try {const next=changeDemoOrderStatus(store,id,status);await save({stores:snapshot.workspace.stores.map(s=>s.id===storeId?next:s)});}
+    catch {setError(ar?'تعذر تحديث الطلب أو إعادة المخزون.':'Could not update the order or restore stock.');}
   };
   const reset=async()=>{if(!window.confirm(ar?'مسح بيانات التجربة من هذا المتصفح؟':'Delete this browser’s demo data?'))return;
     setBusy(true); setError(''); try {const response=await fetch('/preview-guest/session',{method:'DELETE',credentials:'same-origin',cache:'no-store'}); if(!response.ok)throw Error('reset'); window.location.reload();}
     catch {setError(ar?'تعذر مسح بيانات التجربة. حاول مجدداً.':'Could not delete demo data. Try again.');setBusy(false);}
   };
-  const stores=snapshot?.workspace.stores || []; const selected=stores.find(s=>s.id===storeId); const productCount=stores.reduce((n,s)=>n+s.products.length,0);
+  const stores=snapshot?.workspace.stores || []; const selected=stores.find(s=>s.id===storeId); const productCount=stores.reduce((n,s)=>n+s.products.length,0); const orderCount=stores.reduce((n,s)=>n+(s.orders?.length||0),0);
+  const statusText:Record<Order['status'],[string,string]>={new:['جديد','New'],processing:['قيد التجهيز','Processing'],completed:['مكتمل تجريبياً','Demo completed'],cancelled:['ملغي','Cancelled']};
   const title=titles[section] || [ar?'أقسام أخرى':'Other sections', 'Other sections'];
-  return <section className="mx-auto max-w-5xl p-4 md:p-10" dir={ar?'rtl':'ltr'}>
-    <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm font-bold leading-6 text-amber-950" role="status">
+  return <section className="mx-auto max-w-5xl" dir={ar?'rtl':'ltr'}>
+    <div className="rounded-xl border border-[#e5c995] bg-[#fbf5e8] p-4 text-sm font-bold leading-6 text-[#624815]" role="status">
       {ar?'بيئة تجريبية دون تسجيل دخول. استخدم بيانات وهمية فقط؛ تحفظ البيانات لمدة 7 أيام على هذا المتصفح، وقد تُحذف. لا يوجد دفع حقيقي أو متجر منشور.':'Guest test environment. Use sample data only; data lasts 7 days on this browser and may be deleted. No real payment or published store.'}
     </div>
     <div className="mt-6 rounded-xl border border-slate-200 bg-white p-5 text-slate-900 dark:border-cyan-950 dark:bg-[#082030] dark:text-slate-100 md:p-8">
@@ -61,8 +83,8 @@ export const PreviewWorkspaceView: React.FC<{section:string}> = ({section}) => {
       {error && <p role="alert" className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
       {!snapshot && !error && <p className="mt-5">{ar?'جارٍ فتح مساحة التجربة':'Opening the test workspace'}</p>}
       {snapshot && (section==='overview' || section==='stores') && <div className="mt-6 space-y-5">
-        <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-lg border border-slate-200 p-4"><span className="text-sm">{ar?'المتاجر التجريبية':'Demo stores'}</span><p className="mt-1 text-2xl font-bold">{stores.length}</p></div><div className="rounded-lg border border-slate-200 p-4"><span className="text-sm">{ar?'المنتجات التجريبية':'Demo products'}</span><p className="mt-1 text-2xl font-bold">{productCount}</p></div></div>
-        {stores.length===0?<p>{ar?'لا توجد متاجر تجريبية بعد.':'No demo stores yet.'}</p>:<ul className="space-y-3">{stores.map(s=><li key={s.id} className="rounded-lg border border-slate-200 p-4"><strong>{s.name}</strong><p className="mt-1 text-sm">{s.country} · {s.currency} · {s.products.length} {ar?'منتج':'products'}</p><a className="mt-3 inline-block font-bold text-teal-700 underline dark:text-teal-300" href="#/workspace/products" onClick={()=>setStoreId(s.id)}>{ar?'إدارة المنتجات':'Manage products'}</a></li>)}</ul>}
+        <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-lg bg-[#f5f7f5] p-4 text-[#17283f]"><span className="text-sm">{ar?'المتاجر التجريبية':'Demo stores'}</span><p className="mt-1 text-2xl font-bold">{stores.length}</p></div><div className="rounded-lg bg-[#f5f7f5] p-4 text-[#17283f]"><span className="text-sm">{ar?'المنتجات التجريبية':'Demo products'}</span><p className="mt-1 text-2xl font-bold">{productCount}</p></div><div className="rounded-lg bg-[#f5f7f5] p-4 text-[#17283f]"><span className="text-sm">{ar?'الطلبات التجريبية':'Demo orders'}</span><p className="mt-1 text-2xl font-bold">{orderCount}</p></div></div>
+        {stores.length===0?<p>{ar?'لا توجد متاجر تجريبية بعد.':'No demo stores yet.'}</p>:<ul className="space-y-3">{stores.map(s=><li key={s.id} className="rounded-lg border border-slate-200 p-4"><strong>{s.name}</strong><p className="mt-1 text-sm">{s.country} · {s.currency} · {s.products.length} {ar?'منتج':'products'}</p><a className="mt-3 inline-block font-bold text-teal-700 underline dark:text-teal-300" href="#/workspace/products" onClick={()=>setStoreId(s.id)}>{ar?'إدارة المنتجات':'Manage products'}</a><button type="button" disabled={busy} className="mx-5 min-h-11 text-sm font-bold text-red-700 underline dark:text-red-300" onClick={()=>removeStore(s.id)}>{ar?'حذف المتجر':'Delete store'}</button></li>)}</ul>}
         <a href="#/workspace/create-store" className="inline-flex min-h-11 items-center rounded-lg bg-[#004457] px-5 py-2 font-bold text-white">{ar?'إنشاء متجر تجريبي':'Create demo store'}</a>
       </div>}
       {snapshot && section==='create-store' && <form className="mt-6 max-w-xl space-y-4" onSubmit={create}>
@@ -83,7 +105,19 @@ export const PreviewWorkspaceView: React.FC<{section:string}> = ({section}) => {
         {!selected?.products.length?<p>{ar?'لا توجد منتجات بعد.':'No products yet.'}</p>:<ul className="space-y-2">{selected.products.map(p=><li key={p.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-slate-200 p-4"><span><strong>{p.name}</strong><span className="mx-3">{(p.priceMinor/100).toFixed(2)} {selected.currency}</span></span><button type="button" disabled={busy} className="min-h-11 font-bold text-red-700 underline dark:text-red-300" onClick={()=>removeProduct(p.id)}>{ar?'حذف':'Delete'}</button></li>)}</ul>}
         </>}
       </div>}
-      {snapshot && !['overview','stores','create-store','products'].includes(section) && <p className="mt-5 leading-7">{ar?'هذا القسم لم يُفعّل بعد في التجربة. ابدأ بإنشاء متجر وإضافة منتجات تجريبية.':'This section is not active yet. Start by creating a demo store and adding sample products.'}</p>}
+      {snapshot && ['inventory','orders'].includes(section) && <div className="mt-6 space-y-5">
+        {!stores.length?<p>{ar?'أنشئ متجراً تجريبياً أولاً.':'Create a demo store first.'} <a className="font-bold underline" href="#/workspace/create-store">{ar?'إنشاء متجر':'Create store'}</a></p>:<>
+          <label className="block max-w-xl font-bold">{ar?'المتجر':'Store'}<select className={input+' mt-2'} value={storeId} onChange={e=>{setStoreId(e.target.value);setProductId('');}}>{stores.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+          {section==='inventory' && <div className="space-y-3"><p className="text-sm leading-6">{ar?'حدد الكمية المتاحة لكل منتج. تُخصم كمية الطلب التجريبي وتعود عند إلغائه.':'Set available stock. Demo orders deduct stock and cancellation restores it.'}</p>
+            {!selected?.products.length?<p>{ar?'أضف منتجاً أولاً من قسم المنتجات.':'Add a product first.'}</p>:selected.products.map(p=><form key={p.id} onSubmit={e=>updateStock(e,p.id)} className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 p-4"><div className="min-w-36 flex-1"><strong>{p.name}</strong><p className="text-sm">{ar?'المتاح':'Available'}: {p.quantity||0}</p></div><label className="font-bold">{ar?'الكمية الجديدة':'New quantity'}<input key={p.quantity||0} className={input+' mt-1 w-28'} name="quantity" type="number" min="0" max="99999" step="1" defaultValue={p.quantity||0} required /></label><button className={button} disabled={busy}>{ar?'حفظ':'Save'}</button></form>)}
+          </div>}
+          {section==='orders' && <div className="space-y-5"><p className="text-sm leading-6">{ar?'هذه طلبات وهمية لا تمثل شراءً أو دفعاً أو شحناً حقيقياً.':'These sample orders do not represent real purchases, payments, or shipments.'}</p>
+            {!selected?.products.length?<p>{ar?'أضف منتجاً وحدد مخزونه أولاً.':'Add a product and set its stock first.'}</p>:<form onSubmit={addOrder} className="grid max-w-2xl gap-3 rounded-lg bg-[#f5f7f5] p-4 text-[#17283f] sm:grid-cols-2"><label className="font-bold">{ar?'المنتج':'Product'}<select className={input+' mt-2'} value={productId && selected.products.some(p=>p.id===productId)?productId:selected.products[0].id} onChange={e=>setProductId(e.target.value)}>{selected.products.map(p=><option key={p.id} value={p.id}>{p.name} · {p.quantity||0} {ar?'متاح':'available'}</option>)}</select></label><label className="font-bold">{ar?'الكمية':'Quantity'}<input className={input+' mt-2'} type="number" min="1" max="99999" step="1" value={orderQuantity} onChange={e=>setOrderQuantity(e.target.value)} required /></label><div><button className={button} disabled={busy}>{ar?'إنشاء طلب تجريبي':'Create demo order'}</button></div></form>}
+            {!selected?.orders?.length?<p>{ar?'لا توجد طلبات تجريبية.':'No demo orders.'}</p>:<ul className="space-y-3">{[...selected.orders].reverse().map(o=><li key={o.id} className="rounded-lg border border-slate-200 p-4"><div className="flex flex-wrap justify-between gap-2"><strong>{o.productName} × {o.quantity}</strong><span className="rounded-md bg-[#e8f1ec] px-2 py-1 text-sm font-bold text-[#285a3b]">{ar?statusText[o.status][0]:statusText[o.status][1]}</span></div><p className="mt-2 text-sm">{ar?'القيمة التجريبية':'Demo total'}: {((o.unitPriceMinor*o.quantity)/100).toFixed(2)} {selected.currency}</p><div className="mt-3 flex flex-wrap gap-3">{o.status==='new' && <button type="button" disabled={busy} className={button} onClick={()=>changeOrder(o.id,'processing')}>{ar?'بدء التجهيز':'Start processing'}</button>}{o.status==='processing' && <button type="button" disabled={busy} className={button} onClick={()=>changeOrder(o.id,'completed')}>{ar?'إكمال تجريبي':'Mark demo complete'}</button>}{['new','processing'].includes(o.status) && <button type="button" disabled={busy} className="min-h-11 font-bold text-red-700 underline dark:text-red-300" onClick={()=>changeOrder(o.id,'cancelled')}>{ar?'إلغاء الطلب':'Cancel order'}</button>}</div></li>)}</ul>}
+          </div>}
+        </>}
+      </div>}
+      {snapshot && !['overview','stores','create-store','products','inventory','orders'].includes(section) && <p className="mt-5 leading-7">{ar?'هذا القسم لم يُفعّل بعد في التجربة. ابدأ بإنشاء متجر وإضافة منتجات تجريبية.':'This section is not active yet. Start by creating a demo store and adding sample products.'}</p>}
       {snapshot && <button type="button" disabled={busy} className="mt-8 min-h-11 text-sm font-bold text-red-700 underline dark:text-red-300" onClick={reset}>{ar?'مسح بيانات التجربة':'Delete demo data'}</button>}
       <p className="mt-4 text-sm"><a className="font-bold text-teal-700 underline dark:text-teal-300" href={intro}>{ar?'فتح صفحة مواصفات المتجر':'Open store introduction'}</a></p>
     </div>

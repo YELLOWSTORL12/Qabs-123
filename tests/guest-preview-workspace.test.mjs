@@ -32,3 +32,11 @@ test('guest staging sessions isolate and persist bounded demo data',async()=>{
   assert.equal((await (await send('/preview-guest/workspace',{cookie:cookieB})).json()).workspace.stores.length,0);
   sqlite.close();
 });
+test('legacy demo data stays valid and inventory and simulated orders stay bounded',()=>{
+  assert.equal(validGuestWorkspace({stores:[store]}),true);
+  const next={...store,products:[{...store.products[0],quantity:8}],orders:[{id:'33333333-3333-4333-8333-333333333333',productId:store.products[0].id,productName:'منتج تجريبي',quantity:2,unitPriceMinor:200,status:'new',createdAt:'2026-12-11T00:00:00.000Z'}]};
+  assert.equal(validGuestWorkspace({stores:[next]}),true);
+  assert.equal(validGuestWorkspace({stores:[{...next,products:[{...next.products[0],quantity:-1}]}]}),false);
+  assert.equal(validGuestWorkspace({stores:[{...next,orders:[{...next.orders[0],status:'paid'}]}]}),false);
+  assert.equal(validGuestWorkspace({stores:[{...next,orders:[{...next.orders[0],customerEmail:'secret@example.com'}]}]}),false);
+});
