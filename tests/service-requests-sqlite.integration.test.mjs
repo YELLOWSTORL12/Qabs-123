@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 let DatabaseSync;
 try { ({ DatabaseSync } = await import('node:sqlite')); } catch {}
 import { createOperationsHandler } from '../infrastructure/cloudflare/worker-template/src/operations.mjs';
+import { storePreviewDraft } from '../infrastructure/cloudflare/worker-template/src/storePreviewPayload.mjs';
 
 test('service request lifecycle against local SQLite and simulated users', { skip: !DatabaseSync }, async () => {
 // Private local test database, no Cloudflare connection or real user data.
@@ -39,5 +40,13 @@ async function call(method,path,actor,body) {
   const reviewed=await call('PATCH',path,'admin',{status:'in_review'});
   assert.equal(reviewed.status,200); assert.equal(reviewed.body.request.status,'in_review');
   assert.deepEqual((await call('GET',path,'a')).body.request.payload,{plan:'basic',country:'YE'});
-  assert.equal(sqlite.prepare('SELECT count(*) n FROM audit_events').get().n,3);
+  const wizard = new FormData();
+  wizard.append('name', 'متجر تجريبي'); wizard.append('products', 'منتجات ملموسة'); wizard.append('currency', 'YER');
+  const mapped = await call('POST', '/services/requests', 'a', storePreviewDraft(wizard));
+  assert.equal(mapped.status, 201);
+  const loaded = await call('GET', '/services/requests/' + mapped.body.request.id, 'a');
+  assert.equal(loaded.body.request.payload.name, 'متجر تجريبي');
+  assert.deepEqual(loaded.body.request.payload.products, ['منتجات ملموسة']);
+  assert.equal(loaded.body.request.status, 'draft');
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM audit_events').get().n,4);
 });
