@@ -1,0 +1,34 @@
+name: QABS store safety branch validation
+
+on:
+  push:
+    branches:
+      - work/store-service-safety-20261211
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        id: install
+        run: npm install --ignore-scripts --legacy-peer-deps
+      - name: TypeScript validation
+        if: steps.install.outcome == 'success'
+        run: npm run lint
+      - name: Automated tests
+        if: always() && steps.install.outcome == 'success'
+        run: npm test
+      - name: Build QABS UI
+        if: always() && steps.install.outcome == 'success'
+        run: npm run build
