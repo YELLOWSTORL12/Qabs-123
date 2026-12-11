@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createStudioApi } from '../services/studioApi.mjs';
 import { ArrowLeft, ArrowRight, Building2, CheckCircle2, ClipboardList, Loader2, Send, X } from 'lucide-react';
 
 type ServiceKey = 'formation' | 'ein' | 'registered_agent' | 'us_llc' | 'compliance' | 'annual_report' | 'company_renewal';
@@ -54,7 +55,7 @@ const services: Service[] = [
  ]}
 ];
 
-const api = '/studio/api/services';
+const studioApi = createStudioApi();
 export const CompanyFormationServices: React.FC<{ isArabic: boolean }> = ({ isArabic }) => {
  const [selected, setSelected] = useState<Service | null>(null);
  const [values, setValues] = useState<Record<string,string>>({});
@@ -65,9 +66,7 @@ export const CompanyFormationServices: React.FC<{ isArabic: boolean }> = ({ isAr
  const t = (ar:string,en:string) => isArabic ? ar : en;
  const loadRequests = async () => {
   try {
-   const response = await fetch(`${api}/requests`, { credentials:'same-origin', headers:{Accept:'application/json'} });
-   if(!response.ok) throw new Error(response.status===401 ? t('سجّل الدخول لعرض طلباتك.','Sign in to view your requests.') : t('تعذّر تحميل الطلبات.','Could not load requests.'));
-   const data = await response.json();
+   const data = await studioApi.listServiceRequests();
    setRequests(Array.isArray(data.requests) ? data.requests.filter((r:RequestRow)=>services.some(s=>s.key===r.service)) : []);
   } catch(e) { setError(e instanceof Error ? e.message : t('تعذّر تحميل الطلبات.','Could not load requests.')); }
  };
@@ -87,13 +86,9 @@ export const CompanyFormationServices: React.FC<{ isArabic: boolean }> = ({ isAr
   try{
    const attempt_id = crypto.randomUUID();
    const title = selected.titleAr;
-   const createdResponse = await fetch(`${api}/requests`, {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({service:selected.key,title,payload:values,attempt_id})});
-   const createdData = await createdResponse.json().catch(()=>({}));
-   if(!createdResponse.ok) throw new Error(createdData.message || createdData.error || t('تعذّر حفظ الطلب.','Could not save request.'));
+   const createdData = await studioApi.createServiceRequest({service:selected.key,title,payload:values,attempt_id});
    const request = createdData.request as RequestRow;
-   const submitResponse = await fetch(`${api}/requests/${encodeURIComponent(request.id)}/submit`, {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({confirm:true})});
-   const submitData = await submitResponse.json().catch(()=>({}));
-   if(!submitResponse.ok) throw new Error(submitData.message || submitData.error || t('تم حفظ المسودة لكن تعذّر إرسالها.','Draft saved, but submission failed.'));
+   const submitData = await studioApi.submitServiceRequest(request.id,{confirm:true});
    const submitted = (submitData.request || request) as RequestRow;
    setSuccess(submitted); await loadRequests();
   } catch(e){setError(e instanceof Error ? e.message : t('حدث خطأ أثناء إرسال الطلب.','Request submission failed.'));}
