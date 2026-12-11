@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   publish-ui:
-    if: github.event.head_commit.message == 'Publish sandbox inventory and demo orders 20261211'
+    if: github.event.head_commit.message == 'Publish mobile sandbox layout fix 20261211'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -25,7 +25,7 @@ jobs:
         with:
           fetch-depth: 2
       - name: Confirm expected UI base commit
-        run: test "$(git rev-parse HEAD^)" = 157a75e991b913d9998ad662ccd0cde2163cf496
+        run: test "$(git rev-parse HEAD^)" = f214359366e44a4413c35c6383c3c02c5b6d0432
       - name: Setup Node
         uses: actions/setup-node@v4
         with:

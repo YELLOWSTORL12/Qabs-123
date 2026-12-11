@@ -6,7 +6,7 @@ from urllib.request import Request, urlopen
 ACCOUNT='d1c24135f8b8eb634e49ae26346090ea'
 WORKER='qabs-portal-ui-preview-20261204'
 BASE=f'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT}/workers/scripts/{WORKER}'
-EXPECTED='4882b415-185c-499b-8449-c23cd2107274'
+EXPECTED='c5d333d9-d79e-49fa-affa-686df0d8a972'
 DB='649ffabe-a0df-49d7-83f3-2406b9dced6e'
 ORIGIN='https://qabs-portal-ui-preview-20261204.httpsstagingqabs1store.workers.dev'
 TOKEN=os.environ['CLOUDFLARE_API_TOKEN']
@@ -81,7 +81,14 @@ elif sys.argv[1]=='schema':
     print('Verified existing sandbox table; no data or schema changed.')
 elif sys.argv[1]=='verify':
     settings_check()
-    if hashlib.sha256(code()).hexdigest()!=pathlib.Path('.preview-backend/sha256').read_text(): raise RuntimeError('Deployed backend differs from tested sandbox backend')
+    actual=code()
+    expected=pathlib.Path('.preview-backend/index.js').read_bytes()
+    if actual!=expected:
+        index=next((i for i,(a,b) in enumerate(zip(actual,expected)) if a!=b),min(len(actual),len(expected)))
+        print('Backend difference at byte',index,'actual length',len(actual),'expected length',len(expected))
+        print('Actual context:',repr(actual[max(0,index-50):index+100]))
+        print('Expected context:',repr(expected[max(0,index-50):index+100]))
+        raise RuntimeError('Deployed backend differs from tested sandbox backend')
     html=pathlib.Path('dist/index.html').read_text()
     paths=re.findall(r'(?:src|href)=["\'](/assets/[^"\']+)["\']',html)
     if not paths: raise RuntimeError('Built asset references not found')
