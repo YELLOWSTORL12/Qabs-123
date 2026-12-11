@@ -53,9 +53,9 @@ export function createPublicStorefrontHandler({ json, readJson, normalizeEmail, 
     if (!Number.isSafeInteger(subtotal) || subtotal<0) return json({error:'invalid_order_total'},400);
     const now=new Date().toISOString(), customerId=crypto.randomUUID(), orderId=crypto.randomUUID();
     const orderNumber=`QBS-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().slice(0,6).toUpperCase()}`;
-    const customer=await env.DB.prepare("INSERT INTO store_customers(id,store_id,name,email,country,orders_count,total_spent_minor,last_order_at,created_at,updated_at) VALUES(?,?,?,?,?,0,0,?,?,?) ON CONFLICT(store_id,email) DO UPDATE SET name=excluded.name,country=excluded.country,updated_at=excluded.updated_at RETURNING id").bind(customerId,store.id,name,email,country,now,now,now).first();
     const statements=[
-      env.DB.prepare("INSERT INTO store_orders(id,store_id,customer_id,order_number,customer_name,customer_email,customer_country,currency,subtotal_minor,discount_minor,shipping_minor,tax_minor,total_minor,payment_gateway,payment_status,fulfillment_status,idempotency_key,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,0,0,0,?,NULL,'pending','unfulfilled',?,?,?)").bind(orderId,store.id,customer.id,orderNumber,name,email,country,currency,subtotal,subtotal,key,now,now)
+      env.DB.prepare("INSERT INTO store_customers(id,store_id,name,email,country,orders_count,total_spent_minor,last_order_at,created_at,updated_at) VALUES(?,?,?,?,?,0,0,?,?,?) ON CONFLICT(store_id,email) DO UPDATE SET name=excluded.name,country=excluded.country,updated_at=excluded.updated_at").bind(customerId,store.id,name,email,country,now,now,now),
+      env.DB.prepare("INSERT INTO store_orders(id,store_id,customer_id,order_number,customer_name,customer_email,customer_country,currency,subtotal_minor,discount_minor,shipping_minor,tax_minor,total_minor,payment_gateway,payment_status,fulfillment_status,idempotency_key,created_at,updated_at) VALUES(?,?,(SELECT id FROM store_customers WHERE store_id=? AND email=?),?,?,?,?,?,?,0,0,0,?,NULL,'pending','unfulfilled',?,?,?)").bind(orderId,store.id,store.id,email,orderNumber,name,email,country,currency,subtotal,subtotal,key,now,now)
     ];
     for (const line of lines) {
       if (line.product_type!=='digital') {
@@ -66,7 +66,7 @@ export function createPublicStorefrontHandler({ json, readJson, normalizeEmail, 
       statements.push(env.DB.prepare("INSERT INTO store_order_items(id,order_id,product_id,title_snapshot,sku_snapshot,quantity,unit_price_minor,total_minor,created_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(crypto.randomUUID(),orderId,line.id,line.title,line.sku,line.quantity,line.price_cents,line.lineTotal,now));
       if (line.product_type!=='digital') statements.push(env.DB.prepare("INSERT INTO store_inventory_movements(id,store_id,product_id,actor_user_id,quantity_delta,reason,reference_type,reference_id,note,created_at) VALUES(?,?,?,NULL,?,'sale','order',?,'Public storefront checkout',?)").bind(crypto.randomUUID(),store.id,line.id,-line.quantity,orderId,now));
     }
-    statements.push(env.DB.prepare("UPDATE store_customers SET orders_count=orders_count+1,total_spent_minor=total_spent_minor+?,last_order_at=?,updated_at=? WHERE id=?").bind(subtotal,now,now,customer.id));
+    statements.push(env.DB.prepare("UPDATE store_customers SET orders_count=orders_count+1,total_spent_minor=total_spent_minor+?,last_order_at=?,updated_at=? WHERE id=(SELECT customer_id FROM store_orders WHERE id=?)").bind(subtotal,now,now,orderId));
     statements.push(env.DB.prepare("INSERT INTO store_order_status_history(id,order_id,actor_user_id,payment_status,fulfillment_status,note,created_at) VALUES(?,?,NULL,'pending','unfulfilled','Guest checkout',?)").bind(crypto.randomUUID(),orderId,now));
     try { await env.DB.batch(statements); }
     catch (error) {
