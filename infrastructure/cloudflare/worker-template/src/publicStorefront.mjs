@@ -8,6 +8,16 @@ export function createPublicStorefrontHandler({ json, readJson, normalizeEmail, 
     const result = await db.prepare("SELECT id,title,description,sku,category,product_type,price_cents,stock,currency FROM store_products WHERE store_id=? AND status='published' AND (product_type='digital' OR stock>0) ORDER BY created_at DESC LIMIT 100").bind(storeId).all();
     return result.results || [];
   }
+  async function replay(db, storeId, key, name, email, country, quantities) {
+    const prior = await db.prepare('SELECT id,order_number,total_minor,currency,payment_status,fulfillment_status,created_at,customer_name,customer_email,customer_country FROM store_orders WHERE store_id=? AND idempotency_key=?').bind(storeId,key).first();
+    if (!prior) return null;
+    const result = await db.prepare('SELECT product_id,quantity,title_snapshot,unit_price_minor,total_minor FROM store_order_items WHERE order_id=?').bind(prior.id).all();
+    const items = result.results || [];
+    const sameItems = items.length === quantities.size && items.every(item => quantities.get(item.product_id) === item.quantity);
+    if (prior.customer_name !== name || prior.customer_email !== email || (prior.customer_country ?? null) !== country || !sameItems) return json({error:'idempotency_key_conflict'},409);
+    const { customer_name, customer_email, customer_country, ...order } = prior;
+    return json({order,items:items.map(item=>({title:item.title_snapshot,quantity:item.quantity,unit_price_minor:item.unit_price_minor,total_minor:item.total_minor})),replayed:true});
+  }
   return async function handlePublicStorefront(request, env, path) {
     const match = path.match(/^\/public\/stores\/([a-z0-9-]+)(?:\/products\/([A-Za-z0-9-]+))?(?:\/orders)?$/);
     if (!match) return null;
@@ -31,8 +41,6 @@ export function createPublicStorefrontHandler({ json, readJson, normalizeEmail, 
     const items = Array.isArray(data?.items) ? data.items : [];
     const key = String(data?.idempotency_key || request.headers.get('Idempotency-Key') || '').trim();
     if (name.length<2 || name.length>160 || !email || !items.length || items.length>30 || !/^[A-Za-z0-9._:-]{12,128}$/.test(key)) return json({error:'invalid_checkout'},400);
-    const prior = await env.DB.prepare('SELECT id,order_number,total_minor,payment_status,fulfillment_status FROM store_orders WHERE store_id=? AND idempotency_key=?').bind(store.id,key).first();
-    if (prior) return json({order:prior,replayed:true});
     const quantities = new Map();
     for (const item of items) {
       const id=String(item?.product_id || '');
@@ -40,6 +48,8 @@ export function createPublicStorefrontHandler({ json, readJson, normalizeEmail, 
       if (!/^[A-Za-z0-9-]{36}$/.test(id) || !Number.isSafeInteger(qty) || qty<1 || qty>99) return json({error:'invalid_checkout_item'},400);
       quantities.set(id,(quantities.get(id)||0)+qty);
     }
+    const existing = await replay(env.DB,store.id,key,name,email,country,quantities);
+    if (existing) return existing;
     const lines=[];
     for (const [id,quantity] of quantities) {
       const p=await env.DB.prepare("SELECT id,title,sku,product_type,price_cents,stock,currency FROM store_products WHERE id=? AND store_id=? AND status='published'").bind(id,store.id).first();
@@ -70,8 +80,8 @@ export function createPublicStorefrontHandler({ json, readJson, normalizeEmail, 
     statements.push(env.DB.prepare("INSERT INTO store_order_status_history(id,order_id,actor_user_id,payment_status,fulfillment_status,note,created_at) VALUES(?,?,NULL,'pending','unfulfilled','Guest checkout',?)").bind(crypto.randomUUID(),orderId,now));
     try { await env.DB.batch(statements); }
     catch (error) {
-      const retry=await env.DB.prepare('SELECT id,order_number,total_minor,payment_status,fulfillment_status FROM store_orders WHERE store_id=? AND idempotency_key=?').bind(store.id,key).first();
-      if (retry) return json({order:retry,replayed:true});
+      const retry=await replay(env.DB,store.id,key,name,email,country,quantities);
+      if (retry) return retry;
       return json({error:'checkout_conflict_or_stock_changed'},409);
     }
     const order=await env.DB.prepare('SELECT id,order_number,total_minor,currency,payment_status,fulfillment_status,created_at FROM store_orders WHERE id=?').bind(orderId).first();
