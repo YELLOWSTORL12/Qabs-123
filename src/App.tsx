@@ -9,6 +9,7 @@ import { CustomizerProvider } from './context/CustomizerContext.tsx';
 import { Header } from './components/Header.tsx';
 import { LandingView } from './components/LandingView.tsx';
 import { PortalView } from './components/PortalView.tsx';
+import { PreviewWorkspaceView } from './components/PreviewWorkspaceView.tsx';
 import { WorkspaceNav } from './components/WorkspaceNav.tsx';
 import { ServerCommerceView } from './components/ServerCommerceView.tsx';
 import { FinancialAccountsView } from './components/FinancialAccountsView.tsx';
@@ -36,7 +37,8 @@ const readWorkspaceRoute = () => window.location.hash.match(/^#\/workspace\/([^?
 
 const MainLayout: React.FC = () => {
   const { mode, toastMessage, language, workspaceStorageBlocked, legacyWorkspacePresent, authState, setMode, setAuthModalOpen, setAuthMode } = useApp();
-  const access = workspaceAccess(authState);
+  const access = workspaceAccess(authState, window.location.hostname);
+  const isPreviewGuest = access === 'demo';
   const readEmailVerificationToken = () => {
     const prefix = '#/verify-email/';
     const value = window.location.hash.startsWith(prefix) ? window.location.hash.slice(prefix.length) : '';
@@ -63,8 +65,8 @@ const MainLayout: React.FC = () => {
     if (hash !== window.location.hash) window.history.replaceState(window.history.state, '', hash);
     setWorkspaceRoute(readWorkspaceRoute());
     setMode('portal');
-    if (authState !== 'authenticated') { setAuthMode(authMode); setAuthModalOpen(true); }
-  }, [authState, setMode, setAuthMode, setAuthModalOpen]);
+    if (authState !== 'authenticated' && !isPreviewGuest) { setAuthMode(authMode); setAuthModalOpen(true); }
+  }, [authState, isPreviewGuest, setMode, setAuthMode, setAuthModalOpen]);
 
   useEffect(() => {
     const syncResetRoute = () => { setResetToken(readResetToken()); setEmailVerificationToken(readEmailVerificationToken()); setWorkspaceRoute(readWorkspaceRoute()); };
@@ -79,8 +81,8 @@ const MainLayout: React.FC = () => {
   const [storeModalOpen, setStoreModalOpen] = useState(false);
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const requestAccount = (requested: 'login' | 'register' = 'login') => { setMode('portal'); setAuthMode(requested); setAuthModalOpen(true); };
-  const openStore = () => { if (access !== 'allow') { requestAccount(); return; } setStoreModalOpen(true); };
-  const handleOpenFormationWithState = (stateCode?: string) => { if (access !== 'allow') { requestAccount(); return; } if (stateCode) setSelectedStateCode(stateCode); setFormationModalOpen(true); };
+  const openStore = () => { if (isPreviewGuest) { window.location.assign('https://qabs-stores-intro-preview-20261210.httpsstagingqabs1store.workers.dev/'); return; } if (access !== 'allow') { requestAccount(); return; } setStoreModalOpen(true); };
+  const handleOpenFormationWithState = (stateCode?: string) => { if (isPreviewGuest) { setMode('portal'); window.location.hash = '#/workspace/formation'; return; } if (access !== 'allow') { requestAccount(); return; } if (stateCode) setSelectedStateCode(stateCode); setFormationModalOpen(true); };
   if (resetToken) return <ResetPasswordView token={resetToken} onBackToLogin={returnToLogin} />;
   if (emailVerificationToken) return <EmailVerificationView token={emailVerificationToken} onBackToLogin={returnToLogin} />;
   const showServerCommerce = mode === 'portal' && SERVER_COMMERCE_SECTIONS.has(workspaceRoute);
@@ -93,9 +95,10 @@ const MainLayout: React.FC = () => {
     {workspaceStorageBlocked && <div role="alert" className="bg-amber-100 text-amber-950 px-4 py-3 text-sm font-bold">{language === 'ar' ? 'تعذّر حفظ البيانات المحلية بأمان أو تغيّرت في تبويب آخر. توقّف الحفظ والاستعادة لحماية النسخة الأصلية. لا تمسح بيانات المتصفح؛ التغييرات الحالية غير محفوظة.' : 'Local data could not be saved safely or changed in another tab. Saving and restore are paused to protect the original. Do not clear browser data; current changes are not saved.'}</div>}
     <main className="flex-1">
       {mode === 'landing' && <LandingView onOpenFormationModal={handleOpenFormationWithState} onOpenStoreModal={openStore} onOpenAIModal={() => setAiModalOpen(true)} />}
-      {mode !== 'landing' && access !== 'allow' && <section className="max-w-xl mx-auto my-16 p-8 rounded-2xl border border-slate-200 bg-white dark:bg-[#082030] dark:border-cyan-950 text-center" aria-live="polite">
+      {mode !== 'landing' && access !== 'allow' && !isPreviewGuest && <section className="max-w-xl mx-auto my-16 p-8 rounded-2xl border border-slate-200 bg-white dark:bg-[#082030] dark:border-cyan-950 text-center" aria-live="polite">
         {access === 'checking' ? <p>{language === 'ar' ? 'جارٍ التحقق من الجلسة...' : 'Checking your session...'}</p> : access === 'unavailable' ? <><h1 className="text-xl font-bold">{language === 'ar' ? 'تعذّر التحقق من الجلسة' : 'Session verification unavailable'}</h1><p className="mt-3">{language === 'ar' ? 'أعد المحاولة قبل فتح لوحة التحكم.' : 'Try again before opening your dashboard.'}</p><button type="button" className="mt-5 px-5 py-2 rounded-lg bg-[#003E52] text-white" onClick={() => window.location.reload()}>{language === 'ar' ? 'إعادة المحاولة' : 'Retry'}</button></> : <><h1 className="text-xl font-bold">{language === 'ar' ? 'سجّل الدخول إلى قبس' : 'Sign in to QABS'}</h1><p className="mt-3">{language === 'ar' ? 'أنشئ حسابًا أو سجّل الدخول قبل الوصول إلى لوحة التحكم.' : 'Create an account or sign in before opening your dashboard.'}</p><div className="mt-5 flex flex-wrap gap-3 justify-center"><button type="button" className="px-5 py-2 rounded-lg bg-[#003E52] text-white" onClick={() => requestAccount('login')}>{language === 'ar' ? 'تسجيل الدخول' : 'Sign in'}</button><button type="button" className="px-5 py-2 rounded-lg border border-[#003E52]" onClick={() => requestAccount('register')}>{language === 'ar' ? 'إنشاء حساب' : 'Create account'}</button></div></>}
       </section>}
+      {isPreviewGuest && mode !== 'landing' && <div className="qabs-portal-shell"><WorkspaceNav /><div className="qabs-portal-content"><PreviewWorkspaceView section={mode === 'portal' ? workspaceRoute : 'overview'} /></div></div>}
       {access === 'allow' && mode === 'portal' && <div className="qabs-portal-shell"><WorkspaceNav /><div className="qabs-portal-content">{workspaceRoute === 'payments' ? <FinancialAccountsView /> : workspaceRoute === 'settings' ? <StaffPermissionsView /> : showServerOperations ? <OperationsView section={workspaceRoute as 'analytics' | 'services' | 'formation' | 'support' | 'notifications' | 'wallet'} /> : showServerCommerce ? <ServerCommerceView section={workspaceRoute as 'orders' | 'inventory' | 'discounts' | 'shipping' | 'domains'} /> : <PortalView onOpenFormationModal={() => handleOpenFormationWithState()} onOpenStoreModal={openStore} />}</div></div>}
       {access === 'allow' && mode === 'store_builder' && <StoreBuilderView onOpenStoreModal={openStore} />}
       {access === 'allow' && mode === 'billing' && <BillingSubscriptionView />}
@@ -106,7 +109,7 @@ const MainLayout: React.FC = () => {
     <FormationWizardModal isOpen={access === 'allow' && formationModalOpen} onClose={() => setFormationModalOpen(false)} initialStateCode={selectedStateCode} />
     <NewStoreModal isOpen={access === 'allow' && storeModalOpen} onClose={() => setStoreModalOpen(false)} />
     <AIChatModal isOpen={aiModalOpen} onClose={() => setAiModalOpen(false)} />
-    <AuthModal /><ContentEditorModal /><LocalBackupButton />
+    <AuthModal /><ContentEditorModal />{!isPreviewGuest && <LocalBackupButton />}
   </div>;
 };
 

@@ -30,5 +30,9 @@ test('dashboard components remain unrendered without an authenticated session', 
     const pending=render('checking'); assert.match(pending,/التحقق من الجلسة/); assert.doesNotMatch(pending,/data-component="(?:PortalView|WorkspaceNav)"/);
     const unavailable=render('unavailable'); assert.match(unavailable,/تعذّر التحقق/); assert.doesNotMatch(unavailable,/data-component="(?:PortalView|WorkspaceNav)"/);
     const authenticated=render('authenticated'); assert.match(authenticated,/data-component="PortalView"/); assert.match(authenticated,/data-component="WorkspaceNav"/);
+    window.location.hostname='qabs-portal-ui-preview-20261204.httpsstagingqabs1store.workers.dev';
+    const demo=render('guest');assert.match(demo,/data-component="PreviewWorkspaceView"/);assert.match(demo,/data-component="WorkspaceNav"/);assert.doesNotMatch(demo,/data-component="(?:PortalView|ServerCommerceView|OperationsView|AdminView|LocalBackupButton)"/);
+    window.location.hostname='portal.qabs1.store';const productionGuest=render('guest');assert.doesNotMatch(productionGuest,/data-component="(?:PreviewWorkspaceView|WorkspaceNav|PortalView)"/);
+
   } finally { delete globalThis.window; delete globalThis.__qabsTestContext; await rm(dir,{recursive:true,force:true}); }
 });
