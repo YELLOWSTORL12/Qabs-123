@@ -7,14 +7,15 @@ import { createDemoOrder, changeDemoOrderStatus } from '../utils/guest-orders.mj
 import { createDemoCartOrders } from '../utils/guest-cart.mjs';
 import { INTRO_ORIGIN, READY, receivePreviewDraft } from '../utils/preview-transfer.mjs';
 
-type Product = {id:string; name:string; priceMinor:number; quantity?:number};
+type Product = {id:string; name:string; priceMinor:number; quantity?:number; categoryId?:string};
 type Order = {id:string; productId:string; productName:string; quantity:number; unitPriceMinor:number; status:'new'|'processing'|'completed'|'cancelled'; createdAt:string};
 type SetupDraft = {schemaVersion:number;name:string;description:string;designNotes:string;country:string;kind:string|null;design:string|null;domain:string|null;currency:string|null;products:string[];sources:string[];payment:string[];shipping:string[]};
-type Store = {id:string; name:string; country:string; currency:string; products:Product[]; orders?:Order[]; setupDraft?:SetupDraft; templateId?:string};
+type Category = {id:string;name:string};
+type Store = {id:string; name:string; country:string; currency:string; products:Product[]; orders?:Order[]; setupDraft?:SetupDraft; templateId?:string;categories?:Category[]};
 type Workspace = {stores:Store[]};
 type Snapshot = {workspace:Workspace; revision:number; expiresAt:number};
 const intro = 'https://qabs-stores-intro-preview-20261210.httpsstagingqabs1store.workers.dev/';
-const titles: Record<string,[string,string]> = {setup:['تجهيز المتجر','Store setup'],storefront:['واجهة المتجر التجريبية','Demo storefront'],templates:['قوالب قبس','QABS templates'],overview:['الرئيسية','Overview'],stores:['متاجري','My stores'],'create-store':['إنشاء متجر','Create store'],products:['المنتجات','Products'],inventory:['المخزون','Inventory'],orders:['الطلبات','Orders'],import:['استيراد مواصفات تجريبية','Import demo setup'],customers:['العملاء','Customers'],payments:['الدفع','Payments'],shipping:['الشحن','Shipping']};
+const titles: Record<string,[string,string]> = {categories:['التصنيفات','Categories'],setup:['تجهيز المتجر','Store setup'],storefront:['واجهة المتجر التجريبية','Demo storefront'],templates:['قوالب قبس','QABS templates'],overview:['الرئيسية','Overview'],stores:['متاجري','My stores'],'create-store':['إنشاء متجر','Create store'],products:['المنتجات','Products'],inventory:['المخزون','Inventory'],orders:['الطلبات','Orders'],import:['استيراد مواصفات تجريبية','Import demo setup'],customers:['العملاء','Customers'],payments:['الدفع','Payments'],shipping:['الشحن','Shipping']};
 const input='w-full min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900';
 const button='min-h-11 rounded-lg bg-[#004457] px-5 py-2 font-bold text-white disabled:opacity-50';
 
@@ -39,7 +40,7 @@ export const PreviewWorkspaceView: React.FC<{section:string}> = ({section}) => {
   const [snapshot,setSnapshot]=useState<Snapshot|null>(null); const [busy,setBusy]=useState(false);
   const [error,setError]=useState(''); const [name,setName]=useState(''); const [country,setCountry]=useState('اليمن');
   const [currency,setCurrency]=useState('YER'); const [storeId,setStoreId]=useState('');
-  const [productName,setProductName]=useState(''); const [price,setPrice]=useState('');
+  const [productName,setProductName]=useState(''); const [price,setPrice]=useState(''); const [categoryName,setCategoryName]=useState('');
   const [productId,setProductId]=useState(''); const [orderQuantity,setOrderQuantity]=useState('1');
   const [draft,setDraft]=useState<SetupDraft|null>(null); const [importCountry,setImportCountry]=useState(''); const [importCurrency,setImportCurrency]=useState('');
   useEffect(()=>{ let live=true;
@@ -75,18 +76,30 @@ export const PreviewWorkspaceView: React.FC<{section:string}> = ({section}) => {
     const item:Store={id:crypto.randomUUID(),name:draft.name,country:importCountry.trim(),currency:importCurrency,products:[],orders:[],setupDraft};
     if(await save({stores:[...snapshot.workspace.stores,item]})){setStoreId(item.id);setDraft(null);window.location.hash='#/workspace/stores';}
   };
-  const addProduct=async(e:React.FormEvent)=>{e.preventDefault(); if(!snapshot || !productName.trim() || !/^\d{1,7}(?:\.\d{1,2})?$/.test(price)) return;
+  const addProduct=async(e:React.FormEvent<HTMLFormElement>)=>{e.preventDefault(); const categoryId=String(new FormData(e.currentTarget).get('categoryId') || ''); if(!snapshot || !productName.trim() || !/^\d{1,7}(?:\.\d{1,2})?$/.test(price)) return;
     const minor=Math.round(Number(price)*100); if(minor>100000000) return;
-    const current=snapshot.workspace.stores.find(s=>s.id===storeId); if(!current || current.products.length>=40)return;
-    const next=snapshot.workspace.stores.map(s=>s.id===storeId?{...s,products:[...s.products,{id:crypto.randomUUID(),name:productName.trim(),priceMinor:minor,quantity:0}]}:s);
+    const current=snapshot.workspace.stores.find(s=>s.id===storeId); if(!current || current.products.length>=40 || (categoryId && !(current.categories || []).some(c=>c.id===categoryId)))return;
+    const next=snapshot.workspace.stores.map(s=>s.id===storeId?{...s,products:[...s.products,{id:crypto.randomUUID(),name:productName.trim(),priceMinor:minor,quantity:0,...(categoryId?{categoryId}:{})}]}:s);
     if(await save({stores:next})){setProductName('');setPrice('');}
   };
   const editProduct=async(e:React.FormEvent<HTMLFormElement>,id:string)=>{e.preventDefault(); if(!snapshot || busy)return;
     const values=new FormData(e.currentTarget), nextName=String(values.get('name') || '').trim(), nextPrice=String(values.get('price') || '');
     if(!nextName || nextName.length>100 || !/^\d{1,7}(?:\.\d{1,2})?$/.test(nextPrice))return;
     const minor=Math.round(Number(nextPrice)*100);if(minor>100000000)return;
-    const store=snapshot.workspace.stores.find(s=>s.id===storeId);if(!store?.products.some(p=>p.id===id))return;
-    await save({stores:snapshot.workspace.stores.map(s=>s.id===storeId?{...s,products:s.products.map(p=>p.id===id?{...p,name:nextName,priceMinor:minor}:p)}:s)});
+    const store=snapshot.workspace.stores.find(s=>s.id===storeId), categoryId=String(values.get('categoryId') || '');
+    if(!store?.products.some(p=>p.id===id) || (categoryId && !(store.categories || []).some(c=>c.id===categoryId)))return;
+    await save({stores:snapshot.workspace.stores.map(s=>s.id===storeId?{...s,products:s.products.map(p=>{if(p.id!==id)return p;const {categoryId:oldCategory,...rest}=p;return {...rest,name:nextName,priceMinor:minor,...(categoryId?{categoryId}:{})}})}:s)});
+  };
+  const addCategory=async(e:React.FormEvent)=>{e.preventDefault();if(!snapshot || !categoryName.trim() || categoryName.trim().length>60)return;
+    const store=snapshot.workspace.stores.find(s=>s.id===storeId);if(!store || (store.categories || []).length>=30)return;
+    if((store.categories || []).some(c=>c.name.trim().toLocaleLowerCase()===categoryName.trim().toLocaleLowerCase())){setError(ar?'اسم التصنيف موجود في هذا المتجر.':'This category already exists in this store.');return;}
+    const item={id:crypto.randomUUID(),name:categoryName.trim()};
+    if(await save({stores:snapshot.workspace.stores.map(s=>s.id===storeId?{...s,categories:[...(s.categories || []),item]}:s)}))setCategoryName('');
+  };
+  const removeCategory=async(id:string)=>{if(!snapshot)return;const store=snapshot.workspace.stores.find(s=>s.id===storeId);if(!store || !(store.categories || []).some(c=>c.id===id))return;
+    if(store.products.some(p=>p.categoryId===id)){setError(ar?'انقل المنتجات إلى تصنيف آخر أو أزل تصنيفها قبل الحذف.':'Move or unassign products before deleting this category.');return;}
+    if(!window.confirm(ar?'حذف هذا التصنيف التجريبي؟':'Delete this demo category?'))return;
+    await save({stores:snapshot.workspace.stores.map(s=>s.id===storeId?{...s,categories:(s.categories || []).filter(c=>c.id!==id)}:s)});
   };
   const removeProduct=async(id:string)=>{if(!snapshot)return; const store=snapshot.workspace.stores.find(s=>s.id===storeId);
     if((store?.orders || []).some(o=>o.productId===id && ['new','processing'].includes(o.status))){setError(ar?'أكمل الطلبات المرتبطة بالمنتج أو ألغها أولاً.':'Complete or cancel this product’s open demo orders first.');return;}
@@ -167,15 +180,24 @@ export const PreviewWorkspaceView: React.FC<{section:string}> = ({section}) => {
         {stores.length>=3 && <p>{ar?'الحد الأقصى ثلاثة متاجر للتجربة.':'Maximum three demo stores.'}</p>}
         <button className={button} disabled={busy || stores.length>=3}>{ar?'حفظ المتجر التجريبي':'Save demo store'}</button>
       </form>}
+      {snapshot && section==='categories' && <div className="mt-6 space-y-5">
+        {!stores.length?<p>{ar?'أنشئ متجراً تجريبياً أولاً.':'Create a demo store first.'} <a className="font-bold underline" href="#/workspace/create-store">{ar?'إنشاء متجر':'Create store'}</a></p>:<>
+        <label className="block max-w-xl font-bold">{ar?'المتجر':'Store'}<select className={input+' mt-2'} value={storeId} onChange={e=>{setStoreId(e.target.value);setError('');setCategoryName('')}}>{stores.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <p className="text-sm leading-6">{ar?'التصنيفات خاصة بهذا المتجر التجريبي. اختر تصنيف المنتج من قسم المنتجات.':'Categories belong to this demo store. Assign products in Products.'}</p>
+        <form onSubmit={addCategory} className="max-w-xl space-y-3"><label className="block font-bold">{ar?'اسم التصنيف':'Category name'}<input className={input+' mt-2'} value={categoryName} onChange={e=>setCategoryName(e.target.value)} maxLength={60} required /></label><button className={button} disabled={busy || !selected || (selected.categories || []).length>=30}>{ar?'إضافة تصنيف':'Add category'}</button></form>
+        {!(selected?.categories || []).length?<p>{ar?'لا توجد تصنيفات بعد.':'No categories yet.'}</p>:<ul className="space-y-3">{selected?.categories?.map(c=><li key={c.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-slate-200 p-4"><span><strong>{c.name}</strong><span className="mx-3 text-sm">{selected.products.filter(p=>p.categoryId===c.id).length} {ar?'منتج':'products'}</span></span><button type="button" disabled={busy} className="min-h-11 font-bold text-red-700 underline dark:text-red-300" onClick={()=>removeCategory(c.id)}>{ar?'حذف التصنيف':'Delete category'}</button></li>)}</ul>}
+        </>}
+      </div>}
       {snapshot && section==='products' && <div className="mt-6 space-y-5">
         {!stores.length?<p>{ar?'أنشئ متجراً تجريبياً أولاً.':'Create a demo store first.'} <a className="font-bold underline" href="#/workspace/create-store">{ar?'إنشاء متجر':'Create store'}</a></p>:<>
         <label className="block max-w-xl font-bold">{ar?'المتجر':'Store'}<select className={input+' mt-2'} value={storeId} onChange={e=>setStoreId(e.target.value)}>{stores.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         <form className="grid max-w-2xl gap-3 sm:grid-cols-2" onSubmit={addProduct}>
           <label className="font-bold">{ar?'اسم المنتج':'Product name'}<input className={input+' mt-2'} value={productName} onChange={e=>setProductName(e.target.value)} maxLength={100} required /></label>
           <label className="font-bold">{ar?'السعر التجريبي':'Demo price'} ({selected?.currency})<input className={input+' mt-2'} value={price} onChange={e=>setPrice(e.target.value)} inputMode="decimal" pattern="[0-9]{1,7}([.][0-9]{1,2})?" required /></label>
+          <label className="font-bold">{ar?'التصنيف':'Category'}<select key={storeId} name="categoryId" className={input+' mt-2'} defaultValue=""><option value="">{ar?'بدون تصنيف':'Uncategorized'}</option>{selected?.categories?.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
           <div><button className={button} disabled={busy || !selected || selected.products.length>=40}>{ar?'إضافة المنتج':'Add product'}</button></div>
         </form>
-        {!selected?.products.length?<p>{ar?'لا توجد منتجات بعد.':'No products yet.'}</p>:<ul className="space-y-2">{selected.products.map(p=><li key={p.id} className="rounded-lg border border-slate-200 p-4"><div className="flex flex-wrap items-center justify-between gap-4"><span><strong>{p.name}</strong><span className="mx-3">{(p.priceMinor/100).toFixed(2)} {selected.currency}</span></span><button type="button" disabled={busy} className="min-h-11 font-bold text-red-700 underline dark:text-red-300" onClick={()=>removeProduct(p.id)}>{ar?'حذف':'Delete'}</button></div><details key={p.id+':'+p.name+':'+p.priceMinor} className="max-w-full"><summary className="min-h-11 cursor-pointer py-3 font-bold text-teal-800 underline dark:text-teal-300">{ar?'تعديل':'Edit'}</summary><form onSubmit={e=>editProduct(e,p.id)} className="mt-2 grid gap-3 rounded-lg bg-[#f5f7f5] p-4 text-[#17283f]"><label className="font-bold">{ar?'اسم المنتج':'Product name'}<input className={input+' mt-2'} name="name" defaultValue={p.name} maxLength={100} required /></label><label className="font-bold">{ar?'السعر التجريبي':'Demo price'} ({selected.currency})<input className={input+' mt-2'} name="price" defaultValue={(p.priceMinor/100).toFixed(2)} inputMode="decimal" pattern="[0-9]{1,7}([.][0-9]{1,2})?" required /></label><button className={button} disabled={busy}>{ar?'حفظ التعديل':'Save changes'}</button><p className="text-sm">{ar?'الطلبات السابقة تحتفظ باسم المنتج وسعره وقت إنشائها.':'Previous orders keep their original product name and price.'}</p></form></details></li>)}</ul>}
+        {!selected?.products.length?<p>{ar?'لا توجد منتجات بعد.':'No products yet.'}</p>:<ul className="space-y-2">{selected.products.map(p=><li key={p.id} className="rounded-lg border border-slate-200 p-4"><div className="flex flex-wrap items-center justify-between gap-4"><span><strong>{p.name}</strong><span className="mx-3">{(p.priceMinor/100).toFixed(2)} {selected.currency}</span><span className="text-sm">{selected.categories?.find(c=>c.id===p.categoryId)?.name || (ar?'بدون تصنيف':'Uncategorized')}</span></span><button type="button" disabled={busy} className="min-h-11 font-bold text-red-700 underline dark:text-red-300" onClick={()=>removeProduct(p.id)}>{ar?'حذف':'Delete'}</button></div><details key={p.id+':'+p.name+':'+p.priceMinor} className="max-w-full"><summary className="min-h-11 cursor-pointer py-3 font-bold text-teal-800 underline dark:text-teal-300">{ar?'تعديل':'Edit'}</summary><form onSubmit={e=>editProduct(e,p.id)} className="mt-2 grid gap-3 rounded-lg bg-[#f5f7f5] p-4 text-[#17283f]"><label className="font-bold">{ar?'اسم المنتج':'Product name'}<input className={input+' mt-2'} name="name" defaultValue={p.name} maxLength={100} required /></label><label className="font-bold">{ar?'السعر التجريبي':'Demo price'} ({selected.currency})<input className={input+' mt-2'} name="price" defaultValue={(p.priceMinor/100).toFixed(2)} inputMode="decimal" pattern="[0-9]{1,7}([.][0-9]{1,2})?" required /></label><label className="font-bold">{ar?'التصنيف':'Category'}<select name="categoryId" defaultValue={p.categoryId || ''} className={input+' mt-2'}><option value="">{ar?'بدون تصنيف':'Uncategorized'}</option>{selected.categories?.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><button className={button} disabled={busy}>{ar?'حفظ التعديل':'Save changes'}</button><p className="text-sm">{ar?'الطلبات السابقة تحتفظ باسم المنتج وسعره وقت إنشائها.':'Previous orders keep their original product name and price.'}</p></form></details></li>)}</ul>}
         </>}
       </div>}
       {snapshot && section==='templates' && <div className="mt-6 space-y-5">
@@ -208,7 +230,7 @@ export const PreviewWorkspaceView: React.FC<{section:string}> = ({section}) => {
           </div>}
         </>}
       </div>}
-      {snapshot && !['overview','stores','create-store','products','inventory','orders','import','shipping','templates','storefront','setup'].includes(section) && <p className="mt-5 leading-7">{ar?'هذا القسم لم يُفعّل بعد في التجربة. ابدأ بإنشاء متجر وإضافة منتجات تجريبية.':'This section is not active yet. Start by creating a demo store and adding sample products.'}</p>}
+      {snapshot && !['overview','stores','create-store','products','inventory','orders','import','shipping','templates','storefront','setup','categories'].includes(section) && <p className="mt-5 leading-7">{ar?'هذا القسم لم يُفعّل بعد في التجربة. ابدأ بإنشاء متجر وإضافة منتجات تجريبية.':'This section is not active yet. Start by creating a demo store and adding sample products.'}</p>}
       {snapshot && <button type="button" disabled={busy} className="mt-8 min-h-11 text-sm font-bold text-red-700 underline dark:text-red-300" onClick={reset}>{ar?'مسح بيانات التجربة':'Delete demo data'}</button>}
       <p className="mt-4 text-sm"><a className="font-bold text-teal-700 underline dark:text-teal-300" href={intro}>{ar?'فتح صفحة مواصفات المتجر':'Open store introduction'}</a></p>
     </div>

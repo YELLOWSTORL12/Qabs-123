@@ -42,10 +42,16 @@ export function validGuestWorkspace(value) {
   if (!exact(value,['stores']) || !Array.isArray(value.stores) || value.stores.length>3) return false;
   const seen=new Set();
   for (const store of value.stores) {
-    if (!fields(store,['id','name','country','currency','products'],['orders','setupDraft','templateId']) || (store.templateId!==undefined && !['tpl_luxury_royal','tpl_aqua_modern','tpl_minimal_fashion','tpl_tech_dark','tpl_specialty_cafe'].includes(store.templateId)) || (store.setupDraft!==undefined && !validSetupDraft(store.setupDraft)) || !id(store.id) || seen.has(store.id) || !text(store.name,100) || !text(store.country,80) || !['SAR','USD','AED','YER'].includes(store.currency) || !Array.isArray(store.products) || store.products.length>40 || (store.orders!==undefined && (!Array.isArray(store.orders) || store.orders.length>30))) return false;
+    if (!fields(store,['id','name','country','currency','products'],['orders','setupDraft','templateId','categories']) || (store.templateId!==undefined && !['tpl_luxury_royal','tpl_aqua_modern','tpl_minimal_fashion','tpl_tech_dark','tpl_specialty_cafe'].includes(store.templateId)) || (store.setupDraft!==undefined && !validSetupDraft(store.setupDraft)) || !id(store.id) || seen.has(store.id) || !text(store.name,100) || !text(store.country,80) || !['SAR','USD','AED','YER'].includes(store.currency) || !Array.isArray(store.products) || store.products.length>40 || (store.orders!==undefined && (!Array.isArray(store.orders) || store.orders.length>30))) return false;
     seen.add(store.id);
+    if (store.categories!==undefined && (!Array.isArray(store.categories) || store.categories.length>30)) return false;
+    const categoryIds=new Set(), categoryNames=new Set();
+    for (const category of store.categories || []) {
+      if (!exact(category,['id','name']) || !id(category.id) || seen.has(category.id) || !text(category.name,60) || categoryNames.has(category.name.trim().toLowerCase())) return false;
+      seen.add(category.id); categoryIds.add(category.id); categoryNames.add(category.name.trim().toLowerCase());
+    }
     for (const product of store.products) {
-      if (!fields(product,['id','name','priceMinor'],['quantity']) || !id(product.id) || seen.has(product.id) || !text(product.name,100) || !count(product.priceMinor,100000000) || (product.quantity!==undefined && !count(product.quantity,99999))) return false;
+      if (!fields(product,['id','name','priceMinor'],['quantity','categoryId']) || !id(product.id) || seen.has(product.id) || !text(product.name,100) || !count(product.priceMinor,100000000) || (product.quantity!==undefined && !count(product.quantity,99999)) || (product.categoryId!==undefined && !categoryIds.has(product.categoryId))) return false;
       seen.add(product.id);
     }
     for (const order of store.orders || []) {
