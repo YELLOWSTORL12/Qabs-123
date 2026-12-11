@@ -1,4 +1,4 @@
-import hashlib, json, os, pathlib, re, sys
+import hashlib, json, os, pathlib, re, sys, time
 from email import policy
 from email.parser import BytesParser
 from urllib.request import Request, urlopen
@@ -6,10 +6,10 @@ from urllib.request import Request, urlopen
 ACCOUNT='d1c24135f8b8eb634e49ae26346090ea'
 WORKER='qabs-portal-ui-preview-20261204'
 BASE=f'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT}/workers/scripts/{WORKER}'
-EXPECTED='b5a71f5b-b5cd-40af-bf54-b505ee9f0cb5'
+EXPECTED='08a85007-f225-40ce-bb75-0a8bc4afe708'
 DB='649ffabe-a0df-49d7-83f3-2406b9dced6e'
-EXPECTED_ETAG='8c0066694dad218e80ee9a5e781ba04c2de26b913ca00737f6f3dfb3f382025c'
-EXPECTED_SOURCE_SHA='0c7af4068930d83a26c4cca64f5c649297b99a20fd27a8399826da84b318a981'
+EXPECTED_ETAG='28fd75da50d85806157e1cd02effc83f3d3312dbdcebf339ab63c9682b0791a5'
+EXPECTED_SOURCE_SHA='0f7211f56020aa7f4b27d66f332b3bc2f1e26b54aeccf89342e5c63d8c7f55d4'
 ORIGIN='https://qabs-portal-ui-preview-20261204.httpsstagingqabs1store.workers.dev'
 TOKEN=os.environ['CLOUDFLARE_API_TOKEN']
 
@@ -61,12 +61,7 @@ if sys.argv[1]=='prepare':
     p=pathlib.Path('.preview-backend');p.mkdir(exist_ok=True)
     (p/'index.js').write_bytes(patched)
     (p/'sha256').write_text(hashlib.sha256(patched).hexdigest())
-    expected_old="['orders','setupDraft']) || (store.setupDraft!==undefined"
-    expected_new="['orders','setupDraft','templateId']) || (store.templateId!==undefined && !['tpl_luxury_royal','tpl_aqua_modern','tpl_minimal_fashion','tpl_tech_dark','tpl_specialty_cafe'].includes(store.templateId)) || (store.setupDraft!==undefined"
-    if module.count(expected_new)!=1 or expected_old in module: raise RuntimeError('Unexpected sandbox template validation change')
-    baseline=module.replace(expected_new,expected_old,1)
-    baseline_source=(start+baseline+end+rest).encode('utf-8')
-    if hashlib.sha256(baseline_source).hexdigest()!=EXPECTED_SOURCE_SHA: raise RuntimeError('Unchanged backend does not match verified baseline')
+    if hashlib.sha256(patched).hexdigest()!=EXPECTED_SOURCE_SHA: raise RuntimeError('Reconstructed backend differs from tested source; stop')
     active_version=getjson(BASE+'/versions/'+EXPECTED)
     if active_version['resources']['script']['etag']!=EXPECTED_ETAG: raise RuntimeError('Unexpected active backend ETag')
     cfg=json.loads(pathlib.Path('wrangler.preview.jsonc').read_text())
@@ -90,18 +85,25 @@ elif sys.argv[1]=='schema':
     if [c['name'] for c in columns]!=['token_hash','ip_hash','data_json','revision','expires_at','last_write_ms']: raise RuntimeError('Unexpected preview table schema')
     print('Verified existing sandbox table; no data or schema changed.')
 elif sys.argv[1]=='verify':
-    settings_check()
+    # Cloudflare settings may briefly lag a deployment; all checks remain mandatory.
+    for attempt in range(6):
+        try:
+            settings_check()
+            break
+        except RuntimeError:
+            if attempt==5: raise
+            time.sleep(5)
     deployments=getjson(BASE+'/deployments')['deployments']
     versions=deployments[0]['versions']
     if len(versions)!=1 or versions[0]['percentage']!=100: raise RuntimeError('Unexpected rollout')
     active=getjson(BASE+'/versions/'+versions[0]['version_id'])
-    if versions[0]['version_id']==EXPECTED or active['resources']['script']['etag']==EXPECTED_ETAG: raise RuntimeError('Expected updated sandbox backend was not deployed')
+    if active['resources']['script']['etag']!=EXPECTED_ETAG: raise RuntimeError('Deployed backend ETag differs from previously verified backend')
     bindings={b['name']:b for b in active['resources']['bindings']}
-    if bindings.get('DB',{}).get('database_id')!=DB or bindings.get('APP_ENV',{}).get('text')!='preview' or bindings.get('APP_ORIGIN',{}).get('text')!=ORIGIN: raise RuntimeError('Deployed version bindings are not isolated')
+    if set(bindings)!={'ACCOUNT_SECURITY_KEY','APP_ENV','APP_ORIGIN','ASSETS','DB','MAIL_FROM','PREVIEW_EMAIL_VERIFICATION_BYPASS'} or bindings.get('DB',{}).get('database_id')!=DB or bindings.get('APP_ENV',{}).get('text')!='preview' or bindings.get('APP_ORIGIN',{}).get('text')!=ORIGIN: raise RuntimeError('Deployed version bindings are not isolated')
     html=pathlib.Path('dist/index.html').read_text()
     paths=re.findall(r'(?:src|href)=["\'](/assets/[^"\']+)["\']',html)
     if not paths: raise RuntimeError('Built asset references not found')
     for path in paths:
         if not pathlib.Path('dist',path.lstrip('/')).is_file(): raise RuntimeError('Built preview asset unavailable')
-    print('Verified new sandbox version, isolated bindings and built UI files; live save/reload smoke required.')
+    print('Verified tested sandbox backend, isolated bindings and built UI files; live browser smoke required.')
 else: raise RuntimeError('Unsupported mode')
