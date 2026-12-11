@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   publish-ui:
-    if: github.event.head_commit.message == 'Publish demo cart sandbox 20261211'
+    if: github.event.head_commit.message == 'Publish guided demo setup 20261211'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -25,7 +25,7 @@ jobs:
         with:
           fetch-depth: 2
       - name: Confirm expected UI base commit
-        run: test "$(git rev-parse HEAD^)" = 79150b40618c6ece57f4ba82beaba5b818917dc8
+        run: test "$(git rev-parse HEAD^)" = 85fefc11ab595e7ae44b18747bda1e7bd359a390
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
