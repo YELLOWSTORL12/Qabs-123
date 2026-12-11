@@ -1,0 +1,28 @@
+{
+  "repository": "https://github.com/ddyy/minshop",
+  "revision": "c964bf746926ae039a97d69720eee26fb97ba06f",
+  "license": "MIT",
+  "files": {
+    "src/themes/default/Catalog.astro": "32ba12c7fa3fae7d3ef119e5c15ca199214648f2581ee81de2a7a21e0b4c8de4",
+    "src/themes/default/ContentPage.astro": "21fcfeb8ff18b9bbfd07d2bca2d7412def378038f7afa87c18cdd0d9f0cde80b",
+    "src/themes/default/Footer.astro": "3b47238e0b9dd14e45cd75e7a31dc79fa8f4e4525021efc05201640178fb0252",
+    "src/themes/default/Header.astro": "1dbfc5d3635060ac713513a46acd868ea811275ad6fbb13a1a7c6c527e9db627",
+    "src/themes/default/ProductCard.astro": "515f5f49cfb8dbd69c3751c05930e4214068d64433a25483bd540b0c2c75e58c",
+    "src/themes/default/ProductDetail.astro": "fed82583c7e59f5dc133f92d167a7c4b568daf9a77d28e8de271e6b76fd641ea",
+    "src/themes/default/tokens.css": "43b8997516061139230aaafd81b986647b402fc6f710e5a751282a342729360b",
+    "src/themes/market/Catalog.astro": "4da3f356f1aadc4a71b97d5f19c80901ec1f75c533d791695a2bcb8201f9f499",
+    "src/themes/market/ContentPage.astro": "55b96be3a89621332ed3c48daf6167171d3a35f4a2ce986c97947829ebeb4ada",
+    "src/themes/market/Footer.astro": "01c0423c1934b1bed254b166c9402d16cb756acfd997d0867b4b05d2f4a68167",
+    "src/themes/market/Header.astro": "61b956261fa5c2d140577ff54eb61c370f8b39b3307335ac9120b5023bf6faa4",
+    "src/themes/market/ProductCard.astro": "91faa5199ae1003b09a66b763373011dcd49d9bfd36ffc22cd80a6e1c2f11f99",
+    "src/themes/market/ProductDetail.astro": "718ac66ee455a81503c5101b316d81acf2ba71d1f4075fbe98796b8aaed9af7f",
+    "src/themes/market/tokens.css": "c62ed3be147f9c931c8245853033051076a46055bd6b0bb10ac703cc23e0f6bf",
+    "src/themes/studio/Catalog.astro": "886ff5f7f9583702d4891b96a9f2a3f26f183b52ee7d8e1693fa15a94a0ab157",
+    "src/themes/studio/ContentPage.astro": "311b4b0ca41832d70fe699f017f936b1dfcf6b50490c0267d9109c46f3d63631",
+    "src/themes/studio/Footer.astro": "16554c04b6fcb189e319fb8a5b4cac51c7b0052debb1ad18bdd136de863d7857",
+    "src/themes/studio/Header.astro": "4363503fa6ade73a5bce2b5c255ad554acda7829dbf77137d53ec9298e49af77",
+    "src/themes/studio/ProductCard.astro": "3ab405fab14da350403004c6b11b0be50ce4ee453f439acf86d0ac6e28e8f555",
+    "src/themes/studio/ProductDetail.astro": "b9f18414067a414fcb69a93e30b37fd0922af54d930829d7b18f0d96dddc1921",
+    "src/themes/studio/tokens.css": "0b3af1faef9d48f9d7012935e99f51cc645b08b17655dd83ae66200bf98c88c6"
+  }
+}
