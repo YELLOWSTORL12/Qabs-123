@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createStudioApi } from '../services/studioApi.mjs';
 import { ArrowLeft, ArrowRight, Building2, CheckCircle2, ClipboardList, Loader2, Send, X } from 'lucide-react';
 
