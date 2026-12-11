@@ -32,6 +32,15 @@ test('guest staging sessions isolate and persist bounded demo data',async()=>{
   assert.equal(saved.status,200);
   const loaded=await (await send('/preview-guest/workspace',{cookie})).json();
   assert.deepEqual(loaded.workspace.stores[0].setupDraft,setupDraft);
+  sqlite.prepare('UPDATE qabs_guest_preview_workspaces SET last_write_ms=0').run();
+  const withTemplate={...store,setupDraft,templateId:'tpl_specialty_cafe'};
+  const updated=await send('/preview-guest/workspace',{method:'PUT',cookie,body:{revision:2,workspace:{stores:[withTemplate]}}});
+  assert.equal(updated.status,200);
+  const afterReload=await (await send('/preview-guest/workspace',{cookie})).json();
+  assert.equal(afterReload.workspace.stores[0].templateId,'tpl_specialty_cafe');
+  assert.equal((await send('/preview-guest/workspace',{method:'PUT',cookie,body:{revision:3,workspace:{stores:[{...withTemplate,templateId:'unknown'}]}}})).status,400);
+  assert.equal((await (await send('/preview-guest/workspace',{cookie:cookieB})).json()).workspace.stores.length,0);
+
   assert.equal((await send('/preview-guest/session',{method:'DELETE',cookie,site:'https://evil.test'})).status,403);
   assert.equal((await send('/preview-guest/session',{method:'DELETE',cookie})).status,200);
   assert.equal((await send('/preview-guest/workspace',{cookie})).status,401);
@@ -55,4 +64,10 @@ test('optional setup drafts preserve unpriced choices and reject fake entitlemen
   assert.equal(validGuestWorkspace({stores:[{...store,setupDraft:{...setupDraft,payment:['مزود وهمي']}}]}),false);
   assert.equal(validGuestWorkspace({stores:[{...store,setupDraft:{...setupDraft,shipping:['DHL','DHL']}}]}),false);
   assert.equal(validGuestWorkspace({stores:[{...store,setupDraft:{...setupDraft,description:'x'.repeat(1201)}}]}),false);
+});
+
+test('template selection accepts only QABS preset IDs without affecting old stores',()=>{
+  for (const templateId of ['tpl_luxury_royal','tpl_aqua_modern','tpl_minimal_fashion','tpl_tech_dark','tpl_specialty_cafe']) assert.equal(validGuestWorkspace({stores:[{...store,templateId}]}),true);
+  for (const templateId of ['',null,{},'../../x','tpl_unknown']) assert.equal(validGuestWorkspace({stores:[{...store,templateId}]}),false);
+  assert.equal(validGuestWorkspace({stores:[store]}),true);
 });

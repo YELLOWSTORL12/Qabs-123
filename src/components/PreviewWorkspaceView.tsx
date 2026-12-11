@@ -8,7 +8,7 @@ import { INTRO_ORIGIN, READY, receivePreviewDraft } from '../utils/preview-trans
 type Product = {id:string; name:string; priceMinor:number; quantity?:number};
 type Order = {id:string; productId:string; productName:string; quantity:number; unitPriceMinor:number; status:'new'|'processing'|'completed'|'cancelled'; createdAt:string};
 type SetupDraft = {schemaVersion:number;name:string;description:string;designNotes:string;country:string;kind:string|null;design:string|null;domain:string|null;currency:string|null;products:string[];sources:string[];payment:string[];shipping:string[]};
-type Store = {id:string; name:string; country:string; currency:string; products:Product[]; orders?:Order[]; setupDraft?:SetupDraft};
+type Store = {id:string; name:string; country:string; currency:string; products:Product[]; orders?:Order[]; setupDraft?:SetupDraft; templateId?:string};
 type Workspace = {stores:Store[]};
 type Snapshot = {workspace:Workspace; revision:number; expiresAt:number};
 const intro = 'https://qabs-stores-intro-preview-20261210.httpsstagingqabs1store.workers.dev/';
@@ -84,6 +84,9 @@ export const PreviewWorkspaceView: React.FC<{section:string}> = ({section}) => {
     try {const next=changeDemoOrderStatus(store,id,status);await save({stores:snapshot.workspace.stores.map(s=>s.id===storeId?next:s)});}
     catch {setError(ar?'تعذر تحديث الطلب أو إعادة المخزون.':'Could not update the order or restore stock.');}
   };
+  const saveTemplate=async(templateId:string)=>{if(!snapshot || !selected || !['tpl_luxury_royal','tpl_aqua_modern','tpl_minimal_fashion','tpl_tech_dark','tpl_specialty_cafe'].includes(templateId))return;
+    await save({stores:snapshot.workspace.stores.map(s=>s.id===selected.id?{...s,templateId}:s)});
+  };
   const reset=async()=>{if(!window.confirm(ar?'مسح بيانات التجربة من هذا المتصفح؟':'Delete this browser’s demo data?'))return;
     setBusy(true); setError(''); try {const response=await fetch('/preview-guest/session',{method:'DELETE',credentials:'same-origin',cache:'no-store'}); if(!response.ok)throw Error('reset'); window.location.reload();}
     catch {setError(ar?'تعذر مسح بيانات التجربة. حاول مجدداً.':'Could not delete demo data. Try again.');setBusy(false);}
@@ -141,7 +144,7 @@ export const PreviewWorkspaceView: React.FC<{section:string}> = ({section}) => {
       </div>}
       {snapshot && section==='templates' && <div className="mt-6 space-y-5">
         {stores.length>0 && <label className="block max-w-xl font-bold">{ar?'المتجر التجريبي':'Demo store'}<select className={input+' mt-2'} value={storeId} onChange={e=>setStoreId(e.target.value)}>{stores.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
-        <PreviewQabsTemplates ar={ar} storeName={selected?.name} currency={selected?.currency} products={selected?.products} />
+        <PreviewQabsTemplates key={selected?.id || 'no-store'} ar={ar} storeName={selected?.name} currency={selected?.currency} products={selected?.products} savedId={selected?.templateId} busy={busy} onSave={saveTemplate} />
       </div>}
       {snapshot && section==='shipping' && <div className="mt-6 space-y-5">
         {!stores.length?<p>{ar?'أنشئ متجراً تجريبياً أولاً.':'Create a demo store first.'} <a className="font-bold underline" href="#/workspace/create-store">{ar?'إنشاء متجر':'Create store'}</a></p>:<>

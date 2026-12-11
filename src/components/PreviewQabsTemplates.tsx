@@ -2,14 +2,14 @@ import React, { useState } from 'react';
 import { INITIAL_STORE_TEMPLATES } from '../data/mockData.ts';
 
 type Product = { id:string; name:string; priceMinor:number };
-type Props = { ar:boolean; storeName?:string; currency?:string; products?:Product[] };
+type Props = { ar:boolean; storeName?:string; currency?:string; products?:Product[]; savedId?:string; busy:boolean; onSave:(id:string)=>void };
 
-// Uses the original QABS presets. This isolated view does not save, publish or sell.
-export const PreviewQabsTemplates:React.FC<Props> = ({ar,storeName,currency,products=[]}) => {
-  const [selectedId,setSelectedId]=useState(INITIAL_STORE_TEMPLATES[0].id);
+// Uses original QABS presets. Saving changes the isolated demo store only.
+export const PreviewQabsTemplates:React.FC<Props> = ({ar,storeName,currency,products=[],savedId,busy,onSave}) => {
+  const [selectedId,setSelectedId]=useState(savedId || INITIAL_STORE_TEMPLATES[0].id);
   const selected=INITIAL_STORE_TEMPLATES.find(t=>t.id===selectedId) || INITIAL_STORE_TEMPLATES[0];
   return <div className="space-y-6">
-    <p className="max-w-2xl leading-7">{ar?'اختر أحد تصاميم قبس لتشاهد شكله مع بيانات المتجر التجريبية. هذه معاينة مؤقتة؛ لا يُحفظ الاختيار ولا يُنشر متجر.':'Choose a QABS design to preview it with your demo store. This temporary preview does not save your choice or publish a store.'}</p>
+    <p className="max-w-2xl leading-7">{ar?'اختر أحد تصاميم قبس وعاينه ببيانات وهمية، ثم احفظ اختيارك في المتجر التجريبي. الحفظ لا ينشر المتجر.':'Preview a QABS design with sample data, then save your choice to the demo store. Saving does not publish a store.'}</p>
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
       <div className="space-y-3" role="group" aria-label={ar?'قوالب قبس':'QABS templates'}>
         {INITIAL_STORE_TEMPLATES.map(t=><button key={t.id} type="button" aria-pressed={selectedId===t.id} onClick={()=>setSelectedId(t.id)} className={'flex min-h-20 w-full items-center gap-3 rounded-lg border-2 p-3 text-start transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 '+(selectedId===t.id?'border-teal-700 bg-teal-50 text-slate-900':'border-slate-200 bg-white text-slate-900 hover:border-slate-400')}>
@@ -17,6 +17,8 @@ export const PreviewQabsTemplates:React.FC<Props> = ({ar,storeName,currency,prod
           <span className="min-w-0 flex-1"><strong className="block text-sm leading-6">{ar?t.nameAr:t.nameEn}</strong><span className="block text-sm text-slate-600">{ar?t.categoryAr:t.categoryEn}</span></span>
           {selectedId===t.id && <span className="shrink-0 text-sm font-bold text-teal-800">{ar?'معاين':'Previewing'}</span>}
         </button>)}
+        <button type="button" disabled={!storeName || busy || savedId===selectedId} onClick={()=>onSave(selectedId)} className="min-h-11 w-full rounded-lg bg-[#004457] px-4 py-3 font-bold text-white disabled:opacity-50">{ar?'حفظ القالب للمتجر التجريبي':'Save template for demo store'}</button>
+        <p role="status" className="text-sm leading-6 text-slate-600 dark:text-slate-300">{!storeName?(ar?'أنشئ متجراً تجريبياً أولاً لحفظ الاختيار.':'Create a demo store first to save your choice.'):savedId===selectedId?(ar?'هذا القالب محفوظ لهذا المتجر التجريبي.':'This template is saved for this demo store.'):(ar?'المعاينة الحالية غير محفوظة بعد.':'The current preview is not saved yet.')}</p>
       </div>
       <section className="min-w-0 self-start overflow-hidden rounded-lg border border-slate-200 bg-white text-slate-900" aria-label={ar?'معاينة تصميم المتجر':'Store design preview'}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3"><strong className="text-sm">{ar?'معاينة توضيحية':'Illustrative preview'}</strong><span className="text-xs font-bold text-slate-600">{ar?'غير منشور':'Not published'}</span></div>
