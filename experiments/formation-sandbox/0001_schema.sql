@@ -1,0 +1,3 @@
+CREATE TABLE IF NOT EXISTS qf_requests (id TEXT PRIMARY KEY, reference TEXT NOT NULL UNIQUE, service TEXT NOT NULL, contact_email TEXT NOT NULL, email_hash TEXT NOT NULL, payload TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'received' CHECK(status IN ('received','under_review','needs_information','in_progress','completed','rejected')), created_at TEXT NOT NULL, updated_at TEXT NOT NULL, rate_key TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_qf_reference_email ON qf_requests(reference,email_hash);
+CREATE INDEX IF NOT EXISTS idx_qf_rate_created ON qf_requests(rate_key,created_at);
