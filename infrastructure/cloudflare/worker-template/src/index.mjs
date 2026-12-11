@@ -1,3 +1,4 @@
+import { createPublicStorefrontHandler } from './publicStorefront.mjs';
 import { handleGuestPreview } from './guestPreviewWorkspace.mjs';
 import { createStoreMemberHandler, validateStoreMemberInput as validateStoreMemberInputImpl } from './adminPermissions.mjs';
 import { createFinancialInstrumentHandler, validateFinancialInstrumentInput as validateFinancialInstrumentInputImpl } from './financeInstruments.mjs';
@@ -751,6 +752,7 @@ export function validateFinancialInstrumentInput(data, type) {
 const handleFinancialInstruments = createFinancialInstrumentHandler({ json, readJson, mutationSession, currentSession });
 const handleOperations = createOperationsHandler({ json, readJson, mutationSession, currentSession });
 const handlePayments = createPaymentHandler({ json, readJson, mutationSession, currentSession });
+const handlePublicStorefront = createPublicStorefrontHandler({ json, readJson, normalizeEmail, originAllowed });
 
 export default {
   async fetch(request, env) {
@@ -761,6 +763,8 @@ export default {
     if (url.pathname === '/health' && request.method === 'GET') return json({ service: 'QABS Preview Auth API', environment: env.APP_ENV || 'preview', productionReady: false });
     if (url.pathname.startsWith('/studio/api/')) {
       const path = url.pathname.slice('/studio/api'.length);
+    const publicStorefrontResponse = await handlePublicStorefront(request, env, path);
+    if (publicStorefrontResponse) return publicStorefrontResponse;
       if (request.method === 'GET' && path === '/config') return json({ environment: env.APP_ENV || 'preview', registrationEnabled: env.APP_ENV === 'preview' && env.PREVIEW_EMAIL_VERIFICATION_BYPASS === 'true', emailVerificationRequired: !(env.APP_ENV === 'preview' && env.PREVIEW_EMAIL_VERIFICATION_BYPASS === 'true'), productionReady: false });
     } else if (env.ASSETS) {
       return env.ASSETS.fetch(request);
