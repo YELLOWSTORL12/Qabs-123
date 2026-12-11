@@ -1,5 +1,5 @@
 import React from 'react';
-import {LayoutDashboard,Store,ShoppingBag,Package,ClipboardList} from 'lucide-react';
+import {LayoutDashboard,Store,ShoppingBag,Package,ClipboardList,Truck} from 'lucide-react';
 import {useApp} from '../context/AppContext.tsx';
 const items=[
   {slug:'overview',ar:'الرئيسية',en:'Overview',icon:LayoutDashboard},
@@ -7,6 +7,7 @@ const items=[
   {slug:'products',ar:'المنتجات',en:'Products',icon:ShoppingBag},
   {slug:'inventory',ar:'المخزون',en:'Inventory',icon:Package},
   {slug:'orders',ar:'الطلبات التجريبية',en:'Demo orders',icon:ClipboardList},
+  {slug:'shipping',ar:'حاسبة الشحن',en:'Shipping calculator',icon:Truck},
 ];
 export const PreviewWorkspaceNav:React.FC<{section:string}> = ({section}) => {
   const {language}=useApp();const ar=language==='ar';
