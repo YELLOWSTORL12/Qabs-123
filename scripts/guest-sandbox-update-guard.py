@@ -6,7 +6,7 @@ from urllib.request import Request, urlopen
 ACCOUNT='d1c24135f8b8eb634e49ae26346090ea'
 WORKER='qabs-portal-ui-preview-20261204'
 BASE=f'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT}/workers/scripts/{WORKER}'
-EXPECTED='8e54111d-876f-46dc-8fc1-441fbf3069f3'
+EXPECTED='8b9cecf1-c122-46f9-b880-b84566a00cb5'
 DB='649ffabe-a0df-49d7-83f3-2406b9dced6e'
 EXPECTED_ETAG='8c0066694dad218e80ee9a5e781ba04c2de26b913ca00737f6f3dfb3f382025c'
 EXPECTED_SOURCE_SHA='0c7af4068930d83a26c4cca64f5c649297b99a20fd27a8399826da84b318a981'
