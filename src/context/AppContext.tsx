@@ -2,6 +2,7 @@ import { inspectLocalWorkspace, isLocalSnapshotCurrent, writeLocalSnapshot } fro
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { createStudioApi } from '../services/studioApi.mjs';
 import type { AppContextType } from './AppContextTypes.ts';
+import { accountWorkspaceKey, decodeWorkspace } from './workspaceSnapshot.ts';
 
 const studioApi = createStudioApi();
 import {
@@ -29,28 +30,7 @@ import {
   StoreTemplatePreset,
   StoreSectionBlock
 } from '../types/index.ts';
-import {
-  INITIAL_COMPANIES,
-  INITIAL_STORES,
-  INITIAL_PRODUCTS,
-  INITIAL_ORDERS,
-  INITIAL_BANKING,
-  INITIAL_TICKETS,
-  INITIAL_STAFF,
-  INITIAL_AUDIT_LOGS,
-  INITIAL_USER_SUBSCRIPTION,
-  INITIAL_INVOICES,
-  INITIAL_COMMISSIONS,
-  INITIAL_REFUNDS,
-  SUBSCRIPTION_PLANS,
-  INITIAL_CUSTOMERS,
-  INITIAL_DISCOUNTS,
-  INITIAL_SHIPPING_ZONES,
-  INITIAL_STORE_PAGES,
-  INITIAL_STORE_APPS,
-  INITIAL_STORE_TEMPLATES,
-  DEFAULT_STORE_SECTIONS
-} from '../data/mockData.ts';
+import { INITIAL_BANKING, SUBSCRIPTION_PLANS, DEFAULT_STORE_SECTIONS } from '../data/mockData.ts';
 
 const safeStorageGet = (key: string): string | null => {
   try {
@@ -68,69 +48,27 @@ const safeStorageSet = (key: string, value: string): void => {
   }
 };
 
-const LOCAL_WORKSPACE_KEY = 'qabs_workspace_data_v1';
-
-type LocalWorkspaceData = Record<string, unknown>;
-
-const readLocalValue = <T,>(saved: LocalWorkspaceData, key: string, fallback: T): T => {
-  if (saved.schemaVersion !== 1) return fallback;
-  const value = saved[key];
-  if (value === undefined || value === null) return fallback;
-  if (Array.isArray(fallback)) return (Array.isArray(value) ? value : fallback) as T;
-  if (typeof fallback === 'object') {
-    return (typeof value === 'object' && !Array.isArray(value) ? value : fallback) as T;
-  }
-  return (typeof value === typeof fallback ? value : fallback) as T;
-};
-
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [workspaceStorage] = useState(() => {
     try { return window.localStorage; } catch { return null; }
   });
-  const [initialWorkspace] = useState(() => inspectLocalWorkspace(workspaceStorage, LOCAL_WORKSPACE_KEY));
-  const persistenceRef = useRef(initialWorkspace);
-  const [workspaceStorageBlocked, setWorkspaceStorageBlocked] = useState(!initialWorkspace.writable);
-  const savedWorkspace: LocalWorkspaceData = initialWorkspace.data;
-
+  // Legacy shared snapshots are preserved untouched; only verified accounts may use scoped storage.
+  const activeWorkspaceKey = useRef<string | null>(null);
+  const persistenceRef = useRef({data: {} as Record<string, unknown>, raw: null as string | null, writable: false});
+  const [workspaceStorageBlocked, setWorkspaceStorageBlocked] = useState(false);
+  const [legacyWorkspacePresent] = useState(() => safeStorageGet('qabs_workspace_data_v1') !== null);
+  const initial = decodeWorkspace({});
   const verifyLocalWorkspaceUnchanged = () => {
-    const current = isLocalSnapshotCurrent(workspaceStorage, LOCAL_WORKSPACE_KEY, persistenceRef.current);
+    const key = activeWorkspaceKey.current;
+    const current = !!key && isLocalSnapshotCurrent(workspaceStorage, key, persistenceRef.current);
     if (!current) {
       persistenceRef.current = { ...persistenceRef.current, writable: false };
       setWorkspaceStorageBlocked(true);
     }
     return current;
   };
-  const savedOrders = readLocalValue(savedWorkspace, 'orders', INITIAL_ORDERS).map(order => ({
-    ...order,
-    // No local demo action can confirm a real charge or refund.
-    status: order.status === 'paid' || order.status === 'refunded' ? 'processing' as const : order.status
-  }));
-  const savedInvoices = readLocalValue(savedWorkspace, 'invoices', INITIAL_INVOICES).map(invoice => ({
-    ...invoice,
-    status: (invoice.status as string) === 'paid' ? 'pending' as const : invoice.status
-  }));
-  const savedRefunds = readLocalValue(savedWorkspace, 'refunds', INITIAL_REFUNDS).map(refund => ({
-    ...refund,
-    status: (refund.status as string) === 'processed' ? 'requested' as const : refund.status
-  }));
-  const savedCommissions = readLocalValue(savedWorkspace, 'commissions', INITIAL_COMMISSIONS).map(commission => ({
-    ...commission,
-    status: (commission.status as string) === 'settled' ? 'pending' as const : commission.status
-  }));
-  const savedSubscription = readLocalValue(savedWorkspace, 'subscription', INITIAL_USER_SUBSCRIPTION);
-  const savedStores = readLocalValue(savedWorkspace, 'stores', INITIAL_STORES).map(store => ({
-    ...store,
-    // Local preview data must never claim that a real storefront, payment gateway or domain is live.
-    status: store.status === 'active' ? 'draft' as const : store.status,
-    approvalStatus: store.approvalStatus === 'approved_published' ? 'draft' as const : store.approvalStatus,
-    paymentConnected: false,
-    paymentApprovalStatus: store.paymentApprovalStatus === 'approved_active' ? 'unconfigured' as const : store.paymentApprovalStatus,
-    domainVerified: false,
-    domainStatus: store.domainStatus === 'verified_active' ? 'pending_verification' as const : store.domainStatus,
-    totalRevenue: 0
-  }));
   const [language, setLanguageState] = useState<Language>(() => {
     const storedLanguage = safeStorageGet('qabs_lang');
     return storedLanguage === 'en' || storedLanguage === 'ar' ? storedLanguage : 'ar';
@@ -152,34 +90,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     avatar: '',
     credits: 0
   });
-  const [companies, setCompanies] = useState<CompanyFormation[]>(readLocalValue(savedWorkspace, 'companies', INITIAL_COMPANIES));
-  const [stores, setStores] = useState<StoreInstance[]>(savedStores);
-  const [activeStoreId, setActiveStoreId] = useState<string>(() => {
-    const savedActiveId = savedWorkspace.activeStoreId;
-    return typeof savedActiveId === 'string' && savedStores.some(store => store.id === savedActiveId)
-      ? savedActiveId
-      : savedStores[0]?.id || INITIAL_STORES[0]?.id || 'store_01';
-  });
-  const [products, setProducts] = useState<StoreProduct[]>(readLocalValue(savedWorkspace, 'products', INITIAL_PRODUCTS));
-  const [orders, setOrders] = useState<StoreOrder[]>(savedOrders);
-  const [customers, setCustomers] = useState<StoreCustomer[]>(readLocalValue(savedWorkspace, 'customers', INITIAL_CUSTOMERS));
-  const [discounts, setDiscounts] = useState<StoreDiscount[]>(readLocalValue(savedWorkspace, 'discounts', INITIAL_DISCOUNTS));
-  const [shippingZones, setShippingZones] = useState<StoreShippingZone[]>(readLocalValue(savedWorkspace, 'shippingZones', INITIAL_SHIPPING_ZONES));
-  const [storePages, setStorePages] = useState<StorePageItem[]>(readLocalValue(savedWorkspace, 'storePages', INITIAL_STORE_PAGES));
-  const [storeApps, setStoreApps] = useState<StoreAppAddon[]>(readLocalValue(savedWorkspace, 'storeApps', INITIAL_STORE_APPS));
-  const [storeTemplates, setStoreTemplates] = useState<StoreTemplatePreset[]>(readLocalValue(savedWorkspace, 'storeTemplates', INITIAL_STORE_TEMPLATES));
+  const [companies, setCompanies] = useState<CompanyFormation[]>(initial.companies);
+  const [stores, setStores] = useState<StoreInstance[]>(initial.stores);
+  const [activeStoreId, setActiveStoreId] = useState<string>(initial.activeStoreId);
+  const [products, setProducts] = useState<StoreProduct[]>(initial.products);
+  const [orders, setOrders] = useState<StoreOrder[]>(initial.orders);
+  const [customers, setCustomers] = useState<StoreCustomer[]>(initial.customers);
+  const [discounts, setDiscounts] = useState<StoreDiscount[]>(initial.discounts);
+  const [shippingZones, setShippingZones] = useState<StoreShippingZone[]>(initial.shippingZones);
+  const [storePages, setStorePages] = useState<StorePageItem[]>(initial.storePages);
+  const [storeApps, setStoreApps] = useState<StoreAppAddon[]>(initial.storeApps);
+  const [storeTemplates, setStoreTemplates] = useState<StoreTemplatePreset[]>(initial.storeTemplates);
 
   const [banking, setBanking] = useState<BankingAccount[]>(INITIAL_BANKING);
-  const [tickets, setTickets] = useState<SupportTicket[]>(readLocalValue(savedWorkspace, 'tickets', INITIAL_TICKETS));
-  const [staff, setStaff] = useState<StaffMember[]>(readLocalValue(savedWorkspace, 'staff', INITIAL_STAFF));
-  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>(readLocalValue(savedWorkspace, 'auditLogs', INITIAL_AUDIT_LOGS));
+  const [tickets, setTickets] = useState<SupportTicket[]>(initial.tickets);
+  const [staff, setStaff] = useState<StaffMember[]>(initial.staff);
+  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>(initial.auditLogs);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Subscription & Billing states
-  const [subscription, setSubscription] = useState<UserSubscription>({ ...savedSubscription, status: (savedSubscription.status as string) === 'active' ? 'pending' : savedSubscription.status });
-  const [invoices, setInvoices] = useState<Invoice[]>(savedInvoices);
-  const [commissions] = useState<CommissionRecord[]>(savedCommissions);
-  const [refunds, setRefunds] = useState<RefundRecord[]>(savedRefunds);
+  const [subscription, setSubscription] = useState<UserSubscription>(initial.subscription);
+  const [invoices, setInvoices] = useState<Invoice[]>(initial.invoices);
+  const [commissions, setCommissions] = useState<CommissionRecord[]>(initial.commissions);
+  const [refunds, setRefunds] = useState<RefundRecord[]>(initial.refunds);
 
   // Auth modal states
   const [authState, setAuthState] = useState<'checking' | 'authenticated' | 'guest' | 'unavailable'>('checking');
@@ -204,7 +137,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Persist demo workspace records on this device only. No credentials or bank-account details are stored.
   useEffect(() => {
-    const updated = writeLocalSnapshot(workspaceStorage, LOCAL_WORKSPACE_KEY, persistenceRef.current, {
+    const key = activeWorkspaceKey.current;
+    if (!key || authState !== 'authenticated') return;
+    const updated = writeLocalSnapshot(workspaceStorage, key, persistenceRef.current, {
         schemaVersion: 1,
         companies,
         stores,
@@ -230,8 +165,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [
     companies, stores, activeStoreId, products, orders, customers, discounts,
     shippingZones, storePages, storeApps, storeTemplates, tickets, staff,
-    auditLogs, subscription, invoices, commissions, refunds
+    auditLogs, subscription, invoices, commissions, refunds, authState
   ]);
+
+  const restoreLocalWorkspace = (data: Record<string, unknown>) => {
+    const key = activeWorkspaceKey.current;
+    if (!key || authState !== 'authenticated') return false;
+    const updated = writeLocalSnapshot(workspaceStorage, key, persistenceRef.current, data);
+    if (!updated.writable) { setWorkspaceStorageBlocked(true); return false; }
+    persistenceRef.current = updated;
+    // Stop pending effects from overwriting the restored file before reload.
+    activeWorkspaceKey.current = null;
+    return true;
+  };
 
   const setLanguage = (lang: Language) => {
     setLanguageState(lang);
@@ -1189,7 +1135,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
+  const loadAccountWorkspace = (accountId: string | null) => {
+    const key = accountId ? accountWorkspaceKey(accountId) : null;
+    const snapshot = key ? inspectLocalWorkspace(workspaceStorage, key) : {data: {}, raw: null, writable: false};
+    const data = decodeWorkspace(snapshot.data);
+    activeWorkspaceKey.current = key;
+    persistenceRef.current = snapshot;
+    setWorkspaceStorageBlocked(!!key && !snapshot.writable);
+    setCompanies(data.companies); setStores(data.stores); setActiveStoreId(data.activeStoreId);
+    setProducts(data.products); setOrders(data.orders); setCustomers(data.customers); setDiscounts(data.discounts);
+    setShippingZones(data.shippingZones); setStorePages(data.storePages); setStoreApps(data.storeApps); setStoreTemplates(data.storeTemplates);
+    setBanking(INITIAL_BANKING); setTickets(data.tickets); setStaff(data.staff); setAuditLogs(data.auditLogs); setSubscription(data.subscription);
+    setInvoices(data.invoices); setCommissions(data.commissions); setRefunds(data.refunds);
+  };
+
   const applyServerUser = (profile: { id: string; email: string; role?: string; displayName?: string; display_name?: string; businessName?: string | null; business_name?: string | null }, displayName = '', companyName = '') => {
+    loadAccountWorkspace(profile.id);
     const normalizedEmail = String(profile.email || '').trim().toLowerCase();
     const persistedName = String(profile.displayName || profile.display_name || displayName).trim();
     const persistedBusinessName = String(profile.businessName || profile.business_name || companyName).trim();
@@ -1304,6 +1265,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const result = await studioApi.resetPassword({ token, password });
       if (result?.passwordChanged !== true) throw new Error('password_reset_unconfirmed');
       authGeneration.current += 1;
+      loadAccountWorkspace(null);
       setAuthState('guest');
       setUser({ id: 'guest', name: 'زائر متاجر قبس', email: 'guest@qabs1.store', role: 'merchant', avatar: '', credits: 0 });
       showToast(language === 'ar' ? 'تم تغيير كلمة المرور. سجّل الدخول مجدداً.' : 'Password changed. Please sign in again.');
@@ -1324,6 +1286,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(language === 'ar' ? `تعذر تأكيد الخروج من الخادم: ${message}` : `Server sign-out could not be confirmed: ${message}`);
       return;
     }
+    loadAccountWorkspace(null);
     setAuthState('guest');
     setUser({
       id: 'guest',
@@ -1340,7 +1303,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     <AppContext.Provider
       value={{
         workspaceStorageBlocked,
+        legacyWorkspacePresent,
         verifyLocalWorkspaceUnchanged,
+        restoreLocalWorkspace,
         language,
         setLanguage,
         theme,
