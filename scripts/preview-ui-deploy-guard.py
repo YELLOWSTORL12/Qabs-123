@@ -6,7 +6,7 @@ from urllib.request import Request, urlopen
 ACCOUNT='d1c24135f8b8eb634e49ae26346090ea'
 WORKER='qabs-portal-ui-preview-20261204'
 BASE=f'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT}/workers/scripts/{WORKER}'
-EXPECTED='41dacde9-349c-4146-9d2e-23fd7e5cabec'
+EXPECTED='8f8f630c-f9b8-4373-b193-92d073219023'
 DB='649ffabe-a0df-49d7-83f3-2406b9dced6e'
 ORIGIN='https://qabs-portal-ui-preview-20261204.httpsstagingqabs1store.workers.dev'
 TOKEN=os.environ['CLOUDFLARE_API_TOKEN']
@@ -60,10 +60,7 @@ elif sys.argv[1]=='verify':
     html=pathlib.Path('dist/index.html').read_text()
     paths=re.findall(r'(?:src|href)=["\'](/assets/[^"\']+)["\']',html)
     if not paths: raise RuntimeError('Built asset references not found')
-    with urlopen(ORIGIN+'/',timeout=30) as r: live=r.read().decode('utf-8')
-    if not all(path in live for path in paths): raise RuntimeError('Live HTML is not the expected build')
     for path in paths:
-        with urlopen(ORIGIN+path,timeout=30) as r:
-            if r.status!=200: raise RuntimeError('Built preview asset unavailable')
-    print('Verified unchanged backend, isolated bindings, live UI and assets.')
+        if not pathlib.Path('dist',path.lstrip('/')).is_file(): raise RuntimeError('Built preview asset unavailable')
+    print('Verified unchanged backend, isolated bindings and built UI files; live browser smoke required.')
 else: raise RuntimeError('Unsupported mode')

@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   publish-ui:
-    if: github.event.head_commit.message == 'Publish account-scoped preview UI 20261211'
+    if: github.event.head_commit.message == 'Publish guest preview UI 20261211'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -25,7 +25,7 @@ jobs:
         with:
           fetch-depth: 2
       - name: Confirm expected UI base commit
-        run: test "$(git rev-parse HEAD^)" = 67e8416ac76064f5a0c56814765f96b6857e222d
+        run: test "$(git rev-parse HEAD^)" = 72faac0b02d63c14480210b109e7bf1ed285a26d
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -46,7 +46,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: npx --yes wrangler@4 deploy --config .preview-ui-wrangler.json --no-bundle
-      - name: Verify live UI and preserved backend
+      - name: Verify built UI and preserved backend
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: python3 scripts/preview-ui-deploy-guard.py verify
