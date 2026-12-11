@@ -11,7 +11,7 @@ if (origin.protocol !== 'https:' || origin.pathname !== '/' || origin.search || 
   throw new Error('Expected the approved HTTPS Preview origin only');
 }
 
-const suffix = randomUUID();
+const suffix = `${process.env.GITHUB_RUN_ID || Date.now()}-${randomUUID()}`;
 const originHeader = origin.origin;
 const api = (path) => new URL(`/studio/api${path}`, origin);
 const passwordA = `Qabs-preview-${randomUUID()}-Aa9!`;
@@ -47,7 +47,7 @@ async function register(email, password, displayName) {
     method: 'POST',
     body: { email, password, displayName, businessType: 'individual', role: 'admin', roles: ['owner', 'admin'] }
   });
-  assert.equal(result.response.status, 201, `synthetic registration failed: HTTP ${result.response.status}; payload=${JSON.stringify(result.payload)}`);
+  assert.equal(result.response.status, 201, `synthetic registration failed for ${email}: HTTP ${result.response.status}; payload=${JSON.stringify(result.payload)}`);
   assert.equal(result.payload?.previewEmailVerificationBypassed, true);
   return sessionCookie(result.response);
 }
