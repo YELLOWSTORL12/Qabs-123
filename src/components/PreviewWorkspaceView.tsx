@@ -4,6 +4,7 @@ import { PreviewShippingCalculator } from './PreviewShippingCalculator.tsx';
 import { PreviewQabsTemplates } from './PreviewQabsTemplates.tsx';
 import { PreviewStorefront } from './PreviewStorefront.tsx';
 import { createDemoOrder, changeDemoOrderStatus } from '../utils/guest-orders.mjs';
+import { createDemoCartOrders } from '../utils/guest-cart.mjs';
 import { INTRO_ORIGIN, READY, receivePreviewDraft } from '../utils/preview-transfer.mjs';
 
 type Product = {id:string; name:string; priceMinor:number; quantity?:number};
@@ -85,6 +86,11 @@ export const PreviewWorkspaceView: React.FC<{section:string}> = ({section}) => {
     try {const next=changeDemoOrderStatus(store,id,status);await save({stores:snapshot.workspace.stores.map(s=>s.id===storeId?next:s)});}
     catch {setError(ar?'تعذر تحديث الطلب أو إعادة المخزون.':'Could not update the order or restore stock.');}
   };
+  const checkoutDemoCart=async(items:{productId:string;quantity:number}[])=>{if(!snapshot || !selected)return false;
+    try {const next=createDemoCartOrders(selected,items,()=>crypto.randomUUID(),new Date().toISOString());
+      return await save({stores:snapshot.workspace.stores.map(s=>s.id===selected.id?next:s)});
+    } catch {setError(ar?'تعذر تأكيد السلة. تحقق من المخزون وحد الطلبات التجريبية.':'Could not confirm the cart. Check demo stock and the order limit.');return false;}
+  };
   const saveTemplate=async(templateId:string)=>{if(!snapshot || !selected || !['tpl_luxury_royal','tpl_aqua_modern','tpl_minimal_fashion','tpl_tech_dark','tpl_specialty_cafe'].includes(templateId))return;
     await save({stores:snapshot.workspace.stores.map(s=>s.id===selected.id?{...s,templateId}:s)});
   };
@@ -149,10 +155,10 @@ export const PreviewWorkspaceView: React.FC<{section:string}> = ({section}) => {
         {selected?.templateId && <a href="#/workspace/storefront" className="inline-flex min-h-11 items-center rounded-lg border border-teal-700 px-5 py-2 font-bold text-teal-800 underline dark:text-teal-300">{ar?'فتح واجهة المتجر التجريبية':'Open demo storefront'}</a>}
       </div>}
       {snapshot && section==='storefront' && <div className="mt-6 space-y-5">
-        <p className="leading-7">{ar?'عرض خاص ببيانات هذا المتصفح للتجربة فقط؛ ليس رابط متجر عاماً ولا يتضمن شراءً أو دفعاً.':'Private preview using this browser’s demo data only; not a public store or a purchase flow.'}</p>
+        <p className="leading-7">{ar?'عرض خاص ببيانات هذا المتصفح. السلة والطلبات للتجربة فقط؛ لا يوجد متجر عام أو دفع حقيقي.':'Private browser demo. Cart and orders are simulations only; no public store or real payment.'}</p>
         {!stores.length?<p>{ar?'أنشئ متجراً تجريبياً أولاً.':'Create a demo store first.'} <a className="font-bold underline" href="#/workspace/create-store">{ar?'إنشاء متجر':'Create store'}</a></p>:<>
           <label className="block max-w-xl font-bold">{ar?'المتجر التجريبي':'Demo store'}<select className={input+' mt-2'} value={storeId} onChange={e=>setStoreId(e.target.value)}>{stores.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-          {selected && <PreviewStorefront ar={ar} name={selected.name} currency={selected.currency} templateId={selected.templateId} products={selected.products} />}
+          {selected && <PreviewStorefront key={selected.id} ar={ar} name={selected.name} currency={selected.currency} templateId={selected.templateId} products={selected.products} busy={busy} onCheckout={checkoutDemoCart} />}
         </>}
       </div>}
       {snapshot && section==='shipping' && <div className="mt-6 space-y-5">
