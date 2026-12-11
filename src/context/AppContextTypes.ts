@@ -96,6 +96,8 @@ export interface AppContextType {
   issueRefund: (orderNumber: string, amount: number, reasonAr: string, reasonEn: string) => void;
   topUpCredits: (amount: number) => void;
   workspaceStorageBlocked: boolean;
+  legacyWorkspacePresent: boolean;
+  restoreLocalWorkspace: (data: Record<string, unknown>) => boolean;
   verifyLocalWorkspaceUnchanged: () => boolean;
   // UI gate only; server endpoints still enforce authorization.
   authState: 'checking' | 'authenticated' | 'guest' | 'unavailable';

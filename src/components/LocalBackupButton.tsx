@@ -11,6 +11,7 @@ export const LocalBackupButton: React.FC = () => {
     language,
     workspaceStorageBlocked,
     verifyLocalWorkspaceUnchanged,
+    restoreLocalWorkspace,
     activeStoreId,
     companies,
     stores,
@@ -145,7 +146,7 @@ export const LocalBackupButton: React.FC = () => {
         commissions: backup.data.commissions,
         refunds: backup.data.refunds
       };
-      localStorage.setItem('qabs_workspace_data_v1', JSON.stringify(nextState));
+      if (!restoreLocalWorkspace(nextState)) throw new Error('workspace_changed');
       window.setTimeout(() => window.location.reload(), 700);
     } catch {
       window.alert(isAr
