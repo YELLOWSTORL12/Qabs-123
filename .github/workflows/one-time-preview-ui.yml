@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   publish-ui:
-    if: github.event.head_commit.message == 'Publish isolated store request protection 20261211'
+    if: github.event.head_commit.message == 'Publish isolated store request protection retry 20261211'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -25,7 +25,7 @@ jobs:
         with:
           fetch-depth: 2
       - name: Confirm expected UI base commit
-        run: test "$(git rev-parse HEAD^)" = ece0b3d7b42c2fa23e5c6b9fd6dfa91eb7a0b3b1
+        run: test "$(git rev-parse HEAD^)" = f981e3bb508a95874451389edbbb7d0b3fd75f4a
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
