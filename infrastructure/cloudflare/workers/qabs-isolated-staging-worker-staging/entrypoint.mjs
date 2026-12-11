@@ -9,6 +9,7 @@ import {
 import { platformRoute } from './platform.mjs';
 import { commerceRoute } from './commerce.mjs';
 import { nativeStoreCommerceRoute } from './native-store-commerce.mjs';
+import { nativeStoreCommerceUiRoute } from './native-store-commerce-ui.mjs';
 import { isSameOriginRequest } from './request-security.mjs';
 import {
   EXPECTED_D1_NAME,
@@ -75,6 +76,8 @@ const worker = {
     if (request.method === 'GET' && url.pathname === '/') return html(pageShell('قبس الرقمية — Staging', `<header class="top"><div class="brand"><span class="mark">Q</span><span>قبس الرقمية</span></div><a href="/login?portal=workspace">تسجيل الدخول</a></header><main class="wrap"><section class="card"><div class="eyebrow">QABS STAGING</div><span class="badge">تجريبي — غير مفعّل للإنتاج</span><h1 style="color:#081b36">بوابة قبس الرقمية</h1><p>نسخة اختبار معزولة للمصادقة والرحلة الأساسية. لا معاملات مالية أو بيانات إنتاج.</p><a href="/login?portal=workspace"><button type="button">فتح صفحة الدخول</button></a><div class="links"><a href="/health">Health</a><a href="/control-center/">مركز التحكم</a></div></section></main>`));
     if (request.method === 'GET' && url.pathname === '/login') return html(loginPage());
     if (request.method === 'GET' && url.pathname === '/workspace') { const user = await currentUser(env.DB, request); return user ? html(workspacePage(user)) : redirect('/login?portal=workspace'); }
+    const nativeCommerceUiResult = await nativeStoreCommerceUiRoute(request, env, url);
+    if (nativeCommerceUiResult) return nativeCommerceUiResult;
     if (url.pathname.startsWith('/api/auth/')) {
       if (request.method === 'POST' && !isSameOriginRequest(request)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
       try {
