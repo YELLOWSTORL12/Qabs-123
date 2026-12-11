@@ -147,7 +147,7 @@ export async function nativeStoreCommerceRoute(request,env,url){
    const location=await env.DB.prepare('SELECT id FROM native_inventory_locations WHERE id=?1 AND tenant_id=?2 AND store_id=?3').bind(locationId,tenant,storeId).first();
    if(!variant||!location)return json({error:'NOT_FOUND'},404);
    const replay=await env.DB.prepare('SELECT variant_id,location_id,delta,quantity_after,reason FROM native_inventory_movements WHERE tenant_id=?1 AND idempotency_key=?2').bind(tenant,key).first();
-   if(replay)return replay.variant_id===variantId&&replay.location_id===locationId&&replay.delta===quantity?json({ok:true,replayed:true,quantity:replay.quantity_after}):json({error:'IDEMPOTENCY_CONFLICT'},409);
+   if(replay)return replay.variant_id===variantId&&replay.location_id===locationId&&replay.delta===quantity&&replay.reason===reason?json({ok:true,replayed:true,quantity:replay.quantity_after}):json({error:'IDEMPOTENCY_CONFLICT'},409);
    const old=await env.DB.prepare('SELECT id,quantity FROM native_inventory_levels WHERE tenant_id=?1 AND store_id=?2 AND location_id=?3 AND variant_id=?4').bind(tenant,storeId,locationId,variantId).first();
    if(old)return json({error:'INVENTORY_LEVEL_EXISTS',quantity:old.quantity},409);
    const ts=now(),movementId=id('mov'),levelId=id('lvl');
