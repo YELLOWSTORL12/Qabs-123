@@ -48,6 +48,7 @@ test('inventory ledger records each adjustment with tenant/store scope and idemp
   assert.match(source, /resource==='inventory'&&parts\[5\]==='movements'/);
   assert.match(source, /changes\(\)=1 AND EXISTS/);
   assert.match(source, /IDEMPOTENCY_CONFLICT/);
+  assert.match(source, /replay\.reason===reason/);
 });
 
 test('inventory initialization and adjustments prevent negative stock and require reasons', () => {
