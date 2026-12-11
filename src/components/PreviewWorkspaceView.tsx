@@ -31,7 +31,7 @@ export const PreviewWorkspaceView: React.FC<{section:string}> = ({section}) => {
   },[ar]);
   useEffect(()=>{ if(section!=='import' || !window.opener)return;
     const opener=window.opener; let received=false;
-    const onMessage=(event:MessageEvent)=>{if(received)return;const incoming=receivePreviewDraft(event,opener);if(!incoming)return;
+    const onMessage=(event:MessageEvent)=>{if(received)return;const incoming=receivePreviewDraft(event,opener) as SetupDraft|null;if(!incoming)return;
       received=true;setDraft(incoming);setImportCountry(incoming.country || '');setImportCurrency(incoming.currency || '');window.opener=null;
     };
     window.addEventListener('message',onMessage);opener.postMessage({type:READY},INTRO_ORIGIN);
@@ -108,6 +108,8 @@ export const PreviewWorkspaceView: React.FC<{section:string}> = ({section}) => {
           <p className="leading-7">{ar?'راجع هذه المواصفات الوهمية قبل حفظها. لا يتم شراء أي خدمة أو تفعيل أي تكامل أو دفع.':'Review this sample setup before saving. No service, integration, or payment is activated.'}</p>
           <p><strong>{ar?'اسم المتجر':'Store name'}:</strong> {draft.name}</p>
           <p><strong>{ar?'نوع المشروع':'Project type'}:</strong> {draft.kind || (ar?'لم يحدد':'Not selected')}</p>
+          {draft.description && <p><strong>{ar?'نبذة المشروع':'Project description'}:</strong> {draft.description}</p>}
+          {draft.designNotes && <p><strong>{ar?'أفكار التصميم':'Design notes'}:</strong> {draft.designNotes}</p>}
           <p><strong>{ar?'المنتجات والمصادر':'Products and sources'}:</strong> {[...draft.products,...draft.sources].join('، ') || (ar?'لم تحدد':'Not selected')}</p>
           <p><strong>{ar?'التصميم والنطاق':'Design and domain'}:</strong> {[draft.design,draft.domain].filter(Boolean).join('، ') || (ar?'لم يحددا':'Not selected')}</p>
           <p><strong>{ar?'الدفع والشحن المقترحان':'Proposed payment and shipping'}:</strong> {[...draft.payment,...draft.shipping].join('، ') || (ar?'لم يحددا':'Not selected')}</p>
