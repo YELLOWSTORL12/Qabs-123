@@ -17,13 +17,13 @@ const services: Service[] = [
  ]},
  { key:'ein', titleAr:'استخراج EIN', titleEn:'EIN application', descriptionAr:'إعداد ومتابعة طلب رقم التعريف الضريبي الفيدرالي.', descriptionEn:'Prepare and track a federal EIN request.', fields:[
   {key:'company_name',labelAr:'اسم الشركة',labelEn:'Company name',required:true,maxLength:160},
-  {key:'state',labelAr:'ولاية التأسيس (رمزان)',labelEn:'Formation state (2-letter code)',required:true,maxLength:2},
+  {key:'state',labelAr:'ولاية التأسيس',labelEn:'Formation state',required:true,type:'select',options:stateOptions},
   {key:'entity_type',labelAr:'نوع الكيان',labelEn:'Entity type',required:true,maxLength:80},
   {key:'notes',labelAr:'ملاحظات إضافية',labelEn:'Additional notes',type:'textarea',maxLength:1000}
  ]},
  { key:'registered_agent', titleAr:'الوكيل المسجل', titleEn:'Registered agent', descriptionAr:'طلب تعيين وكيل مسجل أو تجديد خدمته.', descriptionEn:'Request registered-agent appointment or renewal.', fields:[
   {key:'company_name',labelAr:'اسم الشركة',labelEn:'Company name',required:true,maxLength:160},
-  {key:'state',labelAr:'الولاية (رمزان)',labelEn:'State (2-letter code)',required:true,maxLength:2},
+  {key:'state',labelAr:'الولاية',labelEn:'State',required:true,type:'select',options:stateOptions},
   {key:'request_type',labelAr:'نوع الطلب',labelEn:'Request type',required:true,type:'select',options:[{value:'new',ar:'تعيين جديد',en:'New appointment'},{value:'renewal',ar:'تجديد',en:'Renewal'},{value:'change',ar:'تغيير الوكيل',en:'Change agent'}]},
   {key:'term',labelAr:'مدة الخدمة المطلوبة',labelEn:'Requested service term',required:true,maxLength:80},
   {key:'notes',labelAr:'ملاحظات',labelEn:'Notes',type:'textarea',maxLength:1000}
@@ -80,8 +80,7 @@ export const CompanyFormationServices: React.FC<{ isArabic: boolean }> = ({ isAr
  const submit = async (event:React.FormEvent) => {
   event.preventDefault(); if(!selected) return;
   for(const field of selected.fields){ if(field.required && !values[field.key]?.trim()){setError(t(`يرجى تعبئة حقل: ${field.labelAr}`,`Please complete: ${field.labelEn}`));return;} }
-  if((selected.key==='formation'||selected.key==='us_llc') && !states.includes(values.state||'')){setError(t('اختر ولاية أمريكية صحيحة.','Choose a valid US state.'));return;}
-  if(['ein','registered_agent'].includes(selected.key) && values.state && !/^[A-Z]{2}$/.test(values.state)){setError(t('أدخل رمز الولاية من حرفين كبيرين.','Enter a two-letter uppercase state code.'));return;}
+  if(['formation','us_llc','ein','registered_agent'].includes(selected.key) && !states.includes(values.state||'')){setError(t('اختر ولاية أمريكية صحيحة.','Choose a valid US state.'));return;}
   setLoading(true); setError('');
   try{
    const attempt_id = crypto.randomUUID();
