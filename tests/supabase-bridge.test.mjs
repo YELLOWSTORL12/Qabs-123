@@ -47,3 +47,22 @@ test('blocks redirects and reports permission failures without exposing response
   assert.equal(denied.issue, 'supabase_credentials_or_permissions');
   assert.equal(JSON.stringify(denied).includes('sensitive'), false);
 });
+
+test('reports missing table, upstream errors, and timeouts with safe issue codes', async () => {
+  const env = { SUPABASE_SECRET_KEY: 'server-secret' };
+  const missing = await supabaseBridgeReadiness(env, async () => new Response('private detail', { status: 404 }));
+  assert.equal(missing.issue, 'supabase_table_unavailable');
+  assert.equal(JSON.stringify(missing).includes('private detail'), false);
+
+  const failed = await supabaseBridgeReadiness(env, async () => new Response('private detail', { status: 500 }));
+  assert.equal(failed.issue, 'supabase_request_failed');
+  assert.equal(failed.featureEnabled, false);
+
+  const timeout = await supabaseBridgeReadiness(env, async () => {
+    const error = new Error('deadline');
+    error.name = 'TimeoutError';
+    throw error;
+  });
+  assert.equal(timeout.issue, 'supabase_timeout');
+  assert.equal(timeout.reachable, false);
+});
