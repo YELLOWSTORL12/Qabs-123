@@ -170,3 +170,23 @@ test('store draft update and submit use owner API routes with CSRF protection', 
   assert.equal(calls[2].options.method, 'POST');
   assert.ok(calls.slice(1).every(call => new Headers(call.options.headers).get('X-CSRF-Token') === 'csrf-store'));
 });
+
+
+test('lists service requests and owner-scoped support tickets through verified read routes', async () => {
+  const calls = [];
+  const api = createStudioApi({ fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    return json(200, { ok: true, requests: [], tickets: [], next: null });
+  }});
+  await api.listServiceRequests();
+  await api.listSupportTickets();
+  await api.listSupportTickets({ before: 'cursor-123' });
+  assert.deepEqual(calls.map(call => call.url), [
+    '/studio/api/services/requests',
+    '/studio/api/settings/support',
+    '/studio/api/settings/support?before=cursor-123'
+  ]);
+  assert.ok(calls.every(call => call.options.method === 'GET'));
+  assert.ok(calls.every(call => call.options.credentials === 'same-origin'));
+  assert.ok(calls.every(call => !new Headers(call.options.headers).has('Authorization')));
+});
