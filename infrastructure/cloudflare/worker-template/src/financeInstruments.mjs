@@ -34,7 +34,7 @@ export function createFinancialInstrumentHandler({ json, readJson, mutationSessi
     const auth = mutate ? await mutationSession(request, env) : { row: await currentSession(request, env) };
     if (auth.error) return auth;
     if (!auth.row) return { error: json({ error: 'authentication_required' }, 401) };
-    const store = await env.DB.prepare(`SELECT id,owner_user_id,name FROM stores WHERE id=? AND (owner_user_id=? OR EXISTS (SELECT 1 FROM store_member_permissions sm WHERE sm.store_id=stores.id AND sm.user_id=? AND sm.permission_key=?))`).bind(storeId, auth.row.id, auth.row.id, mutate ? 'finance.manage' : 'finance.read').first();
+    const store = await env.DB.prepare(`SELECT id,owner_user_id,name FROM stores WHERE id=? AND (owner_user_id=? OR EXISTS (SELECT 1 FROM store_member_permissions sm JOIN store_members membership ON membership.store_id=sm.store_id AND membership.user_id=sm.user_id WHERE sm.store_id=stores.id AND sm.user_id=? AND sm.permission_key=?))`).bind(storeId, auth.row.id, auth.row.id, mutate ? 'finance.manage' : 'finance.read').first();
     if (!store) return { error: json({ error: 'store_not_found' }, 404) };
     return { row: auth.row, store };
   }
