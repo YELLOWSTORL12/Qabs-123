@@ -237,3 +237,52 @@
 - لم يتم حذف أو نقل أو تعديل أي ملف، ولم تُطبق أي migration.
 
 **الحالة:** أُنجز manifest بنيوي/بصمات للمسارات الأربعة المحددة؛ ما زال جرد بقية جذور `legacy-imports` وبقية الفروع مطلوباً. المرحلة الثانية ما زالت غير مكتملة.
+
+
+## 12. استكمال جرد الأرشيفات ومقارنة بصماتها — تحديث 2026-12-15
+
+### نطاق الفحص وطريقة القياس
+- استُخرج Git recursive tree للمرجع `migration/consolidate-repositories-20261120` عند Tree SHA `ee4cc4190648c359e12653b6e5cdc7f3be8c794b`، وكانت `truncated=false` وعدد الإدخالات 302.
+- استُخرج Git recursive tree لخط الأساس `main` عند commit `d6872add10f81e9dad8a8793039a16774f57dbd8`، وكانت `truncated=false` وعدد الإدخالات 798.
+- احتُسبت ملفات كل جذر بحسب المسار النسبي وBlob SHA والحجم. المقارنة تثبت تطابق محتوى الملفات المشتركة فقط؛ لا تثبت تطابق السلوك أو التبعيات أو تاريخ Git الأصلي.
+
+### الأرشيفات في شجرة migration/consolidate-repositories
+| الجذر | ملفات | الحجم بالبايت |
+|---|---:|---:|
+| `legacy-imports/qabs-hyphen/main` | 118 | 5,022,596 |
+| `legacy-imports/hyphenated-qabs1-store/main` | 64 | 4,211,539 |
+| `legacy-imports/qabs-minimal/main` | 1 | 329 |
+| `legacy-imports/yellowstor-qabs1-store/main` | 5 | 2,815 |
+
+### مقارنة جذور الأرشيفات داخل main
+| الأرشيف A | الأرشيف B | مشتركة المسار | SHA متطابق | SHA مختلف | خاصة بـA | خاصة بـB |
+|---|---|---:|---:|---:|---:|---:|
+| qabs-hyphen | repositories/qwer/main | 49 | 24 | 25 | 69 | 14 |
+| hyphenated-qabs1-store | repositories/qwer/main | 48 | 29 | 19 | 16 | 15 |
+| qabs-minimal | repositories/qwer/main | 1 | 0 | 1 | 0 | 62 |
+| yellowstor-qabs1-store | repositories/qwer/main | 1 | 0 | 1 | 4 | 62 |
+| qabs-hyphen | reviewed-source/YELLOWSTORL12-QABS-UNIFIED | 0 | 0 | 0 | 118 | 36 |
+| hyphenated-qabs1-store | reviewed-source/YELLOWSTORL12-QABS-UNIFIED | 0 | 0 | 0 | 64 | 36 |
+
+المسارات `reviewed-source/velouraa12-design-QABS-` و`reviewed-source/velouraa12-design-qabs-unified-dashboard-template` تحتويان ملفين لكل جذر، ولا يوجد تطابق في المسارات النسبية مع جذري qabs-hyphen أو hyphenated. أما `legacy-imports/public/QABS-/branches/chore-qabs-123-unified-completion` ففيه 4 ملفات؛ عند المقارنة مع qabs-hyphen يوجد مساران مشتركان وكلاهما مختلف البصمة، ومع hyphenated النتيجة نفسها.
+
+### مقارنة مصدر الواجهة الحالي
+مقارنة `src/` في main (29 ملفاً) مع مجلدات `src/` المؤرشفة:
+| المصدر | ملفات المصدر | ملفات الأرشيف | مسارات مشتركة | SHA متطابق | SHA مختلف |
+|---|---:|---:|---:|---:|---:|
+| qabs-hyphen | 29 | 72 | 24 | 5 | 19 |
+| hyphenated-qabs1-store | 29 | 28 | 24 | 6 | 18 |
+| repositories/qwer | 29 | 25 | 24 | 6 | 18 |
+
+- لا توجد مطابقة كاملة بين `src/` الحالي وأي من هذه الأرشيفات.
+- جذر qabs-hyphen يحتوي 48 ملفاً إضافياً في مسارات غير موجودة في المصدر الحالي، ونسخة hyphenated فيها 4 ملفات إضافية؛ أما qwer ففيه ملف إضافي واحد.
+- لم يُقارن مجلد `src/` مع الجذور التي لا تحتوي مجلد src، لذلك لا تُستنتج منها مطابقة أو غياب مشروع كامل.
+
+### الاستنتاج والحدود
+1. ثبت وجود تداخل محتوى ملحوظ بين qabs-hyphen وhyphenated وqwer، لكنه ليس تطابقاً كاملاً؛ لكل منها ملفات متباينة أو إضافية.
+2. ثبت أن 24 مساراً من src الحالي لها نظائر في qabs-hyphen وhyphenated وqwer، لكن المتطابق منها بالبصمة 5 و6 و6 فقط على الترتيب.
+3. لا يجوز حذف أو دمج أو استبدال أي أرشيف بناءً على هذه النتائج؛ يلزم فحص الفروق الوظيفية والتبعيات وتاريخ المصدر قبل قرار العزل.
+4. لا يشمل هذا التحديث كل محتويات كل ref من refs الـ302 ولا جميع فروع Git الخارجية؛ نطاقه الأشجار والجذور المذكورة أعلاه فقط.
+5. بقيت النسخ القديمة دون تعديل أو حذف، ولم تُنفذ أي migrations أو عمليات نشر.
+
+**حالة المرحلة الثانية:** توسّع الجرد وأصبح يتضمن بصمات عدة أرشيفات ومقارنة src الحالي، لكنه لا يزال غير مكتمل من ناحية مراجعة محتوى جميع الفروع والأرشيفات؛ لا انتقال للمرحلة الثالثة حتى إغلاق هذه الفجوات ومراجعة التقرير.
