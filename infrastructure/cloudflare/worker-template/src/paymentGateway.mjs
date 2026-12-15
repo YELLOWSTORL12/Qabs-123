@@ -45,7 +45,7 @@ async function access(request, env, storeId, deps, mutate = false) {
   if (auth.error) return auth;
   if (!auth.row) return { error: deps.json({ error: 'authentication_required' }, 401) };
   const permission = mutate ? 'finance.manage' : 'finance.read';
-  const store = await env.DB.prepare(`SELECT id,owner_user_id FROM stores WHERE id=? AND (owner_user_id=? OR EXISTS (SELECT 1 FROM store_member_permissions WHERE store_id=stores.id AND user_id=? AND permission_key=?))`).bind(storeId, auth.row.id, auth.row.id, permission).first();
+  const store = await env.DB.prepare(`SELECT id,owner_user_id FROM stores WHERE id=? AND (owner_user_id=? OR EXISTS (SELECT 1 FROM store_member_permissions sm JOIN store_members membership ON membership.store_id=sm.store_id AND membership.user_id=sm.user_id WHERE sm.store_id=stores.id AND sm.user_id=? AND sm.permission_key=?))`).bind(storeId, auth.row.id, auth.row.id, permission).first();
   return store ? { row: auth.row, store } : { error: deps.json({ error: 'store_not_found' }, 404) };
 }
 export function createPaymentHandler(deps) {
