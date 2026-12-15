@@ -17,3 +17,60 @@ test('webhook signatures require the exact HMAC', async () => {
   assert.equal(await verifyWebhookSignature('preview-secret-123456', body, `sha256=${signature}`), true);
   assert.equal(await verifyWebhookSignature('preview-secret-123456', body + 'x', signature), false);
 });
+
+
+test('platform owner/admin role does not bypass store-scoped finance membership', async () => {
+  const { createPaymentHandler } = await import('../infrastructure/cloudflare/worker-template/src/paymentGateway.mjs');
+  const queries = [];
+  const db = {
+    prepare(sql) {
+      queries.push(sql);
+      return { bind() { return this; }, async first() { return null; }, async all() { return { results: [] }; } };
+    }
+  };
+  const handler = createPaymentHandler({
+    json: (body, status = 200) => Response.json(body, { status }),
+    currentSession: async () => ({ id: 'platform-admin', role: 'admin' }),
+    mutationSession: async () => ({ row: { id: 'platform-admin', role: 'admin' } }),
+    readJson: async () => ({})
+  });
+  const response = await handler(new Request('https://example.test/finance', { method: 'GET' }), { DB: db }, 'foreign-store');
+  assert.equal(response.status, 404);
+  assert.equal(queries.length, 1, 'must not issue an unscoped admin fallback query');
+  assert.match(queries[0], /owner_user_id=\?/);
+  assert.match(queries[0], /store_member_permissions/);
+});
+
+test('invoice ownership uses the user_id column defined by the data-plane migration', async () => {
+  const { createPaymentHandler } = await import('../infrastructure/cloudflare/worker-template/src/paymentGateway.mjs');
+  const queries = [];
+  const db = {
+    prepare(sql) {
+      queries.push(sql);
+      return {
+        bind() { return this; },
+        async first() {
+          if (sql.includes('FROM stores')) return { id: 'store-12345678', owner_user_id: 'buyer-123' };
+          if (sql.includes('FROM invoices')) return { id: 'invoice-12345678' };
+          if (sql.includes('FROM payment_transactions')) return null;
+          return null;
+        },
+        async run() { return { success: true }; }
+      };
+    }
+  };
+  const handler = createPaymentHandler({
+    json: (body, status = 200) => Response.json(body, { status }),
+    currentSession: async () => ({ id: 'buyer-123', role: 'customer' }),
+    mutationSession: async () => ({ row: { id: 'buyer-123', role: 'customer' } }),
+    readJson: async () => ({ provider: 'cod', amount_minor: 1200, currency: 'USD', invoice_id: 'invoice-12345678' })
+  });
+  const request = new Request('https://example.test/finance', {
+    method: 'POST', headers: { 'Idempotency-Key': 'invoice-check:123456' }
+  });
+  const response = await handler(request, { DB: db }, 'store-12345678');
+  assert.equal(response.status, 201);
+  const invoiceQuery = queries.find(sql => sql.includes('FROM invoices'));
+  assert.match(invoiceQuery, /WHERE id=\? AND user_id=\?/);
+  assert.doesNotMatch(invoiceQuery, /customer_user_id/);
+});
