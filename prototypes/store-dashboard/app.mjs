@@ -1,4 +1,5 @@
 import { previewProductCsvWith } from '../../tools/product-csv-core.mjs';
+import { mapProductRows } from '../../tools/product-csv-mapping.mjs';
 import { getTemplates } from '../../infrastructure/cloudflare/workers/qabs-digital-portal-staging/templates-packed.mjs';
 import { COUNTRIES } from '../../infrastructure/cloudflare/workers/qabs-digital-portal-staging/countries.mjs';
 const steps=[
@@ -85,6 +86,24 @@ function renderReview(){
  box.append(list,el('p','هذه مراجعة مؤقتة فقط؛ لم يُنشأ متجر ولم يتم الدفع أو النشر.','form-note'));content.append(box);
 }
 function flowActions(i){const group=el('div',undefined,'flow-actions');if(i>0){const prev=el('button','السابق','secondary');prev.type='button';prev.addEventListener('click',()=>selectStep(i-1));group.append(prev)}if(i<5){const next=el('button',i===4?'مراجعة البيانات':'متابعة','primary');next.type='button';next.addEventListener('click',()=>selectStep(i+1));group.append(next)}content.append(group)}
+function renderProductMapping(area,data){
+ const box=el('section',undefined,'mapping');box.append(el('h3','مطابقة أعمدة المنتجات'),el('p','اختر عمودًا لكل حقل. السعر بوحدة السنت الأمريكي: 1250 تعني 12.50 دولار؛ لا يُجرى تحويل عملة. أدخل السعر والكمية أرقامًا صحيحة غير سالبة دون فواصل أو رموز. الحد الأقصى للتحقق 100 منتج في الدفعة.'));
+ const grid=el('div',undefined,'mapping-grid'),selects={};
+ for(const [key,title,optional] of [['title','اسم المنتج',false],['description','الوصف (اختياري)',true],['price_cents','السعر بالسنت',false],['stock','الكمية المتوفرة',false]]){
+  const label=el('label',title,'field'),select=el('select');select.name='map-'+key;const blank=el('option',optional?'لا يوجد':'اختر عمودًا');blank.value='';select.append(blank);
+  data.headers.forEach((header,i)=>{const option=el('option',header);option.value=String(i);select.append(option)});selects[key]=select;label.append(select);grid.append(label);
+ }
+ const button=el('button','التحقق من البيانات','primary mapping-button');button.type='button';const result=el('div',undefined,'mapping-result');result.setAttribute('role','status');result.setAttribute('aria-live','polite');
+ for(const select of Object.values(selects))select.addEventListener('change',()=>result.replaceChildren());
+ button.addEventListener('click',()=>{result.replaceChildren();try{
+  const mapping=Object.fromEntries(Object.entries(selects).map(([k,s])=>[k,s.value===''?null:Number(s.value)]));const checked=mapProductRows(data,mapping);
+  if(checked.errors.length){result.append(el('p',`يوجد ${checked.errors.length} سجل يحتاج تصحيحًا. لم يُضف أي منتج.`,'mapping-error'));const names={title:'اسم المنتج',description:'الوصف',price_cents:'السعر بالسنت',stock:'الكمية'};const list=el('ul');for(const err of checked.errors.slice(0,20))list.append(el('li',`السجل ${err.record}: ${err.fields.map(f=>names[f]).join('، ')}`));result.append(list);if(checked.errors.length>20)result.append(el('p','تُعرض أول 20 نتيجة فقط.'));return}
+  result.append(el('p',`اجتاز ${checked.products.length} منتج التحقق المحلي. لم تُضف المنتجات إلى المتجر.`,'mapping-success'));
+  const wrap=el('div',undefined,'table-wrap'),table=el('table'),head=el('thead'),hr=el('tr'),body=el('tbody');for(const h of ['اسم المنتج','الوصف','السعر بالسنت','الكمية'])hr.append(el('th',h));head.append(hr);
+  for(const product of checked.products.slice(0,20)){const tr=el('tr');for(const value of [product.title,product.description,String(product.price_cents),String(product.stock)])tr.append(el('td',value));body.append(tr)}table.append(head,body);wrap.append(table);result.append(wrap);
+ }catch(err){const messages={mapping_required:'اختر الأعمدة المطلوبة لكل حقل.',mapping_duplicate:'اختر عمودًا مختلفًا لكل حقل.',too_many_rows:'التحقق محدود بـ 100 منتج في الدفعة؛ قسّم الملف أولًا.',empty_rows:'لا يحتوي الملف على منتجات.'};result.append(el('p',messages[err.message]||'تعذّر التحقق من البيانات.','mapping-error'))}});
+ box.append(grid,button,result);area.append(box);
+}
 function selectStep(i,keepSection=false){
  if(!keepSection)buttons.forEach(b=>b.setAttribute('aria-pressed','false'));
  nav.replaceChildren();steps.forEach((step,n)=>{const b=el('button',undefined,'step');b.type='button';if(n===i)b.setAttribute('aria-current','step');b.append(el('span',String(n+1),'step-num'),el('span',step.name));b.addEventListener('click',()=>selectStep(n));nav.append(b)});
@@ -99,9 +118,9 @@ function selectStep(i,keepSection=false){
  const area=el('div',undefined,'file-area'), title=el('h3','معاينة ملف المنتجات'), desc=el('p','اختر ملف CSV بفواصل، بحد أقصى ١ ميغابايت و١٠٠٠ صف. لا يتم رفع الملف أو حفظه.');
  const label=el('label','اختيار ملف CSV','file-select');label.htmlFor='csv-file';const input=el('input');input.type='file';input.id='csv-file';input.accept='.csv,text/csv';const status=el('div','','result');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  area.append(title,desc,label,input,status);content.append(area);flowActions(i);
- let selection=0;input.addEventListener('change',async()=>{const current=++selection;status.replaceChildren();status.classList.remove('error');area.querySelector('.table-wrap')?.remove();const file=input.files?.[0];if(!file)return;
+ let selection=0;input.addEventListener('change',async()=>{const current=++selection;status.replaceChildren();status.classList.remove('error');area.querySelector('.table-wrap')?.remove();area.querySelector('.mapping')?.remove();const file=input.files?.[0];if(!file)return;
  try{if(file.size>1_000_000)throw Error('size');const text=await file.text();if(current!==selection)return;const data=previewProductCsvWith(window.Papa,text);status.textContent=`تمت قراءة ${data.rows.length} صف. هذه معاينة فقط؛ لم تُضف المنتجات إلى المتجر.`;
- const wrap=el('div',undefined,'table-wrap'),table=el('table'),head=el('thead'),hr=el('tr'),body=el('tbody');for(const h of data.headers)hr.append(el('th',h));head.append(hr);for(const row of data.rows.slice(0,20)){const tr=el('tr');for(const cell of row)tr.append(el('td',cell));body.append(tr)}table.append(head,body);wrap.append(table);area.append(wrap);
+ const wrap=el('div',undefined,'table-wrap'),table=el('table'),head=el('thead'),hr=el('tr'),body=el('tbody');for(const h of data.headers)hr.append(el('th',h));head.append(hr);for(const row of data.rows.slice(0,20)){const tr=el('tr');for(const cell of row)tr.append(el('td',cell));body.append(tr)}table.append(head,body);wrap.append(table);area.append(wrap);renderProductMapping(area,data);
  }catch{if(current!==selection)return;status.classList.add('error');status.textContent='تعذرت قراءة الملف. تأكد أنه CSV صحيح بفواصل، بعناوين فريدة، وضمن الحدود المسموحة.'}
  });
 }

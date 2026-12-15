@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mapProductRows as map} from '../tools/product-csv-mapping.mjs';
+const headers=['name','desc','cents','qty'], m={title:0,description:1,price_cents:2,stock:3};
+const run=rows=>map({headers,rows},m);
+test('maps and trims valid rows without interpreting markup',()=>{assert.deepEqual(run([[' ساعة ',' <img src=x> ','1250','5'],['مجاني','','0','0']]),{products:[{title:'ساعة',description:'<img src=x>',price_cents:1250,stock:5},{title:'مجاني',description:'',price_cents:0,stock:0}],errors:[]})});
+test('supports optional description',()=>{assert.equal(map({headers,rows:[['a','x','1','2']]},{...m,description:null}).products[0].description,'')});
+test('rejects missing, duplicate and out of bounds mappings',()=>{for(const mapping of [{...m,title:null},{...m,stock:0},{...m,stock:4}])assert.throws(()=>map({headers,rows:[['a','','1','2']]},mapping))});
+test('rejects invalid numeric formats and ranges without partial products',()=>{for(const n of ['12.50','-1','1e3',' 1','100000001','']){const r=run([['ok','','1','2'],['bad','',n,'1']]);assert.equal(r.products.length,0);assert.deepEqual(r.errors,[{record:2,fields:['price_cents']}])}assert.deepEqual(run([['x','','1','1000001']]).errors[0].fields,['stock'])});
+test('checks length and allows inclusive numeric limits',()=>{assert.equal(run([['x'.repeat(201),'','1','1']]).errors.length,1);assert.equal(run([['x','y'.repeat(4001),'1','1']]).errors.length,1);assert.equal(run([['x','','100000000','1000000']]).products.length,1)});
+test('enforces nonempty and 100 record limit',()=>{assert.throws(()=>run([]),/empty_rows/);assert.equal(run(Array(100).fill(['x','','1','1'])).products.length,100);assert.throws(()=>run(Array(101).fill(['x','','1','1'])),/too_many_rows/)});

@@ -10,3 +10,5 @@ The 17 section names are taken from `infrastructure/cloudflare/workers/qabs-digi
 The identity form and review use in-memory state only. Reloading loses the data; there is no account access or database write. Country options reuse the current repository list. Do not use this preview as an actual store-creation flow.
 
 The template picker reads the existing packed catalog and temporarily selects only its key. It does not create a template draft or apply a theme. AI generation and template upload are unavailable and are labelled accordingly.
+
+The CSV preview also supports explicit column mapping and local validation against a subset of the existing product-import code (up to 100 records; title, optional description, integer price_cents and stock). The existing commerce code uses USD cents, not the store preference currency; no conversion is performed. Results are not sent or saved, and backend validation, authorization, currency handling, tenant isolation and deployment remain separate requirements. Do not use real customer data in this prototype.
