@@ -60,6 +60,12 @@ jobs:
             action TEXT NOT NULL, resource_type TEXT NOT NULL, resource_id TEXT,
             outcome TEXT NOT NULL, metadata_json TEXT, created_at TEXT
           );
+          CREATE TABLE invoices(
+            id TEXT PRIMARY KEY, customer_user_id TEXT NOT NULL REFERENCES users(id),
+            invoice_number TEXT NOT NULL UNIQUE, currency TEXT NOT NULL,
+            amount_minor INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'draft',
+            due_at TEXT, paid_at TEXT, created_at TEXT NOT NULL
+          );
           """)
           db.executescript(open('migrations/0006_unified_qabs_data_plane.sql', encoding='utf-8').read())
           db.executescript(open('migrations/0007_preview_store_customers_20261204.sql', encoding='utf-8').read())
@@ -74,5 +80,8 @@ jobs:
           assert 'revision' in cols
           legacy_cols = {row[1] for row in db.execute('PRAGMA table_info(formation_documents)')}
           assert 'request_id' in legacy_cols
-          print('migrations 0006/0007 SQLite data-plane schema smoke test passed')
+          invoice_cols = {row[1] for row in db.execute('PRAGMA table_info(invoices)')}
+          assert {'customer_user_id','amount_minor'}.issubset(invoice_cols)
+          assert 'user_id' not in invoice_cols and 'total_minor' not in invoice_cols
+          print('migrations 0006/0007 preserve the canonical legacy invoice schema')
           PY
