@@ -286,3 +286,48 @@
 5. بقيت النسخ القديمة دون تعديل أو حذف، ولم تُنفذ أي migrations أو عمليات نشر.
 
 **حالة المرحلة الثانية:** توسّع الجرد وأصبح يتضمن بصمات عدة أرشيفات ومقارنة src الحالي، لكنه لا يزال غير مكتمل من ناحية مراجعة محتوى جميع الفروع والأرشيفات؛ لا انتقال للمرحلة الثالثة حتى إغلاق هذه الفجوات ومراجعة التقرير.
+
+
+## 13. مراجعة بنية مخططات الأرشيف وCI للطلبات المفتوحة — تحديث 2026-12-15
+
+### مقارنة قواعد البيانات والاعتماديات في الأرشيفات
+تم فحص ملفات `package.json` ومخططات SQL وإعدادات Wrangler في جذور الأرشيف الموجودة داخل `main`:
+
+| الجذر | الملفات | الحجم بالبايت | package.json | SQL | Wrangler |
+|---|---:|---:|---:|---:|---:|
+| `legacy-imports/qabs-hyphen/main` | 118 | 5,022,596 | 1 | 3 | 1 |
+| `legacy-imports/hyphenated-qabs1-store/main` | 64 | 4,211,539 | 1 | 1 | 0 |
+| `legacy-imports/qabs-minimal/main` | 1 | 329 | 0 | 0 | 0 |
+| `legacy-imports/yellowstor-qabs1-store/main` | 5 | 2,815 | 0 | 0 | 0 |
+| `legacy-imports/repositories/qwer/main` | 63 | 3,879,672 | 1 | 1 | 1 |
+| `legacy-imports/reviewed-source/YELLOWSTORL12-QABS-UNIFIED` | 36 | 124,049 | 0 | 0 | 0 |
+| `legacy-imports/reviewed-source/velouraa12-design-QABS-` | 2 | 9,905 | 0 | 0 | 0 |
+| `legacy-imports/reviewed-source/velouraa12-design-qabs-unified-dashboard-template` | 2 | 8,232 | 0 | 0 | 0 |
+| `legacy-imports/public/QABS-/branches/chore-qabs-123-unified-completion` | 4 | 128,723 | 0 | 0 | 0 |
+
+ملاحظات تقنية:
+- `qabs-hyphen` و`hyphenated-qabs1-store` يشتركان في `DATABASE_SCHEMA.sql` ببصمة Git واحدة (SHA `13a9e8bd12e0625df9ac66d1b2a79254af55dc95`). لكن package manifests مختلفان، كما أن `qabs-hyphen` يضيف `CLOUDFLARE_D1_SCHEMA.sql` (403 سطراً) و`DATABASE_MIGRATION_V2.sql` (275 سطراً).
+- مخطط `CLOUDFLARE_D1_SCHEMA.sql` في qabs-hyphen يتضمن جداول tenants/users/sessions وبيانات المتاجر والطلبات والفوترة والدعم والإشعارات والرصيد، مع مفاتيح tenant في عدد من الجداول. هذا يختلف في الشكل عن `main/migrations/0001_qabs_core.sql` الذي يبدأ بمستخدمين وجلسات وأدوار ومتاجر وطلبات وفواتير وسجل تدقيق دون أن يكون نفس مخطط الأرشيف.
+- `repositories/qwer/main/DATABASE_SCHEMA.sql` يبدأ بنسخة من مخطط الأعمال المشترك لكنه يضيف جداول account tickets وMFA وسلة/مسودات مشتري وتنبيهات؛ الملف أطول من `DATABASE_SCHEMA.sql` المشترك.
+- manifests الأرشيفية الثلاثة تعرض React/Vite وExpress، لكن أوامر التشغيل والاختبارات مختلفة: الجذر الحالي يستخدم `node --test tests/*.test.mjs`، بينما qabs-hyphen يعتمد `tsx --test tests/*.test.ts` ويشغل `tsx server.ts`، وqwer يحدد اختباراً TypeScript واحداً.
+- إعداد Wrangler داخل `legacy-imports/qabs-hyphen/main` يعرض Pages output، وتوجد إعدادات D1/R2 معلّقة كتعليقات. إعداد `repositories/qwer/main/public/wrangler.toml` يذكر أسماء bindings وقواعد بيانات ونطاقات تخزين/خدمات تاريخية. هذه نصوص أرشيفية وليست دليلاً على أن الموارد متاحة أو مربوطة أو نشطة؛ لا تستخدمها للنشر ولا تُعاملها كبيانات اعتماد.
+- لم تُشغّل migrations على أي قاعدة بيانات حقيقية أو معزولة في هذا التحديث؛ تمت مراجعة النصوص والبصمات فقط.
+
+### تحديث التحقق من PR التدقيق #266
+- HEAD الحالي: `cd6b53dddc31e096dd4a31091c1dba5555474c21`.
+- GitHub Actions run `49439762314` / #1929 انتهى `completed/success`.
+- نجحت خطوات TypeScript & lint، الاختبارات الآلية، build، وفحص أنماط الأسرار الأساسي ضمن `src` فقط.
+- PR #266 لا يزال مفتوحاً ومسودة وغير مدمج؛ نجاح CI لا يعني اكتمال المرحلة الثانية، ولا يبرر دمجه قبل استكمال معايير Issue #265.
+
+### تحديث PR إصلاح صلاحيات المتاجر والمدفوعات #269 (مرتبط بـPR #230)
+- PR #269 مفتوح ومسودة، وفرعه `fix/pr230-payment-tenant-guards-20261215` يستهدف فرع المعاينة `fix/preview-auth-store-schema-compat-20261204`، وليس `main`. وهو PR متدرج/stacked مرتبط بالعمل الأوسع في #230.
+- HEAD الحالي: `d4faf2e2dcc69f3828fade681356edfa43999688`.
+- GitHub Actions run `49439832385` / #198 انتهى `completed/success` على HEAD الحالي. نجحت TypeScript validation والاختبارات وbuild والتحقق من SQL الخاص بمهاجرات المعاينة باستخدام قيود SQLite.
+- التغييرات الظاهرة تعالج صلاحيات إدارة أعضاء المتجر، تمنع تجاوز عزل المتجر عبر دور عام في مسار المالية، وتتحقق من توافق استعلام الفاتورة مع أعمدة المخطط القديم.
+- لا يُعد نجاح CI مراجعة أمنية كاملة أو دليلاً على تكامل دفع حي أو نشر. لم تُغيّر قاعدة بيانات أو إعدادات إنتاج.
+- PR #230 ما زال مفتوحاً ومسودة، ويستهدف `main` مباشرة، وحالة mergeable الحالية `false`. لم يتم دمجه أو تعديل قاعدته.
+
+### حدود المرحلة الثانية بعد هذا التحديث
+- اكتمل تعداد الفروع ومقارنة تاريخها، واستُخرجت بصمات ومقارنات لعدة جذور أرشيفية، وفُحصت عينات مخططات SQL وpackage manifests وإعدادات Wrangler.
+- ما زال غير مكتمل: مراجعة محتوى جميع ملفات جميع الفروع، فحص كل migrations في بيئة SQLite/D1 معزولة، تحديد مصدر الحقيقة الفعلي لكل خدمة وقاعدة بيانات، والتحقق التشغيلي من موارد Cloudflare.
+- لا تزال النسخ القديمة دون تعديل أو حذف. لا توجد موافقة هنا على تنفيذ عزل فعلي أو دمج أو نشر أو تطبيق migrations.
