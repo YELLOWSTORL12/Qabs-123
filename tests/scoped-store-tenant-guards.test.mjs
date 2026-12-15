@@ -6,6 +6,9 @@ const stores = [
   { id: 'store-a', owner_user_id: 'tenant-owner-a', name: 'A' },
   { id: 'store-b', owner_user_id: 'tenant-owner-b', name: 'B' }
 ];
+const memberships = [
+  { store_id: 'store-a', user_id: 'staff-a' }
+];
 const grants = [
   { store_id: 'store-a', user_id: 'staff-a', permission_key: 'products.read' },
   { store_id: 'store-a', user_id: 'staff-a', permission_key: 'orders.read' }
@@ -17,6 +20,7 @@ function database() {
       assert.match(sql, /FROM stores s/);
       assert.match(sql, /s\.owner_user_id=\?/);
       assert.match(sql, /FROM store_member_permissions sm/);
+      assert.match(sql, /JOIN store_members membership ON membership.store_id=sm.store_id AND membership.user_id=sm.user_id/);
       return {
         args: [],
         bind(...args) { this.args = args; return this; },
@@ -28,6 +32,7 @@ function database() {
           const hasGrant = grants.some(row =>
             row.store_id === store.id &&
             row.user_id === memberId &&
+            memberships.some(member => member.store_id === row.store_id && member.user_id === row.user_id) &&
             (permissionA == null || row.permission_key === permissionB)
           );
           return isOwner || hasGrant ? store : null;
@@ -58,4 +63,14 @@ test('store staff can access only permissions explicitly granted in that store',
 test('missing session identity or store ID fails closed', async () => {
   assert.equal(await scopedStore(database(), { role: 'admin' }, 'store-a'), null);
   assert.equal(await scopedStore(database(), { id: 'tenant-owner-a' }, ''), null);
+});
+
+
+test('orphaned permission rows do not grant tenant access without a store membership', async () => {
+  grants.push({ store_id: 'store-a', user_id: 'orphan-staff', permission_key: 'products.read' });
+  try {
+    assert.equal(await scopedStore(database(), { id: 'orphan-staff', role: 'store_staff' }, 'store-a', 'products.read'), null);
+  } finally {
+    grants.pop();
+  }
 });

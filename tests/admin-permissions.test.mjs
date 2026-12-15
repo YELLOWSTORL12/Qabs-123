@@ -50,3 +50,21 @@ test('worker exposes scoped member management and audit paths', async () => {
   assert.match(module, /store\.member\.remove/);
   assert.match(module, /staff_management_forbidden/);
 });
+
+
+test('platform roles cannot manage tenant staff without ownership or staff.manage', async () => {
+  const { createStoreMemberHandler } = await import('../infrastructure/cloudflare/worker-template/src/adminPermissions.mjs');
+  async function responseFor(role, id, ownerId, permission) {
+    const db = { prepare(sql) { return { bind() { return this; }, async first() {
+      if (sql.includes('FROM stores')) return { id: 'store-a', owner_user_id: ownerId, name: 'A' };
+      if (sql.includes('store_member_permissions')) return permission ? { permission_key: 'staff.manage' } : null;
+      return null;
+    }, async all() { return { results: [] }; } }; } };
+    const handler = createStoreMemberHandler({ json: (body,status=200)=>Response.json(body,{status}), readJson: async()=>({}), mutationSession: async()=>({row:{id,role}}), normalizeEmail });
+    return handler(new Request('https://example.test/admin/stores/store-a/members'), {DB:db}, 'store-a');
+  }
+  assert.equal((await responseFor('admin','platform-admin','tenant-owner',false)).status,403);
+  assert.equal((await responseFor('super_admin','root','tenant-owner',false)).status,403);
+  assert.equal((await responseFor('customer','tenant-owner','tenant-owner',false)).status,200);
+  assert.equal((await responseFor('store_staff','staff','tenant-owner',true)).status,200);
+});

@@ -35,3 +35,17 @@ test('worker routes use finance tables and never name prohibited secrets', async
   for (const table of ['bank_accounts', 'payment_cards', 'crypto_wallets']) assert.match(financeSource, new RegExp(table));
   assert.doesNotMatch(source + financeSource, /card_number|cvv|private_key/i);
 });
+
+
+test('platform admin cannot bypass tenant scope for financial instruments', async () => {
+  const { createFinancialInstrumentHandler } = await import('../infrastructure/cloudflare/worker-template/src/financeInstruments.mjs');
+  const queries=[];
+  const db={prepare(sql){queries.push(sql);return{bind(){return this;},async first(){return null;},async all(){return{results:[]};}};}};
+  const handler=createFinancialInstrumentHandler({json:(body,status=200)=>Response.json(body,{status}),readJson:async()=>({}),mutationSession:async()=>({row:{id:'platform-admin',role:'admin'}}),currentSession:async()=>({id:'platform-admin',role:'admin'})});
+  const response=await handler(new Request('https://example.test/finance',{method:'GET'}),{DB:db},'foreign-store');
+  assert.equal(response.status,404);
+  assert.equal(queries.length,1);
+  assert.match(queries[0],/owner_user_id=\?/);
+  assert.match(queries[0],/store_member_permissions/);
+  assert.match(queries[0],/JOIN store_members membership ON membership.store_id=sm.store_id AND membership.user_id=sm.user_id/);
+});

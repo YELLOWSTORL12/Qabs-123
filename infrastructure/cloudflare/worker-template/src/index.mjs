@@ -367,6 +367,7 @@ export async function scopedStore(db, session, storeId, permission = null) {
   return db.prepare(`SELECT s.id,s.owner_user_id,s.name FROM stores s
     WHERE s.id=? AND (s.owner_user_id=? OR EXISTS (
       SELECT 1 FROM store_member_permissions sm
+      JOIN store_members membership ON membership.store_id=sm.store_id AND membership.user_id=sm.user_id
       WHERE sm.store_id=s.id AND sm.user_id=? AND (? IS NULL OR sm.permission_key=?)
     ))`).bind(storeId, session.id, session.id, permission, permission).first();
 }
