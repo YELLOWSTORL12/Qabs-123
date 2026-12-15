@@ -46,10 +46,6 @@ async function access(request, env, storeId, deps, mutate = false) {
   if (!auth.row) return { error: deps.json({ error: 'authentication_required' }, 401) };
   const permission = mutate ? 'finance.manage' : 'finance.read';
   const store = await env.DB.prepare(`SELECT id,owner_user_id FROM stores WHERE id=? AND (owner_user_id=? OR EXISTS (SELECT 1 FROM store_member_permissions WHERE store_id=stores.id AND user_id=? AND permission_key=?))`).bind(storeId, auth.row.id, auth.row.id, permission).first();
-  if (!store && ['owner', 'admin'].includes(auth.row.role)) {
-    const adminStore = await env.DB.prepare('SELECT id,owner_user_id FROM stores WHERE id=?').bind(storeId).first();
-    if (adminStore) return { row: auth.row, store: adminStore };
-  }
   return store ? { row: auth.row, store } : { error: deps.json({ error: 'store_not_found' }, 404) };
 }
 export function createPaymentHandler(deps) {
@@ -100,7 +96,7 @@ export function createPaymentHandler(deps) {
       if (!order) return deps.json({ error: 'order_not_found' }, 404);
     }
     if (v.invoiceId) {
-      const invoice = await env.DB.prepare('SELECT id FROM invoices WHERE id=? AND customer_user_id=?').bind(v.invoiceId, auth.row.id).first();
+      const invoice = await env.DB.prepare('SELECT id FROM invoices WHERE id=? AND user_id=?').bind(v.invoiceId, auth.row.id).first();
       if (!invoice) return deps.json({ error: 'invoice_not_found' }, 404);
     }
     if (v.provider !== 'cod') return deps.json({ error: 'payment_provider_not_configured', provider: v.provider, integrationRequired: true }, 503);
