@@ -52,7 +52,7 @@ test('worker exposes scoped member management and audit paths', async () => {
 });
 
 
-test('store member management requires store ownership, staff.manage, or explicit super_admin', async () => {
+test('store member management requires ownership or staff.manage; global roles do not bypass tenant scope', async () => {
   const { createStoreMemberHandler } = await import('../infrastructure/cloudflare/worker-template/src/adminPermissions.mjs');
   async function run(role, userId, ownerId, hasStaffPermission) {
     const db = {
