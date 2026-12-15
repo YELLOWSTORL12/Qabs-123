@@ -78,6 +78,7 @@ test('store member management requires store ownership, staff.manage, or explici
   }
   assert.equal((await run('admin', 'platform-admin', 'tenant-owner', false)).status, 403);
   assert.equal((await run('customer', 'tenant-owner', 'tenant-owner', false)).status, 200);
+  assert.equal((await run('store_staff', 'staff-user', 'tenant-owner', false)).status, 403);
   assert.equal((await run('store_staff', 'staff-user', 'tenant-owner', true)).status, 200);
   assert.equal((await run('super_admin', 'root-admin', 'tenant-owner', false)).status, 200);
 });
