@@ -17,3 +17,16 @@ test('webhook signatures require the exact HMAC', async () => {
   assert.equal(await verifyWebhookSignature('preview-secret-123456', body, `sha256=${signature}`), true);
   assert.equal(await verifyWebhookSignature('preview-secret-123456', body + 'x', signature), false);
 });
+
+
+test('platform admin cannot bypass tenant scope for payment transactions', async () => {
+  const { createPaymentHandler } = await import('../infrastructure/cloudflare/worker-template/src/paymentGateway.mjs');
+  const queries=[];
+  const db={prepare(sql){queries.push(sql);return{bind(){return this;},async first(){return null;},async all(){return{results:[]};}};}};
+  const handler=createPaymentHandler({json:(body,status=200)=>Response.json(body,{status}),currentSession:async()=>({id:'platform-admin',role:'admin'}),mutationSession:async()=>({row:{id:'platform-admin',role:'admin'}}),readJson:async()=>({})});
+  const response=await handler(new Request('https://example.test/payments',{method:'GET'}),{DB:db},'foreign-store');
+  assert.equal(response.status,404);
+  assert.equal(queries.length,1);
+  assert.match(queries[0],/owner_user_id=\?/);
+  assert.match(queries[0],/store_member_permissions/);
+});
