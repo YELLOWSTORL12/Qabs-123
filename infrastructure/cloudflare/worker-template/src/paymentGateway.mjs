@@ -96,7 +96,7 @@ export function createPaymentHandler(deps) {
       if (!order) return deps.json({ error: 'order_not_found' }, 404);
     }
     if (v.invoiceId) {
-      const invoice = await env.DB.prepare('SELECT id FROM invoices WHERE id=? AND user_id=? AND store_id=?').bind(v.invoiceId, auth.row.id, storeId).first();
+      const invoice = await env.DB.prepare('SELECT id FROM invoices WHERE id=? AND customer_user_id=?').bind(v.invoiceId, auth.row.id, storeId).first();
       if (!invoice) return deps.json({ error: 'invoice_not_found' }, 404);
     }
     if (v.provider !== 'cod') return deps.json({ error: 'payment_provider_not_configured', provider: v.provider, integrationRequired: true }, 503);
