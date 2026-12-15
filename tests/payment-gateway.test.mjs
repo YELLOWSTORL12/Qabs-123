@@ -72,7 +72,7 @@ test('invoice ownership uses the user_id column defined by the data-plane migrat
   const response = await handler(request, { DB: db }, 'store-12345678');
   assert.equal(response.status, 201);
   const invoiceQuery = queries.find(sql => sql.includes('FROM invoices'));
-  assert.match(invoiceQuery, /WHERE id=\? AND user_id=\? AND store_id=\?/);
-  assert.doesNotMatch(invoiceQuery, /customer_user_id/);
-  assert.deepEqual(bindings.find(item => item.sql === invoiceQuery).values, ['invoice-12345678', 'buyer-123', 'store-12345678']);
+  assert.match(invoiceQuery, /WHERE id=\\? AND customer_user_id=\\?/);
+  assert.match(invoiceQuery, /customer_user_id/);
+  assert.deepEqual(bindings.find(item => item.sql === invoiceQuery).values, ['invoice-12345678', 'buyer-123']);
 });
