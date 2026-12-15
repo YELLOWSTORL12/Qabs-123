@@ -2,7 +2,7 @@ name: QABS Platform CI & Quality Check
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, 'qabs/supabase-identity-bridge-plan' ]
   pull_request:
     branches: [ main, master ]
 
