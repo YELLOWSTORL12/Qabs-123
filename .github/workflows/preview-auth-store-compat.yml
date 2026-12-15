@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/preview-auth-store-schema-compat-20261204
+      - fix/pr230-scoped-store-tenant-guards-20261215
 
 permissions:
   contents: read
