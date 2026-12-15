@@ -143,3 +143,62 @@
 - لذلك اجتاز commit التقرير مسار CI المسجل، مع بقاء PR #266 Draft للمراجعة وعدم اعتبار ذلك بديلاً عن استكمال الجرد.
 
 **النتيجة المحدثة:** اكتملت مقارنة تاريخ Git لجميع الفروع الـ302 مع `main`، لكن لم يكتمل بعد فحص محتوى كل الفروع وملفاتها أو manifest hashes للنسخ الأرشيفية. المرحلة الثانية ما زالت مفتوحة، ولا يُسمح بالانتقال للمرحلة الثالثة أو حذف/دمج النسخ بناءً على مقارنة التاريخ وحدها.
+
+
+## 10. فحص محتوى الفروع المتقاربة والمهاجرات — تحديث 2026-12-15
+
+### مجموعة Preview / Release
+تمت مراجعة الفروق الرئيسية لخمسة فروع:
+- `release/portal-ready-candidate-20261203`: 348 ahead / 7 behind / 75 ملفاً.
+- `fix/preview-store-coming-soon-20261202`: 343 / 7 / 70.
+- `fix/preview-billing-coming-soon-20261202`: 342 / 7 / 71.
+- `fix/preview-login-studio-alias-20261202`: 342 / 7 / 70.
+- `fix/preview-verified-auth-20261203`: 342 / 7 / 70.
+
+مقارنة مباشرة:
+- فرع `fix/preview-store-coming-soon` خلف release بخمسة commits ولا توجد ملفات فرق إضافية في اتجاه المقارنة.
+- فرع billing مقارنةً بـrelease متباعد بمقدار 1 commit مقابل 7، مع أربعة ملفات اختلاف: `src/App.tsx` و`src/components/BillingComingSoon.tsx` و`src/components/Header.tsx` و`tests/billing-coming-soon.test.mjs`.
+
+الملفات المهمة التي ظهرت في عينة release:
+- `wrangler.jsonc` يعرّف Pages output من `dist` ويربط Service Binding باسم `STUDIO_API` إلى `qabs-179-auth-preview`. هذا تعريف إعداد وليس دليلاً على أن الخدمة منشورة أو أن الربط يعمل.
+- migration `0001_store_draft_lifecycle.sql` يضيف جدول حالة مراجعة منفصلاً ومسار أحداث مرتبطاً بـ`store_drafts` و`users`. لم يُختبر تطبيقه على قاعدة فعلية ولم يُنفذ.
+- `src/services/studioApi.mjs` يستخدم `/studio/api` وطلبات same-origin وCSRF للعمليات المعدّلة، ويغلق صلاحيات الأدوار غير المعروفة؛ لكن وجود عميل الواجهة لا يثبت وجود Worker/API خلفه أو نشره.
+
+**الحكم:** هذه الفروع عائلة preview/release متقاربة وليست نسخاً مستقلة بالكامل. فرع release مرشح للمراجعة المعمارية فقط، وليس مرجعاً معتمداً أو جاهزاً للدمج.
+
+### مجموعة Integration / CI
+- `work/qabs-integration-ci-validation-20261126`: 320 ahead / 9 behind / 111 ملفاً.
+- `integration/qabs-unified-20261126`: 311 / 9 / 111.
+- المقارنة المباشرة بينهما أظهرت 2 commits مقابل 11، وخمسة ملفات اختلاف، منها:
+  - `.github/workflows/ci.yml`
+  - `.github/workflows/phase2-d1-seed.yml`
+  - `docs/QABS_LOCAL_ACCEPTANCE.md`
+  - `docs/phase2-isolated-test-preparation.md`
+  - `tests/staging-wrangler-manifest.test.mjs`
+
+فحص عينة من `work/qabs-integration-ci-validation`:
+- `wrangler.jsonc` الجذري يعرّف أصول static من `dist` ولا يعرّف D1.
+- يوجد Worker معزول منفصل يعرّف D1 staging باسم `qabs-isolated-staging-db-20261110` وR2 staging، إضافة إلى Service Bindings لخدمات staging أخرى.
+- migration `0002_seven_role_grants.sql` يعيد بناء جدول grants لفرض قائمة أدوار محددة، وينص تعليقها على التنفيذ المحلي فقط وبـbatch ذري، وعدم تطبيقها عن بعد دون backup وموافقة.
+
+**الحكم:** فرعا integration ليسا قابلين للاستبدال دون مراجعة اختلافات CI وseed workflow واختبار manifest. كما أن وجود إعدادات D1/R2 في Worker فرعي لا يعني أن التطبيق الجذري موصول بها.
+
+### D1 / Cloudflare ومصدر الحقيقة
+- فرع `migration/cloudflare-source-of-truth-20261120` يحتوي 300 ملف فرق عن main، منها snapshots متعددة لقواعد D1 ومخططات مجزأة.
+- README الخاص بالمجلد يصرح بأن snapshots مرجعية/جنائية للقراءة فقط، وليست migrations معتمدة، ويوصي بالمقارنة مع migration set واختبار كل هدف في قاعدة معزولة قبل أي تطبيق.
+- العينة المقروءة من snapshot `qabs-auth-staging-20261115/schema.sql` تحتوي جداول tenant-scoped مثل `credit_ledger` و`orders` و`products` و`store_memberships`، إضافة إلى auth tokens/rate limits وأدوار منصة. هذا يختلف بنيوياً عن مخطط `main/migrations/0001_qabs_core.sql` الأبسط الذي يعرّف users/roles/stores/service_requests/invoices دون نفس نموذج tenants.
+- لا يجوز اعتبار أي snapshot «مصدر الحقيقة» لمجرد اسمه؛ يجب تحديد قاعدة البيانات والبيئة والنسخة الفعلية ومقارنة القيود والفهارس ثم كتابة migration انتقالية قابلة للاختبار.
+
+### الأرشيفات
+- `migration/consolidate-repositories-20261120` يعرض 189 ملف فرق، منها نسخ كاملة أو شبه كاملة تحت `legacy-imports` مثل `qabs-hyphen` و`hyphenated-qabs1-store`، بما فيها ملفات AuthModal وBillingSubscriptionView وStoreBuilderView وواجهات API.
+- هذا يؤكد أن المستودع يحتوي أشجاراً مؤرشفة متعددة، لكنه لا يثبت تطابق مجلدات كاملة. فحص SHA السابق يثبت تطابق ملف TemplateHubView المحدد فقط بين مسارين أرشيفيين.
+- بعض مراجع الفروع التي ظهرت في سجل المقارنات السابق لم تعد قابلة للوصول عبر compare endpoint (404)، ومنها أسماء Supabase Auth/Profile Bridge وبعض migration import؛ لا تُصنف على أنها محذوفة أو فارغة قبل إعادة التحقق من وجود refs الفعلية. المرجع `feat/supabase-profile-bridge` متاح، ومقارنته مع main أظهرت فرقاً في 3 ملفات، منها Worker bridge وخطة معمارية واختبارات، لكنه لا يثبت اكتمال دمج الهوية أو نشر الجسر.
+
+### قرار التدقيق
+1. لا يُعتمد أي فرع من Preview/Release أو Integration كمرجع نهائي الآن.
+2. لا تُطبق migrations من الفروع أو snapshots على أي D1 بعيد.
+3. تبقى النسخ القديمة والأرشيفات دون تعديل أو حذف.
+4. يلزم في الجولة التالية استخراج manifest/hash شامل لمجلدات الأرشيف ومقارنة migration sets في قواعد معزولة، ثم تدقيق CI والاعتماديات لكل مرشح.
+5. هذه الجولة فحص محتوى انتقائي لملفات مهمة، وليست مراجعة كل ملفات الفروع الـ302.
+
+**حالة المرحلة الثانية بعد هذا التحديث: ما زالت غير مكتملة.** اكتمل تعداد الفروع ومقارنة تاريخها، وأُنجز فحص محتوى لعينة من العائلات ذات الأولوية؛ ولم يُستكمل بعد manifest الأرشيفات أو تدقيق جميع ملفات الفروع أو اعتماد مرجع موحد لكل مجال.
