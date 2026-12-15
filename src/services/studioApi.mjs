@@ -57,6 +57,13 @@ export function createStudioApi({ fetchImpl = fetch, basePath = API_PREFIX, loca
       return request(`/workspace-stores?${params.toString()}`);
     },
     listStoreDrafts: () => request('/store-drafts'),
+    listServiceRequests: () => request('/services/requests'),
+    // Support inbox is owner-scoped by the Worker unless an admin scope is explicitly requested.
+    listSupportTickets: ({ before } = {}) => {
+      const params = new URLSearchParams();
+      if (before) params.set('before', before);
+      return request(`/settings/support${params.size ? `?${params.toString()}` : ''}`);
+    },
     createRequest: details => request('/requests', { method: 'POST', body: details }),
     listFormationDocuments: (formationId) => {
       const params = new URLSearchParams();
