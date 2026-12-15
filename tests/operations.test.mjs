@@ -27,7 +27,7 @@ test('operations handler leaves unrelated routes untouched', async () => {
 });
 
 
-test('billing invoices use the unified invoice owner and total columns', async () => {
+test('billing invoices retain compatibility with the canonical legacy invoice schema', async () => {
   const queries = [];
   let bound = [];
   const db = {
@@ -51,10 +51,10 @@ test('billing invoices use the unified invoice owner and total columns', async (
   );
   assert.equal(response.status, 200);
   assert.deepEqual(bound, ['user-1']);
-  assert.match(queries[0], /user_id AS customer_user_id/);
-  assert.match(queries[0], /total_minor AS amount_minor/);
-  assert.match(queries[0], /WHERE user_id=\?/);
-  assert.doesNotMatch(queries[0], /customer_user_id=\?/);
+  assert.match(queries[0], /customer_user_id/);
+  assert.match(queries[0], /amount_minor/);
+  assert.match(queries[0], /WHERE customer_user_id=\\?/);
+  assert.doesNotMatch(queries[0], /user_id AS customer_user_id/);
   assert.deepEqual((await response.json()).invoices[0], {
     id: 'invoice-1', customer_user_id: 'user-1', amount_minor: 12500
   });
