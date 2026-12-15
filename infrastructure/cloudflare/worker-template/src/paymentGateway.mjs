@@ -96,8 +96,26 @@ export function createPaymentHandler(deps) {
       if (!order) return deps.json({ error: 'order_not_found' }, 404);
     }
     if (v.invoiceId) {
-      const invoice = await env.DB.prepare('SELECT id FROM invoices WHERE id=? AND customer_user_id=?').bind(v.invoiceId, auth.row.id).first();
+      const schema = await env.DB.prepare('PRAGMA table_info(invoices)').all();
+      const columns = new Set((schema.results || []).map(column => column.name));
+      const ownerColumn = columns.has('customer_user_id') ? 'customer_user_id' : columns.has('user_id') ? 'user_id' : null;
+      const amountColumn = columns.has('amount_minor') ? 'amount_minor' : columns.has('total_minor') ? 'total_minor' : null;
+      if (!ownerColumn || !amountColumn || !columns.has('currency')) {
+        return deps.json({ error: 'invoice_schema_unsupported' }, 503);
+      }
+      const predicates = ['id=?', ownerColumn + '=?'];
+      const bindings = [v.invoiceId, auth.row.id];
+      if (columns.has('store_id')) {
+        predicates.push('(store_id IS NULL OR store_id=?)');
+        bindings.push(storeId);
+      }
+      const invoice = await env.DB.prepare(
+        `SELECT id,${amountColumn} AS amount_minor,currency FROM invoices WHERE ${predicates.join(' AND ')}`
+      ).bind(...bindings).first();
       if (!invoice) return deps.json({ error: 'invoice_not_found' }, 404);
+      if (Number(invoice.amount_minor) !== v.amountMinor || String(invoice.currency).toUpperCase() !== v.currency) {
+        return deps.json({ error: 'invoice_amount_mismatch' }, 409);
+      }
     }
     if (v.provider !== 'cod') return deps.json({ error: 'payment_provider_not_configured', provider: v.provider, integrationRequired: true }, 503);
     const existing = await env.DB.prepare('SELECT id,status FROM payment_transactions WHERE user_id=? AND idempotency_key=?').bind(auth.row.id, v.idempotencyKey).first();
