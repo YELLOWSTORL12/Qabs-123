@@ -18,7 +18,9 @@ export function createStoreMemberHandler({json,readJson,mutationSession,normaliz
     const auth=await mutationSession(request,env);if(auth.error)return auth;
     const store=await env.DB.prepare('SELECT id,owner_user_id,name FROM stores WHERE id=?').bind(storeId).first();
     if(!store)return{error:json({error:'store_not_found'},404)};
-    if(!['owner','admin'].includes(auth.row.role)&&store.owner_user_id!==auth.row.id)return{error:json({error:'staff_management_forbidden'},403)};
+    const isStoreOwner=store.owner_user_id===auth.row.id;
+    const staffPermission=isStoreOwner?null:await env.DB.prepare("SELECT smp.permission_key FROM store_member_permissions smp JOIN store_members sm ON sm.store_id=smp.store_id AND sm.user_id=smp.user_id WHERE smp.store_id=? AND smp.user_id=? AND smp.permission_key='staff.manage'").bind(storeId,auth.row.id).first();
+    if(!isStoreOwner&&!staffPermission)return{error:json({error:'staff_management_forbidden'},403)};
     return{row:auth.row,store};
   }
   async function listStoreMembers(env,storeId){
