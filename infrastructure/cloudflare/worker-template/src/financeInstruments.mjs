@@ -35,10 +35,6 @@ export function createFinancialInstrumentHandler({ json, readJson, mutationSessi
     if (auth.error) return auth;
     if (!auth.row) return { error: json({ error: 'authentication_required' }, 401) };
     const store = await env.DB.prepare(`SELECT id,owner_user_id,name FROM stores WHERE id=? AND (owner_user_id=? OR EXISTS (SELECT 1 FROM store_member_permissions sm WHERE sm.store_id=stores.id AND sm.user_id=? AND sm.permission_key=?))`).bind(storeId, auth.row.id, auth.row.id, mutate ? 'finance.manage' : 'finance.read').first();
-    if (!store && ['owner', 'admin'].includes(auth.row.role)) {
-      const adminStore = await env.DB.prepare('SELECT id,owner_user_id,name FROM stores WHERE id=?').bind(storeId).first();
-      if (adminStore) return { row: auth.row, store: adminStore };
-    }
     if (!store) return { error: json({ error: 'store_not_found' }, 404) };
     return { row: auth.row, store };
   }
