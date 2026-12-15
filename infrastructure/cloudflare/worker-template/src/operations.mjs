@@ -244,7 +244,7 @@ async function billing(request, env, pathParts, deps) {
     return json({ subscriptions: result.results || [] });
   }
   if (resource === 'invoices') {
-    const result = await env.DB.prepare('SELECT id,customer_user_id,invoice_number,currency,amount_minor,status,due_at,paid_at,created_at FROM invoices WHERE customer_user_id=? ORDER BY created_at DESC LIMIT 200').bind(auth.row.id).all();
+    const result = await env.DB.prepare('SELECT id,user_id AS customer_user_id,invoice_number,currency,total_minor AS amount_minor,status,due_at,paid_at,created_at FROM invoices WHERE user_id=? ORDER BY created_at DESC LIMIT 200').bind(auth.row.id).all();
     return json({ invoices: result.results || [] });
   }
   if (resource === 'transactions') {
