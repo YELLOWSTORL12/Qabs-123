@@ -61,7 +61,7 @@ test('store member management requires store ownership, staff.manage, or explici
           bind() { return this; },
           async first() {
             if (sql.includes('FROM stores')) return { id: 'store-a', owner_user_id: ownerId, name: 'A' };
-            if (sql.includes('store_member_permissions')) return hasStaffPermission ? { permission_key: 'staff.manage' } : null;
+            if (sql.includes('store_member_permissions')) return hasStaffPermission && sql.includes('JOIN store_members') ? { permission_key: 'staff.manage' } : null;
             return null;
           },
           async all() { return { results: [] }; }
