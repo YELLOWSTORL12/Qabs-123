@@ -41,7 +41,7 @@ test('platform owner/admin role does not bypass store-scoped finance membership'
   assert.match(queries[0], /store_member_permissions/);
 });
 
-test('invoice ownership uses the user_id column defined by the data-plane migration', async () => {
+test('invoice ownership uses the canonical customer_user_id column', async () => {
   const { createPaymentHandler } = await import('../infrastructure/cloudflare/worker-template/src/paymentGateway.mjs');
   const queries = [];
   const bindings = [];
@@ -72,7 +72,7 @@ test('invoice ownership uses the user_id column defined by the data-plane migrat
   const response = await handler(request, { DB: db }, 'store-12345678');
   assert.equal(response.status, 201);
   const invoiceQuery = queries.find(sql => sql.includes('FROM invoices'));
-  assert.match(invoiceQuery, /WHERE id=\\? AND customer_user_id=\\?/);
+  assert.match(invoiceQuery, /WHERE id=\\? AND customer_user_id=\?/);
   assert.match(invoiceQuery, /customer_user_id/);
   assert.deepEqual(bindings.find(item => item.sql === invoiceQuery).values, ['invoice-12345678', 'buyer-123']);
 });
