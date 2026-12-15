@@ -25,3 +25,37 @@ test('operations handler leaves unrelated routes untouched', async () => {
   const handler = createOperationsHandler({});
   assert.equal(await handler(new Request('https://example.test'), {}, '/stores/demo/products'), null);
 });
+
+
+test('billing invoices retain compatibility with the canonical legacy invoice schema', async () => {
+  const queries = [];
+  let bound = [];
+  const db = {
+    prepare(sql) {
+      queries.push(sql);
+      return {
+        bind(...values) { bound = values; return this; },
+        async all() { return { results: [{ id: 'invoice-1', customer_user_id: 'user-1', amount_minor: 12500 }] }; }
+      };
+    }
+  };
+  const handler = createOperationsHandler({
+    json: (body, status = 200) => Response.json(body, { status }),
+    currentSession: async () => ({ id: 'user-1', role: 'customer' }),
+    mutationSession: async () => ({ row: { id: 'user-1', role: 'customer' } })
+  });
+  const response = await handler(
+    new Request('https://example.test/billing/invoices'),
+    { DB: db },
+    '/billing/invoices'
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(bound, ['user-1']);
+  assert.match(queries[0], /customer_user_id/);
+  assert.match(queries[0], /amount_minor/);
+  assert.match(queries[0], /WHERE customer_user_id=\?/);
+  assert.doesNotMatch(queries[0], /user_id AS customer_user_id/);
+  assert.deepEqual((await response.json()).invoices[0], {
+    id: 'invoice-1', customer_user_id: 'user-1', amount_minor: 12500
+  });
+});
