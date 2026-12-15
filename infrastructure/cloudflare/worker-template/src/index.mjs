@@ -360,11 +360,10 @@ async function handleProductUpdate(request, env, storeId, productId) {
   return json({ product: updated });
 }
 
-async function scopedStore(db, session, storeId, permission = null) {
-  if (!storeId || !session) return null;
-  if (['owner', 'admin'].includes(session.role)) {
-    return db.prepare('SELECT id,owner_user_id,name FROM stores WHERE id=?').bind(storeId).first();
-  }
+export async function scopedStore(db, session, storeId, permission = null) {
+  if (!storeId || !session?.id) return null;
+  // Platform roles do not imply tenant membership. Store access is granted
+  // only by ownership or an explicit store-scoped permission row.
   return db.prepare(`SELECT s.id,s.owner_user_id,s.name FROM stores s
     WHERE s.id=? AND (s.owner_user_id=? OR EXISTS (
       SELECT 1 FROM store_member_permissions sm
