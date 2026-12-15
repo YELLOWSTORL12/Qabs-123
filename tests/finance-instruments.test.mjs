@@ -47,4 +47,5 @@ test('platform admin cannot bypass tenant scope for financial instruments', asyn
   assert.equal(queries.length,1);
   assert.match(queries[0],/owner_user_id=\?/);
   assert.match(queries[0],/store_member_permissions/);
+  assert.match(queries[0],/JOIN store_members membership ON membership.store_id=sm.store_id AND membership.user_id=sm.user_id/);
 });
