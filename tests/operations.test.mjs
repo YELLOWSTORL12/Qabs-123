@@ -53,7 +53,7 @@ test('billing invoices retain compatibility with the canonical legacy invoice sc
   assert.deepEqual(bound, ['user-1']);
   assert.match(queries[0], /customer_user_id/);
   assert.match(queries[0], /amount_minor/);
-  assert.match(queries[0], /WHERE customer_user_id=\\?/);
+  assert.match(queries[0], /WHERE customer_user_id=\?/);
   assert.doesNotMatch(queries[0], /user_id AS customer_user_id/);
   assert.deepEqual((await response.json()).invoices[0], {
     id: 'invoice-1', customer_user_id: 'user-1', amount_minor: 12500
