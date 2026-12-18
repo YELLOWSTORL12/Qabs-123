@@ -1324,13 +1324,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
     try {
-      await studioApi.register({
-        email: normalizedEmail,
-        password,
-        displayName: name.trim(),
-        businessName: companyName.trim() || null,
-        businessType: 'individual'
-      });
+      // The current Studio Worker accepts only email and password here.
+      // Keep profile presentation local until the server profile schema is migrated.
+      await studioApi.register({ email: normalizedEmail, password });
       const profile = await studioApi.me();
       if (!profile?.id || !profile?.email) throw new Error('registered_profile_unavailable');
       applyServerUser(profile, name, companyName);

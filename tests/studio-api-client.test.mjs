@@ -65,20 +65,24 @@ test('password recovery uses unauthenticated same-origin endpoints', async () =>
   assert.ok(calls.every(call => !new Headers(call.options.headers).has('X-CSRF-Token')));
 });
 
-test('rejects preview.qabs1.store because this client is portal-only', async () => {
+test('allows only the approved QABS preview origins and preview Pages deployment hosts', async () => {
   let called = false;
   const api = createStudioApi({
     locationLike: { hostname: 'preview.qabs1.store' },
     fetchImpl: async () => { called = true; return json(200, { ok: true }); }
   });
-  await assert.rejects(api.me(), error => error.message.includes('approved same-origin'));
-  assert.equal(called, false);
+  await api.me();
+  assert.equal(called, true);
+  for (const hostname of ['qabs-portal-preview.pages.dev', '23e8edc2.qabs-portal-preview.pages.dev']) {
+    const previewApi = createStudioApi({ locationLike: { hostname }, fetchImpl: async () => json(200, { ok: true }) });
+    assert.deepEqual(await previewApi.config(), { ok: true });
+  }
 });
 
 test('blocks authentication and data mutations outside the portal host', async () => {
   const calls = [];
   const api = createStudioApi({
-    locationLike: { hostname: 'preview.qabs1.store' },
+    locationLike: { hostname: 'untrusted.example.test' },
     fetchImpl: async (url) => { calls.push(url); return json(200, { ok: true }); }
   });
   await assert.rejects(api.login({ email: 'demo@example.test', password: 'not-a-real-password' }), error => error.message.includes('approved same-origin'));
