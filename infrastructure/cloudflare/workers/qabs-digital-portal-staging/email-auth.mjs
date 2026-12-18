@@ -30,6 +30,15 @@ export async function emailAuth(req,env,path,h){
  const consumed=await env.DB.prepare("DELETE FROM email_login_challenges WHERE id=? AND proof_hash=? AND browser_hash=? AND expires_at>? RETURNING email").bind(row.id,candidate,await hash(browser),clock()).first();if(!consumed)fail('invalid_or_expired_code',401);
  let account=await env.DB.prepare('SELECT id FROM users WHERE email=?').bind(row.email).first();
  if(!account){if(env.REGISTRATION_ENABLED!=='true')fail('invalid_or_expired_code',401);const id=crypto.randomUUID(),salt=hex(crypto.getRandomValues(new Uint8Array(16))),password_hash=await digest(rand(),salt);try{await env.DB.prepare("INSERT INTO users(id,email,password_hash,salt,iterations,role,email_verified,created_at) VALUES(?,?,?,?,?,'client',1,?)").bind(id,row.email,password_hash,salt,ITER,stamp()).run();account={id}}catch{account=await env.DB.prepare('SELECT id FROM users WHERE email=?').bind(row.email).first();if(!account)fail('account_unavailable',503)}}
- await env.DB.prepare('UPDATE users SET email_verified=1 WHERE id=?').bind(account.id).run();
+ // For an unverified pre-existing account, the mailbox owner did not necessarily
+ // choose its password. Revoke pre-verification sessions/challenges and rotate
+ // that credential before enabling it. D1 batch runs these statements atomically.
+ const salt=hex(crypto.getRandomValues(new Uint8Array(16))),replacement=await digest(rand(),salt);
+ const pending='EXISTS(SELECT 1 FROM users WHERE id=? AND email_verified=0)';
+ await env.DB.batch([
+  env.DB.prepare(`DELETE FROM sessions WHERE user_id=? AND ${pending}`).bind(account.id,account.id),
+  env.DB.prepare(`DELETE FROM mfa_challenges WHERE user_id=? AND ${pending}`).bind(account.id,account.id),
+  env.DB.prepare('UPDATE users SET password_hash=?,salt=?,iterations=?,email_verified=1 WHERE id=? AND email_verified=0').bind(replacement,salt,ITER,account.id)
+ ]);
  const response=await issue(env,account.id),headers=new Headers(response.headers);headers.append('Set-Cookie',`${cookieName}=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`);return new Response(response.body,{status:response.status,headers});
 }
