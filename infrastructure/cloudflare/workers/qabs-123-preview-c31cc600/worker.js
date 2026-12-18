@@ -4,7 +4,7 @@ const LOGIN_BRIDGE = `<script id="qabs-portal-login-bridge">
 (function(){
  if(window.__QABS_PORTAL_LOGIN_BRIDGE__) return;
  window.__QABS_PORTAL_LOGIN_BRIDGE__ = true;
- var destination = "https://portal.qabs1.store/login?portal=workspace#/stores";
+ var destination = "https://portal.qabs1.store/login?portal=workspace#/home";
  function isPortalLogin(el){
   if(!el || !el.closest) return false;
   var control=el.closest('button,a,[role="button"]');
