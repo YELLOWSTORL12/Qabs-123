@@ -12,12 +12,12 @@ export async function workspaceGateway(req,env){
  const studioLanding=isStudio&&['/workspace','/workspace/','/workspace/dashboard','/workspace/login','/workspace/signup'].includes(gatewayPath);
  let studioNeedsLogin=studioLanding&&!/(^|;\s*)__Host-qdp_session=/.test(req.headers.get('Cookie')||'');
  if(!isStudio&&isWorkspace&&['/workspace','/workspace/','/workspace/dashboard','/workspace/login','/workspace/signup'].includes(gatewayPath)&&['GET','HEAD'].includes(req.method)){
-  const check=new URL('/workspace/api/me',origin);const session=await env.STUDIO.fetch(new Request(check,{headers:req.headers,method:'GET'}));
+  const check=new URL('/studio/api/me',origin);const session=await env.STUDIO.fetch(new Request(check,{headers:req.headers,method:'GET'}));
   if(session.status===401){if(!isStudio)return redirect('/login?portal=workspace');studioNeedsLogin=true;}
   if(!session.ok)return new Response('Session verification unavailable',{status:503,headers:migrationHeaders});
  }
- const upstream=new URL(req.url);if(isStudio)upstream.pathname=studioNeedsLogin?'/workspace/login':u.pathname.replace(/^\/studio(?=\/|$)/,'/workspace');if(isLogin){upstream.pathname='/workspace/login';upstream.search='';}
- const formation=/^\/workspace\/formation(?:[/.]|$)/.test(upstream.pathname);const fetcher=formation?env.FORMATION:env.STUDIO;if(!fetcher?.fetch)return new Response('Section temporarily unavailable',{status:503,headers:migrationHeaders});const forwardRequest=isStudio||req.method==='HEAD'?new Request(upstream,{method:'GET',headers:req.headers}):new Request(upstream,req);const res=await fetcher.fetch(forwardRequest),h=new Headers(res.headers);h.set('Cache-Control','no-store');h.set('X-Qabs-Workspace','studio-relocated-v1');
+ const upstream=new URL(req.url);if(isStudio)upstream.pathname=studioNeedsLogin?'/studio/login':u.pathname;else if(isWorkspace)upstream.pathname=u.pathname.replace(/^\/workspace(?=\/|$)/,'/studio');if(isLogin){upstream.pathname='/studio/login';upstream.search='';}
+ const formation=/^\/workspace\/formation(?:[/.]|$)/.test(gatewayPath);if(formation)upstream.pathname=gatewayPath;const fetcher=formation?env.FORMATION:env.STUDIO;if(!fetcher?.fetch)return new Response('Section temporarily unavailable',{status:503,headers:migrationHeaders});const forwardRequest=req.method==='HEAD'?new Request(upstream,{method:'GET',headers:req.headers}):new Request(upstream,req);const res=await fetcher.fetch(forwardRequest),h=new Headers(res.headers);h.set('Cache-Control','no-store');h.set('X-Qabs-Workspace','studio-relocated-v1');
  const rewrite=v=>v.replaceAll('/studio','/workspace');
  const location=h.get('Location');if(location)h.set('Location',rewrite(location));
  const type=h.get('Content-Type')||'';
