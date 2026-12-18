@@ -6,6 +6,7 @@ import {
   hashPassword,
   verifyPassword,
   sessionCookie,
+  canCreateAuthenticatedSession,
   validateStoreReview
 } from '../infrastructure/cloudflare/worker-template/src/index.mjs';
 import worker from '../infrastructure/cloudflare/worker-template/src/index.mjs';
@@ -63,6 +64,13 @@ test('password hashes are salted and verify only the correct password', async ()
   assert.equal(await verifyPassword('a-strong-test-password', first), true);
   assert.equal(await verifyPassword('wrong-password', first), false);
   assert.equal(await verifyPassword('a-strong-test-password', 'plaintext'), false);
+});
+
+test('only an active email-verified user may receive an authenticated session', () => {
+  assert.equal(canCreateAuthenticatedSession({ status: 'active', email_verified_at: '2026-12-05T00:00:00.000Z' }, true), true);
+  assert.equal(canCreateAuthenticatedSession({ status: 'active', email_verified_at: null }, true), false);
+  assert.equal(canCreateAuthenticatedSession({ status: 'pending', email_verified_at: '2026-12-05T00:00:00.000Z' }, true), false);
+  assert.equal(canCreateAuthenticatedSession({ status: 'active', email_verified_at: '2026-12-05T00:00:00.000Z' }, false), false);
 });
 
 test('session cookie is Secure, HttpOnly and SameSite=Lax', () => {
