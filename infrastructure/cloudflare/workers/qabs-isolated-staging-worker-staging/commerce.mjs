@@ -79,6 +79,9 @@ export async function commerceRoute(request, env, url) {
     const membership = await tenantFor(env.DB, user);
     if (!membership) return json({ error: 'TENANT_UNAVAILABLE' }, 503);
     const tenantId = membership.tenant_id;
+    // Store/catalog writes require an explicit tenant role, not just membership.
+    const storeWrite = request.method === 'POST' && (url.pathname === base + '/stores' || /^\/api\/platform\/stores\/[^/]+\/products$/.test(url.pathname));
+    if (storeWrite && !new Set(['owner', 'admin', 'operations']).has(membership.role)) return json({ error: 'FORBIDDEN' }, 403);
 
     if (request.method === 'GET' && url.pathname === base + '/documents') {
       const result = await env.DB.prepare('SELECT id, filename, content_type, size_bytes, created_at FROM staging_documents WHERE tenant_id = ?1 ORDER BY created_at DESC LIMIT 100').bind(tenantId).all();
