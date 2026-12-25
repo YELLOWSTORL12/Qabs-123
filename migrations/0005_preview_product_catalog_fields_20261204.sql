@@ -1,0 +1,6 @@
+-- Catalog fields are defined atomically in 0004_preview_native_products_20261204.sql.
+-- This compatibility migration is intentionally a no-op because SQLite D1 does
+-- not support ALTER TABLE ADD COLUMN IF NOT EXISTS, and some isolated preview
+-- databases already contained these columns before this migration was tracked.
+-- Do not add schema changes here; add a new forward migration with a verified
+-- schema precondition instead.

@@ -181,10 +181,12 @@ test('lists service requests and owner-scoped support tickets through verified r
   await api.listServiceRequests();
   await api.listSupportTickets();
   await api.listSupportTickets({ before: 'cursor-123' });
+  await api.listOperationalSupportTickets();
   assert.deepEqual(calls.map(call => call.url), [
     '/studio/api/services/requests',
     '/studio/api/settings/support',
-    '/studio/api/settings/support?before=cursor-123'
+    '/studio/api/settings/support?before=cursor-123',
+    '/studio/api/support/tickets'
   ]);
   assert.ok(calls.every(call => call.options.method === 'GET'));
   assert.ok(calls.every(call => call.options.credentials === 'same-origin'));
