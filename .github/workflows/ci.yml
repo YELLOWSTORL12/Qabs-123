@@ -44,3 +44,13 @@ jobs:
           exit "$status"
         fi
         echo "Basic src/ pattern check passed; this is not a full security audit."
+
+  local-security-unification:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - name: Synthetic in-memory security acceptance (no cloud deployment)
+      run: node scripts/local-security-unification-acceptance.mjs

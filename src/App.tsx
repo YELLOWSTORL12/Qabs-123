@@ -9,6 +9,11 @@ import { CustomizerProvider } from './context/CustomizerContext.tsx';
 import { Header } from './components/Header.tsx';
 import { LandingView } from './components/LandingView.tsx';
 import { PortalView } from './components/PortalView.tsx';
+import { WorkspaceNav } from './components/WorkspaceNav.tsx';
+import { ServerCommerceView } from './components/ServerCommerceView.tsx';
+import { FinancialAccountsView } from './components/FinancialAccountsView.tsx';
+import { StaffPermissionsView } from './components/StaffPermissionsView.tsx';
+import { OperationsView } from './components/OperationsView.tsx';
 import { StoreBuilderView } from './components/StoreBuilderView.tsx';
 import { BillingComingSoon } from './components/BillingComingSoon.tsx';
 import { AdminView } from './components/AdminView.tsx';
@@ -18,65 +23,60 @@ import { NewStoreModal } from './components/NewStoreModal.tsx';
 import { AIChatModal } from './components/AIChatModal.tsx';
 import { AuthModal } from './components/AuthModal.tsx';
 import { ResetPasswordView } from './components/ResetPasswordView.tsx';
+import { EmailVerificationView } from './components/EmailVerificationView.tsx';
 import { ContentEditorModal } from './components/ContentEditorModal.tsx';
 import { Footer } from './components/Footer.tsx';
 import { LocalBackupButton } from './components/LocalBackupButton.tsx';
 import { CheckCircle } from 'lucide-react';
 
+const SERVER_COMMERCE_SECTIONS = new Set(['orders', 'inventory', 'discounts', 'shipping', 'domains', 'payments']);
+const SERVER_OPERATION_SECTIONS = new Set(['analytics', 'services', 'formation', 'support', 'notifications', 'wallet']);
+const readWorkspaceRoute = () => window.location.hash.match(/^#\/workspace\/([^?]+)/)?.[1] || 'overview';
+
 const MainLayout: React.FC = () => {
   const { mode, toastMessage, language, workspaceStorageBlocked, setMode, setAuthModalOpen, setAuthMode } = useApp();
+  const readEmailVerificationToken = () => {
+    const prefix = '#/verify-email/';
+    const value = window.location.hash.startsWith(prefix) ? window.location.hash.slice(prefix.length) : '';
+    return value.length === 64 && [...value].every(char => '0123456789abcdefABCDEF'.includes(char)) ? value : '';
+  };
   const readResetToken = () => {
     const prefix = '#/reset-password/';
     const value = window.location.hash.startsWith(prefix) ? window.location.hash.slice(prefix.length) : '';
     return value.length === 64 && [...value].every(char => '0123456789abcdefABCDEF'.includes(char)) ? value : '';
   };
   const [resetToken, setResetToken] = useState(readResetToken);
+  const [emailVerificationToken, setEmailVerificationToken] = useState(readEmailVerificationToken);
+  const [workspaceRoute, setWorkspaceRoute] = useState(readWorkspaceRoute);
 
-  // Deep links must open the matching authentication screen; otherwise /login
-  // renders the public showcase with a closed modal and appears non-functional.
   useEffect(() => {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
     const authRoutes: Record<string, 'login' | 'register' | 'recover'> = {
-      '/login': 'login',
-      '/signup': 'register',
-      '/forgot-password': 'recover',
-      '/studio/login': 'login',
-      '/studio/signup': 'register',
-      '/studio/forgot-password': 'recover'
+      '/login': 'login', '/signup': 'register', '/forgot-password': 'recover',
+      '/studio': 'login', '/studio/login': 'login', '/studio/signup': 'register', '/studio/forgot-password': 'recover'
     };
     const authMode = authRoutes[path];
     if (!authMode) return;
-    setMode('portal');
-    setAuthMode(authMode);
-    setAuthModalOpen(true);
+    setMode('portal'); setAuthMode(authMode); setAuthModalOpen(true);
   }, [setMode, setAuthMode, setAuthModalOpen]);
 
   useEffect(() => {
-    const syncResetRoute = () => setResetToken(readResetToken());
+    const syncResetRoute = () => { setResetToken(readResetToken()); setEmailVerificationToken(readEmailVerificationToken()); setWorkspaceRoute(readWorkspaceRoute()); };
     window.addEventListener('hashchange', syncResetRoute);
-    return () => window.removeEventListener('hashchange', syncResetRoute);
+    window.addEventListener('popstate', syncResetRoute);
+    return () => { window.removeEventListener('hashchange', syncResetRoute); window.removeEventListener('popstate', syncResetRoute); };
   }, []);
 
-  const returnToLogin = () => {
-    window.location.hash = '#/home';
-    setResetToken('');
-    setAuthMode('login');
-    setAuthModalOpen(true);
-  };
-
+  const returnToLogin = () => { window.location.hash = '#/home'; setResetToken(''); setAuthMode('login'); setAuthModalOpen(true); };
   const [formationModalOpen, setFormationModalOpen] = useState(false);
   const [selectedStateCode, setSelectedStateCode] = useState<string>('WY');
   const [storeModalOpen, setStoreModalOpen] = useState(false);
   const [aiModalOpen, setAiModalOpen] = useState(false);
-
-  const handleOpenFormationWithState = (stateCode?: string) => {
-    if (stateCode) {
-      setSelectedStateCode(stateCode);
-    }
-    setFormationModalOpen(true);
-  };
-
+  const handleOpenFormationWithState = (stateCode?: string) => { if (stateCode) setSelectedStateCode(stateCode); setFormationModalOpen(true); };
   if (resetToken) return <ResetPasswordView token={resetToken} onBackToLogin={returnToLogin} />;
+  if (emailVerificationToken) return <EmailVerificationView token={emailVerificationToken} onBackToLogin={returnToLogin} />;
+  const showServerCommerce = mode === 'portal' && SERVER_COMMERCE_SECTIONS.has(workspaceRoute);
+  const showServerOperations = mode === 'portal' && SERVER_OPERATION_SECTIONS.has(workspaceRoute);
 
   return (
     <div className="min-h-screen bg-[#F7FAFA] dark:bg-[#03131D] text-[#003E52] dark:text-slate-100 flex flex-col font-sans transition-colors selection:bg-[#00A896]/25 selection:text-[#003445] dark:selection:text-white">
@@ -110,12 +110,7 @@ const MainLayout: React.FC = () => {
           />
         )}
 
-        {mode === 'portal' && (
-          <PortalView
-            onOpenFormationModal={() => handleOpenFormationWithState()}
-            onOpenStoreModal={() => setStoreModalOpen(true)}
-          />
-        )}
+      {mode === 'portal' && <div className="qabs-portal-shell"><WorkspaceNav /><div className="qabs-portal-content">{workspaceRoute === 'payments' ? <FinancialAccountsView /> : workspaceRoute === 'settings' ? <StaffPermissionsView /> : showServerOperations ? <OperationsView section={workspaceRoute as 'analytics' | 'services' | 'formation' | 'support' | 'notifications' | 'wallet'} /> : showServerCommerce ? <ServerCommerceView section={workspaceRoute as 'orders' | 'inventory' | 'discounts' | 'shipping' | 'domains'} /> : <PortalView onOpenFormationModal={() => handleOpenFormationWithState()} onOpenStoreModal={() => setStoreModalOpen(true)} />}</div></div>}
 
         {mode === 'store_builder' && (
           <StoreBuilderView
@@ -161,12 +156,4 @@ const MainLayout: React.FC = () => {
   );
 };
 
-export default function App() {
-  return (
-    <AppProvider>
-      <CustomizerProvider>
-        <MainLayout />
-      </CustomizerProvider>
-    </AppProvider>
-  );
-}
+export default function App() { return <AppProvider><CustomizerProvider><MainLayout /></CustomizerProvider></AppProvider>; }

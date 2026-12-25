@@ -5,7 +5,7 @@ import { QabsLogo } from './QabsLogo.tsx';
 import { Phone, Globe } from 'lucide-react';
 
 export const Footer: React.FC = () => {
-  const { language, setMode } = useApp();
+  const { language, setMode, user } = useApp();
   const { siteContent, setEditorOpen } = useCustomizer();
   const isAr = language === 'ar';
 
@@ -17,8 +17,8 @@ export const Footer: React.FC = () => {
             <QabsLogo size="md" />
             <p className="text-slate-600 dark:text-slate-400 text-[11px] leading-relaxed">
               {isAr
-                ? 'منصة قبس الرقمية المتكاملة لتأسيس الشركات في الولايات المتحدة والمملكة المتحدة، وربط بوابات الدفع، وإدارة المتاجر المتعددة.'
-                : 'QABS Unified Sovereign Commerce Operating System for US & UK corporate formation, global payments, and multi-store management.'}
+                ? 'منصة قبس الرقمية المتكاملة لتأسيس الشركات في الولايات المتحدة، وربط الخدمات الرقمية، وإدارة المتاجر المتعددة.'
+                : 'QABS digital platform for US company formation, digital services, and multi-store management.'}
             </p>
           </div>
 
@@ -38,9 +38,11 @@ export const Footer: React.FC = () => {
 
             <div className="space-y-2">
               <span className="font-extrabold text-[#003445] dark:text-white block">{isAr ? 'الحوكمة والمطورين' : 'Governance'}</span>
-              <button onClick={() => setMode('admin')} className="block hover:text-[#00A896] cursor-pointer">
-                {isAr ? 'لوحة Super Admin' : 'Super Admin'}
-              </button>
+              {user.role === 'super_admin' && (
+                <button onClick={() => setMode('admin')} className="block hover:text-[#00A896] cursor-pointer">
+                  {isAr ? 'لوحة Super Admin' : 'Super Admin'}
+                </button>
+              )}
               <button onClick={() => setMode('billing')} className="block hover:text-[#00A896] cursor-pointer">
                 {isAr ? 'الاشتراكات والفوترة' : 'Billing & Plans'}
               </button>
